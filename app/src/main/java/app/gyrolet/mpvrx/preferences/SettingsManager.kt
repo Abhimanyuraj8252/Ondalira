@@ -80,20 +80,23 @@ class SettingsManager(
     private const val LAST_BACKUP_SIGNATURE = "last_signature"
     private const val LAST_BACKUP_TIME = "last_time"
     private const val AUTO_BACKUP_RETENTION = 7
-    private val AUTO_BACKUP_FILE_REGEX = Regex("""mpvrx_settings_[0-9]{8}_[0-9]{6}(?: \([0-9]+\))?\.xml""")
-    private val BACKUP_TIMESTAMP_REGEX = Regex("""mpvrx_settings_([0-9]{8}_[0-9]{6})""", RegexOption.IGNORE_CASE)
+    private val AUTO_BACKUP_FILE_REGEX = Regex("""ondalira_settings_[0-9]{8}_[0-9]{6}(?: \([0-9]+\))?\.xml""")
+    private val BACKUP_TIMESTAMP_REGEX = Regex("""(?:mpvrx|ondalira)_settings_([0-9]{8}_[0-9]{6})""", RegexOption.IGNORE_CASE)
     private const val MAX_BACKUP_BYTES = 64L * 1024 * 1024
     private const val MAX_TEXT_LENGTH = 4 * 1024 * 1024
     private const val MAX_SET_SIZE = 10_000
     private const val MAX_REPORTED_ERRORS = 20
   }
 
-  suspend fun exportSettings(outputUri: Uri): Result<ExportStats> =
+  suspend fun exportSettings(outputUri: Uri, selection: Int = BackupPolicy.DEFAULT): Result<ExportStats> =
     withContext(Dispatchers.IO) {
       var temporaryFile: File? = null
       try {
         val snapshot = File.createTempFile("settings_", ".xml", context.cacheDir).also { temporaryFile = it }
-        val stats = snapshot.outputStream().use { writeSettingsToXml(it) }
+        val stats = snapshot.outputStream().use {
+          writeSettingsToXml(it, keyFilter = { key -> BackupPolicy.allows(key, selection) },
+            includeDatabase = selection and BackupPolicy.SERVERS != 0)
+        }
         currentCoroutineContext().ensureActive()
         context.contentResolver.openOutputStream(outputUri, "wt")?.use { outputStream ->
           snapshot.inputStream().use { it.copyTo(outputStream) }
@@ -240,7 +243,7 @@ class SettingsManager(
             .filter { file ->
               file.isFile &&
                 file.name?.let { name ->
-                  name.startsWith("mpvrx_settings_", ignoreCase = true) && name.endsWith(".xml", ignoreCase = true)
+                  (name.startsWith("mpvrx_settings_", true) || name.startsWith("ondalira_settings_", true)) && name.endsWith(".xml", ignoreCase = true)
                 } == true
             }.sortedWith(
               compareByDescending<DocumentFile>(::backupSortTime)
@@ -287,8 +290,8 @@ class SettingsManager(
 
   private suspend fun writeSettingsToXml(
     outputStream: OutputStream,
-    keyFilter: (String) -> Boolean = { true },
-    includeDatabase: Boolean = true,
+    keyFilter: (String) -> Boolean = { BackupPolicy.allows(it) },
+    includeDatabase: Boolean = false,
   ): ExportStats {
     val allPreferences: MutableMap<String, Any?> = preferenceStore.getAll().toMutableMap()
     val wallpaper = allPreferences[AppearancePreferences.CUSTOM_WALLPAPER_URI_KEY] as? String
@@ -459,7 +462,7 @@ class SettingsManager(
 
   private suspend fun readSettingsFromXml(
     inputStream: InputStream,
-    acceptKey: (String) -> Boolean = { true },
+    acceptKey: (String) -> Boolean = { BackupPolicy.allows(it) },
   ): ImportStats {
     declareAllPreferences()
     val parser: XmlPullParser = Xml.newPullParser()
@@ -469,8 +472,7 @@ class SettingsManager(
     parser.setInput(inputStream, null)
     parser.nextTag()
     parser.require(XmlPullParser.START_TAG, null, TAG_ROOT)
-    val formatVersion = parser.getAttributeValue(null, ATTR_FORMAT_VERSION)?.trim()?.toIntOrNull() ?: 1
-    require(formatVersion >= 1) { "Unsupported settings format: $formatVersion" }
+    BackupPolicy.schema(parser.getAttributeValue(null, ATTR_FORMAT_VERSION), FORMAT_VERSION)
 
     val stats = ImportStats()
     val imported = LinkedHashMap<String, Any>()
@@ -529,13 +531,11 @@ class SettingsManager(
     } catch (cancelled: CancellationException) {
       throw cancelled
     } catch (e: Exception) {
-      // A truncated or damaged tail: keep every complete entry read before it.
-      if (imported.isEmpty() && networkConnections.isEmpty()) throw e
-      skip("Backup ends early: ${e.message}")
+      throw IllegalArgumentException("Incomplete settings XML", e)
     }
 
     currentCoroutineContext().ensureActive()
-    check(imported.isNotEmpty() || networkConnections.isNotEmpty() || stats.failed == 0) {
+    check(parents.isEmpty() && stats.failed == 0) {
       stats.errors.joinToString("\n")
     }
 
@@ -760,7 +760,7 @@ class SettingsManager(
 
   fun getDefaultExportFilename(): String {
     val dateFormat = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.ROOT)
-    return "mpvrx_settings_${dateFormat.format(Date())}.xml"
+    return "ondalira_settings_${dateFormat.format(Date())}.xml"
   }
 
   data class ImportStats(

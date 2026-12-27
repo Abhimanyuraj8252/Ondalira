@@ -4,7 +4,7 @@ on:
   pull_request:
   workflow_dispatch:
 concurrency:
-  group: android-${{ github.event_name }}-${{ github.ref }}
+  group: checks-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 permissions:
   contents: read
@@ -29,9 +29,38 @@ jobs:
       - name: Verify package, signer and ABI for each debug APK
         run: |
           set -eo pipefail
-          for apk in app/build/outputs/apk/standard/debug/*.apk; do
+          mkdir -p verified
+          python3 - <<'PYTHON'
+          from pathlib import Path
+          import json, shutil, xml.etree.ElementTree as ET
+          directory = Path("app/build/outputs/apk/standard/debug")
+          metadata = json.loads((directory/"output-metadata.json").read_text())
+          abis = set()
+          for entry in metadata["elements"]:
+              abi = next((f["value"] for f in entry["filters"] if f["filterType"] == "ABI"),"universal")
+              assert abi in ("universal","arm64-v8a","armeabi-v7a","x86","x86_64") and abi not in abis
+              abis.add(abi)
+              shutil.copyfile(directory/entry["outputFile"],"verified/Ondalira-"+abi+"-debug.apk")
+          assert len(abis)==5
+          tests = [ET.parse(f).getroot() for f in Path("app/build/test-results/testStandardDebugUnitTest").glob("TEST-*.xml")]
+          print("Unit test totals", {k:sum(int(t.get(k,0)) for t in tests) for k in ("tests","failures","errors","skipped")})
+          assert any(t.get("name","").endswith("OwnerRegressionTest") for t in tests)
+          PYTHON
+          for apk in verified/*.apk; do
             bash scripts/verify-android.sh "$apk" io.github.abhimanyuraj8252.ondalira.debug | tee -a verification.txt
           done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          archive: false
+          retention-days: 7
+          path: verified/Ondalira-arm64-v8a-debug.apk
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          archive: false
+          retention-days: 7
+          path: verified/Ondalira-universal-debug.apk
+          if-no-files-found: error
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
@@ -46,7 +75,9 @@ jobs:
           name: ondalira-debug
           retention-days: 7
           path: |
-            app/build/outputs/apk/standard/debug/*.apk
+            verified/Ondalira-x86_64-debug.apk
+            verified/Ondalira-x86-debug.apk
+            verified/Ondalira-armeabi-v7a-debug.apk
             app/build/reports/tests/
   smoke:
     needs: build

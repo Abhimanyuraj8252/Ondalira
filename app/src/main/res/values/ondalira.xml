@@ -29,4 +29,9 @@
   <string name="ond_save">Save current scene</string>
   <string name="ond_saved">Scene saved</string>
   <string name="ond_author" translatable="false">Abhimanyu Raj · based on mpvRx by Ritesh Pandit</string>
+  <string name="ond_backup_notice">Choose settings to export as plain XML. Server details include usernames and paths. Re-enter credentials after restore.</string>
+  <string name="ond_playback">Playback and gestures</string>
+  <string name="ond_library">Library and filters</string>
+  <string name="ond_other">Other settings</string>
+  <string name="ond_servers">Server details</string>
 </resources>

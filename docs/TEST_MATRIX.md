@@ -12,3 +12,5 @@
 | Device | adb devices returned no devices. No UI, APK installation, upgrade, media providers, decoding, vault, TV, casting or recovery verified. |
 
 Run `./gradlew :app:testStandardDebugUnitTest :app:assembleStandardDebug` and `python3 sdk/test_packages.py`. Unit reports go to app/build/reports/tests. Before release repeat the fixture across Folder, Tree, Library and search after restart, test revoked grants, denied access, no stale thumbnails, seek and resume, subtitles, downloads, backup, plugin revocation and 50-item undo. Exercise 320/360/411/600/840 dp, landscape and portrait, 100/130/200% text, Hindi, RTL, D-pad and TalkBack. Record screenshots and traces under QA evidence for the tested SHA.
+
+BackupPolicyTest covers restricted keys, category selection, legacy schemas, unsupported versions and malformed version attributes. Both methods passed in the isolated JVM run.

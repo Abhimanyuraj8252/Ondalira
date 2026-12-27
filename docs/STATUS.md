@@ -13,3 +13,6 @@ Linux amd64, OpenJDK 21.0.13, SDK 37.2 r2. No attached Android device or KVM. Gr
 
 ## CI checkpoint
 [First debug check](https://github.com/Abhimanyuraj8252/Ondalira/actions/runs/52171613609) passed on c3b952fb. Additional changes since that run include Quick Scene, stale-result checks, launcher variants and onboarding. CI now verifies packaged APKs and attempts API 35 startup and reinstall. This is not a release or upgrade certification.
+
+## Backup safety
+Added selective XML export and excluded known vault, script and credential keys by default. Unknown format versions and damaged tails are rejected before committing preferences. Server details are optional. Android restore, size enforcement on streaming providers, transactional rollback, portable relinking and encryption remain release gates. Debug APKs are CI artifacts only.

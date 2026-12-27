@@ -54,6 +54,7 @@ import app.gyrolet.mpvrx.domain.thumbnail.ThumbnailRepository
 import app.gyrolet.mpvrx.preferences.AdvancedPreferences
 import app.gyrolet.mpvrx.preferences.FoldersPreferences
 import app.gyrolet.mpvrx.preferences.SettingsManager
+import app.gyrolet.mpvrx.preferences.BackupPolicy
 import app.gyrolet.mpvrx.preferences.SubtitlesPreferences
 import app.gyrolet.mpvrx.preferences.preference.collectAsState
 import app.gyrolet.mpvrx.presentation.components.ConfirmDialog
@@ -159,6 +160,8 @@ object AdvancedPreferencesScreen : ScrollableSettingsScreen {
     val exportFailedMessage = stringResource(R.string.pref_export_failed, unknownError)
     val importFailedMessage = stringResource(R.string.pref_import_failed, unknownError)
 
+    var selectingBackup by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    var backupMask by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(BackupPolicy.DEFAULT) }
     // Export settings launcher
     val exportLauncher =
       rememberLauncherForActivityResult(
@@ -166,7 +169,7 @@ object AdvancedPreferencesScreen : ScrollableSettingsScreen {
       ) { uri ->
         uri?.let {
           scope.launch {
-            settingsManager.exportSettings(it).fold(
+            settingsManager.exportSettings(it, backupMask).fold(
               onSuccess = { stats ->
                 exportStats = stats
                 showExportDialog = true
@@ -271,6 +274,46 @@ object AdvancedPreferencesScreen : ScrollableSettingsScreen {
           }
         }
       }
+
+    if (selectingBackup) {
+      AlertDialog(
+        onDismissRequest = { selectingBackup = false },
+        title = { Text(stringResource(R.string.pref_export_settings_title)) },
+        text = {
+          Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+            Text(stringResource(R.string.ond_backup_notice))
+            listOf(
+              BackupPolicy.APPEARANCE to R.string.pref_appearance_title,
+              BackupPolicy.PLAYBACK to R.string.ond_playback,
+              BackupPolicy.LIBRARY to R.string.ond_library,
+              BackupPolicy.OTHER to R.string.ond_other,
+              BackupPolicy.SERVERS to R.string.ond_servers,
+            ).forEach { (bit, label) ->
+              androidx.compose.foundation.layout.Row(
+                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+              ) {
+                androidx.compose.material3.Checkbox(
+                  checked = backupMask and bit != 0,
+                  onCheckedChange = { backupMask = backupMask xor bit },
+                )
+                Text(stringResource(label))
+              }
+            }
+          }
+        },
+        confirmButton = {
+          TextButton(onClick = {
+            if (backupMask != 0) {
+              selectingBackup = false
+              exportLauncher.launch(settingsManager.getDefaultExportFilename())
+            }
+          }) { Text(stringResource(R.string.pref_export_settings_title)) }
+        },
+        dismissButton = {
+          TextButton(onClick = { selectingBackup = false }) { Text(stringResource(R.string.generic_cancel)) }
+        },
+      )
+    }
 
     // Export results dialog
     if (showExportDialog && exportStats != null) {
@@ -420,7 +463,7 @@ object AdvancedPreferencesScreen : ScrollableSettingsScreen {
                     )
                   },
                   onClick = {
-                    exportLauncher.launch(settingsManager.getDefaultExportFilename())
+                    selectingBackup = true
                   },
                 )
               }

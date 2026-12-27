@@ -28,4 +28,9 @@
   <string name="ond_remove">प्लगइन हटाएँ और बुकमार्क रखें</string>
   <string name="ond_save">वर्तमान सीन सहेजें</string>
   <string name="ond_saved">सीन सहेजा गया</string>
+  <string name="ond_backup_notice">सामान्य XML फ़ाइल में सहेजने के लिए सेटिंग चुनें। सर्वर विवरण में यूज़रनेम और पथ शामिल हैं। बहाली के बाद दोबारा साइन इन करें।</string>
+  <string name="ond_playback">प्लेबैक और जेस्चर</string>
+  <string name="ond_library">लाइब्रेरी और फ़िल्टर</string>
+  <string name="ond_other">अन्य सेटिंग</string>
+  <string name="ond_servers">सर्वर विवरण</string>
 </resources>
