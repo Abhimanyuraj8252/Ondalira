@@ -796,7 +796,7 @@ fun PermissionDeniedState(
   // Explanation Dialog
   if (showExplanationDialog) {
     val uriHandler = LocalUriHandler.current
-    val githubUrl = "https://github.com/Riteshp2001/mpvRx"
+    val githubUrl = "https://github.com/Abhimanyuraj8252/Ondalira"
 
     AlertDialog(
       onDismissRequest = { showExplanationDialog = false },

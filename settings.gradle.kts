@@ -55,5 +55,5 @@ dependencyResolutionManagement {
   }
 }
 
-rootProject.name = "mpvRx"
+rootProject.name = "Ondalira"
 include(":app")
