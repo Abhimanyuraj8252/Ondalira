@@ -163,6 +163,10 @@ class MediaLibraryViewModel(
         hiddenPreferences.map { false },
       ).collectLatest { mediaChanged ->
         // Changing Library's scan policy must not destroy the saved Tree snapshot.
+        if (!mediaChanged) {
+          enrichmentJob?.cancel()
+          _videos.value = emptyList()
+        }
         hiddenIndexJob?.cancel()
         MediaLibraryCache.clear(getApplication())
         MediaFileRepository.invalidateFolderCache()
@@ -200,14 +204,16 @@ class MediaLibraryViewModel(
 
   /** Show a validated saved list immediately; background work must never blank it out. */
   private fun loadCachedVideos(): Boolean {
+    val key = currentLibraryCacheKey()
     val cached =
       MediaLibraryCache.load(
         getApplication(),
-        scanOptionsKey = currentLibraryCacheKey(),
+        scanOptionsKey = key,
         requireMetadata =
           MetadataRetrieval.isVideoMetadataNeeded(browserPreferences) ||
             browserPreferences.videoSortType.get() == VideoSortType.Duration,
       ) ?: return false
+    if (key != currentLibraryCacheKey()) return false
     _videos.value = cached
     _isLoading.value = false
     viewModelScope.launch(Dispatchers.IO) {
@@ -330,6 +336,7 @@ class MediaLibraryViewModel(
     // Reapply thresholds after enrichment so newly discovered short videos are excluded too.
     val scanOptions = MediaFileRepository.currentScanOptions(includeAudioOverride = true)
     val eligible = videos.filter { scanOptions.includesMedia(it.size, it.duration, it.isAudio) }
+    if (scanCacheKey != currentLibraryCacheKey()) return
     _videos.value = eligible
     val scannedPaths = eligible.mapTo(hashSetOf()) { it.path }
     hiddenVideoPaths.update { states ->
@@ -364,7 +371,8 @@ class MediaLibraryViewModel(
         }
       }
     if (updated == current) return
-    _videos.value = updated
+    currentCoroutineContext().ensureActive()
+    if (!_videos.compareAndSet(current, updated)) return
     loadPlaybackInfo(updated)
   }
 

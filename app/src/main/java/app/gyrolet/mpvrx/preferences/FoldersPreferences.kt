@@ -100,7 +100,7 @@ class FoldersPreferences(
   val sharedScanDotFolders =
     preferenceStore.getBoolean(
       "hidden_scan_shared_dot_folders",
-      includeNoMediaFolders.get() && libraryScanDotFolders.get() && treeScanDotFolders.get() && foldersScanDotFolders.get(),
+      false,
     )
   val sharedIgnoredMarkers =
     preferenceStore.getStringSet(

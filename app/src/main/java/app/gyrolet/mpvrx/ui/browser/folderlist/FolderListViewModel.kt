@@ -182,10 +182,17 @@ class FolderListViewModel(
         MediaLibraryEvents.changes.map { true },
         scanPreferenceChanges.map { false },
       ).conflate().collect { mediaChanged ->
-        delay(MEDIA_LIBRARY_REFRESH_DEBOUNCE_MS)
+        if (!mediaChanged) {
+          currentScanJob?.cancel()
+          cacheWriteJob?.cancel()
+          allVideoFoldersState.value = emptyList()
+          _foldersWithNewCount.value = emptyList()
+        } else {
+          delay(MEDIA_LIBRARY_REFRESH_DEBOUNCE_MS)
+        }
         // Let an in-flight basic listing publish even during a continuous scanner burst.
         // This does not wait for hidden discovery or optional metadata enrichment.
-        currentListingReady?.await()
+        if (mediaChanged) currentListingReady?.await()
         // A media event affects the MediaStore snapshot, not the tree cache or persisted
         // .nomedia fingerprints. Known hidden roots will be checked incrementally below.
         MediaFileRepository.invalidateFolderCache()
@@ -507,7 +514,7 @@ class FolderListViewModel(
     videos.count { video ->
       if (video.isAudio) return@count false
       val videoAge = parameters.currentTime - (video.dateModified * 1000)
-      val isRecent = videoAge <= parameters.thresholdMillis
+      val isRecent = parameters.thresholdMillis == 0L || videoAge <= parameters.thresholdMillis
       val playbackState =
         playbackStateFor(
           app.gyrolet.mpvrx.ui.browser.videolist

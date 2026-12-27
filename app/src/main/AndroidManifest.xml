@@ -70,7 +70,7 @@
     <application
         android:name=".App"
         android:appCategory="video"
-        android:banner="@drawable/tv_banner_solid_purple"
+        android:banner="@drawable/ondalira_tv"
         android:enableOnBackInvokedCallback="true"
         android:icon="@mipmap/ondalira"
         android:label="@string/app_name"
@@ -205,9 +205,9 @@
             android:targetActivity=".PurpleMainActivity"
             android:exported="true"
             android:enabled="false"
-            android:icon="@mipmap/ondalira"
+            android:icon="@mipmap/ic_launcher_purple"
             android:label="@string/app_name"
-            android:roundIcon="@mipmap/ondalira">
+            android:roundIcon="@mipmap/ic_launcher_purple_round">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -231,9 +231,9 @@
             android:targetActivity=".ClassicMainActivity"
             android:exported="true"
             android:enabled="false"
-            android:icon="@mipmap/ondalira"
+            android:icon="@mipmap/ic_launcher"
             android:label="@string/app_name"
-            android:roundIcon="@mipmap/ondalira">
+            android:roundIcon="@mipmap/ic_launcher_round">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -249,9 +249,9 @@
             android:targetActivity=".MainActivity"
             android:exported="true"
             android:enabled="true"
-            android:icon="@mipmap/ondalira"
+            android:icon="@mipmap/ic_launcher_black_solid"
             android:label="@string/app_name"
-            android:banner="@drawable/tv_banner_solid_purple">
+            android:banner="@drawable/ondalira_tv">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -266,9 +266,9 @@
             android:targetActivity=".MainActivity"
             android:exported="true"
             android:enabled="false"
-            android:icon="@mipmap/ondalira"
+            android:icon="@mipmap/ic_launcher_black_gradient"
             android:label="@string/app_name"
-            android:banner="@drawable/tv_banner_solid_purple">
+            android:banner="@drawable/ondalira_tv">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -283,9 +283,9 @@
             android:targetActivity=".MainActivity"
             android:exported="true"
             android:enabled="false"
-            android:icon="@mipmap/ondalira"
+            android:icon="@mipmap/ic_launcher_black_white"
             android:label="@string/app_name"
-            android:banner="@drawable/tv_banner_solid_purple">
+            android:banner="@drawable/ondalira_tv">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -300,9 +300,9 @@
             android:targetActivity=".MainActivity"
             android:exported="true"
             android:enabled="false"
-            android:icon="@mipmap/ondalira"
+            android:icon="@mipmap/ic_launcher_white_solid"
             android:label="@string/app_name"
-            android:banner="@drawable/tv_banner_solid_purple">
+            android:banner="@drawable/ondalira_tv">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -317,9 +317,9 @@
             android:targetActivity=".MainActivity"
             android:exported="true"
             android:enabled="false"
-            android:icon="@mipmap/ondalira"
+            android:icon="@mipmap/ic_launcher_white_gradient"
             android:label="@string/app_name"
-            android:banner="@drawable/tv_banner_solid_purple">
+            android:banner="@drawable/ondalira_tv">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -334,9 +334,9 @@
             android:targetActivity=".MainActivity"
             android:exported="true"
             android:enabled="false"
-            android:icon="@mipmap/ondalira"
+            android:icon="@mipmap/ic_launcher_white_black"
             android:label="@string/app_name"
-            android:banner="@drawable/tv_banner_solid_purple">
+            android:banner="@drawable/ondalira_tv">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -351,9 +351,9 @@
             android:targetActivity=".MainActivity"
             android:exported="true"
             android:enabled="false"
-            android:icon="@mipmap/ondalira"
+            android:icon="@mipmap/ic_launcher_charcoal_solid"
             android:label="@string/app_name"
-            android:banner="@drawable/tv_banner_solid_purple">
+            android:banner="@drawable/ondalira_tv">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -368,9 +368,9 @@
             android:targetActivity=".MainActivity"
             android:exported="true"
             android:enabled="false"
-            android:icon="@mipmap/ondalira"
+            android:icon="@mipmap/ic_launcher_charcoal_gradient"
             android:label="@string/app_name"
-            android:banner="@drawable/tv_banner_solid_purple">
+            android:banner="@drawable/ondalira_tv">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -385,9 +385,9 @@
             android:targetActivity=".MainActivity"
             android:exported="true"
             android:enabled="false"
-            android:icon="@mipmap/ondalira"
+            android:icon="@mipmap/ic_launcher_charcoal_white"
             android:label="@string/app_name"
-            android:banner="@drawable/tv_banner_solid_purple">
+            android:banner="@drawable/ondalira_tv">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -402,9 +402,9 @@
             android:targetActivity=".MainActivity"
             android:exported="true"
             android:enabled="false"
-            android:icon="@mipmap/ondalira"
+            android:icon="@mipmap/ic_launcher_indigo_solid"
             android:label="@string/app_name"
-            android:banner="@drawable/tv_banner_solid_purple">
+            android:banner="@drawable/ondalira_tv">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -419,9 +419,9 @@
             android:targetActivity=".MainActivity"
             android:exported="true"
             android:enabled="false"
-            android:icon="@mipmap/ondalira"
+            android:icon="@mipmap/ic_launcher_indigo_white"
             android:label="@string/app_name"
-            android:banner="@drawable/tv_banner_solid_purple">
+            android:banner="@drawable/ondalira_tv">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -436,9 +436,9 @@
             android:targetActivity=".MainActivity"
             android:exported="true"
             android:enabled="false"
-            android:icon="@mipmap/ondalira"
+            android:icon="@mipmap/ic_launcher_violet_solid"
             android:label="@string/app_name"
-            android:banner="@drawable/tv_banner_solid_purple">
+            android:banner="@drawable/ondalira_tv">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -453,9 +453,9 @@
             android:targetActivity=".MainActivity"
             android:exported="true"
             android:enabled="false"
-            android:icon="@mipmap/ondalira"
+            android:icon="@mipmap/ic_launcher_violet_white"
             android:label="@string/app_name"
-            android:banner="@drawable/tv_banner_solid_purple">
+            android:banner="@drawable/ondalira_tv">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -470,9 +470,9 @@
             android:targetActivity=".MainActivity"
             android:exported="true"
             android:enabled="false"
-            android:icon="@mipmap/ondalira"
+            android:icon="@mipmap/ic_launcher_lagoon_white"
             android:label="@string/app_name"
-            android:banner="@drawable/tv_banner_solid_purple">
+            android:banner="@drawable/ondalira_tv">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -487,9 +487,9 @@
             android:targetActivity=".MainActivity"
             android:exported="true"
             android:enabled="false"
-            android:icon="@mipmap/ondalira"
+            android:icon="@mipmap/ic_launcher_lagoon_black"
             android:label="@string/app_name"
-            android:banner="@drawable/tv_banner_solid_purple">
+            android:banner="@drawable/ondalira_tv">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -504,9 +504,9 @@
             android:targetActivity=".MainActivity"
             android:exported="true"
             android:enabled="false"
-            android:icon="@mipmap/ondalira"
+            android:icon="@mipmap/ic_launcher_azure_solid"
             android:label="@string/app_name"
-            android:banner="@drawable/tv_banner_solid_purple">
+            android:banner="@drawable/ondalira_tv">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -521,9 +521,9 @@
             android:targetActivity=".MainActivity"
             android:exported="true"
             android:enabled="false"
-            android:icon="@mipmap/ondalira"
+            android:icon="@mipmap/ic_launcher_azure_gradient"
             android:label="@string/app_name"
-            android:banner="@drawable/tv_banner_solid_purple">
+            android:banner="@drawable/ondalira_tv">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -538,9 +538,9 @@
             android:targetActivity=".MainActivity"
             android:exported="true"
             android:enabled="false"
-            android:icon="@mipmap/ondalira"
+            android:icon="@mipmap/ic_launcher_azure_black"
             android:label="@string/app_name"
-            android:banner="@drawable/tv_banner_solid_purple">
+            android:banner="@drawable/ondalira_tv">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -555,9 +555,9 @@
             android:targetActivity=".MainActivity"
             android:exported="true"
             android:enabled="false"
-            android:icon="@mipmap/ondalira"
+            android:icon="@mipmap/ic_launcher_lilac_solid"
             android:label="@string/app_name"
-            android:banner="@drawable/tv_banner_solid_purple">
+            android:banner="@drawable/ondalira_tv">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -572,9 +572,9 @@
             android:targetActivity=".MainActivity"
             android:exported="true"
             android:enabled="false"
-            android:icon="@mipmap/ondalira"
+            android:icon="@mipmap/ic_launcher_lilac_gradient"
             android:label="@string/app_name"
-            android:banner="@drawable/tv_banner_solid_purple">
+            android:banner="@drawable/ondalira_tv">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -589,9 +589,9 @@
             android:targetActivity=".MainActivity"
             android:exported="true"
             android:enabled="false"
-            android:icon="@mipmap/ondalira"
+            android:icon="@mipmap/ic_launcher_lilac_black"
             android:label="@string/app_name"
-            android:banner="@drawable/tv_banner_solid_purple">
+            android:banner="@drawable/ondalira_tv">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -606,9 +606,9 @@
             android:targetActivity=".MainActivity"
             android:exported="true"
             android:enabled="false"
-            android:icon="@mipmap/ondalira"
+            android:icon="@mipmap/ic_launcher_mint_solid"
             android:label="@string/app_name"
-            android:banner="@drawable/tv_banner_solid_purple">
+            android:banner="@drawable/ondalira_tv">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -623,9 +623,9 @@
             android:targetActivity=".MainActivity"
             android:exported="true"
             android:enabled="false"
-            android:icon="@mipmap/ondalira"
+            android:icon="@mipmap/ic_launcher_mint_gradient"
             android:label="@string/app_name"
-            android:banner="@drawable/tv_banner_solid_purple">
+            android:banner="@drawable/ondalira_tv">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -640,9 +640,9 @@
             android:targetActivity=".MainActivity"
             android:exported="true"
             android:enabled="false"
-            android:icon="@mipmap/ondalira"
+            android:icon="@mipmap/ic_launcher_mint_black"
             android:label="@string/app_name"
-            android:banner="@drawable/tv_banner_solid_purple">
+            android:banner="@drawable/ondalira_tv">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -657,9 +657,9 @@
             android:targetActivity=".MainActivity"
             android:exported="true"
             android:enabled="false"
-            android:icon="@mipmap/ondalira"
+            android:icon="@mipmap/ic_launcher_ember_white"
             android:label="@string/app_name"
-            android:banner="@drawable/tv_banner_solid_purple">
+            android:banner="@drawable/ondalira_tv">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -674,9 +674,9 @@
             android:targetActivity=".MainActivity"
             android:exported="true"
             android:enabled="false"
-            android:icon="@mipmap/ondalira"
+            android:icon="@mipmap/ic_launcher_ember_black"
             android:label="@string/app_name"
-            android:banner="@drawable/tv_banner_solid_purple">
+            android:banner="@drawable/ondalira_tv">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -692,9 +692,9 @@
             android:targetActivity=".MainActivity"
             android:exported="true"
             android:enabled="false"
-            android:icon="@mipmap/ondalira"
+            android:icon="@mipmap/ic_launcher_black_classic"
             android:label="@string/app_name"
-            android:banner="@drawable/tv_banner_solid_purple">
+            android:banner="@drawable/ondalira_tv">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -709,9 +709,9 @@
             android:targetActivity=".MainActivity"
             android:exported="true"
             android:enabled="false"
-            android:icon="@mipmap/ondalira"
+            android:icon="@mipmap/ic_launcher_white_classic"
             android:label="@string/app_name"
-            android:banner="@drawable/tv_banner_solid_purple">
+            android:banner="@drawable/ondalira_tv">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -726,9 +726,9 @@
             android:targetActivity=".MainActivity"
             android:exported="true"
             android:enabled="false"
-            android:icon="@mipmap/ondalira"
+            android:icon="@mipmap/ic_launcher_charcoal_classic"
             android:label="@string/app_name"
-            android:banner="@drawable/tv_banner_solid_purple">
+            android:banner="@drawable/ondalira_tv">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -743,9 +743,9 @@
             android:targetActivity=".MainActivity"
             android:exported="true"
             android:enabled="false"
-            android:icon="@mipmap/ondalira"
+            android:icon="@mipmap/ic_launcher_indigo_classic"
             android:label="@string/app_name"
-            android:banner="@drawable/tv_banner_solid_purple">
+            android:banner="@drawable/ondalira_tv">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -760,9 +760,9 @@
             android:targetActivity=".MainActivity"
             android:exported="true"
             android:enabled="false"
-            android:icon="@mipmap/ondalira"
+            android:icon="@mipmap/ic_launcher_violet_classic"
             android:label="@string/app_name"
-            android:banner="@drawable/tv_banner_solid_purple">
+            android:banner="@drawable/ondalira_tv">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -777,9 +777,9 @@
             android:targetActivity=".MainActivity"
             android:exported="true"
             android:enabled="false"
-            android:icon="@mipmap/ondalira"
+            android:icon="@mipmap/ic_launcher_azure_classic"
             android:label="@string/app_name"
-            android:banner="@drawable/tv_banner_solid_purple">
+            android:banner="@drawable/ondalira_tv">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -794,9 +794,9 @@
             android:targetActivity=".MainActivity"
             android:exported="true"
             android:enabled="false"
-            android:icon="@mipmap/ondalira"
+            android:icon="@mipmap/ic_launcher_lilac_classic"
             android:label="@string/app_name"
-            android:banner="@drawable/tv_banner_solid_purple">
+            android:banner="@drawable/ondalira_tv">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -811,9 +811,9 @@
             android:targetActivity=".MainActivity"
             android:exported="true"
             android:enabled="false"
-            android:icon="@mipmap/ondalira"
+            android:icon="@mipmap/ic_launcher_mint_classic"
             android:label="@string/app_name"
-            android:banner="@drawable/tv_banner_solid_purple">
+            android:banner="@drawable/ondalira_tv">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -830,9 +830,9 @@
             android:targetActivity=".MainActivity"
             android:exported="true"
             android:enabled="false"
-            android:icon="@mipmap/ondalira"
+            android:icon="@mipmap/ic_launcher_crimson_white"
             android:label="@string/app_name"
-            android:banner="@drawable/tv_banner_solid_purple">
+            android:banner="@drawable/ondalira_tv">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -847,9 +847,9 @@
             android:targetActivity=".MainActivity"
             android:exported="true"
             android:enabled="false"
-            android:icon="@mipmap/ondalira"
+            android:icon="@mipmap/ic_launcher_crimson_black"
             android:label="@string/app_name"
-            android:banner="@drawable/tv_banner_solid_purple">
+            android:banner="@drawable/ondalira_tv">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -864,9 +864,9 @@
             android:targetActivity=".MainActivity"
             android:exported="true"
             android:enabled="false"
-            android:icon="@mipmap/ondalira"
+            android:icon="@mipmap/ic_launcher_rose_white"
             android:label="@string/app_name"
-            android:banner="@drawable/tv_banner_solid_purple">
+            android:banner="@drawable/ondalira_tv">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -881,9 +881,9 @@
             android:targetActivity=".MainActivity"
             android:exported="true"
             android:enabled="false"
-            android:icon="@mipmap/ondalira"
+            android:icon="@mipmap/ic_launcher_rose_black"
             android:label="@string/app_name"
-            android:banner="@drawable/tv_banner_solid_purple">
+            android:banner="@drawable/ondalira_tv">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -898,9 +898,9 @@
             android:targetActivity=".MainActivity"
             android:exported="true"
             android:enabled="false"
-            android:icon="@mipmap/ondalira"
+            android:icon="@mipmap/ic_launcher_peach_white"
             android:label="@string/app_name"
-            android:banner="@drawable/tv_banner_solid_purple">
+            android:banner="@drawable/ondalira_tv">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -915,9 +915,9 @@
             android:targetActivity=".MainActivity"
             android:exported="true"
             android:enabled="false"
-            android:icon="@mipmap/ondalira"
+            android:icon="@mipmap/ic_launcher_peach_black"
             android:label="@string/app_name"
-            android:banner="@drawable/tv_banner_solid_purple">
+            android:banner="@drawable/ondalira_tv">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -932,9 +932,9 @@
             android:targetActivity=".MainActivity"
             android:exported="true"
             android:enabled="false"
-            android:icon="@mipmap/ondalira"
+            android:icon="@mipmap/ic_launcher_amber_white"
             android:label="@string/app_name"
-            android:banner="@drawable/tv_banner_solid_purple">
+            android:banner="@drawable/ondalira_tv">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -949,9 +949,9 @@
             android:targetActivity=".MainActivity"
             android:exported="true"
             android:enabled="false"
-            android:icon="@mipmap/ondalira"
+            android:icon="@mipmap/ic_launcher_amber_black"
             android:label="@string/app_name"
-            android:banner="@drawable/tv_banner_solid_purple">
+            android:banner="@drawable/ondalira_tv">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -966,9 +966,9 @@
             android:targetActivity=".MainActivity"
             android:exported="true"
             android:enabled="false"
-            android:icon="@mipmap/ondalira"
+            android:icon="@mipmap/ic_launcher_lemon_white"
             android:label="@string/app_name"
-            android:banner="@drawable/tv_banner_solid_purple">
+            android:banner="@drawable/ondalira_tv">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -983,9 +983,9 @@
             android:targetActivity=".MainActivity"
             android:exported="true"
             android:enabled="false"
-            android:icon="@mipmap/ondalira"
+            android:icon="@mipmap/ic_launcher_lemon_black"
             android:label="@string/app_name"
-            android:banner="@drawable/tv_banner_solid_purple">
+            android:banner="@drawable/ondalira_tv">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -1000,9 +1000,9 @@
             android:targetActivity=".MainActivity"
             android:exported="true"
             android:enabled="false"
-            android:icon="@mipmap/ondalira"
+            android:icon="@mipmap/ic_launcher_lime_white"
             android:label="@string/app_name"
-            android:banner="@drawable/tv_banner_solid_purple">
+            android:banner="@drawable/ondalira_tv">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -1017,9 +1017,9 @@
             android:targetActivity=".MainActivity"
             android:exported="true"
             android:enabled="false"
-            android:icon="@mipmap/ondalira"
+            android:icon="@mipmap/ic_launcher_lime_black"
             android:label="@string/app_name"
-            android:banner="@drawable/tv_banner_solid_purple">
+            android:banner="@drawable/ondalira_tv">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -1034,9 +1034,9 @@
             android:targetActivity=".MainActivity"
             android:exported="true"
             android:enabled="false"
-            android:icon="@mipmap/ondalira"
+            android:icon="@mipmap/ic_launcher_forest_white"
             android:label="@string/app_name"
-            android:banner="@drawable/tv_banner_solid_purple">
+            android:banner="@drawable/ondalira_tv">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -1051,9 +1051,9 @@
             android:targetActivity=".MainActivity"
             android:exported="true"
             android:enabled="false"
-            android:icon="@mipmap/ondalira"
+            android:icon="@mipmap/ic_launcher_forest_black"
             android:label="@string/app_name"
-            android:banner="@drawable/tv_banner_solid_purple">
+            android:banner="@drawable/ondalira_tv">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -1068,9 +1068,9 @@
             android:targetActivity=".MainActivity"
             android:exported="true"
             android:enabled="false"
-            android:icon="@mipmap/ondalira"
+            android:icon="@mipmap/ic_launcher_teal_white"
             android:label="@string/app_name"
-            android:banner="@drawable/tv_banner_solid_purple">
+            android:banner="@drawable/ondalira_tv">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -1085,9 +1085,9 @@
             android:targetActivity=".MainActivity"
             android:exported="true"
             android:enabled="false"
-            android:icon="@mipmap/ondalira"
+            android:icon="@mipmap/ic_launcher_teal_black"
             android:label="@string/app_name"
-            android:banner="@drawable/tv_banner_solid_purple">
+            android:banner="@drawable/ondalira_tv">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -1102,9 +1102,9 @@
             android:targetActivity=".MainActivity"
             android:exported="true"
             android:enabled="false"
-            android:icon="@mipmap/ondalira"
+            android:icon="@mipmap/ic_launcher_sky_white"
             android:label="@string/app_name"
-            android:banner="@drawable/tv_banner_solid_purple">
+            android:banner="@drawable/ondalira_tv">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -1119,9 +1119,9 @@
             android:targetActivity=".MainActivity"
             android:exported="true"
             android:enabled="false"
-            android:icon="@mipmap/ondalira"
+            android:icon="@mipmap/ic_launcher_sky_black"
             android:label="@string/app_name"
-            android:banner="@drawable/tv_banner_solid_purple">
+            android:banner="@drawable/ondalira_tv">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -1136,9 +1136,9 @@
             android:targetActivity=".MainActivity"
             android:exported="true"
             android:enabled="false"
-            android:icon="@mipmap/ondalira"
+            android:icon="@mipmap/ic_launcher_cobalt_white"
             android:label="@string/app_name"
-            android:banner="@drawable/tv_banner_solid_purple">
+            android:banner="@drawable/ondalira_tv">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -1153,9 +1153,9 @@
             android:targetActivity=".MainActivity"
             android:exported="true"
             android:enabled="false"
-            android:icon="@mipmap/ondalira"
+            android:icon="@mipmap/ic_launcher_cobalt_black"
             android:label="@string/app_name"
-            android:banner="@drawable/tv_banner_solid_purple">
+            android:banner="@drawable/ondalira_tv">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -1170,9 +1170,9 @@
             android:targetActivity=".MainActivity"
             android:exported="true"
             android:enabled="false"
-            android:icon="@mipmap/ondalira"
+            android:icon="@mipmap/ic_launcher_plum_white"
             android:label="@string/app_name"
-            android:banner="@drawable/tv_banner_solid_purple">
+            android:banner="@drawable/ondalira_tv">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -1187,9 +1187,9 @@
             android:targetActivity=".MainActivity"
             android:exported="true"
             android:enabled="false"
-            android:icon="@mipmap/ondalira"
+            android:icon="@mipmap/ic_launcher_plum_black"
             android:label="@string/app_name"
-            android:banner="@drawable/tv_banner_solid_purple">
+            android:banner="@drawable/ondalira_tv">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -1204,9 +1204,9 @@
             android:targetActivity=".MainActivity"
             android:exported="true"
             android:enabled="false"
-            android:icon="@mipmap/ondalira"
+            android:icon="@mipmap/ic_launcher_cocoa_white"
             android:label="@string/app_name"
-            android:banner="@drawable/tv_banner_solid_purple">
+            android:banner="@drawable/ondalira_tv">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -1221,9 +1221,9 @@
             android:targetActivity=".MainActivity"
             android:exported="true"
             android:enabled="false"
-            android:icon="@mipmap/ondalira"
+            android:icon="@mipmap/ic_launcher_cocoa_black"
             android:label="@string/app_name"
-            android:banner="@drawable/tv_banner_solid_purple">
+            android:banner="@drawable/ondalira_tv">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -1238,9 +1238,9 @@
             android:targetActivity=".MainActivity"
             android:exported="true"
             android:enabled="false"
-            android:icon="@mipmap/ondalira"
+            android:icon="@mipmap/ic_launcher_wallpaper_white"
             android:label="@string/app_name"
-            android:banner="@drawable/tv_banner_solid_purple">
+            android:banner="@drawable/ondalira_tv">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -1255,9 +1255,9 @@
             android:targetActivity=".MainActivity"
             android:exported="true"
             android:enabled="false"
-            android:icon="@mipmap/ondalira"
+            android:icon="@mipmap/ic_launcher_wallpaper_black"
             android:label="@string/app_name"
-            android:banner="@drawable/tv_banner_solid_purple">
+            android:banner="@drawable/ondalira_tv">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -1296,9 +1296,9 @@
             android:targetActivity=".PurpleMainActivity"
             android:exported="true"
             android:enabled="false"
-            android:icon="@mipmap/ondalira"
+            android:icon="@mipmap/ic_launcher_purple"
             android:label="@string/app_name"
-            android:banner="@drawable/tv_banner_purple">
+            android:banner="@drawable/ondalira_tv">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
@@ -1311,7 +1311,7 @@
             android:enabled="false"
             android:icon="@mipmap/ondalira"
             android:label="@string/app_name"
-            android:banner="@drawable/tv_banner_solid_purple">
+            android:banner="@drawable/ondalira_tv">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
@@ -1322,9 +1322,9 @@
             android:targetActivity=".ClassicMainActivity"
             android:exported="true"
             android:enabled="false"
-            android:icon="@mipmap/ondalira"
+            android:icon="@mipmap/ic_launcher"
             android:label="@string/app_name"
-            android:banner="@drawable/tv_banner">
+            android:banner="@drawable/ondalira_tv">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />

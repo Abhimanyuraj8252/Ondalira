@@ -10,3 +10,6 @@ Linux amd64, OpenJDK 21.0.13, SDK 37.2 r2. No attached Android device or KVM. Gr
 - Added original assets, launcher and legal policy, separate app IDs, SDK CLI and a restricted native Quick Scene preview. No general-purpose plugin runtime enabled.
 - Indexed 20,615 public issues from nine repositories without PRs. Classification, reproduction and fixes remain open. See TEST_MATRIX.md and features.csv.
 - Local Gradle tasks succeeded after SDK setup. Android builds and release checks remain in progress. Compare CI before any release. Full redesign, queue reliability, backup migration, plugin isolation, device testing and release gates remain open.
+
+## CI checkpoint
+[First debug check](https://github.com/Abhimanyuraj8252/Ondalira/actions/runs/52171613609) passed on c3b952fb. Additional changes since that run include Quick Scene, stale-result checks, launcher variants and onboarding. CI now verifies packaged APKs and attempts API 35 startup and reinstall. This is not a release or upgrade certification.

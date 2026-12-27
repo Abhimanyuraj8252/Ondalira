@@ -611,6 +611,7 @@ object MediaFileRepository : KoinComponent {
               val path = cursor.getString(dataColumn)
               if (path == null) continue
               val file = File(path)
+              if (scanOptions.pathFilter.shouldExcludeFile(file)) continue
               // On Android 10+ the file may not be directly accessible via the file system
               // even though it exists in MediaStore. Only skip if the path is invalid.
               val parentPath = file.parent ?: continue
@@ -657,6 +658,10 @@ object MediaFileRepository : KoinComponent {
             foldersPreferences.scopedHiddenFolderUris.get(),
             includeAudio = true,
             audioOnly = true,
+            includeMarkedFolders = foldersPreferences.scanMarkedFolders(HiddenScanScope.FOLDERS),
+            includeDotFolders = foldersPreferences.scanDotFolders(HiddenScanScope.FOLDERS),
+            markerNames = foldersPreferences.hiddenFolderMarkerNames.get(),
+            ignoredMarkerNames = foldersPreferences.ignoredMarkers(HiddenScanScope.FOLDERS),
             scanOptions = scanOptions,
             onFolderMedia = { bucketId, media -> audioMedia[bucketId] = media },
           )

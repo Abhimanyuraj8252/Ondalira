@@ -28,4 +28,5 @@
   <string name="ond_remove">Uninstall and keep bookmarks</string>
   <string name="ond_save">Save current scene</string>
   <string name="ond_saved">Scene saved</string>
+  <string name="ond_author" translatable="false">Abhimanyu Raj · based on mpvRx by Ritesh Pandit</string>
 </resources>

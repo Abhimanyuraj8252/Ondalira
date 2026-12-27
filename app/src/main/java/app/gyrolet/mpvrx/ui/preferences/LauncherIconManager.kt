@@ -56,11 +56,11 @@ internal enum class IconMark(
   @DrawableRes val layer: Int,
   @StringRes val label: Int,
 ) {
-  Solid("Solid", R.drawable.ic_launcher_solid_purple_foreground, R.string.app_icon_logo_solid),
-  Gradient("Gradient", R.drawable.ic_launcher_purple_foreground, R.string.app_icon_logo_gradient),
-  White("White", R.drawable.ic_launcher_white_foreground, R.string.app_icon_logo_white),
-  Black("Black", R.drawable.ic_launcher_black_foreground, R.string.app_icon_logo_black),
-  Classic("Classic", R.drawable.ic_launcher_classic_foreground, R.string.app_icon_logo_classic),
+  Solid("Solid", R.drawable.ondalira_foreground, R.string.app_icon_logo_solid),
+  Gradient("Gradient", R.drawable.ondalira_foreground, R.string.app_icon_logo_gradient),
+  White("White", R.drawable.ondalira_foreground, R.string.app_icon_logo_white),
+  Black("Black", R.drawable.ondalira_foreground, R.string.app_icon_logo_black),
+  Classic("Classic", R.drawable.ondalira_foreground, R.string.app_icon_logo_classic),
 }
 
 /**

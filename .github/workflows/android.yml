@@ -1,9 +1,16 @@
 name: Ondalira Android checks
-on: [push, pull_request, workflow_dispatch]
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+concurrency:
+  group: android-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
   build:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -19,6 +26,20 @@ jobs:
       - run: python3 sdk/test_packages.py
       - run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;37.0.0"'
       - run: ./gradlew :app:testStandardDebugUnitTest :app:assembleStandardDebug --max-workers=2 --stacktrace
+      - name: Verify package, signer and ABI for each debug APK
+        run: |
+          set -eo pipefail
+          for apk in app/build/outputs/apk/standard/debug/*.apk; do
+            bash scripts/verify-android.sh "$apk" io.github.abhimanyuraj8252.ondalira.debug | tee -a verification.txt
+          done
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: verification
+          retention-days: 7
+          path: |
+            verification.txt
+            app/build/test-results/testStandardDebugUnitTest/*.xml
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
@@ -27,3 +48,30 @@ jobs:
           path: |
             app/build/outputs/apk/standard/debug/*.apk
             app/build/reports/tests/
+  smoke:
+    needs: build
+    if: github.event_name == 'push'
+    permissions:
+      contents: read
+      actions: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: ondalira-debug
+          path: artifacts
+      - name: Install on fresh API 35 emulator
+        run: |
+          sudo chown "$(whoami)" /dev/kvm
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;37.0.0"
+          bash scripts/emulator-smoke.sh "$(find artifacts -name '*x86_64*.apk' -print -quit)"
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: emulator-evidence
+          retention-days: 7
+          path: evidence

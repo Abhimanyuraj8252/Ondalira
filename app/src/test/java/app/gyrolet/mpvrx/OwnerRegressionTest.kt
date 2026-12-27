@@ -15,7 +15,7 @@ class OwnerRegressionTest {
     try {
       val files = listOf("Movies/a.mp4", "Movies/.b.mp4", ".hello/c.mp4", "Offline/.nomedia",
         "Offline/d.mp4", "Offline/.e.mp4").map { name ->
-        root.resolve(name).apply { parentFile.mkdirs(); createNewFile() }
+        root.resolve(name).apply { checkNotNull(parentFile).mkdirs(); createNewFile() }
       }
       repeat(2) {
         val counts = (0..3).map { mask ->

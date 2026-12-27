@@ -466,7 +466,16 @@ fun PermissionDeniedState(
                     OnboardingStep.FINISH -> Icons.RoundedFilled.CheckCircle
                   }
 
-                Surface(
+                if (step == OnboardingStep.STORAGE && !isTelevision &&
+                  androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp >= 640
+                ) {
+                  androidx.compose.foundation.Image(
+                    painter = androidx.compose.ui.res.painterResource(R.drawable.ondalira_splash),
+                    contentDescription = stringResource(R.string.app_name),
+                    contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                    modifier = Modifier.size(width = 112.dp, height = 140.dp),
+                  )
+                } else Surface(
                   modifier = Modifier.size(72.dp),
                   shape = AppShapeScale.extraLarge,
                   color = MaterialTheme.colorScheme.primaryContainer,

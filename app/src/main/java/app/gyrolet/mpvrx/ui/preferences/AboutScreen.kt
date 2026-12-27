@@ -213,7 +213,7 @@ object AboutScreen : ScrollableSettingsScreen {
                     Text(
                       text =
                         androidx.compose.ui.res
-                          .stringResource(app.gyrolet.mpvrx.R.string.ui_by_ritesh_pandit),
+                          .stringResource(app.gyrolet.mpvrx.R.string.ond_author),
                       modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
                       style = MaterialTheme.typography.titleSmall,
                       fontWeight = FontWeight.SemiBold,
