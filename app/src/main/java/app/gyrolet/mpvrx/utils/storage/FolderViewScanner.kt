@@ -830,7 +830,7 @@ object FolderViewScanner {
             val videoPath = cursor.getString(dataColumn)?.takeIf { it.isNotBlank() } ?: continue
             val file = File(videoPath)
 
-            if (!FileTypeUtils.isVideoFile(file)) continue
+            if (!FileTypeUtils.isVideoFile(file) || (!options.includeDotFolders && file.name.startsWith("."))) continue
             if (countedKeys != null) keyResolver.key(videoPath)?.let(countedKeys::add)
             val folder = folderResolver.resolve(file.parent) ?: continue
             if (folder.excluded || !options.includesPath(folder.path)) continue
@@ -935,7 +935,7 @@ object FolderViewScanner {
           while (cursor.moveToNext()) {
             val path = cursor.getString(dataColumn)?.takeIf { it.isNotBlank() } ?: continue
             val file = File(path)
-            if (!FileTypeUtils.isAudioFile(file)) continue
+            if (!FileTypeUtils.isAudioFile(file) || (!options.includeDotFolders && file.name.startsWith("."))) continue
             if (countedKeys != null) keyResolver.key(path)?.let(countedKeys::add)
             val folder = folderResolver.resolve(file.parent) ?: continue
             if (folder.excluded || !options.includesPath(folder.path, isAudio = true)) continue

@@ -185,7 +185,7 @@ class UpdateManager(
   private fun selectBestApkAsset(assets: List<Asset>): Asset? {
     val compatibleAssets =
       assets.filter { asset ->
-        asset.name.startsWith("mpvRx-", ignoreCase = true) &&
+        asset.name.startsWith("Ondalira-", ignoreCase = true) &&
           asset.name.endsWith(".apk", ignoreCase = true) &&
           asset.name.matchesApkVariant(BuildConfig.UPDATE_APK_VARIANT)
       }
@@ -397,7 +397,7 @@ class UpdateManager(
   private fun pruneOtherDownloads(keep: Set<String>) {
     File(context.externalCacheDir ?: context.cacheDir, "updates").listFiles()?.forEach { file ->
       val isUpdateDownload =
-        file.name.startsWith("mpvRx-", ignoreCase = true) &&
+        file.name.startsWith("Ondalira-", ignoreCase = true) &&
           (file.name.endsWith(".apk") || file.name.endsWith(PART_SUFFIX))
       if (isUpdateDownload && file.name !in keep) file.delete()
     }

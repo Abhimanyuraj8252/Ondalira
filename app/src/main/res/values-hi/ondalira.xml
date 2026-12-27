@@ -16,4 +16,16 @@
   <string name="ond_end">पूरा होने पर</string>
   <string name="ond_manual">खुद हटाएँ</string>
   <string name="ond_legal">कानूनी जानकारी</string>
+  <string name="ond_plugins">प्लगइन</string>
+  <string name="ond_search">प्लगइन खोजें</string>
+  <string name="ond_install">स्थानीय .vqp इंस्टॉल करें</string>
+  <string name="ond_rejected">फ़ाइल पढ़ी नहीं गई या समर्थित नहीं है। अभी केवल मूल Quick Scene पैकेज चलेगा।</string>
+  <string name="ond_grants">प्लेयर के बुकमार्क में Quick Scene विकल्प जोड़ता है। सीन सहेजने पर वर्तमान समय पढ़कर बुकमार्क बनाता है। JavaScript नहीं चलती।</string>
+  <string name="ond_confirm">जाँचा हुआ पैकेज इंस्टॉल करें</string>
+  <string name="ond_builtin">उदाहरण इंस्टॉल करें</string>
+  <string name="ond_enable">अनुमति दें और चालू करें</string>
+  <string name="ond_revoke">बंद करें और अनुमति हटाएँ</string>
+  <string name="ond_remove">प्लगइन हटाएँ और बुकमार्क रखें</string>
+  <string name="ond_save">वर्तमान सीन सहेजें</string>
+  <string name="ond_saved">सीन सहेजा गया</string>
 </resources>

@@ -16,4 +16,16 @@
   <string name="ond_end">On completion</string>
   <string name="ond_manual">Manually</string>
   <string name="ond_legal">Legal</string>
+  <string name="ond_plugins">Plugins</string>
+  <string name="ond_search">Search plugins</string>
+  <string name="ond_install">Install local .vqp</string>
+  <string name="ond_rejected">Unsupported or unreadable package. Only the exact Quick Scene sample is supported.</string>
+  <string name="ond_grants">Native Quick Scene action for Player → Bookmarks. Reads the current playback position and writes a bookmark when you tap Save current scene. No JavaScript is executed.</string>
+  <string name="ond_confirm">Install reviewed sample</string>
+  <string name="ond_builtin">Install built-in example</string>
+  <string name="ond_enable">Allow and enable</string>
+  <string name="ond_revoke">Disable and revoke</string>
+  <string name="ond_remove">Uninstall and keep bookmarks</string>
+  <string name="ond_save">Save current scene</string>
+  <string name="ond_saved">Scene saved</string>
 </resources>

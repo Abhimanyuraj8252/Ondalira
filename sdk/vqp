@@ -1,0 +1,85 @@
+#!/usr/bin/env python3
+"""Offline SDK v1 for the Quick Scene JS contract."""
+import argparse, hashlib, json, os, re, shutil, stat, subprocess, zipfile
+from pathlib import Path
+
+FILES = ('manifest.json', 'main.mjs')
+LIMIT = 1024 * 1024
+
+def require(ok, why):
+    if not ok:
+        raise ValueError(why)
+
+def unique(pairs):
+    require(len(dict(pairs)) == len(pairs), 'duplicate JSON field')
+    return dict(pairs)
+
+def read(path):
+    if path.is_dir():
+        result = {}
+        for name in FILES:
+            f = path/name
+            require(not f.is_symlink() and f.is_file() and f.stat().st_size <= LIMIT, 'invalid source')
+            result[name] = f.read_bytes()
+    else:
+        require(path.stat().st_size <= 3*LIMIT, 'oversize archive')
+        with zipfile.ZipFile(path) as z:
+            require(sorted(z.namelist()) == sorted(FILES), 'unexpected or duplicate entry')
+            result = {}
+            for info in z.infolist():
+                require(stat.S_IFMT(info.external_attr >> 16) in (0, stat.S_IFREG), 'non-regular entry')
+                require(info.file_size <= LIMIT and info.compress_type == zipfile.ZIP_STORED and not info.flag_bits & 1,
+                        'requires bounded plain stored entries')
+                result[info.filename] = z.read(info)
+    m = json.loads(result[FILES[0]].decode(), object_pairs_hook=unique)
+    require(set(m) == {'id','name','version','schemaVersion','hostApi','runtime','entry','actions','permissions'},'invalid manifest fields')
+    require(type(m['schemaVersion']) is int and m['schemaVersion']==1 and m['hostApi']=={'min':1,'max':1},'unsupported API')
+    require(re.fullmatch(r'[a-z][a-z0-9]*(?:\.[a-z][a-z0-9]*){2,}',m['id']) and len(m['id'])<=150,'bad id')
+    require(isinstance(m['name'],str) and 0<len(m['name'].strip())<=120 and re.fullmatch(r'\d+\.\d+\.\d+',m['version']),'invalid metadata')
+    require(m['entry']==FILES[1] and m['runtime']=='js-module','unsupported runtime')
+    require(sorted(m['permissions'])==['markers.write','player.read','ui.action'],'unexpected grants')
+    require(len(m['actions'])==1 and m['actions'][0]['slot']=='player.more' and m['actions'][0]['id']=='save-scene'
+            and isinstance(m['actions'][0]['title'],str) and m['actions'][0]['title'].strip(),'bad action')
+    require(result[FILES[1]].decode().strip() and b'\0' not in result[FILES[1]],'invalid entry')
+    return m,result
+
+def main():
+    p=argparse.ArgumentParser()
+    p.add_argument('command',choices=['init','validate','test','pack','inspect','sign','verify'])
+    p.add_argument('path',nargs='?',type=Path,default=Path('.'))
+    p.add_argument('--template',choices=['js'],default='js')
+    p.add_argument('--key',type=Path)
+    a=p.parse_args()
+    if a.command=='init':
+        shutil.copytree(Path(__file__).resolve().parent/'samples/quick-scene',a.path)
+        return
+    m,files=read(a.path)
+    if a.command=='test':
+        require(a.path.is_dir(),'test a trusted local project only')
+        subprocess.run(['node','test.mjs'],cwd=a.path,check=True)
+    elif a.command=='pack':
+        target=a.path/(m['id']+'.vqp')
+        with zipfile.ZipFile(target,'x') as z:
+            for name in FILES:
+                z.writestr(zipfile.ZipInfo(name),files[name])
+        print(target,hashlib.sha256(target.read_bytes()).hexdigest())
+    elif a.command in ('sign','verify'):
+        from cryptography.hazmat.primitives import serialization as ser
+        from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
+        require(a.key and a.path.is_file(),'supply --key PEM and an archive')
+        digest=json.dumps({k:hashlib.sha256(v).hexdigest() for k,v in files.items()},sort_keys=True,separators=(',',':')).encode()
+        signature=Path(str(a.path)+'.sig')
+        if a.command=='sign':
+            key=ser.load_pem_private_key(a.key.read_bytes(),None)
+            require(isinstance(key,Ed25519PrivateKey),'Ed25519 required')
+            with signature.open('xb') as out: out.write(key.sign(digest))
+        else:
+            key=ser.load_pem_public_key(a.key.read_bytes())
+            require(isinstance(key,Ed25519PublicKey),'Ed25519 required')
+            key.verify(signature.read_bytes(),digest)
+    elif a.command=='inspect':
+        print(json.dumps(m,indent=2))
+    print('OK',m['id'])
+if __name__=='__main__':
+    try: main()
+    except Exception as e: raise SystemExit('Rejected: '+type(e).__name__+' '+str(e))

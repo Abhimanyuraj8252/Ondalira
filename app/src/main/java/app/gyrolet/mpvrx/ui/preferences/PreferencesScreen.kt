@@ -472,6 +472,12 @@ object PreferencesScreen : ScrollableSettingsScreen {
               screen = AdvancedPreferencesScreen,
             ),
             SettingsDestination(
+              title = stringResource(R.string.ond_plugins),
+              summary = "Quick Scene",
+              icon = Icons.RoundedFilled.Bookmarks,
+              screen = PluginsScreen,
+            ),
+            SettingsDestination(
               title = stringResource(R.string.pref_codecs_title),
               summary = stringResource(R.string.pref_codecs_summary),
               icon = Icons.RoundedFilled.Memory,

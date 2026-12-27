@@ -1,0 +1,65 @@
+{
+  "Riteshp2001/mpvRx": {
+    "pages": 12,
+    "issues": 825,
+    "open": 2,
+    "last_number": 1246,
+    "cursor": null
+  },
+  "mpvRex/REX-Player": {
+    "pages": 6,
+    "issues": 367,
+    "open": 144,
+    "last_number": 554,
+    "cursor": null
+  },
+  "marlboro-advance/mpvEx": {
+    "pages": 9,
+    "issues": 694,
+    "open": 281,
+    "last_number": 888,
+    "cursor": null
+  },
+  "JunkFood02/Seal": {
+    "pages": 25,
+    "issues": 2208,
+    "open": 734,
+    "last_number": 2728,
+    "cursor": null
+  },
+  "MaheshTechnicals/Sealplus": {
+    "pages": 1,
+    "issues": 34,
+    "open": 0,
+    "last_number": 52,
+    "cursor": null
+  },
+  "anilbeesetti/nextplayer": {
+    "pages": 22,
+    "issues": 883,
+    "open": 505,
+    "last_number": 2251,
+    "cursor": null
+  },
+  "nova-video-player/aos-AVP": {
+    "pages": 22,
+    "issues": 2084,
+    "open": 1021,
+    "last_number": 2117,
+    "cursor": null
+  },
+  "mpv-android/mpv-android": {
+    "pages": 14,
+    "issues": 1090,
+    "open": 155,
+    "last_number": 1387,
+    "cursor": null
+  },
+  "yt-dlp/yt-dlp": {
+    "pages": 125,
+    "issues": 12430,
+    "open": 2092,
+    "last_number": 18337,
+    "cursor": "Y3Vyc29yOnYyOpK0MjAyNi0xMi0yN1QxNTo1NTo1N1rPAAAAAbPeT3c="
+  }
+}

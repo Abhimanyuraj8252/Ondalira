@@ -1091,6 +1091,30 @@ private fun ChaptersSheetWithBookmarks(
     currentChapter = chapter,
     onClick = { onSeekToChapter(chapters.indexOf(it)) },
     onDismissRequest = onDismissRequest,
+    quickScene = if (app.gyrolet.mpvrx.ui.preferences.QuickScene.enabled(context)) {
+      {
+        var saving by remember { mutableStateOf(false) }
+        androidx.compose.material3.TextButton(enabled = !saving, onClick = {
+          saving = true
+          scope.launch {
+            try {
+              check(app.gyrolet.mpvrx.ui.preferences.QuickScene.enabled(context))
+              check(viewModel.preparePlaybackBookmark())
+              val draft = checkNotNull(viewModel.bookmarkDraft.value)
+              check(draft.mediaId == mediaId && draft.mediaId == viewModel.bookmarkMediaId.value)
+              viewModel.savePlaybackBookmark(draft, "Scene " + draft.positionMs / 1000 + "s")
+              Toast.makeText(context, R.string.ond_saved, Toast.LENGTH_SHORT).show()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+              throw e
+            } catch (e: Exception) {
+              Toast.makeText(context, R.string.playback_bookmark_update_failed, Toast.LENGTH_SHORT).show()
+            } finally {
+              saving = false
+            }
+          }
+        }) { androidx.compose.material3.Text(androidx.compose.ui.res.stringResource(R.string.ond_save)) }
+      }
+    } else null,
     itemActions = { segment ->
       bookmarks
         .firstOrNull {

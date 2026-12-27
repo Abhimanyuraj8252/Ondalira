@@ -66,6 +66,7 @@ fun ChaptersSheet(
   onClick: (Segment) -> Unit,
   onDismissRequest: () -> Unit,
   modifier: Modifier = Modifier,
+  quickScene: (@Composable () -> Unit)? = null,
   itemActions: @Composable (Segment) -> Unit = {},
 ) {
   // Playback updates the highlight, not the scroll position of an open sheet.
@@ -87,6 +88,7 @@ fun ChaptersSheet(
       contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
       verticalArrangement = Arrangement.spacedBy(AppConnectedShapeTokens.spacing),
     ) {
+      if (quickScene != null) item { quickScene() }
       if (chapters.isEmpty()) {
         item {
           Text(

@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "id": "dev.ondalira.samples.quickscene",
+  "name": "Quick Scene",
+  "version": "1.0.0",
+  "hostApi": { "min": 1, "max": 1 },
+  "runtime": "js-module",
+  "entry": "main.mjs",
+  "permissions": ["ui.action", "player.read", "markers.write"],
+  "actions": [
+    {
+      "id": "save-scene",
+      "slot": "player.more",
+      "title": "Save current scene"
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+# Upstream selection
+
+The sole app base is [Riteshp2001/mpvRx](https://github.com/Riteshp2001/mpvRx), AGPL-3.0-or-later. Master at 0d17ac75c08bab092125d010e0eaba1b8b9a1286 (author date 2026-12-28) includes 198 commits beyond stable v3.4.0, 899ecafb9c79e71b5ea8b26a8e2b92ed7880abeb (2026-12-13). Selected for its per-mode hidden media scanner, manual label overrides and scoped-storage implementation. Selection is provisional until Android QA. Original repository push URL disabled locally.
+
+See gradle/libs.versions.toml, settings.gradle.kts and app/build.gradle.kts for the dependency catalog, repository routing and variant bindings. Native player artifacts use the upstream Riteshp2001/mpvlibAndroid GitHub release v1.1.11.11. QuickJS sources remain under app/src/main/cpp. The standard, noVulkan, fongmi and playstore distributions retain their upstream dependency differences. No second player or downloader app imported. Native license, binary provenance, font, trademark and release distribution reviews remain open.
+
+Issue inventory uses public GitHub issues for nine sources listed in issue-counts.json. REST state=all ordered by creation ascending in 100-row pages with pull requests excluded, then GraphQL issues pagination for yt-dlp after the REST page limit. Number and URL identify each report. Titles are unverified user input. Empty diagnostic fields require reproduction and triage. Recheck changes before any release.
