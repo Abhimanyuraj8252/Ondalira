@@ -16,7 +16,7 @@ import java.util.concurrent.ConcurrentHashMap
 
 data class MediaScanOptions(
   val includeNoMediaFolders: Boolean = false,
-  val includeDotFolders: Boolean = includeNoMediaFolders,
+  val includeDotFolders: Boolean = false,
   val hiddenFolderMarkerNames: Set<String> = setOf(".nomedia"),
   val ignoredHiddenMarkerNames: Set<String> = emptySet(),
   val includeAudio: Boolean = false,
@@ -50,7 +50,7 @@ data class MediaScanOptions(
     get() {
       val markers = normalizedHiddenFolderMarkerNames.sorted().joinToString("") { "${it.length}:$it" }
       val active = activeHiddenMarkerNames.sorted().joinToString("") { "${it.length}:$it" }
-      return "hiddenScanV5=$includeNoMediaFolders|dot=$includeDotFolders|markers=$markers|active=$active|" +
+      return "hiddenScanV6=$includeNoMediaFolders|dot=$includeDotFolders|markers=$markers|active=$active|" +
         "includeAudio=$includeAudio|minAudio=$minimumAudioDurationSeconds|$mediaFilterKey|$blacklistKey"
     }
 
@@ -75,7 +75,7 @@ data class MediaScanOptions(
     get() {
       val markers = normalizedHiddenFolderMarkerNames.sorted().joinToString("") { "${it.length}:$it" }
       val active = activeHiddenMarkerNames.sorted().joinToString("") { "${it.length}:$it" }
-      return "hiddenRootDiscoveryV3|marked=$includeNoMediaFolders|dot=$includeDotFolders" +
+      return "hiddenRootDiscoveryV4|marked=$includeNoMediaFolders|dot=$includeDotFolders" +
         "|markers=$markers|active=$active"
     }
 
@@ -181,7 +181,7 @@ class NoMediaPathFilter(
   }
 
   fun shouldExcludeFile(file: File): Boolean =
-    (file.name.startsWith(".") && !options.includeDotFolders) || shouldExcludeDirectory(file.parentFile)
+    file.name == ".nomedia" || (file.name.startsWith(".") && !options.includeDotFolders) || shouldExcludeDirectory(file.parentFile)
 
   private fun hasHiddenMarkerInPath(directory: File): Boolean {
     val path = runCatching { directory.absolutePath }.getOrElse { return false }

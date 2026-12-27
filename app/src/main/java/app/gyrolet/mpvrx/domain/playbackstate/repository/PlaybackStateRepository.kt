@@ -12,6 +12,11 @@ package app.gyrolet.mpvrx.domain.playbackstate.repository
 import app.gyrolet.mpvrx.database.entities.PlaybackStateEntity
 
 interface PlaybackStateRepository {
+  suspend fun editBatch(
+    keys: Set<String>,
+    transform: (String, PlaybackStateEntity?) -> PlaybackStateEntity?,
+  )
+
   suspend fun upsert(playbackState: PlaybackStateEntity)
 
   suspend fun getVideoDataByTitle(mediaTitle: String): PlaybackStateEntity?

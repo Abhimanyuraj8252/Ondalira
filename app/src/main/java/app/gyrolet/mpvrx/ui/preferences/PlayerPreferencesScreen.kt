@@ -213,6 +213,28 @@ object PlayerPreferencesScreen : ScrollableSettingsScreen {
 
               PreferenceDivider()
 
+              val clearMode by browserPreferences.clearNewMode.collectAsState()
+              ExpressivePreferenceItem {
+                ListPreference(
+                  value = clearMode,
+                  onValueChange = browserPreferences.clearNewMode::set,
+                  values = listOf(0, 1, 2),
+                  valueToText = { AnnotatedString(resources.getString(
+                    when (it) {
+                      1 -> R.string.ond_end
+                      2 -> R.string.ond_manual
+                      else -> R.string.ond_start
+                    },
+                  )) },
+                  title = { Text(stringResource(R.string.ond_mode)) },
+                  summary = { Text(stringResource(when (clearMode) {
+                    1 -> R.string.ond_end
+                    2 -> R.string.ond_manual
+                    else -> R.string.ond_start
+                  })) },
+                )
+              }
+              PreferenceDivider()
               val watchedThreshold by browserPreferences.watchedThreshold.collectAsState()
               val watchedThresholdPercent = watchedThreshold.coerceIn(0, 100)
               ExpressivePreferenceItem {

@@ -1,0 +1,19 @@
+<resources>
+  <string name="ond_filters">Filters</string>
+  <string name="ond_audio">Audio Files</string>
+  <string name="ond_hidden">Show hidden folders and files</string>
+  <string name="ond_marker">Show .nomedia Folders</string>
+  <string name="ond_badge">Watch status</string>
+  <string name="ond_clear">Clear NEW</string>
+  <string name="ond_restore">Restore NEW</string>
+  <string name="ond_watched">Mark watched</string>
+  <string name="ond_unwatched">Mark unwatched</string>
+  <string name="ond_undo">Undo</string>
+  <string name="ond_changed">Updated %1$d videos</string>
+  <string name="ond_failed">Could not apply changes. Refresh the selection and retry.</string>
+  <string name="ond_mode">Clear NEW</string>
+  <string name="ond_start">On playback start</string>
+  <string name="ond_end">On completion</string>
+  <string name="ond_manual">Manually</string>
+  <string name="ond_legal">Legal</string>
+</resources>

@@ -1,0 +1,19 @@
+<resources>
+  <string name="ond_filters">फ़िल्टर</string>
+  <string name="ond_audio">ऑडियो फ़ाइलें</string>
+  <string name="ond_hidden">छिपे हुए फ़ोल्डर और फ़ाइलें दिखाएँ</string>
+  <string name="ond_marker">.nomedia फ़ोल्डर दिखाएँ</string>
+  <string name="ond_badge">देखने की स्थिति</string>
+  <string name="ond_clear">NEW हटाएँ</string>
+  <string name="ond_restore">NEW वापस लगाएँ</string>
+  <string name="ond_watched">देखा हुआ चिह्नित करें</string>
+  <string name="ond_unwatched">अनदेखा चिह्नित करें</string>
+  <string name="ond_undo">पूर्ववत करें</string>
+  <string name="ond_changed">%1$d वीडियो अपडेट हुए</string>
+  <string name="ond_failed">बदलाव लागू नहीं हुए। फिर से चुनकर कोशिश करें।</string>
+  <string name="ond_mode">NEW हटाएँ</string>
+  <string name="ond_start">चलना शुरू होने पर</string>
+  <string name="ond_end">पूरा होने पर</string>
+  <string name="ond_manual">खुद हटाएँ</string>
+  <string name="ond_legal">कानूनी जानकारी</string>
+</resources>

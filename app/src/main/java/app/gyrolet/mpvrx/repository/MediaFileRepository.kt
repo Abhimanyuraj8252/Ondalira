@@ -81,12 +81,10 @@ object MediaFileRepository : KoinComponent {
       // Scoped builds discover unindexed folders only through explicit user-granted SAF trees.
       includeNoMediaFolders =
         !BuildConfig.SCOPED_STORAGE_ONLY &&
-          foldersPreferences.includeNoMediaFolders.get() &&
           foldersPreferences.isModeScanEnabled(scope) &&
           foldersPreferences.scanMarkedFolders(scope),
       includeDotFolders =
         !BuildConfig.SCOPED_STORAGE_ONLY &&
-          foldersPreferences.includeNoMediaFolders.get() &&
           foldersPreferences.isModeScanEnabled(scope) &&
           foldersPreferences.scanDotFolders(scope),
       hiddenFolderMarkerNames = foldersPreferences.hiddenFolderMarkerNames.get(),
@@ -653,7 +651,7 @@ object MediaFileRepository : KoinComponent {
           }
       val audioMedia = hashMapOf<String, List<Video>>()
       val selectedFolders =
-        if (BuildConfig.SCOPED_STORAGE_ONLY && foldersPreferences.includeNoMediaFolders.get()) {
+        if (BuildConfig.SCOPED_STORAGE_ONLY && foldersPreferences.hiddenScanEnabled(HiddenScanScope.FOLDERS)) {
           ScopedHiddenFolderScanner.getFolders(
             context,
             foldersPreferences.scopedHiddenFolderUris.get(),

@@ -67,6 +67,7 @@ class FoldersPreferences(
     pinnedVideos.set(if (current.containsAll(paths)) current - paths.toSet() else current + paths)
   }
 
+  val filtersExpanded = preferenceStore.getBoolean("filters_expanded", true)
   val includeNoMediaFolders = preferenceStore.getBoolean("include_nomedia_folders", false)
 
   /** Persisted SAF tree grants for the Play Store (scoped-storage) distribution. */
@@ -99,7 +100,7 @@ class FoldersPreferences(
   val sharedScanDotFolders =
     preferenceStore.getBoolean(
       "hidden_scan_shared_dot_folders",
-      libraryScanDotFolders.get() && treeScanDotFolders.get() && foldersScanDotFolders.get(),
+      includeNoMediaFolders.get() && libraryScanDotFolders.get() && treeScanDotFolders.get() && foldersScanDotFolders.get(),
     )
   val sharedIgnoredMarkers =
     preferenceStore.getStringSet(
@@ -125,7 +126,7 @@ class FoldersPreferences(
   fun ignoredMarkers(scope: HiddenScanScope): Set<String> = sharedIgnoredMarkers.get()
 
   @Suppress("UNUSED_PARAMETER")
-  fun scanMarkedFolders(scope: HiddenScanScope): Boolean = sharedScanMarkedFolders.get()
+  fun scanMarkedFolders(scope: HiddenScanScope): Boolean = includeNoMediaFolders.get() && sharedScanMarkedFolders.get()
 
   @Suppress("UNUSED_PARAMETER")
   fun scanDotFolders(scope: HiddenScanScope): Boolean = sharedScanDotFolders.get()
@@ -134,8 +135,7 @@ class FoldersPreferences(
     if (scanMarkedFolders(scope)) hiddenFolderMarkerNames.get() - ignoredMarkers(scope) else emptySet()
 
   fun hiddenScanEnabled(scope: HiddenScanScope): Boolean =
-    includeNoMediaFolders.get() &&
-      isModeScanEnabled(scope) &&
+    isModeScanEnabled(scope) &&
       (enabledMarkerNames(scope).isNotEmpty() || scanDotFolders(scope))
 
   fun addBlacklistedFolders(

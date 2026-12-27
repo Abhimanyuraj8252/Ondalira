@@ -55,11 +55,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.Role
+import androidx.compose.material3.Switch
+import app.gyrolet.mpvrx.preferences.preference.collectAsState
+import org.koin.compose.koinInject
+import app.gyrolet.mpvrx.preferences.BrowserPreferences
+import app.gyrolet.mpvrx.preferences.FoldersPreferences
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -94,6 +99,7 @@ fun SortDialog(
   icons: List<AppIcon>,
   getLabelForType: (String, Boolean) -> Pair<String, String>,
   modifier: Modifier = Modifier,
+  libraryFilters: Boolean = false,
   mediaTypeToggles: List<VisibilityToggle> = emptyList(),
   visibilityToggles: List<VisibilityToggle> = emptyList(),
   viewModeSelector: MultiViewModeSelector? = null,
@@ -318,6 +324,7 @@ fun SortDialog(
             videoGridColumnSelector = videoGridColumnSelector,
           )
 
+          if (libraryFilters) LibraryFilters()
           if (mediaTypeToggles.isNotEmpty()) {
             HorizontalDivider(modifier = Modifier.padding(top = 10.dp, bottom = 4.dp))
             DialogSectionTitle(
@@ -868,3 +875,33 @@ data class GridColumnSelector(
   val steps: Int = 2,
   val unitSuffix: String = "cols",
 )
+
+@Composable
+private fun LibraryFilters() {
+  val prefs = koinInject<FoldersPreferences>()
+  val browser = koinInject<BrowserPreferences>()
+  val expanded by prefs.filtersExpanded.collectAsState()
+  val audio by browser.includeAudioBrowser.collectAsState()
+  val hidden by prefs.sharedScanDotFolders.collectAsState()
+  val marked by prefs.includeNoMediaFolders.collectAsState()
+  HorizontalDivider(Modifier.padding(vertical = 6.dp))
+  TextButton(onClick = { prefs.filtersExpanded.set(!expanded) }, modifier = Modifier.fillMaxWidth()) {
+    Text(androidx.compose.ui.res.stringResource(app.gyrolet.mpvrx.R.string.ond_filters) + if (expanded) " −" else " +")
+  }
+  if (expanded) {
+    FilterSwitch(app.gyrolet.mpvrx.R.string.ond_audio, audio) { browser.includeAudioBrowser.set(it) }
+    FilterSwitch(app.gyrolet.mpvrx.R.string.ond_hidden, hidden) { prefs.sharedScanDotFolders.set(it) }
+    FilterSwitch(app.gyrolet.mpvrx.R.string.ond_marker, marked) { prefs.includeNoMediaFolders.set(it) }
+  }
+}
+
+@Composable
+private fun FilterSwitch(label: Int, checked: Boolean, change: (Boolean) -> Unit) {
+  Row(
+    Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(checked, role = Role.Switch, onValueChange = change),
+    verticalAlignment = Alignment.CenterVertically,
+  ) {
+    Text(androidx.compose.ui.res.stringResource(label), Modifier.weight(1f).padding(end = 8.dp))
+    Switch(checked = checked, onCheckedChange = null)
+  }
+}

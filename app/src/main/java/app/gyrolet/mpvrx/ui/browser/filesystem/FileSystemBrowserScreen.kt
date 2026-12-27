@@ -1107,6 +1107,7 @@ fun FileSystemBrowserScreen(path: String? = null) {
       modifier = Modifier.align(Alignment.BottomCenter),
     ) {
       BrowserBottomBar(
+          watchVideos = if (onlyVideosSelected) selectedVideos else emptyList(),
         backdrop = bottomBarBackdrop,
         isSelectionMode = selectionManager.isInSelectionMode,
         onCopyClick = {

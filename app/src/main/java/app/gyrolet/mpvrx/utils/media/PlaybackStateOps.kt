@@ -31,6 +31,34 @@ object PlaybackStateOps {
   private val repository: PlaybackStateRepository by inject(PlaybackStateRepository::class.java)
   private val database: MpvRxDatabase by inject(MpvRxDatabase::class.java)
 
+  private val browser by inject<app.gyrolet.mpvrx.preferences.BrowserPreferences>(
+    app.gyrolet.mpvrx.preferences.BrowserPreferences::class.java,
+  )
+
+  suspend fun onPlaybackStart(key: String, duration: Int) {
+    if (browser.clearNewMode.get() != 0 || key.isBlank()) return
+    repository.editBatch(setOf(key)) { _, row -> WatchEdit.CLEAR.applyTo(key, duration, row) }
+    PlaybackStateEvents.notifyChanged(key)
+  }
+
+  suspend fun changeLabels(videos: List<Video>, edit: WatchEdit): WatchUndo = withContext(Dispatchers.IO) {
+    val items = videos.filterNot { it.isAudio }.associateBy { videoPlaybackIdentifiers(it).first() }
+    require(items.isNotEmpty())
+    val undo = WatchUndo()
+    repository.editBatch(items.keys) { key, row ->
+      val updated = edit.applyTo(key, (items.getValue(key).duration / 1000L).toInt(), row)
+      undo.record(key, row, updated)
+      updated
+    }
+    PlaybackStateEvents.notifyChanged("")
+    undo
+  }
+
+  suspend fun undoLabels(undo: WatchUndo) = withContext(Dispatchers.IO) {
+    repository.editBatch(undo.keys, undo::restore)
+    PlaybackStateEvents.notifyChanged("")
+  }
+
   suspend fun setWatched(
     video: Video,
     watched: Boolean,
@@ -162,7 +190,7 @@ object PlaybackStateOps {
         lastPosition = 0,
         timeRemaining = if (watched) 0 else durationSeconds,
         hasBeenWatched = watched,
-        newLabelOverride = newLabelOverride,
+        newLabelOverride = if (watched) false else newLabelOverride ?: existing?.newLabelOverride,
       ),
     )
   }

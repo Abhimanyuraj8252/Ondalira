@@ -574,6 +574,7 @@ fun FolderSortDialog(
     }
 
   SortDialog(
+    libraryFilters = true,
     isOpen = isOpen,
     onDismiss = onDismiss,
     title = if (isAlbumView) stringResource(R.string.sort_view_options) else stringResource(R.string.ui_view_options),
@@ -954,6 +955,7 @@ fun VideoSortDialog(
     }
 
   SortDialog(
+    libraryFilters = true,
     isOpen = isOpen,
     onDismiss = onDismiss,
     title = stringResource(R.string.sort_view_options),
@@ -1344,6 +1346,7 @@ fun FileSystemSortDialog(
     }
 
   SortDialog(
+    libraryFilters = true,
     isOpen = isOpen,
     onDismiss = onDismiss,
     title = stringResource(R.string.sort_view_options),

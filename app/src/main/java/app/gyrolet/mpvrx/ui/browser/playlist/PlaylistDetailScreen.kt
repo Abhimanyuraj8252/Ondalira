@@ -845,6 +845,7 @@ data class PlaylistDetailScreen(
             if (allSelectedBookmarked) R.string.audiobook_delete_bookmark else R.string.audiobook_add_bookmark,
           )
         app.gyrolet.mpvrx.ui.browser.components.BrowserBottomBar(
+          watchVideos = selectedItems.map { it.video },
           backdrop = bottomBarBackdrop,
           isSelectionMode = true,
           onCopyClick = { },

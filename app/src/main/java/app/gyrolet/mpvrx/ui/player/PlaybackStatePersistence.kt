@@ -63,6 +63,7 @@ internal object PlaybackStatePersistence {
     snapshot: PlaybackStateSnapshot,
     savePositionOnQuit: Boolean,
     watchedThreshold: Int,
+    clearNewMode: Int = 0,
   ): PlaybackStateEntity {
     val lastPosition =
       if (snapshot.isLive) {
@@ -112,6 +113,9 @@ internal object PlaybackStatePersistence {
 
     return PlaybackStateEntity(
       mediaTitle = snapshot.mediaIdentifier,
+      newLabelOverride =
+        if (clearNewMode == 1 && snapshot.reachedEnd && !snapshot.isPositionRestorePending) false
+        else oldState?.newLabelOverride,
       lastPosition = lastPosition,
       playbackSpeed = snapshot.playbackSpeed,
       videoZoom = snapshot.videoZoom,

@@ -3123,8 +3123,18 @@ class MediaPlaybackService :
             snapshot = snapshot,
             savePositionOnQuit = playerPreferences.savePositionOnQuit.get(),
             watchedThreshold = browserPreferences.watchedThreshold.get(),
+            clearNewMode = browserPreferences.clearNewMode.get(),
           )
-        playbackStateRepository.upsert(playbackState)
+        playbackStateRepository.editBatch(setOf(playbackState.mediaTitle)) { _, latest ->
+          playbackState.copy(
+            newLabelOverride = if (latest?.newLabelOverride != oldState?.newLabelOverride) {
+              latest?.newLabelOverride
+            } else playbackState.newLabelOverride,
+            hasBeenWatched = if (latest?.hasBeenWatched != oldState?.hasBeenWatched) {
+              latest?.hasBeenWatched == true
+            } else playbackState.hasBeenWatched,
+          )
+        }
         PlaybackStateEvents.notifyChanged(identifier)
       }.onFailure { error ->
         Log.e(TAG, "Error saving playback state from service", error)

@@ -232,6 +232,7 @@ class BrowserPreferences(
   val onboardingCompleted = preferenceStore.getBoolean(ONBOARDING_COMPLETED_KEY, false)
 
   // Watched threshold preference (percentage 1-100)
+  val clearNewMode = preferenceStore.getInt("clear_new_mode", 0)
   val watchedThreshold = preferenceStore.getInt("watched_threshold", 95)
 
   // When deleting a folder, delete all files instead of only media files

@@ -665,6 +665,7 @@ data class VideoListScreen(
         modifier = Modifier.align(Alignment.BottomCenter),
       ) {
         BrowserBottomBar(
+          watchVideos = selectedVideos,
           backdrop = bottomBarBackdrop,
           isSelectionMode = selectionManager.isInSelectionMode,
           onCopyClick = {

@@ -728,7 +728,13 @@ object FolderViewScanner {
   ): Boolean {
     // A disabled marker wins even when the same directory is dot-prefixed.
     if (options.pathFilter.shouldExcludeDirectory(directory)) return false
-    return (options.includeDotFolders && directory.name.startsWith(".")) ||
+    // MediaStore omits individual dot files even when their parent is visible.
+    val dotMedia = options.includeDotFolders && (directory.name.startsWith(".") ||
+      (files ?: directory.listFiles()?.asList().orEmpty()).any {
+        it.name.startsWith(".") && it.isFile &&
+          (FileTypeUtils.isVideoFile(it) || (options.includeAudio && FileTypeUtils.isAudioFile(it)))
+      })
+    return dotMedia ||
       (
         options.activeHiddenMarkerNames.isNotEmpty() &&
           if (files == null) {

@@ -37,6 +37,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
+import app.gyrolet.mpvrx.domain.media.model.Video
+import app.gyrolet.mpvrx.utils.media.WatchEdit
+import app.gyrolet.mpvrx.utils.media.WatchUndo
+import app.gyrolet.mpvrx.utils.media.PlaybackStateOps
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -132,6 +138,7 @@ fun BrowserBottomBar(
   showDelete: Boolean = true,
   showAddToPlaylist: Boolean = true,
   backdrop: LiquidGlassBackdrop? = null,
+  watchVideos: List<Video> = emptyList(),
   extraActions: List<BrowserBottomBarAction> = emptyList(),
   deleteIcon: AppIcon = Icons.RoundedFilled.Delete,
   deleteLabel: String = stringResource(R.string.delete),
@@ -235,7 +242,7 @@ fun BrowserBottomBar(
           effectiveShowPin,
           effectiveShowAddToPlaylist,
           effectiveShowDelete,
-        ).count { it } + effectiveExtraActions.size
+        ).count { it } + effectiveExtraActions.size + (if (watchVideos.any { !it.isAudio }) 1 else 0)
 
       val layoutParams =
         when {
@@ -344,6 +351,9 @@ fun BrowserBottomBar(
             horizontalArrangement = Arrangement.spacedBy(layoutParams.spacing),
             verticalAlignment = Alignment.CenterVertically,
           ) {
+            if (watchVideos.any { !it.isAudio }) {
+              WatchMenu(watchVideos.filterNot { it.isAudio })
+            }
             BrowserBottomBarButton(
               effectiveShowCopy,
               onCopyClick,
@@ -469,5 +479,69 @@ private fun BrowserBottomBarButton(
         tint = tint,
       )
     }
+  }
+}
+
+@Composable
+private fun WatchMenu(videos: List<Video>) {
+  val scope = rememberCoroutineScope()
+  var expanded by remember { mutableStateOf(false) }
+  var busy by remember { mutableStateOf(false) }
+  var undo by remember { mutableStateOf<WatchUndo?>(null) }
+  var failed by remember { mutableStateOf(false) }
+  fun apply(edit: WatchEdit?) {
+    if (busy) return
+    busy = true
+    expanded = false
+    scope.launch {
+      try {
+        if (edit != null) {
+          undo = PlaybackStateOps.changeLabels(videos, edit)
+        } else {
+          PlaybackStateOps.undoLabels(checkNotNull(undo))
+          undo = null
+        }
+      } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
+      } catch (e: Exception) {
+        failed = true
+        undo = null
+      } finally {
+        busy = false
+      }
+    }
+  }
+  Box {
+    IconButton(onClick = { expanded = true }, enabled = !busy) {
+      Icon(Icons.RoundedFilled.Visibility, contentDescription = stringResource(R.string.ond_badge))
+    }
+    androidx.compose.material3.DropdownMenu(expanded, { expanded = false }) {
+      listOf(
+        WatchEdit.CLEAR to R.string.ond_clear,
+        WatchEdit.RESTORE to R.string.ond_restore,
+        WatchEdit.WATCHED to R.string.ond_watched,
+        WatchEdit.UNWATCHED to R.string.ond_unwatched,
+      ).forEach { (action, label) ->
+        androidx.compose.material3.DropdownMenuItem(
+          text = { Text(stringResource(label) + " (" + videos.size + ")") },
+          onClick = { apply(action) },
+        )
+      }
+    }
+  }
+  if (undo != null || failed) {
+    val close = { undo = null; failed = false }
+    androidx.compose.material3.AlertDialog(
+      onDismissRequest = close,
+      text = { Text(if (failed) stringResource(R.string.ond_failed) else stringResource(R.string.ond_changed, undo?.keys?.size ?: 0)) },
+      confirmButton = {
+        androidx.compose.material3.TextButton(onClick = close) { Text(stringResource(R.string.ui_done)) }
+      },
+      dismissButton = {
+        if (undo != null) androidx.compose.material3.TextButton(enabled = !busy, onClick = { apply(null) }) {
+          Text(stringResource(R.string.ond_undo))
+        }
+      },
+    )
   }
 }

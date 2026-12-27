@@ -9,6 +9,7 @@
 
 package app.gyrolet.mpvrx.database.repository
 
+import androidx.room.withTransaction
 import app.gyrolet.mpvrx.database.MpvRxDatabase
 import app.gyrolet.mpvrx.database.entities.PlaybackStateEntity
 import app.gyrolet.mpvrx.domain.playbackstate.repository.PlaybackStateRepository
@@ -26,6 +27,27 @@ class PlaybackStateRepositoryImpl(
   private val stateCache = ConcurrentHashMap<String, PlaybackStateEntity>()
   private val allStatesLoaded = AtomicBoolean(false)
   private val cacheMutex = Mutex()
+
+  override suspend fun editBatch(
+    keys: Set<String>,
+    transform: (String, PlaybackStateEntity?) -> PlaybackStateEntity?,
+  ) {
+    cacheMutex.withLock {
+      val dao = database.videoDataDao()
+      val changes = database.withTransaction {
+        val result = keys.associateWith { key -> transform(key, dao.getVideoDataByTitle(key)) }
+        result.forEach { (key, value) ->
+          require(value == null || value.mediaTitle == key)
+          if (value == null) dao.deleteByTitle(key)
+        }
+        dao.upsertAll(result.values.filterNotNull())
+        result
+      }
+      changes.forEach { (key, value) ->
+        if (value == null) stateCache.remove(key) else stateCache[key] = value
+      }
+    }
+  }
 
   override suspend fun upsert(playbackState: PlaybackStateEntity) {
     // A library refresh must not refill the cache with a pre-EOF row after this write.
