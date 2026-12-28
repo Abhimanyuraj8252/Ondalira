@@ -14,6 +14,8 @@
 <div class="grid">
 <section>
 <h2>Action details</h2>
+<div class="row"><button id="study">Study note</button><button id="elapsed">Elapsed time</button><button id="scene">Scene notebook</button></div>
+<div class="row"><button id="undo">Undo</button><button id="redo">Redo</button></div>
 <label for="op">When tapped</label>
 <select id="op"><option value="bookmark">Save a bookmark</option><option value="timestamp">Show elapsed seconds</option></select>
 <label for="title">Button title</label><input id="title" maxlength="40" value="Mark for revision">
@@ -28,6 +30,12 @@
 <div class="preview"><small>CHAPTERS</small><button id="simulate"></button><output id="result" aria-live="polite"></output></div>
 <label for="time">Sample time · <span id="clock"></span></label><input id="time" type="range" min="0" max="3600" value="42">
 <p class="hint" id="grants"></p>
+<details><summary>Version history</summary>
+<p class="hint">Save up to 20 checkpoints for this session. Download JSON to keep a version after closing the page.</p>
+<button id="snapshot">Save checkpoint</button>
+<label for="versions">Saved versions</label><select id="versions"></select>
+<p id="changes" aria-live="polite"></p><button id="restore">Restore version</button>
+</details>
 <details><summary>View JSON</summary><pre id="code"></pre></details>
 </section>
 </div>
@@ -55,7 +63,53 @@ function render(){
  el('grants').textContent=a.operation==='bookmark'?'Reads playback time and saves a bookmark when tapped.':'Reads playback time when tapped. No bookmark is saved.'
  el('result').textContent=''
 }
-for(const id of ['identifier','title','label','op','time'])el(id).oninput=render
+const edits=[current()],versions=[]
+let cursor=0,revision=0
+function refresh(){
+ render()
+ el('undo').disabled=cursor===0
+ el('redo').disabled=cursor===edits.length-1
+ el('snapshot').disabled=!!validate(current())
+ const old=versions[Number(el('versions').value)]
+ el('restore').disabled=el('versions').disabled=!old
+ const a=current()
+ const fields=old?Object.keys(a).filter(k=>a[k]!==old[k]):[]
+ el('changes').textContent=!old?'No checkpoints yet.':!fields.length?'Same as this version.':
+   'Changed fields · '+fields.join(', ')+(fields.includes('operation')?(a.operation==='bookmark'?' · Adds bookmark writing':' · Removes bookmark writing'):'')
+}
+function record(){
+ const a=current()
+ if(JSON.stringify(a)!==JSON.stringify(edits[cursor])){
+   edits.splice(cursor+1)
+   edits.push(a)
+   if(edits.length>101)edits.shift()
+   cursor=edits.length-1
+ }
+ refresh()
+}
+function applyAction(a,save=true){
+ el('identifier').value=a.id;el('title').value=a.title;el('label').value=a.label;el('op').value=a.operation
+ if(save)record();else refresh()
+}
+el('study').onclick=()=>applyAction({api:1,id:'study-note',title:'Mark for revision',label:'Review',operation:'bookmark'})
+el('elapsed').onclick=()=>applyAction({api:1,id:'elapsed',title:'Show elapsed seconds',label:'Elapsed',operation:'timestamp'})
+el('scene').onclick=()=>applyAction({api:1,id:'scene-note',title:'Save this scene',label:'Scene',operation:'bookmark'})
+el('undo').onclick=()=>{if(cursor>0)applyAction(edits[--cursor],false)}
+el('redo').onclick=()=>{if(cursor+1<edits.length)applyAction(edits[++cursor],false)}
+el('snapshot').onclick=()=>{
+ const a=current()
+ if(validate(a))return
+ versions.unshift(a)
+ if(versions.length>20)versions.pop()
+ revision++
+ el('versions').replaceChildren(...versions.map((v,i)=>new Option('#'+(revision-i)+' · '+v.title+' ('+v.id+')',String(i))))
+ el('versions').value='0'
+ refresh()
+}
+el('versions').onchange=refresh
+el('restore').onclick=()=>{const a=versions[Number(el('versions').value)];if(a)applyAction(a)}
+for(const id of ['identifier','title','label','op'])el(id).oninput=record
+el('time').oninput=render
 el('simulate').onclick=()=>{const a=current();el('result').textContent=(a.operation==='bookmark'?'Sample bookmark · ':'')+a.label+' '+el('time').value+'s'}
 el('save').onclick=()=>{
  const a=current()
@@ -76,10 +130,9 @@ el('file').onchange=async e=>{
    const raw=new TextDecoder('utf-8',{fatal:true}).decode(await f.arrayBuffer())
    const a=JSON.parse(raw)
    if(validate(a)||raw.replace(/"(?:[^"\\]|\\.)*"/g,'').split(':').length!==6)throw Error()
-   el('identifier').value=a.id;el('title').value=a.title;el('label').value=a.label;el('op').value=a.operation
-   render()
+   applyAction(a)
  }catch{el('notice').textContent='Cannot open this file. Choose a valid API 1 action up to 4 KB.'}
 }
-render()
+refresh()
 </script>
 </html>

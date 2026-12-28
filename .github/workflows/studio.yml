@@ -19,6 +19,7 @@ jobs:
         run: |
           set -euo pipefail
           sha256sum -c docs/branding.sha256
+          node sdk/test_studio.mjs
           git archive --format=zip -o Ondalira-Action-Studio.zip HEAD sdk branding/ondalira/ondalira-dragon-192.png LICENSE TRADEMARK.md docs/GUIDE.md docs/PRIVACY.md
           unzip -t Ondalira-Action-Studio.zip
           sha256sum Ondalira-Action-Studio.zip > Ondalira-Action-Studio.zip.sha256

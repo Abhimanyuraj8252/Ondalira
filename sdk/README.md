@@ -38,3 +38,5 @@ The API 1 object contains exactly api, id, title, label and operation. IDs start
 ## Offline visual editor
 
 Open studio.html in a browser from the extracted project. Edit the ID, button title and timestamp label. Drag the sample time slider and click the preview button. Download JSON saves a local definition. Open JSON reloads an existing definition. No account, web service or JavaScript plugin execution is involved.
+
+Choose Study note, Elapsed time or Scene notebook to start from a recipe. Undo and Redo cover the last 100 changes, including opening another definition. Save checkpoint keeps up to 20 versions in the open page. Select a checkpoint to compare the fields and bookmark permission before restoring. Download each definition you want to keep. Reloading clears this history. Run `node sdk/test_studio.mjs` to check the editor logic.
