@@ -1086,7 +1086,9 @@ private fun ChaptersSheetWithBookmarks(
   val scope = rememberCoroutineScope()
   val context = LocalContext.current
   var deleting by remember(mediaId) { mutableStateOf(false) }
-  val actions = remember(context) { app.gyrolet.mpvrx.ui.preferences.ActionStore.active(context) }
+  val actions by remember(context) {
+    androidx.compose.runtime.derivedStateOf { app.gyrolet.mpvrx.ui.preferences.ActionStore.active(context) }
+  }
   val builtin = app.gyrolet.mpvrx.ui.preferences.QuickScene.enabled(context)
   val notes = remember(bookmarks, mediaId) { bookmarks.filter { it.mediaId == mediaId } }
   ChaptersSheet(
@@ -1107,7 +1109,7 @@ private fun ChaptersSheetWithBookmarks(
               saving = true
               scope.launch {
                 try {
-                  check(if (action == null) app.gyrolet.mpvrx.ui.preferences.QuickScene.enabled(context) else action in app.gyrolet.mpvrx.ui.preferences.ActionStore.active(context))
+                  check(if (action == null) app.gyrolet.mpvrx.ui.preferences.QuickScene.enabled(context) else app.gyrolet.mpvrx.ui.preferences.ActionStore.claim(context, action))
                   check(viewModel.preparePlaybackBookmark())
                   val draft = checkNotNull(viewModel.bookmarkDraft.value)
                   check(draft.mediaId == mediaId && draft.mediaId == viewModel.bookmarkMediaId.value)

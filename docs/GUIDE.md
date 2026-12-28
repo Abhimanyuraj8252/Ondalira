@@ -56,3 +56,11 @@ Show hidden folders and files works independently of Show .nomedia Folders in bo
 ## Additional player controls
 
 See sdk/samples/player-buttons/README.md for five optional Lua controls. Export existing Custom buttons before selecting any slots to replace.
+
+## Pause a direct download
+
+Tap Pause next to a queued or running direct or Jellyfin download. Once the stream closes the job moves to Needs attention. Tap the play arrow to return it to the queue. Retry all failed leaves paused jobs alone. The X removes the job and its partial data. Resume needs a server that supports ranges and supplies a matching strong validator. Some servers restart the transfer. A changed file may require an explicit retry. Torrents and yt-dlp jobs have separate controls.
+
+## Single-use player permissions
+
+Select a disabled local action and move the sample-time slider to preview its result. Allow once permits one tap in Chapters. It expires on the first attempt even if playback is unavailable. It also expires when plugins are paused, the definition changes, the action is removed or the app process ends. No persistent grant is exported.

@@ -202,6 +202,7 @@ object PluginsScreen : ScrollableSettingsScreen {
       ) {
         ActionStudio(query, { query = it }, paused, {
           paused = it
+          if (it) ActionStore.clearTemporary()
           QuickScene.prefs(context).edit().putBoolean("paused", it).apply()
         }, state) { builtinDetails = true }
         Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {

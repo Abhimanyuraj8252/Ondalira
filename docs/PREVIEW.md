@@ -26,3 +26,9 @@ Profile → Tools opens Downloads and Plugins. You can add a Plugins shortcut to
 ## Preview 05 additions
 
 Hidden files and dot folders now share a switch independent of .nomedia in folder settings. Open folders refresh when visibility changes. Dot-prefixed local media, descendants of dot folders and files under readable .nomedia markers stay out of Recently Played. Old matching history entries are removed when history is first read. Playback resume positions and bookmarks remain separate.
+
+## Preview 06 additions
+
+Direct and Jellyfin transfers can be paused and resumed. Find paused jobs under Needs attention. Safe byte-range resume requires an unchanged resource URL and strong ETag. Otherwise the file restarts from zero. Extractor and torrent transfers do not offer Pause.
+
+Custom player actions now have an Allow once option and a slider for testing a timestamp without affecting your library. Pausing plugins clears single-use grants.

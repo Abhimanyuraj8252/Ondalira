@@ -101,6 +101,9 @@ class AppDownloadManager(
     }
 
   private val cancelledIds: MutableSet<Long> = Collections.synchronizedSet(mutableSetOf<Long>())
+  private val pauseLock = Mutex()
+  private val pauseRequests = java.util.concurrent.ConcurrentHashMap.newKeySet<Long>()
+  private val calls = java.util.concurrent.ConcurrentHashMap<Long, okhttp3.Call>()
   private val torrentEnqueueMutex = Mutex()
 
   private val _activeSnapshot = MutableStateFlow<ActiveSnapshot?>(null)
@@ -320,7 +323,11 @@ class AppDownloadManager(
           requestBuilder.header("If-Range", requireNotNull(prior).substringAfter(':'))
         }
 
-        httpClient.newCall(requestBuilder.build()).awaitResponse().use { response ->
+        val call = httpClient.newCall(requestBuilder.build())
+        calls[id] = call
+        if (id in cancelledIds) throw CancelledDownloadException()
+        if (id in pauseRequests) throw IOException("Paused")
+        call.awaitResponse().use { response ->
           val contentEncoding = response.header("Content-Encoding")
           check(contentEncoding == null || contentEncoding.equals("identity", ignoreCase = true)) {
             "Unsupported download encoding"
@@ -368,6 +375,7 @@ class AppDownloadManager(
               while (true) {
                 currentCoroutineContext().ensureActive()
                 if (id in cancelledIds) throw CancelledDownloadException()
+                if (id in pauseRequests) throw IOException("Paused")
                 val read = input.read(buffer)
                 if (read < 0) break
                 check(totalBytes == 0L || read <= totalBytes - downloaded) { "Download exceeds advertised size" }
@@ -395,9 +403,7 @@ class AppDownloadManager(
                   onUpdate(snapshot)
                   if (now - lastDbWrite >= DB_WRITE_INTERVAL_MS) {
                     lastDbWrite = now
-                    dao.findById(id)?.let {
-                      dao.update(it.copy(progress = progress, totalBytes = totalBytes))
-                    }
+                    dao.updateRunningProgress(id, progress, totalBytes)
                   }
                 }
               }
@@ -412,46 +418,59 @@ class AppDownloadManager(
         }
       }
 
-    result
-      .onSuccess { total ->
-        dao.findById(id)?.let {
-          dao.update(
-            it.copy(
-              status = AppDownloadStatus.SUCCESS.name,
-              progress = 100,
-              totalBytes = total,
-              failureReason = null,
-              stagingPath = null,
-            ),
-          )
-        }
-        // Keep the fingerprint for deletion checks after the download completes.
-        partialValidators.edit().remove(partialValidatorKey(entity)).apply()
-        notifyCompletedMedia(context, finalFile)
-      }.onFailure { error ->
-        if (error is CancellationException) throw error
-        when {
-          error is CancelledDownloadException || id in cancelledIds -> {
-            outputCheckpoints.edit().remove(partialValidatorKey(entity)).apply()
-            partialValidators.edit().remove(partialValidatorKey(entity)).apply()
-            val _ = runCatching { partFile.delete() }
-            dao.findById(id)?.let { dao.update(it.copy(status = AppDownloadStatus.CANCELLED.name)) }
+    calls.remove(id)
+    pauseLock.withLock {
+      result
+        .onSuccess { total ->
+          dao.findById(id)?.let {
+            dao.update(
+              it.copy(
+                status = AppDownloadStatus.SUCCESS.name,
+                progress = 100,
+                totalBytes = total,
+                failureReason = null,
+                stagingPath = null,
+              ),
+            )
           }
-          else -> {
-            Log.e(TAG, "Download failed for item $id (${entity.source})", error)
-            // Keep the .part file so retry resumes from where it stopped.
-            dao.findById(id)?.let {
-              dao.update(
-                it.copy(
-                  status = AppDownloadStatus.FAILED.name,
-                  failureReason = error.message ?: error.javaClass.simpleName,
-                ),
-              )
+          // Keep the fingerprint for deletion checks after the download completes.
+          partialValidators.edit().remove(partialValidatorKey(entity)).apply()
+          notifyCompletedMedia(context, finalFile)
+        }.onFailure { error ->
+          if (error is CancellationException) throw error
+          when {
+            error is CancelledDownloadException || id in cancelledIds -> {
+              outputCheckpoints.edit().remove(partialValidatorKey(entity)).apply()
+              partialValidators.edit().remove(partialValidatorKey(entity)).apply()
+              val _ = runCatching { partFile.delete() }
+              dao.findById(id)?.let { dao.update(it.copy(status = AppDownloadStatus.CANCELLED.name)) }
+            }
+            id in pauseRequests || dao.findById(id)?.status == AppDownloadStatus.PAUSING.name -> {
+              // The stream is closed. Preserve both the staged bytes and the validator.
+              val row = dao.findById(id)
+              if (row != null) {
+                val bytes = partFile.length()
+                val percent = if (row.totalBytes > 0) (bytes.toDouble() * 100 / row.totalBytes).toInt().coerceIn(0, 99) else row.progress
+                dao.update(row.copy(status = AppDownloadStatus.PAUSED.name, progress = percent, failureReason = null))
+              }
+            }
+            else -> {
+              Log.e(TAG, "Download failed for item $id (${entity.source})", error)
+              // Keep the .part file so retry resumes from where it stopped.
+              dao.findById(id)?.let {
+                dao.update(
+                  it.copy(
+                    status = AppDownloadStatus.FAILED.name,
+                    failureReason = error.message ?: error.javaClass.simpleName,
+                  ),
+                )
+              }
             }
           }
         }
-      }
-    cancelledIds.remove(id)
+      pauseRequests.remove(id)
+      cancelledIds.remove(id)
+    }
   }
 
   private suspend fun transferTorrent(
@@ -605,8 +624,33 @@ class AppDownloadManager(
     }
   }
 
+  fun pause(id: Long) {
+    scope.launch {
+      queueRecovery.await()
+      pauseLock.withLock {
+        if (dao.requestPause(id) == 1 && dao.findById(id)?.status == AppDownloadStatus.PAUSING.name) {
+          pauseRequests.add(id)
+          calls[id]?.cancel()
+        }
+      }
+    }
+  }
+
+  fun resume(id: Long) {
+    scope.launch {
+      queueRecovery.await()
+      val changed = pauseLock.withLock {
+        if (dao.resumePaused(id) == 0) return@withLock false
+        pauseRequests.remove(id)
+        true
+      }
+      if (changed) DirectDownloadService.start(context)
+    }
+  }
+
   fun cancel(id: Long) {
     cancelledIds.add(id)
+    calls[id]?.cancel()
     scope.launch {
       // A claimed row stays RUNNING until its worker acknowledges the cancellation.
       if (dao.cancelQueued(id) > 0) cancelledIds.remove(id)
@@ -652,7 +696,10 @@ class AppDownloadManager(
           false
         }
       )
-      if (AppDownload(registered).isActive) cancelledIds.add(entity.id)
+      if (AppDownload(registered).isActive) {
+        cancelledIds.add(entity.id)
+        calls[entity.id]?.cancel()
+      }
       dao.delete(entity.id)
       outputCheckpoints.edit().remove(partialValidatorKey(entity)).apply()
       partialValidators.edit().remove(partialValidatorKey(entity)).apply()
@@ -678,12 +725,14 @@ class AppDownloadManager(
     val verified = CompletedDownload.capture(staged) {
       coroutine.ensureActive()
       if (entity.id in cancelledIds) throw CancelledDownloadException()
+      if (entity.id in pauseRequests) throw IOException("Paused")
     }
     check(outputCheckpoints.edit().putString(partialValidatorKey(entity), verified.encode()).commit()) {
       "Could not save the download completion checkpoint"
     }
     coroutine.ensureActive()
     if (entity.id in cancelledIds || dao.findById(entity.id) == null) throw CancelledDownloadException()
+    if (entity.id in pauseRequests) throw IOException("Paused")
     DownloadOutputReservations.publish(staged, destination)
     return verified.size
   }

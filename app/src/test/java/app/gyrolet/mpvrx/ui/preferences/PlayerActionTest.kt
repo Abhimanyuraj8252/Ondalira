@@ -28,6 +28,17 @@ class PlayerActionTest {
     assertTrue(runCatching { first.replace(sample.copy(id = "new-id")) }.isFailure)
   }
 
+  @Test fun temporaryPermissionIsSingleUseAndBoundToTheReviewedAction() {
+    val entry = InstalledAction(sample)
+    ActionStore.grantOnce(sample)
+    assertFalse(ActionStore.consume(entry.replace(sample.copy(operation = "timestamp"))))
+    assertTrue(ActionStore.consume(entry))
+    assertFalse(ActionStore.consume(entry))
+    ActionStore.grantOnce(sample)
+    ActionStore.clearTemporary()
+    assertFalse(ActionStore.consume(entry))
+  }
+
   @Test fun invalidManifestIsRejected() {
     listOf<() -> Unit>(
       { sample.copy(api = 2) }, { sample.copy(operation = "shell") },

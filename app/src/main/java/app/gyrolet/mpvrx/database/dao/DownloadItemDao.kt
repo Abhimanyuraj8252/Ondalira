@@ -28,11 +28,23 @@ interface DownloadItemDao {
   @Query("SELECT * FROM download_items WHERE id = :id LIMIT 1")
   suspend fun findById(id: Long): DownloadItemEntity?
 
-  @Query("UPDATE download_items SET status = 'QUEUED' WHERE status = 'RUNNING'")
+  @Query("UPDATE download_items SET status = CASE WHEN status = 'PAUSING' THEN 'PAUSED' ELSE 'QUEUED' END WHERE status IN ('RUNNING','PAUSING')")
   suspend fun requeueInterrupted(): Int
 
   @Query("SELECT * FROM download_items WHERE status = 'QUEUED' ORDER BY timeQueued, id LIMIT 1")
   suspend fun nextQueued(): DownloadItemEntity?
+
+  @Query("""
+    UPDATE download_items SET status = CASE WHEN status = 'QUEUED' THEN 'PAUSED' ELSE 'PAUSING' END
+    WHERE id = :id AND source != 'torrent' AND status IN ('QUEUED', 'RUNNING')
+  """)
+  suspend fun requestPause(id: Long): Int
+
+  @Query("UPDATE download_items SET status = 'QUEUED' WHERE id = :id AND status = 'PAUSED'")
+  suspend fun resumePaused(id: Long): Int
+
+  @Query("UPDATE download_items SET progress = :progress, totalBytes = :total WHERE id = :id AND status = 'RUNNING'")
+  suspend fun updateRunningProgress(id: Long, progress: Int, total: Long)
 
   @Query("UPDATE download_items SET status = 'CANCELLED' WHERE id = :id AND status = 'QUEUED'")
   suspend fun cancelQueued(id: Long): Int

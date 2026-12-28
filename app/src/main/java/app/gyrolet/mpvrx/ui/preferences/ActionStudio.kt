@@ -48,15 +48,34 @@ internal data class InstalledAction(
 }
 
 internal object ActionStore {
+  // Only the current process can use a single-use grant. Never serialize it.
+  private val once = mutableStateMapOf<String, PlayerAction>()
+  fun pending(action: PlayerAction) = once[action.id] == action
+  fun grantOnce(action: PlayerAction) { once[action.id] = action }
+  fun revokeOnce(action: PlayerAction) { once.remove(action.id) }
+  fun clearTemporary() { once.clear() }
+
+  fun claim(context: Context, action: PlayerAction): Boolean {
+    if (QuickScene.prefs(context).getBoolean("paused", false)) return false
+    val entry = all(context).firstOrNull { it.action == action } ?: return false
+    return consume(entry)
+  }
+
+  internal fun consume(entry: InstalledAction): Boolean =
+    entry.enabled || (pending(entry.action) && once.remove(entry.action.id) == entry.action)
+
   fun all(context: Context): List<InstalledAction> = runCatching {
     Json.decodeFromString<List<InstalledAction>>(QuickScene.prefs(context).getString("actions_v1", null) ?: "[]")
   }.getOrDefault(emptyList())
 
   fun active(context: Context) = if (QuickScene.prefs(context).getBoolean("paused", false)) emptyList()
-    else all(context).filter { it.enabled }.sortedByDescending { it.pinned }.map { it.action }
+    else all(context).filter { it.enabled || pending(it.action) }.sortedByDescending { it.pinned }.map { it.action }
 
   fun save(context: Context, entries: List<InstalledAction>) {
     require(entries.size <= 24 && entries.distinctBy { it.action.id }.size == entries.size)
+    once.keys.toList().forEach { id ->
+      if (entries.none { it.action == once[id] && !it.enabled }) once.remove(id)
+    }
     QuickScene.prefs(context).edit().putString("actions_v1", Json.encodeToString(entries)).apply()
   }
 }
@@ -180,7 +199,7 @@ internal fun ActionStudio(
   var byName by rememberSaveable { mutableStateOf(false) }
   PluginBanner(
     entries.size + if (builtinState > 0) 1 else 0,
-    entries.count { it.enabled } + if (builtinState == 2) 1 else 0,
+    entries.count { it.enabled || ActionStore.pending(it.action) } + if (builtinState == 2) 1 else 0,
     paused, toggle,
   )
   Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -211,7 +230,7 @@ internal fun ActionStudio(
   }
   val matches = entries.filter { entry ->
     val a = entry.action
-    accepts(true, entry.enabled) && listOf(a.title, a.id, a.operation, a.label).any { it.contains(query.trim(), true) }
+    accepts(true, entry.enabled || ActionStore.pending(a)) && listOf(a.title, a.id, a.operation, a.label).any { it.contains(query.trim(), true) }
   }.sortedWith(compareByDescending<InstalledAction> { it.pinned }.thenBy { if (byName) it.action.title.lowercase() else "" })
   val showBuiltin = accepts(builtinState > 0, builtinState == 2) &&
     "Quick Scene dev.ondalira.samples.quickscene bookmark".contains(query.trim(), true)
@@ -229,7 +248,12 @@ internal fun ActionStudio(
   matches.forEach { entry ->
     val a = entry.action
     PluginCard(a.title, (if (entry.pinned) "Pinned · " else "") + if (a.writes) "Bookmark" else "Timestamp",
-      if (!entry.enabled) "Disabled" else if (paused) "Paused" else "Active", entry.enabled && !paused) { details = a.id }
+      when {
+        paused -> "Paused"
+        ActionStore.pending(a) -> "One use"
+        entry.enabled -> "Active"
+        else -> "Disabled"
+      }, (entry.enabled || ActionStore.pending(a)) && !paused) { details = a.id }
   }
   entries.firstOrNull { it.action.id == details }?.let { entry ->
     val a = entry.action
@@ -237,11 +261,26 @@ internal fun ActionStudio(
       Text(a.id, style = MaterialTheme.typography.bodySmall)
       Text("Player → Chapters", style = MaterialTheme.typography.titleMedium)
       Text(if (a.writes) "Reads playback time and saves a bookmark when you tap this action." else "Shows the elapsed time without writing to your library.")
-      Text("Example  ·  " + a.render(42000), color = MaterialTheme.colorScheme.primary)
+      var sampleSeconds by rememberSaveable(a.id) { mutableIntStateOf(42) }
+      Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerLowest) {
+        Column(Modifier.fillMaxWidth().padding(14.dp)) {
+          Text("Test with sample time", style = MaterialTheme.typography.labelLarge)
+          Slider(value = sampleSeconds.toFloat(), onValueChange = { sampleSeconds = it.toInt() }, valueRange = 0f..600f)
+          Text(a.render(sampleSeconds * 1000L), color = MaterialTheme.colorScheme.primary)
+          Text("Preview only. Nothing is saved.", style = MaterialTheme.typography.bodySmall)
+        }
+      }
       if (paused) Text("Plugins are paused globally.")
       Button(modifier = Modifier.fillMaxWidth(), onClick = {
         save(entries.map { if (it == entry) entry.copy(enabled = !entry.enabled) else it })
       }) { Text(if (entry.enabled) "Disable and revoke" else "Allow and enable") }
+      if (!entry.enabled && !paused) {
+        val pending = ActionStore.pending(a)
+        OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = {
+          if (pending) ActionStore.revokeOnce(a) else ActionStore.grantOnce(a)
+        }) { Text(if (pending) "Revoke single use" else "Allow once") }
+        Text("Expires after one tap in Chapters, pausing plugins or closing the app process.", style = MaterialTheme.typography.bodySmall)
+      }
       FilterChip(selected = entry.pinned, onClick = {
         save(entries.map { if (it == entry) entry.copy(pinned = !entry.pinned) else it })
       }, label = { Text(if (entry.pinned) "Pinned in Chapters" else "Pin in Chapters") })

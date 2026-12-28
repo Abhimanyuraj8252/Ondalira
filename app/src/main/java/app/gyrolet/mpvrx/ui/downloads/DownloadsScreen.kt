@@ -453,6 +453,8 @@ object DownloadsScreen : BottomOverlayAwareScreen {
               shape = rememberConnectedShape(index + activeYtdlp.size, count, ConnectedLayout.Vertical),
               speedBytesPerSec = activeSnapshot?.takeIf { it.id == download.id }?.speedBytesPerSec ?: 0L,
               onRetry = { downloadManager.retry(download.id) },
+              onPause = { downloadManager.pause(download.id) },
+              onResume = { downloadManager.resume(download.id) },
               onCancel = { downloadManager.remove(download, deleteFile = true) },
             )
           }
@@ -737,7 +739,7 @@ private enum class DownloadFilter(
       ALL -> true
       ACTIVE -> download.isActive
       COMPLETED -> download.isCompleted
-      ATTENTION -> download.status == AppDownloadStatus.FAILED || download.status == AppDownloadStatus.CANCELLED
+      ATTENTION -> download.status == AppDownloadStatus.PAUSED || download.status == AppDownloadStatus.FAILED || download.status == AppDownloadStatus.CANCELLED
     }
 
   fun matches(job: YtdlpDownloadEngine.Job): Boolean =
@@ -1279,6 +1281,8 @@ private fun ActiveDownloadRow(
   shape: Shape,
   speedBytesPerSec: Long,
   onRetry: () -> Unit,
+  onPause: () -> Unit,
+  onResume: () -> Unit,
   onCancel: () -> Unit,
 ) {
   val status = download.status
@@ -1294,6 +1298,16 @@ private fun ActiveDownloadRow(
         status == AppDownloadStatus.RUNNING &&
         download.entity.totalBytes <= 0,
   ) {
+    if (status == AppDownloadStatus.PAUSED) {
+      FilledTonalIconButton(onClick = onResume) {
+        Icon(Icons.RoundedFilled.PlayArrow, contentDescription = stringResource(R.string.ond_resume_download))
+      }
+    } else if (download.isActive && status != AppDownloadStatus.PAUSING &&
+      download.entity.source != app.gyrolet.mpvrx.domain.download.DownloadSources.TORRENT) {
+      FilledTonalIconButton(onClick = onPause) {
+        Icon(Icons.RoundedFilled.Pause, contentDescription = stringResource(R.string.ond_pause_download))
+      }
+    }
     if (status == AppDownloadStatus.FAILED || status == AppDownloadStatus.CANCELLED) {
       FilledTonalIconButton(onClick = onRetry) {
         Icon(Icons.RoundedFilled.Refresh, contentDescription = stringResource(R.string.downloads_retry))
@@ -1404,6 +1418,8 @@ private fun downloadStatusLine(
 ): String {
   val entity = download.entity
   return when (download.status) {
+    AppDownloadStatus.PAUSING -> stringResource(R.string.ond_pausing)
+    AppDownloadStatus.PAUSED -> stringResource(R.string.ond_paused_download, entity.progress)
     AppDownloadStatus.QUEUED -> stringResource(R.string.downloads_queued)
     AppDownloadStatus.FAILED ->
       stringResource(R.string.downloads_failed) +

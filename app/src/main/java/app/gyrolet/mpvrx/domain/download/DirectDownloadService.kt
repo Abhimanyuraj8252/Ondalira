@@ -23,10 +23,10 @@ import androidx.core.app.ServiceCompat
 import app.gyrolet.mpvrx.R
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
 import org.koin.android.ext.android.inject
 import java.util.Locale
 
@@ -38,7 +38,7 @@ import java.util.Locale
 class DirectDownloadService : Service() {
   private val downloadManager: AppDownloadManager by inject()
   private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-  private var drainJob: Job? = null
+  private val drainLock = kotlinx.coroutines.sync.Mutex()
 
   override fun onBind(intent: Intent?): IBinder? = null
 
@@ -52,12 +52,12 @@ class DirectDownloadService : Service() {
     }
     ensureChannel()
     startAsForeground(buildNotification(null))
-    if (drainJob?.isActive != true) {
-      drainJob =
-        scope.launch {
-          downloadManager.drainQueue { snapshot -> notify(buildNotification(snapshot)) }
-          stopSelf()
-        }
+    // A resume arriving as the previous drain exits must get another queue check.
+    scope.launch {
+      drainLock.withLock {
+        downloadManager.drainQueue { snapshot -> notify(buildNotification(snapshot)) }
+        stopSelfResult(startId)
+      }
     }
     return START_NOT_STICKY
   }
@@ -71,7 +71,7 @@ class DirectDownloadService : Service() {
     startId: Int,
     fgsType: Int,
   ) {
-    drainJob?.cancel()
+    scope.cancel()
     downloadManager.cancelActive()
     stopSelf(startId)
   }
