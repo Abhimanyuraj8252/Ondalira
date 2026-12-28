@@ -9,7 +9,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.io.File
 import java.io.IOException
-import java.nio.file.Files
 import java.util.Locale
 
 class DownloadOutputReservations(
@@ -74,10 +73,7 @@ class DownloadOutputReservations(
     internal fun publish(
       source: File,
       destination: File,
-    ): File {
-      check(source.isFile && source.length() > 0L) { "Download produced no output" }
-      Files.move(source.toPath(), destination.toPath())
-      return destination
-    }
+      checkActive: () -> Unit = {},
+    ): File = DownloadPublication.publish(source, destination, checkActive)
   }
 }

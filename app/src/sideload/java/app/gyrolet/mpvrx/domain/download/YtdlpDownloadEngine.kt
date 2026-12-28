@@ -357,7 +357,11 @@ class YtdlpDownloadEngine(
                 currentCoroutineContext().ensureActive()
                 check(!cancelRequested && currentJob(id) != null) { "Download was cancelled before publication" }
                 val output = File(job.directory, "$outputBaseName.${temporaryOutput.extension}")
-                DownloadOutputReservations.publish(temporaryOutput, output).also { files.published = it }
+                val coroutine = currentCoroutineContext()
+                DownloadOutputReservations.publish(temporaryOutput, output) {
+                  coroutine.ensureActive()
+                  check(!cancelRequested && currentJob(id) != null) { "Download cancelled before publication" }
+                }.also { files.published = it }
               }
             resolvedResult
               .onSuccess { resolved ->
