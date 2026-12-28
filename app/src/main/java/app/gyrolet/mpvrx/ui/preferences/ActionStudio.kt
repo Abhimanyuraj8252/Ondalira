@@ -2,6 +2,7 @@
 package app.gyrolet.mpvrx.ui.preferences
 
 import android.content.Context
+import app.gyrolet.mpvrx.ui.icons.Icons
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
@@ -349,8 +350,12 @@ internal fun ActionStudio(
     PluginDetails(a.title, if (entry.signer == null) "Local action  ·  API 1" else "Signed · Revision " + entry.revision, { details = null }) {
       entry.signer?.let { Text("Publisher key · " + it + "\nExports are unsigned copies.", style = MaterialTheme.typography.bodySmall) }
       Text(a.id, style = MaterialTheme.typography.bodySmall)
-      Text("Player → Chapters", style = MaterialTheme.typography.titleMedium)
+      Text("Player → Chapters", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
       Text(if (a.writes) "Reads playback time and saves a bookmark when you tap this action." else "Shows the elapsed time without writing to your library.")
+      entry.failure?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+      PluginAccess(entry.enabled, paused) {
+        save(entries.map { if (it == entry) entry.copy(enabled = !entry.enabled, failure = null) else it })
+      }
       var sampleSeconds by rememberSaveable(a.id) { mutableIntStateOf(42) }
       Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerLowest) {
         Column(Modifier.fillMaxWidth().padding(14.dp)) {
@@ -376,11 +381,6 @@ internal fun ActionStudio(
           Text("Preview only. Nothing is saved.", style = MaterialTheme.typography.bodySmall)
         }
       }
-      entry.failure?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-      if (paused) Text("Plugins are paused globally.")
-      Button(modifier = Modifier.fillMaxWidth(), onClick = {
-        save(entries.map { if (it == entry) entry.copy(enabled = !entry.enabled, failure = null) else it })
-      }) { Text(if (entry.enabled) "Disable and revoke" else "Allow and enable") }
       if (!entry.enabled && !paused && entry.failure == null) {
         val pending = ActionStore.pending(a)
         OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = {
@@ -391,9 +391,8 @@ internal fun ActionStudio(
       FilterChip(selected = entry.pinned, onClick = {
         save(entries.map { if (it == entry) entry.copy(pinned = !entry.pinned) else it })
       }, label = { Text(if (entry.pinned) "Pinned in Chapters" else "Pin in Chapters") })
-      HorizontalDivider()
-      Row {
-            TextButton(enabled = !busy, onClick = {
+      PluginGroup("Manage action") {
+            PluginRow(if (entry.signer == null) "Edit action" else "Fork action", Icons.RoundedFilled.Edit, !busy) {
               details = null
               editingId = if (entry.signer == null) a.id else null
               id = if (entry.signer == null) a.id else ""
@@ -403,9 +402,9 @@ internal fun ActionStudio(
               source = a.source ?: TimeScript.SAMPLE
               writes = a.writes
               editor = true
-            }) { Text(if (entry.signer == null) "Edit" else "Fork") }
+            }
             entry.previous?.let { older ->
-              TextButton(enabled = !busy, onClick = {
+              PluginRow("Roll back", Icons.RoundedFilled.Refresh, !busy) {
                 details = null
                 editingId = a.id
                 publisher = entry.signer
@@ -413,22 +412,20 @@ internal fun ActionStudio(
                 rollback = true
                 fileInfo = "Previous installed version"
                 review = Json.encodeToString(older)
-              }) { Text("Roll back") }
+              }
             }
-          }
-          Row {
-            TextButton(enabled = !busy, onClick = {
+            PluginRow("Export JSON", Icons.RoundedFilled.FileUpload, !busy) {
               bundle = false
               export = Json.encodeToString(a)
               create.launch(a.id + ".json")
-            }) { Text("JSON") }
-            TextButton(enabled = !busy, onClick = {
+            }
+            PluginRow("Export VQP package", Icons.RoundedFilled.FileUpload, !busy) {
               bundle = true
               export = Json.encodeToString(a)
               create.launch(a.id + ".vqp")
-            }) { Text("VQP") }
-            TextButton(onClick = { details = null; remove = entry }) { Text("Remove", color = MaterialTheme.colorScheme.error) }
-          }
+            }
+      }
+      PluginRow("Remove action", Icons.RoundedFilled.Delete, !busy, destructive = true) { details = null; remove = entry }
     }
   }
 }

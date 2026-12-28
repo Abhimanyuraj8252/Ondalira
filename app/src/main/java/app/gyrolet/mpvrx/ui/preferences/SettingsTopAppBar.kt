@@ -5,6 +5,7 @@
 package app.gyrolet.mpvrx.ui.preferences
 
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
@@ -84,22 +85,23 @@ internal fun SettingsTopAppBar(
 ) {
   if (LocalPlayerSettingsPanel.current) return
   TopAppBar(
-    colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+    colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface),
     title = {
       Text(
         modifier = titleModifier,
         text = title,
+        maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
         style = LocalEmphasizedTypography.current.titleLarge,
         color = MaterialTheme.colorScheme.onSurface,
       )
     },
     navigationIcon = {
       if (onClose == null && LocalShowSettingsBackArrow.current) {
-        IconButton(onClick = onBack) {
+        FilledTonalIconButton(onClick = onBack) {
           Icon(
             Icons.RoundedFilled.ArrowBack,
             contentDescription = stringResource(R.string.back),
-            tint = MaterialTheme.colorScheme.secondary,
+            tint = MaterialTheme.colorScheme.onSecondaryContainer,
           )
         }
       }

@@ -383,7 +383,7 @@ fun VideoCard(
           onLongClick = onLongClick,
         ),
     shape = cardShape,
-    colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+    colors = CardDefaults.cardColors(containerColor = if (app.gyrolet.mpvrx.ui.theme.LocalAppWallpaperActive.current) Color.Transparent else MaterialTheme.colorScheme.surfaceContainerLow),
   ) {
     // Measure visible content so short titles and fewer chips leave no reserved footer.
     Box(modifier = Modifier.fillMaxWidth()) {
@@ -403,7 +403,7 @@ fun VideoCard(
           modifier =
             Modifier
               .fillMaxWidth()
-              .padding(horizontal = 4.dp, vertical = 6.dp),
+              .padding(horizontal = 8.dp, vertical = 8.dp),
           horizontalAlignment = horizontalAlignment,
           verticalArrangement = if (sourceLabel != null) Arrangement.spacedBy(6.dp) else Arrangement.Top,
         ) {

@@ -339,7 +339,7 @@ fun FolderCard(
           onLongClick = onLongClick,
         ),
     shape = cardShape,
-    colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+    colors = CardDefaults.cardColors(containerColor = if (app.gyrolet.mpvrx.ui.theme.LocalAppWallpaperActive.current) Color.Transparent else MaterialTheme.colorScheme.surfaceContainerLow),
   ) {
     // Size the actual Card content, not just the swipe wrapper's outer box; otherwise
     // the selected tonal background stops above a taller neighbor in the same row.
@@ -362,7 +362,7 @@ fun FolderCard(
           modifier =
             Modifier
               .fillMaxWidth()
-              .padding(horizontal = 4.dp, vertical = 6.dp)
+              .padding(horizontal = 8.dp, vertical = 8.dp)
               .onSizeChanged { size -> onGridContentHeightChanged?.invoke(size.height) },
           horizontalAlignment = horizontalAlignment,
         ) {

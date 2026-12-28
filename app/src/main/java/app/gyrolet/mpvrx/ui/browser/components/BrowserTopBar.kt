@@ -90,7 +90,7 @@ import app.gyrolet.mpvrx.presentation.components.AppDropdownMenu as DropdownMenu
 import app.gyrolet.mpvrx.presentation.components.AppDropdownMenuItem as DropdownMenuItem
 import app.gyrolet.mpvrx.ui.components.AppToast as Toast
 
-internal val BrowserHeaderCornerRadius = 20.dp
+internal val BrowserHeaderCornerRadius = 24.dp
 internal val BrowserHeaderShape =
   RoundedCornerShape(bottomStart = BrowserHeaderCornerRadius, bottomEnd = BrowserHeaderCornerRadius)
 
@@ -405,10 +405,10 @@ private fun NormalTopBar(
             },
         ) {
           if (title == stringResource(R.string.app_name) && onBackClick == null &&
-            androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 420) {
+            androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 360) {
             androidx.compose.foundation.Image(
               androidx.compose.ui.res.painterResource(R.drawable.ondalira_dragon), null,
-              Modifier.padding(end = 8.dp).size(32.dp),
+              Modifier.padding(end = 8.dp).size(36.dp),
             )
           }
           Box(

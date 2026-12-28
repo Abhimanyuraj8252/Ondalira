@@ -2,6 +2,7 @@
 package app.gyrolet.mpvrx.ui.preferences
 
 import android.content.Context
+import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.preferences.preference.collectAsState
 import org.koin.compose.koinInject
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -216,37 +217,52 @@ object PluginsScreen : ScrollableSettingsScreen {
             review = false
             builtinDetails = false
           }) {
-          Text(stringResource(R.string.ond_grants))
-          if (paused) Text("Plugins are paused globally.")
-          if (recipeError) Text(stringResource(R.string.ond_recipe_error))
-          if (state == 0 && !review) {
-            OutlinedButton(enabled = !busy, onClick = { picker.launch(arrayOf("*/*")) }) { Text(stringResource(R.string.ond_install)) }
-          }
-          when (state) {
-            0 -> Button(onClick = { change(1) }) {
-              Text(stringResource(if (review) R.string.ond_confirm else R.string.ond_builtin))
+            Text("Save the current playback time as a bookmark from Player → Bookmarks.",
+              style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (recipeError) Text(stringResource(R.string.ond_recipe_error), color = MaterialTheme.colorScheme.error)
+            if (state == 0) {
+              Button(modifier = Modifier.fillMaxWidth(), enabled = !busy, onClick = { change(1) }) {
+                Text(stringResource(if (review) R.string.ond_confirm else R.string.ond_builtin))
+              }
+              if (!review) OutlinedButton(modifier = Modifier.fillMaxWidth(), enabled = !busy,
+                onClick = { picker.launch(arrayOf("*/*")) }) { Text(stringResource(R.string.ond_install)) }
+            } else {
+              PluginAccess(state == 2, paused) { change(if (state == 2) 1 else 2) }
+              PluginGroup("Bookmark preset") {
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+                  Text("Preview at 00:42", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                  Text(recipe.bookmarkTitle(42000), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+                }
+                HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                PluginRow("Edit label", Icons.RoundedFilled.Edit, !recipeBusy) {
+                  recipeLabel = recipe.label
+                  recipeEditor = true
+                }
+                PluginRow("Import preset", Icons.RoundedFilled.FileDownload, !recipeBusy) {
+                  recipeImport.launch(arrayOf("application/json", "*/*"))
+                }
+                PluginRow("Export preset", Icons.RoundedFilled.FileUpload, !recipeBusy) {
+                  recipeExport.launch("ondalira-scene-recipe.json")
+                }
+              }
             }
-            1 -> Button(onClick = { change(2) }) { Text(stringResource(R.string.ond_enable)) }
-            2 -> Button(onClick = { change(1) }) { Text(stringResource(R.string.ond_revoke)) }
-          }
-          if (state > 0) {
-            Text(stringResource(R.string.ond_recipe_preview, recipe.bookmarkTitle(42000)))
-            TextButton(enabled = !recipeBusy, onClick = {
-              recipeLabel = recipe.label
-              recipeEditor = true
-            }) { Text(stringResource(R.string.ond_recipe_edit)) }
-            TextButton(enabled = !recipeBusy, onClick = { recipeImport.launch(arrayOf("application/json", "*/*")) }) {
-              Text(stringResource(R.string.ond_recipe_import))
+            var technical by remember { mutableStateOf(false) }
+            PluginGroup("About") {
+              PluginRow(if (technical) "Hide package details" else "Package details", Icons.RoundedFilled.Info) { technical = !technical }
+              if (technical) androidx.compose.foundation.text.selection.SelectionContainer {
+                Text("Native action · No scripts\ndev.ondalira.samples.quickscene\nSHA-256\n" + QuickScene.HASH,
+                  modifier = Modifier.padding(16.dp), style = MaterialTheme.typography.bodySmall)
+              }
             }
-            TextButton(enabled = !recipeBusy, onClick = { recipeExport.launch("ondalira-scene-recipe.json") }) {
-              Text(stringResource(R.string.ond_recipe_export))
+            if (state > 0) {
+              var confirm by remember { mutableStateOf(false) }
+              PluginRow("Uninstall Quick Scene", Icons.RoundedFilled.Delete, !recipeBusy, destructive = true) { confirm = true }
+              if (confirm) AlertDialog(onDismissRequest = { confirm = false },
+                title = { Text("Uninstall Quick Scene?") },
+                text = { Text("Your bookmarks and saved label will stay on this device.") },
+                confirmButton = { TextButton(onClick = { confirm = false; change(0) }) { Text("Uninstall", color = MaterialTheme.colorScheme.error) } },
+                dismissButton = { TextButton(onClick = { confirm = false }) { Text("Cancel") } })
             }
-
-            TextButton(onClick = { change(0) }) { Text(stringResource(R.string.ond_remove), color = MaterialTheme.colorScheme.error) }
-          }
-          var technical by remember { mutableStateOf(false) }
-          TextButton(onClick = { technical = !technical }) { Text(if (technical) "Hide package details" else "Package details") }
-          if (technical) Text("dev.ondalira.samples.quickscene\nSHA-256\n" + QuickScene.HASH, style = MaterialTheme.typography.bodySmall)
           }
         }
       }

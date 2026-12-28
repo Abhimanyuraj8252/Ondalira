@@ -36,11 +36,11 @@ import androidx.compose.ui.unit.dp
 internal object SettingsLayout {
   val horizontalMargin: Dp = 16.dp
   val panelHorizontalMargin: Dp = 8.dp
-  val sectionHeaderTop: Dp = 24.dp
+  val sectionHeaderTop: Dp = 20.dp
   val sectionHeaderBottom: Dp = 8.dp
   val cardVerticalPadding: Dp = 4.dp
   val rowHorizontalPadding: Dp = 16.dp
-  val rowVerticalPadding: Dp = 12.dp
-  val iconCorner: Dp = 16.dp
+  val rowVerticalPadding: Dp = 14.dp
+  val iconCorner: Dp = 14.dp
   val iconShape = RoundedCornerShape(iconCorner)
 }

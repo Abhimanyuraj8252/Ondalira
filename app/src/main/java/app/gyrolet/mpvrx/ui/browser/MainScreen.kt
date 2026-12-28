@@ -1203,9 +1203,9 @@ internal fun ExpressivePillNavigationBar(
       derivedStateOf {
         val dock = NavigationBarState.dockProgress
         if (dock <= 0f) {
-          CircleShape
+          RoundedCornerShape(22.dp)
         } else {
-          val standaloneCorner = (48.dp + labelHeight * labelFraction) / 2f
+          val standaloneCorner = 22.dp
           val joiningCorner = standaloneCorner * (1f - dock) + NavigationBarState.connectedDockCorner * dock
           val outsideCorner = standaloneCorner * (1f - dock) + 20.dp * dock
           RoundedCornerShape(
@@ -1235,8 +1235,8 @@ internal fun ExpressivePillNavigationBar(
   val surfaceColor = MaterialTheme.colorScheme.surfaceContainerHigh
   val accentColor = MaterialTheme.colorScheme.primary
   val mutedColor = MaterialTheme.colorScheme.onSurfaceVariant
-  val selectedSurface = MaterialTheme.colorScheme.secondaryContainer
-  val selectedContent = MaterialTheme.colorScheme.onSecondaryContainer
+  val selectedSurface = MaterialTheme.colorScheme.primary
+  val selectedContent = MaterialTheme.colorScheme.onPrimary
 
   val tabRow: @Composable (Boolean) -> Unit = { active ->
     Row(

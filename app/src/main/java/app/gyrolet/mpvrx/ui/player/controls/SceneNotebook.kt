@@ -4,7 +4,12 @@ package app.gyrolet.mpvrx.ui.player.controls
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
@@ -75,13 +80,19 @@ internal fun SceneNotebook(snapshot: () -> List<SceneNote>) {
       }
     }
   }
-  Column {
-    Text("Scene notebook · Titles and timestamps only")
-    listOf(false, true).forEach { json ->
-      TextButton(enabled = pending == null && !busy, onClick = {
-        pending = json to snapshot()
-        picker.launch(if (json) "scenes.json" else "scenes.md")
-      }) { Text(if (json) "Export JSON" else "Export Markdown") }
+  Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+    Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+      Text("Scene notebook", style = MaterialTheme.typography.titleMedium)
+      Text("Export titles and timestamps", style = MaterialTheme.typography.bodyMedium)
+      Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        listOf(false, true).forEach { json ->
+          OutlinedButton(modifier = Modifier.weight(1f), contentPadding = PaddingValues(8.dp),
+            enabled = pending == null && !busy, onClick = {
+              pending = json to snapshot()
+              picker.launch(if (json) "scenes.json" else "scenes.md")
+            }) { Text(if (json) "JSON" else "Markdown") }
+        }
+      }
     }
   }
 }

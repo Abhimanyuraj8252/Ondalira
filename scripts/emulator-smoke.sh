@@ -68,3 +68,10 @@ adb install -t "$test_apk"
 timeout 90 adb shell am instrument -w -r -e class app.gyrolet.mpvrx.ui.preferences.TimeScriptDeviceTest \
   "$package.test/androidx.test.runner.AndroidJUnitRunner" | tee evidence/sandbox.txt
 grep -Fq 'OK (1 test)' evidence/sandbox.txt
+timeout 90 adb shell am instrument -w -r -e class app.gyrolet.mpvrx.ui.preferences.PluginLayoutTest \
+  "$package.test/androidx.test.runner.AndroidJUnitRunner" | tee evidence/plugin-layout.txt
+grep -Fq 'OK (1 test)' evidence/plugin-layout.txt
+for name in plugins quick-scene; do
+  adb exec-out run-as "$package" cat "files/$name.png" >"evidence/$name.png"
+  test -s "evidence/$name.png"
+done

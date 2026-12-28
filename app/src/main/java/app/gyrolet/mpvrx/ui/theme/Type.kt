@@ -25,7 +25,7 @@ import java.util.Locale
 
 val SystemTypography = Typography().withExpressiveEmphasis()
 
-private const val GOOGLE_SANS_ROUNDED_AXIS = 100f
+private const val GOOGLE_SANS_ROUNDED_AXIS = 42f
 
 @OptIn(ExperimentalTextApi::class)
 val GoogleSansRounded =
@@ -230,13 +230,13 @@ fun typographyWithFontFamily(
       titleLarge =
         titleLarge.copy(
           fontFamily = fontFamily,
-          fontWeight = FontWeight.Medium,
-          letterSpacing = 0.sp,
+          fontWeight = FontWeight.Bold,
+          letterSpacing = (-0.35).sp,
         ),
-      titleMedium = titleMedium.copy(fontFamily = fontFamily, fontWeight = FontWeight.Medium, letterSpacing = 0.sp),
+      titleMedium = titleMedium.copy(fontFamily = fontFamily, fontWeight = FontWeight.SemiBold, letterSpacing = 0.sp),
       titleSmall = titleSmall.copy(fontFamily = fontFamily, fontWeight = FontWeight.Medium, letterSpacing = 0.sp),
       bodyLarge = bodyLarge.copy(fontFamily = fontFamily, fontWeight = FontWeight.Normal, letterSpacing = 0.sp),
-      bodyMedium = bodyMedium.copy(fontFamily = fontFamily, fontWeight = FontWeight.Normal, letterSpacing = 0.sp),
+      bodyMedium = bodyMedium.copy(fontFamily = fontFamily, fontWeight = FontWeight.Normal, lineHeight = 21.sp, letterSpacing = 0.1.sp),
       bodySmall = bodySmall.copy(fontFamily = fontFamily, fontWeight = FontWeight.Normal, letterSpacing = 0.sp),
       labelLarge = labelLarge.copy(fontFamily = fontFamily, fontWeight = FontWeight.SemiBold, letterSpacing = 0.sp),
       labelMedium = labelMedium.copy(fontFamily = fontFamily, fontWeight = FontWeight.Medium, letterSpacing = 0.sp),

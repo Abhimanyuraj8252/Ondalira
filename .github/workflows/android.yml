@@ -144,6 +144,10 @@ jobs:
         with:
           name: preview-files
           path: files
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: emulator-evidence
+          path: screenshots
       - name: Verify uploaded preview before public listing
         working-directory: files
         env:
@@ -153,9 +157,11 @@ jobs:
         run: |
           set -euo pipefail
           [[ "$TAG" =~ ^preview-[a-zA-Z0-9.-]+$ ]]
+          cp ../screenshots/{plugins,quick-scene}.png .
+          sha256sum plugins.png quick-scene.png >> SHA256SUMS
           sha256sum -c SHA256SUMS
           gh release create "$TAG" --verify-tag --draft --prerelease --latest=false \
-            --title "Ondalira $TAG (debug)" --notes-file PREVIEW.md ./*.apk SHA256SUMS verification.txt ./*.json ./*.vqp
+            --title "Ondalira $TAG (debug)" --notes-file PREVIEW.md ./*.apk SHA256SUMS verification.txt ./*.json ./*.vqp ./*.png
           mkdir check
           gh release download "$TAG" --dir check
           (cd check && sha256sum -c ../SHA256SUMS)

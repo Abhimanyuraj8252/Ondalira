@@ -722,13 +722,13 @@ private fun SettingsDestinationRow(
         color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else iconContainerColor,
       ) {
         Box(
-          modifier = Modifier.size(48.dp),
+          modifier = Modifier.size(44.dp),
           contentAlignment = Alignment.Center,
         ) {
           Icon(
             imageVector = item.icon,
             contentDescription = null,
-            modifier = Modifier.size(26.dp),
+            modifier = Modifier.size(23.dp),
             tint = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else tint,
           )
         }

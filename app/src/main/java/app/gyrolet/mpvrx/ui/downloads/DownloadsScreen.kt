@@ -765,48 +765,26 @@ private fun DownloadOverview(
   counts: Map<DownloadFilter, Int>,
   onSelect: (DownloadFilter) -> Unit,
 ) {
-  Column(
-    modifier = Modifier.fillMaxWidth().selectableGroup(),
-    verticalArrangement = Arrangement.spacedBy(AppConnectedShapeTokens.spacing),
-  ) {
-    DownloadFilter.entries.chunked(2).forEachIndexed { row, filters ->
-      Row(
-        modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
-        horizontalArrangement = Arrangement.spacedBy(AppConnectedShapeTokens.spacing),
-      ) {
-        filters.forEachIndexed { column, category ->
-          val isSelected = category == filter
+  val colors = MaterialTheme.colorScheme
+  Column(Modifier.fillMaxWidth().selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    DownloadFilter.entries.chunked(2).forEach { filters ->
+      Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        filters.forEach { category ->
+          val current = category == filter
           Surface(
             onClick = { onSelect(category) },
-            modifier =
-              Modifier.weight(1f).fillMaxHeight().semantics {
-                selected = isSelected
-                role = Role.RadioButton
-              },
-            shape = rememberConnectedShape(row * 2 + column, 4, ConnectedLayout.Grid, columns = 2),
-            color =
-              if (isSelected) {
-                MaterialTheme.colorScheme.primaryContainer
-              } else {
-                MaterialTheme.colorScheme.surfaceContainer
-              },
-            contentColor =
-              if (isSelected) {
-                MaterialTheme.colorScheme.onPrimaryContainer
-              } else {
-                MaterialTheme.colorScheme.onSurface
-              },
+            modifier = Modifier.weight(1f).fillMaxHeight().semantics { selected = current; role = Role.RadioButton },
+            shape = RoundedCornerShape(18.dp),
+            color = if (current) colors.primary else colors.surfaceContainer,
+            contentColor = if (current) colors.onPrimary else colors.onSurface,
           ) {
-            Column(
-              modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-              verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-              Text(
-                text = counts.getValue(category).toString(),
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold,
-              )
-              Text(text = stringResource(category.label), style = MaterialTheme.typography.labelLarge)
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+              Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(counts.getValue(category).toString(), Modifier.weight(1f),
+                  style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                if (current) app.gyrolet.mpvrx.ui.icons.Icon(app.gyrolet.mpvrx.ui.icons.Icons.RoundedFilled.Check, null)
+              }
+              Text(stringResource(category.label), style = MaterialTheme.typography.labelLarge)
             }
           }
         }
