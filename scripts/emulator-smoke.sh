@@ -40,7 +40,17 @@ adb shell input keyevent 82
 adb install "$apk"
 for attempt in first reinstall; do
   if [[ "$attempt" = reinstall ]]; then adb install -r "$apk"; fi
-  adb shell am start -W -S -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p "$package" | tee "evidence/start-$attempt.txt"
+  # Launcher apps resolve the enabled alias and send it an explicit intent. The
+  # implicit am start command uses DEFAULT matching, which LAUNCHER filters omit.
+  adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN \
+    -c android.intent.category.LAUNCHER -p "$package" | tee "evidence/resolve-$attempt.txt"
+  component=$(tr -d '\r' <"evidence/resolve-$attempt.txt" | tail -n 1)
+  if [[ "$component" != "$package/"* ]]; then
+    echo "No enabled launcher activity for $package"
+    exit 1
+  fi
+  adb shell am start -W -S -n "$component" -a android.intent.action.MAIN \
+    -c android.intent.category.LAUNCHER | tee "evidence/start-$attempt.txt"
   grep -q 'Status: ok' "evidence/start-$attempt.txt"
   sleep 8
   adb exec-out screencap -p >"evidence/$attempt.png"
