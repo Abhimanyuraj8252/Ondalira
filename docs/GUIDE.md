@@ -68,3 +68,11 @@ Select a disabled local action and move the sample-time slider to preview its re
 ## Offline storage planner
 
 Open Downloads → Offline storage planner. Enter the desired budget and expected file size in MB. Use Refresh after changing storage. This is a planning estimate for tracked completed files under the active folder. It excludes temporary files, other folders and untracked originals. Merging can require extra space. Pins take effect immediately and exclude files from the cleanup estimate. They do not prevent a manual deletion. No cleanup runs automatically.
+
+## Folder tools
+
+Open a regular folder and choose the three-dot menu → Folder tools. Continue shows unfinished items with playback progress. New follows the library's NEW badge. Pin or unpin a title from any of these lists and tap its name to play it.
+
+Episodes groups recognized filenames by series and season. Season zero appears as Special. Gaps only cover numbers between known episodes. Files starting at the same number remain separate. Edit changes the grouping temporarily until the folder list changes or the dialog closes.
+
+Copies checks readable local files in this folder only. It compares equal-size candidates using SHA-256. Close the dialog or switch tabs to stop. The estimate counts extra matching files and cannot guarantee reclaimed space. No files are changed or removed.

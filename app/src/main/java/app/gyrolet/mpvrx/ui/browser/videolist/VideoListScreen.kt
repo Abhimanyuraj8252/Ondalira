@@ -308,6 +308,8 @@ data class VideoListScreen(
 
     // UI State
     val isRefreshing = remember { mutableStateOf(false) }
+    var toolsOpen by rememberSaveable(bucketId) { mutableStateOf(false) }
+    var toolsMenu by remember { mutableStateOf(false) }
     val sortDialogOpen = rememberSaveable { mutableStateOf(false) }
     val deleteDialogOpen = rememberSaveable { mutableStateOf(false) }
     val renameDialogOpen = rememberSaveable { mutableStateOf(false) }
@@ -497,12 +499,21 @@ data class VideoListScreen(
               onSortClick = { sortDialogOpen.value = true },
               onSearchClick = { internalIsSearching = true },
               postSearchActions = { LocatePlayingSongButton() },
-              onSettingsClick =
-                if (isDualPane) {
-                  null
-                } else {
-                  { backstack.navigateTo(app.gyrolet.mpvrx.ui.preferences.PreferencesScreen) }
-                },
+              additionalActions = {
+                androidx.compose.foundation.layout.Box {
+                  BrowserTopBarActionButton(Icons.RoundedFilled.MoreVert, "Folder tools and settings", { toolsMenu = true })
+                  androidx.compose.material3.DropdownMenu(expanded = toolsMenu, onDismissRequest = { toolsMenu = false }) {
+                    if (!archiveFolder) androidx.compose.material3.DropdownMenuItem(
+                      text = { androidx.compose.material3.Text("Folder tools") },
+                      onClick = { toolsMenu = false; toolsOpen = true },
+                    )
+                    androidx.compose.material3.DropdownMenuItem(
+                      text = { androidx.compose.material3.Text(stringResource(R.string.ui_settings)) },
+                      onClick = { toolsMenu = false; backstack.navigateTo(app.gyrolet.mpvrx.ui.preferences.PreferencesScreen) },
+                    )
+                  }
+                }
+              },
               onTitleDoubleTap = { backstack.navigateTo(SecureFolderGateScreen) },
               onTitleLongPress = { backstack.navigateTo(SecureFolderGateScreen) },
               isSingleSelection = selectionManager.isSingleSelection,
@@ -704,6 +715,14 @@ data class VideoListScreen(
           modifier = Modifier.padding(bottom = 0.dp),
         )
       }
+    }
+
+    if (toolsOpen && !archiveFolder) {
+      FolderTools(sortedVideosWithInfo, pinnedVideoPaths,
+        onPin = { foldersPreferences.togglePinnedVideos(listOf(it.path)) },
+        onPlay = { toolsOpen = false; MediaUtils.playFile(it, context, "video_list") },
+        dismiss = { toolsOpen = false },
+      )
     }
 
     // Audio folders use the same preferences and card fields as video folders.

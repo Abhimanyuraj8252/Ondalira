@@ -36,3 +36,7 @@ Custom player actions now have an Allow once option and a slider for testing a t
 ## Preview 07 additions
 
 Downloads includes an offline storage planner. Set a budget, check an expected download against free space and review large tracked files. Pins exclude files from the cleanup estimate. This tool does not delete files.
+
+## Preview 08 additions
+
+Open a folder's three-dot menu → Folder tools to resume playback, browse new or pinned items, review episode gaps and alternate versions, or run a read-only duplicate scan. Episode corrections are temporary. Copies excludes document-only sources and archives.
