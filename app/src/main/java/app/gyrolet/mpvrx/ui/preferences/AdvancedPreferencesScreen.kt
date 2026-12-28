@@ -223,12 +223,33 @@ object AdvancedPreferencesScreen : ScrollableSettingsScreen {
       }
 
     pendingRestore?.let { plan ->
+      var selected by remember(plan) { mutableStateOf(BackupPolicy.DEFAULT) }
+      val selectedCount = plan.counts.filterKeys { selected and it != 0 }.values.sum()
       AlertDialog(
         onDismissRequest = { if (!restoreBusy) pendingRestore = null },
         title = { Text(stringResource(R.string.ond_restore_preview)) },
         text = {
           Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
-            Text(stringResource(R.string.ond_restore_preview_summary, plan.version, plan.preferenceCount))
+            Text(stringResource(R.string.ond_restore_preview_summary, plan.version, selectedCount))
+            Text(if (plan.verified) "Backup checksum verified" else "Legacy backup without checksum")
+            listOf(
+              BackupPolicy.APPEARANCE to R.string.pref_appearance_title,
+              BackupPolicy.PLAYBACK to R.string.ond_playback,
+              BackupPolicy.LIBRARY to R.string.ond_library,
+              BackupPolicy.OTHER to R.string.ond_other,
+            ).forEach { (bit, label) ->
+              val count = plan.counts.getValue(bit)
+              if (count > 0) {
+                androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                  androidx.compose.material3.Checkbox(
+                    checked = selected and bit != 0,
+                    onCheckedChange = { selected = selected xor bit },
+                    enabled = !restoreBusy,
+                  )
+                  Text(stringResource(label) + " (" + count + ")")
+                }
+              }
+            }
             if (plan.serverCount > 0) {
               androidx.compose.foundation.layout.Row(
                 verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
@@ -245,13 +266,13 @@ object AdvancedPreferencesScreen : ScrollableSettingsScreen {
         },
         confirmButton = {
           TextButton(
-            enabled = !restoreBusy && (plan.preferenceCount > 0 || includeRestoreServers),
+            enabled = !restoreBusy && (selectedCount > 0 || includeRestoreServers),
             onClick = {
               restoreBusy = true
               val includeServers = includeRestoreServers
               scope.launch {
                 try {
-                  settingsManager.restoreReviewed(plan, includeServers).fold(
+                  settingsManager.restoreReviewed(plan, includeServers, selected).fold(
                     onSuccess = {
                       pendingRestore = null
                       importStats = it

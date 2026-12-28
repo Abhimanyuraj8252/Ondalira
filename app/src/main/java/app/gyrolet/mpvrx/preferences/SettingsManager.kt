@@ -96,8 +96,9 @@ class SettingsManager(
         val snapshot = File.createTempFile("settings_", ".xml", context.cacheDir).also { temporaryFile = it }
         val stats = snapshot.outputStream().use {
           writeSettingsToXml(it, keyFilter = { key -> BackupPolicy.allows(key, selection) },
-            includeDatabase = selection and BackupPolicy.SERVERS != 0)
+            includeDatabase = selection and BackupPolicy.SERVERS != 0, formatVersion = 3)
         }
+        BackupIntegrity.seal(snapshot, MAX_BACKUP_BYTES)
         currentCoroutineContext().ensureActive()
         context.contentResolver.openOutputStream(outputUri, "wt")?.use { outputStream ->
           snapshot.inputStream().use { it.copyTo(outputStream) }
@@ -118,7 +119,7 @@ class SettingsManager(
         val size = DocumentFile.fromSingleUri(context, inputUri)?.length() ?: 0L
         require(size <= MAX_BACKUP_BYTES) { "Settings backup is too large" }
         context.contentResolver.openInputStream(inputUri)?.use { inputStream ->
-          val stats = readSettingsFromXml(BackupInputStream(inputStream, MAX_BACKUP_BYTES))
+          val stats = applySettingsPlan(reviewDocument(inputStream), includeServers = true)
           Result.success(stats)
         } ?: Result.failure(Exception("Failed to open input stream"))
       } catch (cancelled: CancellationException) {
@@ -293,6 +294,7 @@ class SettingsManager(
     outputStream: OutputStream,
     keyFilter: (String) -> Boolean = { BackupPolicy.allows(it) },
     includeDatabase: Boolean = false,
+    formatVersion: Int = FORMAT_VERSION,
   ): ExportStats {
     val allPreferences: MutableMap<String, Any?> = preferenceStore.getAll().toMutableMap()
     val wallpaper = allPreferences[AppearancePreferences.CUSTOM_WALLPAPER_URI_KEY] as? String
@@ -305,7 +307,7 @@ class SettingsManager(
     serializer.setFeature("http://xmlpull.org/v1/doc/features.html#indent-output", true)
 
     serializer.startTag(null, TAG_ROOT)
-    serializer.attribute(null, ATTR_FORMAT_VERSION, FORMAT_VERSION.toString())
+    serializer.attribute(null, ATTR_FORMAT_VERSION, formatVersion.toString())
     serializer.attribute(
       null,
       ATTR_VERSION,
@@ -466,9 +468,31 @@ class SettingsManager(
     acceptKey: (String) -> Boolean = { BackupPolicy.allows(it) },
   ): ImportStats = applySettingsPlan(parseSettings(inputStream, acceptKey), includeServers = true)
 
+  private suspend fun reviewDocument(input: InputStream): RestorePlan {
+    val local = File.createTempFile("review_", ".xml", context.cacheDir)
+    try {
+      val bounded = BackupInputStream(input, MAX_BACKUP_BYTES)
+      local.outputStream().use { out ->
+        val buffer = ByteArray(32768)
+        while (true) {
+          currentCoroutineContext().ensureActive()
+          val count = bounded.read(buffer)
+          if (count == -1) break
+          require(count > 0)
+          out.write(buffer, 0, count)
+        }
+      }
+      val verified = BackupIntegrity.verified(local)
+      return local.inputStream().use { parseSettings(it, verified = verified) }
+    } finally {
+      local.delete()
+    }
+  }
+
   private suspend fun parseSettings(
     inputStream: InputStream,
     acceptKey: (String) -> Boolean = { BackupPolicy.allows(it) },
+    verified: Boolean = false,
   ): RestorePlan {
     declareAllPreferences()
     val parser: XmlPullParser = Xml.newPullParser()
@@ -478,7 +502,8 @@ class SettingsManager(
     parser.setInput(inputStream, null)
     parser.nextTag()
     parser.require(XmlPullParser.START_TAG, null, TAG_ROOT)
-    BackupPolicy.schema(parser.getAttributeValue(null, ATTR_FORMAT_VERSION), FORMAT_VERSION)
+    val version = BackupPolicy.schema(parser.getAttributeValue(null, ATTR_FORMAT_VERSION), 3)
+    require(version < 3 || verified) { "Missing backup checksum" }
 
     val stats = ImportStats()
     val imported = LinkedHashMap<String, Any>()
@@ -545,13 +570,13 @@ class SettingsManager(
       stats.errors.joinToString("\n")
     }
 
-    return RestorePlan(stats.version, imported.toMap(), networkConnections.toList())
+    return RestorePlan(stats.version, imported.toMap(), networkConnections.toList(), verified)
   }
 
   internal suspend fun previewRestore(uri: Uri): Result<RestorePlan> = withContext(Dispatchers.IO) {
     try {
       val stream = requireNotNull(context.contentResolver.openInputStream(uri)) { "Unable to open backup" }
-      Result.success(stream.use { parseSettings(BackupInputStream(it, MAX_BACKUP_BYTES)) })
+      Result.success(stream.use { reviewDocument(it) })
     } catch (cancelled: CancellationException) {
       throw cancelled
     } catch (e: Exception) {
@@ -559,10 +584,10 @@ class SettingsManager(
     }
   }
 
-  internal suspend fun restoreReviewed(plan: RestorePlan, includeServers: Boolean): Result<ImportStats> =
+  internal suspend fun restoreReviewed(plan: RestorePlan, includeServers: Boolean, mask: Int = BackupPolicy.DEFAULT): Result<ImportStats> =
     withContext(Dispatchers.IO) {
       try {
-        Result.success(applySettingsPlan(plan, includeServers))
+        Result.success(applySettingsPlan(plan.copy(preferences = plan.preferences.filterKeys { BackupPolicy.allows(it, mask) }), includeServers))
       } catch (cancelled: CancellationException) {
         throw cancelled
       } catch (e: Exception) {
@@ -610,7 +635,10 @@ class SettingsManager(
     val version: String,
     internal val preferences: Map<String, Any>,
     internal val servers: List<NetworkConnection>,
+    val verified: Boolean,
   ) {
+    val counts = listOf(BackupPolicy.APPEARANCE, BackupPolicy.PLAYBACK, BackupPolicy.LIBRARY, BackupPolicy.OTHER)
+      .associateWith { bit -> preferences.keys.count { BackupPolicy.allows(it, bit) } }
     val preferenceCount: Int get() = preferences.size
     val serverCount: Int get() = servers.size
   }
