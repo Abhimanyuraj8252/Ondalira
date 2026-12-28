@@ -157,8 +157,8 @@ jobs:
         run: |
           set -euo pipefail
           [[ "$TAG" =~ ^preview-[a-zA-Z0-9.-]+$ ]]
-          cp ../screenshots/{plugins,quick-scene}.png .
-          sha256sum plugins.png quick-scene.png >> SHA256SUMS
+          cp ../screenshots/{plugins,quick-scene,quick-scene-dark}.png .
+          sha256sum plugins.png quick-scene.png quick-scene-dark.png >> SHA256SUMS
           sha256sum -c SHA256SUMS
           gh release create "$TAG" --verify-tag --draft --prerelease --latest=false \
             --title "Ondalira $TAG (debug)" --notes-file PREVIEW.md ./*.apk SHA256SUMS verification.txt ./*.json ./*.vqp ./*.png

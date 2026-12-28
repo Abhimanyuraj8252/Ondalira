@@ -8,7 +8,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.horizontalScroll
+import app.gyrolet.mpvrx.ui.icons.Icon
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -272,13 +272,29 @@ internal fun ActionStudio(
   if (busy) LinearProgressIndicator()
   if (status.isNotEmpty()) Text(status)
   OutlinedTextField(value = query, onValueChange = searchChanged, modifier = Modifier.fillMaxWidth(),
-    placeholder = { Text("Search plugins") }, singleLine = true, shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp),
+    leadingIcon = { Icon(Icons.RoundedFilled.Search, null) }, placeholder = { Text("Search plugins") }, singleLine = true, shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp),
     trailingIcon = { if (query.isNotEmpty()) TextButton(onClick = { searchChanged("") }) { Text("Clear") } })
-  Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-    listOf("All", "Discover", "Installed", "Active", "Disabled", "Quarantined").forEach { option ->
-      FilterChip(selected = filter == option, onClick = { filter = option }, label = { Text(option) })
+  var choosingFilter by remember { mutableStateOf(false) }
+  Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    Box(Modifier.weight(1f)) {
+      OutlinedButton(onClick = { choosingFilter = true }, modifier = Modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp), shape = MaterialTheme.shapes.small) {
+        Text(if (filter == "All") "All plugins" else filter, Modifier.weight(1f))
+        Icon(Icons.RoundedFilled.ArrowDropDown, null)
+      }
+      DropdownMenu(expanded = choosingFilter, onDismissRequest = { choosingFilter = false }) {
+        listOf("All", "Installed", "Active", "Disabled", "Quarantined").forEach { option ->
+          DropdownMenuItem(text = { Text(option) }, onClick = { filter = option; choosingFilter = false },
+            trailingIcon = { if (filter == option) Icon(Icons.RoundedFilled.Check, null) })
+        }
+      }
     }
-    FilterChip(selected = byName, onClick = { byName = !byName }, label = { Text("A–Z") })
+    FilterChip(selected = filter == "Discover", onClick = { filter = if (filter == "Discover") "All" else "Discover" },
+      label = { Text("Discover") })
+    FilledIconToggleButton(checked = byName, onCheckedChange = { byName = it }) {
+      Icon(Icons.RoundedFilled.SortByAlpha, "Sort by name")
+    }
   }
   fun accepts(installed: Boolean, enabled: Boolean) = when (filter) {
     "Discover" -> !installed
@@ -331,7 +347,7 @@ internal fun ActionStudio(
       review = Json.encodeToString(sample)
     }
   }
-  if (matches.isEmpty() && !showBuiltin && available.isEmpty()) {
+  if (filter != "Discover" && matches.isEmpty() && !showBuiltin && available.isEmpty()) {
     Text(if (query.isBlank()) "No plugins in this view. Select All to browse." else "No matching plugins.")
   }
   matches.forEach { entry ->

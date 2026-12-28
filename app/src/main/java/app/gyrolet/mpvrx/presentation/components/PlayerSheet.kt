@@ -298,7 +298,7 @@ fun PlayerSheet(
     ) {
       val sheetShape = bottomAttachedSheetShape(television)
       // Keep the frosted container theme-derived so onSurface content reads in light and dark mode.
-      val baseContainerColor = surfaceColor ?: MaterialTheme.colorScheme.surfaceContainerHigh
+      val baseContainerColor = surfaceColor ?: MaterialTheme.colorScheme.surfaceContainerLow
       val canDrag = !television && dragToDismiss
       val dragEnabled = canDrag && opened && !closing
       Surface(
@@ -541,8 +541,8 @@ fun PlayerSheetHeader(
       ) {
         leadingContent?.invoke()
         if (title.isNotBlank() || titleContent != null || subtitle != null) {
-          val titleWidth = if (scrollActions) Modifier.widthIn(max = 120.dp) else Modifier.weight(1f)
-          Column(titleWidth.padding(vertical = 6.dp)) {
+          val titleWidth = if (scrollActions) Modifier.widthIn(max = maxWidth * 0.55f) else Modifier.weight(1f)
+          Column(titleWidth.padding(vertical = 10.dp)) {
             if (titleContent != null) {
               titleContent()
             } else if (title.isNotBlank()) {
@@ -550,6 +550,7 @@ fun PlayerSheetHeader(
                 text = title,
                 modifier = Modifier.semantics { heading() },
                 style = MaterialTheme.typography.titleMediumEmphasized,
+                color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
               )

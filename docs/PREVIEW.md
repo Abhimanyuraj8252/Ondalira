@@ -61,3 +61,7 @@ Open Plugins → Discover to try five built-in player actions offline. Choose In
 Open Plugins, then tap Quick Scene. The action now has a fixed close control, an access switch, a bookmark preview, labeled preset controls and a separate uninstall confirmation. Local actions use the same management layout. The attached screenshots show the actual plugin screen on an API 35 emulator with Quick Scene enabled for the test.
 
 Also updated navigation, library cards, settings, download categories, scene notebook exports and shared app typography. User-selected themes are retained. Export settings and custom actions before changing debug builds.
+
+## Preview 14 · Compact screens
+
+Use the All plugins menu for status filters and the alphabet icon to sort. Discover stays visible beside these controls. Downloads uses a source menu beside Completed A–Z. Player sheets allow more room for long headings. Compare quick-scene.png and quick-scene-dark.png for the default and Coral AMOLED palettes.

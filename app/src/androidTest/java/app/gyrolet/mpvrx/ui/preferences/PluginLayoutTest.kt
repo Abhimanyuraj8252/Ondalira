@@ -66,13 +66,18 @@ class PluginLayoutTest {
       File(context.filesDir, "$name.png").outputStream().use { check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) }
       bitmap.recycle()
     }
+    val dark = androidx.compose.runtime.mutableStateOf(false)
     try {
       test.runOnMainSync {
         host.setContent {
           MpvrxTheme(loadDownloadedFonts = false) {
             @Suppress("UNCHECKED_CAST")
             val stack = rememberNavBackStack(PluginsScreen) as NavBackStack<Screen>
-            CompositionLocalProvider(LocalBackStack provides stack) { PluginsScreen.Content() }
+            val palette = if (dark.value) app.gyrolet.mpvrx.ui.theme.AppTheme.Coral.getAmoledColorScheme()
+              else androidx.compose.material3.MaterialTheme.colorScheme
+            CompositionLocalProvider(LocalBackStack provides stack) {
+              androidx.compose.material3.MaterialTheme(colorScheme = palette) { PluginsScreen.Content() }
+            }
           }
         }
       }
@@ -82,6 +87,8 @@ class PluginLayoutTest {
       find("Permission granted")
       find("Edit label")
       capture("quick-scene")
+      test.runOnMainSync { dark.value = true }
+      capture("quick-scene-dark")
       click("Edit label")
       find("Cancel")
       click("Cancel")

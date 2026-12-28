@@ -48,7 +48,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.FilterChip
 import kotlinx.coroutines.Dispatchers
@@ -337,9 +338,20 @@ object DownloadsScreen : BottomOverlayAwareScreen {
         }
         if (!selectionManager.isInSelectionMode) {
           item(key = "sources") {
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-              TransferSource.entries.forEach { option ->
-                FilterChip(selected = source == option, onClick = { source = option }, label = { Text(option.title) })
+            var expanded by remember { mutableStateOf(false) }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+              Box(Modifier.weight(1f)) {
+                androidx.compose.material3.OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth(),
+                  contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp), shape = MaterialTheme.shapes.small) {
+                  Text(source.title, Modifier.weight(1f))
+                  Icon(Icons.RoundedFilled.ArrowDropDown, null)
+                }
+                DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                  TransferSource.entries.forEach { option ->
+                    DropdownMenuItem(text = { Text(option.title) }, onClick = { source = option; expanded = false },
+                      trailingIcon = { if (source == option) Icon(Icons.RoundedFilled.Check, null) })
+                  }
+                }
               }
               FilterChip(selected = alphabetical, onClick = { alphabetical = !alphabetical }, label = { Text("Completed A–Z") })
             }
@@ -367,7 +379,8 @@ object DownloadsScreen : BottomOverlayAwareScreen {
               modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
               shape = RoundedCornerShape(16.dp),
             ) {
-              Text("+  " + stringResource(R.string.ond_batch_title))
+              Icon(Icons.RoundedFilled.Link, null, modifier = Modifier.size(20.dp))
+              Text(stringResource(R.string.ond_batch_title), modifier = Modifier.padding(start = 10.dp))
               }
             }
           }
