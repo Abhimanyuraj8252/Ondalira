@@ -17,6 +17,17 @@ class PlayerActionTest {
     assertEquals("Review 42s", action.render(42999))
   }
 
+  @Test fun changingCapabilitiesRevokesGrants() {
+    val first = InstalledAction(sample, enabled = true)
+    val next = first.replace(sample.copy(operation = "timestamp"))
+    assertFalse(next.enabled)
+    assertEquals(first.action, next.previous)
+    val rolledBack = next.copy(enabled = true).replace(checkNotNull(next.previous))
+    assertFalse(rolledBack.enabled)
+    assertEquals(sample, rolledBack.action)
+    assertTrue(runCatching { first.replace(sample.copy(id = "new-id")) }.isFailure)
+  }
+
   @Test fun invalidManifestIsRejected() {
     listOf<() -> Unit>(
       { sample.copy(api = 2) }, { sample.copy(operation = "shell") },

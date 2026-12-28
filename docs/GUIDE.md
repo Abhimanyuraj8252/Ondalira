@@ -28,3 +28,19 @@ Filter by direct and server transfers or yt-dlp. Retry failed applies to the sel
 ## Skip recovery
 
 After a skip, tap Undo skip within six seconds to return to the previous position. The skipped marker stays suppressed for this playback. Changing media clears Undo. Preview markers require a manual tap.
+
+## Action revisions
+
+Edit a local action to change its button title, timestamp label or operation. The ID stays fixed. Review changes and explicitly enable the new version. Roll back offers the last saved version and also resets its permissions. Export shares only the current definition.
+
+## Scene notebook
+
+Once the current item has bookmarks, open Chapters and choose Export Markdown or Export JSON. Each entry includes playback time and the title you entered. Check your titles before sharing. Exports omit source locations and database identifiers.
+
+## Settings integrity
+
+Manual version 3 exports have a SHA-256 checksum. Restore verifies it before showing the category list. Older exports display a legacy notice. A checksum detects damage and does not identify the sender or encrypt the file. Only import trusted backups. Uncheck a category to leave its existing settings alone.
+
+## Completed web transfers
+
+New yt-dlp completions have private receipts for the output path, size, digest and completion time. After restart, the list displays filenames. Removal checks the saved digest before deleting a file. Receipts exclude extractor arguments and source URLs. Interrupted yt-dlp jobs are still session-only.

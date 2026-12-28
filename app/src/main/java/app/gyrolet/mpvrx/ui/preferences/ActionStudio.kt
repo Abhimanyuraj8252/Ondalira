@@ -34,7 +34,16 @@ internal data class PlayerAction(val api: Int, val id: String, val title: String
 }
 
 @Serializable
-internal data class InstalledAction(val action: PlayerAction, val enabled: Boolean = false)
+internal data class InstalledAction(
+  val action: PlayerAction,
+  val enabled: Boolean = false,
+  val previous: PlayerAction? = null,
+) {
+  fun replace(next: PlayerAction): InstalledAction {
+    require(next.id == action.id)
+    return InstalledAction(next, enabled = false, previous = action)
+  }
+}
 
 internal object ActionStore {
   fun all(context: Context): List<InstalledAction> = runCatching {
@@ -55,6 +64,7 @@ internal fun ActionStudio(query: String) {
   val context = LocalContext.current
   val scope = rememberCoroutineScope()
   var entries by remember { mutableStateOf(ActionStore.all(context)) }
+  var editingId by rememberSaveable { mutableStateOf<String?>(null) }
   var editor by rememberSaveable { mutableStateOf(false) }
   var id by rememberSaveable { mutableStateOf("") }
   var title by rememberSaveable { mutableStateOf("") }
@@ -102,10 +112,10 @@ internal fun ActionStudio(query: String) {
   }
   if (editor) {
     val draft = runCatching { PlayerAction(1, id.trim(), title.trim(), label.trim(), if (writes) "bookmark" else "timestamp") }.getOrNull()
-    AlertDialog(onDismissRequest = { editor = false }, title = { Text("Create player action") },
+    AlertDialog(onDismissRequest = { editor = false }, title = { Text(if (editingId == null) "Create player action" else "Edit player action") },
       text = {
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-          OutlinedTextField(id, { id = it.take(40) }, singleLine = true, label = { Text("Unique ID") },
+          OutlinedTextField(id, { id = it.take(40) }, readOnly = editingId != null, singleLine = true, label = { Text("Unique ID") },
             supportingText = { Text("Start with a lowercase letter. Use a–z, 0–9 and hyphens.") })
           OutlinedTextField(title, { title = it.take(40) }, singleLine = true, label = { Text("Button title") })
           OutlinedTextField(label, { label = it.take(40) }, singleLine = true, label = { Text("Timestamp label") })
@@ -122,20 +132,30 @@ internal fun ActionStudio(query: String) {
   }
   review?.let { raw ->
     val action = Json.decodeFromString<PlayerAction>(raw)
-    val conflict = entries.any { it.action.id == action.id || it.action.title.equals(action.title, true) }
+    val existing = entries.firstOrNull { it.action.id == editingId && action.id == editingId }
+    val conflict = entries.any {
+      it != existing && (it.action.id == action.id || it.action.title.equals(action.title, true))
+    }
     AlertDialog(onDismissRequest = { review = null }, title = { Text("Review local action") },
       text = { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(action.title, style = MaterialTheme.typography.titleMedium)
         Text("API 1 · " + action.id + "\nPlayer → Chapters")
         Text(if (action.writes) "Reads playback time and writes a bookmark on tap." else "Reads and displays playback time on tap.")
         Text("Example · " + action.render(42000))
+        if (existing != null) {
+          Text("Replacing: " + existing.action.title + " · " + existing.action.operation)
+          if (!existing.action.writes && action.writes) Text("New permission: save bookmarks", color = MaterialTheme.colorScheme.error)
+          Text("The previous version will be available for rollback. Enable again after updating.")
+        }
         Text("Unsigned · No network or script access. Installed disabled.")
         if (conflict) Text("ID or title already installed. Choose another.", color = MaterialTheme.colorScheme.error)
       } },
-      confirmButton = { TextButton(enabled = !conflict && entries.size < 24, onClick = {
-        save(entries + InstalledAction(action))
+      confirmButton = { TextButton(enabled = !conflict && (existing != null || entries.size < 24) && existing?.action != action, onClick = {
+        if (existing == null) save(entries + InstalledAction(action))
+        else save(entries.map { if (it == existing) it.replace(action) else it })
+        editingId = null
         review = null
-      }) { Text("Install") } },
+      }) { Text(if (existing == null) "Install" else "Update") } },
       dismissButton = { TextButton(onClick = { review = null }) { Text("Cancel") } })
   }
   remove?.let { entry ->
@@ -148,9 +168,9 @@ internal fun ActionStudio(query: String) {
   Text("Create buttons for the Chapters panel. " + entries.size + " of 24 installed.")
   Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
     Button(enabled = !busy && entries.size < 24, onClick = {
-      id = ""; title = ""; label = ""; writes = true; editor = true
+      editingId = null; id = ""; title = ""; label = ""; writes = true; editor = true
     }) { Text("Create") }
-    OutlinedButton(enabled = !busy && entries.size < 24, onClick = { open.launch(arrayOf("*/*")) }) { Text("Import JSON") }
+    OutlinedButton(enabled = !busy && entries.size < 24, onClick = { editingId = null; open.launch(arrayOf("*/*")) }) { Text("Import JSON") }
   }
   if (busy) LinearProgressIndicator()
   if (status.isNotEmpty()) Text(status)
@@ -167,6 +187,22 @@ internal fun ActionStudio(query: String) {
           }
           Text(a.id + " · " + if (a.writes) "Read time and save bookmark" else "Read time only")
           Text(a.render(42000), style = MaterialTheme.typography.bodySmall)
+          Row {
+            TextButton(enabled = !busy, onClick = {
+              editingId = a.id
+              id = a.id
+              title = a.title
+              label = a.label
+              writes = a.writes
+              editor = true
+            }) { Text("Edit") }
+            entry.previous?.let { older ->
+              TextButton(enabled = !busy, onClick = {
+                editingId = a.id
+                review = Json.encodeToString(older)
+              }) { Text("Roll back") }
+            }
+          }
           Row {
             TextButton(enabled = !busy, onClick = {
               export = Json.encodeToString(a)

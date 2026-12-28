@@ -7,3 +7,10 @@ Android 8+ development preview for manual evaluation. Most recent phones use the
 This is a debuggable build with a temporary CI certificate. Use test data only. A previous debug installation may have a different signer. Export your settings before uninstalling because uninstalling clears app data. The stable app will have a separate ID.
 
 Known limits include incomplete script runtime support, download recovery coverage and device testing. See docs/GUIDE.md and docs/STATUS.md in the matching source.
+
+## Preview 02 additions
+
+- Edit local player actions and review a one-step rollback. Both require fresh enablement.
+- Export bookmark titles and timestamps as Markdown or JSON from Chapters.
+- Select restore categories and verify the integrity of new manual settings backups.
+- Retain completed yt-dlp transfers across restarts and check file identity on removal.
