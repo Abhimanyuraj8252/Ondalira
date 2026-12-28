@@ -222,6 +222,7 @@ object FolderListScreen : Screen {
     val gesturePreferences = koinInject<GesturePreferences>()
     val foldersPreferences = koinInject<FoldersPreferences>()
     val appearancePreferences = koinInject<AppearancePreferences>()
+    val showPluginsShortcut by appearancePreferences.showPluginsShortcut.collectAsState()
     val showQuickPlayFab by appearancePreferences.showQuickPlayFab.collectAsState()
     val quickPlayFabDirect by appearancePreferences.quickPlayFabDirect.collectAsState()
 
@@ -859,6 +860,13 @@ object FolderListScreen : Screen {
                 },
                 onSettingsClick = {
                   backstack.navigateTo(app.gyrolet.mpvrx.ui.preferences.PreferencesScreen)
+                },
+                additionalActions = {
+                  if (showPluginsShortcut) {
+                    IconButton(onClick = { backstack.navigateTo(app.gyrolet.mpvrx.ui.preferences.PluginsScreen) }) {
+                      Icon(Icons.RoundedFilled.Bookmarks, contentDescription = stringResource(app.gyrolet.mpvrx.R.string.ond_plugins))
+                    }
+                  }
                 },
                 onTitleDoubleTap = { backstack.navigateTo(SecureFolderGateScreen) },
                 onTitleLongPress = { backstack.navigateTo(SecureFolderGateScreen) },

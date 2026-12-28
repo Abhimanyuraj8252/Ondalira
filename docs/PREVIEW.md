@@ -18,3 +18,7 @@ Known limits include incomplete script runtime support, download recovery covera
 ## Preview 03 additions
 
 Each plugin has its own card. Tap it for permissions, controls, version information and removal. Quick Scene now keeps the package hash behind Package details. Find the plugin shortcut under the Settings search field. This preview updates the default palette, shared surfaces, TV logo, wide library toolbar and Downloads controls.
+
+## Preview 04 additions
+
+Profile → Tools opens Downloads and Plugins. You can add a Plugins shortcut to the folders toolbar, filter by active or disabled state, sort local actions by title and pin frequent actions in Chapters.

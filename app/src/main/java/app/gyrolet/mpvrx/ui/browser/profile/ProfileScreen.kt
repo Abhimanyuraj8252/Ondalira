@@ -445,6 +445,22 @@ object ProfileScreen : Screen {
             )
           }
 
+          item(key = "ondalira-tools") {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
+              Text("Tools", style = MaterialTheme.typography.titleMedium)
+              Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                androidx.compose.material3.FilledTonalButton(
+                  onClick = { backStack.navigateTo(app.gyrolet.mpvrx.ui.downloads.DownloadsScreen) },
+                  modifier = Modifier.weight(1f),
+                ) { Text(stringResource(R.string.downloads_title)) }
+                androidx.compose.material3.FilledTonalButton(
+                  onClick = { backStack.navigateTo(app.gyrolet.mpvrx.ui.preferences.PluginsScreen) },
+                  modifier = Modifier.weight(1f),
+                ) { Text(stringResource(R.string.ond_plugins)) }
+              }
+            }
+          }
+
           visibleSections.forEach { section ->
             when (section) {
               ProfileSection.RECENTS -> {

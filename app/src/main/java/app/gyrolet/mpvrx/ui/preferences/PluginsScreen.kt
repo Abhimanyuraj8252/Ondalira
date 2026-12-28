@@ -2,6 +2,8 @@
 package app.gyrolet.mpvrx.ui.preferences
 
 import android.content.Context
+import app.gyrolet.mpvrx.preferences.preference.collectAsState
+import org.koin.compose.koinInject
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
@@ -42,6 +44,8 @@ object PluginsScreen : ScrollableSettingsScreen {
   override fun Content() {
     val context = LocalContext.current
     val stack = LocalBackStack.current
+    val appearance = koinInject<app.gyrolet.mpvrx.preferences.AppearancePreferences>()
+    val shortcut by appearance.showPluginsShortcut.collectAsState()
     val scope = rememberCoroutineScope()
     var query by rememberSaveable { mutableStateOf("") }
     var builtinDetails by rememberSaveable { mutableStateOf(false) }
@@ -200,6 +204,10 @@ object PluginsScreen : ScrollableSettingsScreen {
           paused = it
           QuickScene.prefs(context).edit().putBoolean("paused", it).apply()
         }, state) { builtinDetails = true }
+        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+          Text("Show shortcut in folder toolbar", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+          Switch(checked = shortcut, onCheckedChange = { appearance.showPluginsShortcut.set(it) })
+        }
         if (busy) LinearProgressIndicator()
         if (failed) Text(stringResource(R.string.ond_rejected), color = MaterialTheme.colorScheme.error)
         if ((review || builtinDetails) && !recipeEditor && reviewedRecipe == null) {

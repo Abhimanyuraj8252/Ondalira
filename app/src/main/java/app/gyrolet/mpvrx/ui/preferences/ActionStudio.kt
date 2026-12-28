@@ -7,6 +7,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -38,10 +39,11 @@ internal data class InstalledAction(
   val action: PlayerAction,
   val enabled: Boolean = false,
   val previous: PlayerAction? = null,
+  val pinned: Boolean = false,
 ) {
   fun replace(next: PlayerAction): InstalledAction {
     require(next.id == action.id)
-    return InstalledAction(next, enabled = false, previous = action)
+    return InstalledAction(next, enabled = false, previous = action, pinned = pinned)
   }
 }
 
@@ -51,7 +53,7 @@ internal object ActionStore {
   }.getOrDefault(emptyList())
 
   fun active(context: Context) = if (QuickScene.prefs(context).getBoolean("paused", false)) emptyList()
-    else all(context).filter { it.enabled }.map { it.action }
+    else all(context).filter { it.enabled }.sortedByDescending { it.pinned }.map { it.action }
 
   fun save(context: Context, entries: List<InstalledAction>) {
     require(entries.size <= 24 && entries.distinctBy { it.action.id }.size == entries.size)
@@ -71,6 +73,7 @@ internal fun ActionStudio(
   val context = LocalContext.current
   val scope = rememberCoroutineScope()
   var entries by remember { mutableStateOf(ActionStore.all(context)) }
+  var details by rememberSaveable { mutableStateOf<String?>(null) }
   var editingId by rememberSaveable { mutableStateOf<String?>(null) }
   var editor by rememberSaveable { mutableStateOf(false) }
   var id by rememberSaveable { mutableStateOf("") }
@@ -173,8 +176,8 @@ internal fun ActionStudio(
       confirmButton = { TextButton(onClick = { save(entries - entry); remove = null }) { Text("Remove") } },
       dismissButton = { TextButton(onClick = { remove = null }) { Text("Cancel") } })
   }
-  var details by rememberSaveable { mutableStateOf<String?>(null) }
-  var installedOnly by rememberSaveable { mutableStateOf(false) }
+  var filter by rememberSaveable { mutableStateOf("All") }
+  var byName by rememberSaveable { mutableStateOf(false) }
   PluginBanner(
     entries.size + if (builtinState > 0) 1 else 0,
     entries.count { it.enabled } + if (builtinState == 2) 1 else 0,
@@ -194,15 +197,23 @@ internal fun ActionStudio(
   OutlinedTextField(value = query, onValueChange = searchChanged, modifier = Modifier.fillMaxWidth(),
     placeholder = { Text("Search plugins") }, singleLine = true, shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp),
     trailingIcon = { if (query.isNotEmpty()) TextButton(onClick = { searchChanged("") }) { Text("Clear") } })
-  Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-    FilterChip(selected = !installedOnly, onClick = { installedOnly = false }, label = { Text("All plugins") })
-    FilterChip(selected = installedOnly, onClick = { installedOnly = true }, label = { Text("Installed") })
+  Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    listOf("All", "Installed", "Active", "Disabled").forEach { option ->
+      FilterChip(selected = filter == option, onClick = { filter = option }, label = { Text(option) })
+    }
+    FilterChip(selected = byName, onClick = { byName = !byName }, label = { Text("A–Z") })
+  }
+  fun accepts(installed: Boolean, enabled: Boolean) = when (filter) {
+    "Installed" -> installed
+    "Active" -> enabled && !paused
+    "Disabled" -> installed && !enabled
+    else -> true
   }
   val matches = entries.filter { entry ->
     val a = entry.action
-    listOf(a.title, a.id, a.operation, a.label).any { it.contains(query.trim(), true) }
-  }
-  val showBuiltin = (builtinState > 0 || !installedOnly) &&
+    accepts(true, entry.enabled) && listOf(a.title, a.id, a.operation, a.label).any { it.contains(query.trim(), true) }
+  }.sortedWith(compareByDescending<InstalledAction> { it.pinned }.thenBy { if (byName) it.action.title.lowercase() else "" })
+  val showBuiltin = accepts(builtinState > 0, builtinState == 2) &&
     "Quick Scene dev.ondalira.samples.quickscene bookmark".contains(query.trim(), true)
   if (showBuiltin) {
     PluginCard("Quick Scene", "Built-in", when {
@@ -213,11 +224,11 @@ internal fun ActionStudio(
     }, builtinState == 2 && !paused, builtinOpen)
   }
   if (matches.isEmpty() && !showBuiltin) {
-    Text(if (query.isBlank()) "No plugins installed. Create your own or browse All plugins." else "No matching plugins.")
+    Text(if (query.isBlank()) "No plugins in this view. Select All to browse." else "No matching plugins.")
   }
   matches.forEach { entry ->
     val a = entry.action
-    PluginCard(a.title, if (a.writes) "Bookmark" else "Timestamp",
+    PluginCard(a.title, (if (entry.pinned) "Pinned · " else "") + if (a.writes) "Bookmark" else "Timestamp",
       if (!entry.enabled) "Disabled" else if (paused) "Paused" else "Active", entry.enabled && !paused) { details = a.id }
   }
   entries.firstOrNull { it.action.id == details }?.let { entry ->
@@ -231,6 +242,9 @@ internal fun ActionStudio(
       Button(modifier = Modifier.fillMaxWidth(), onClick = {
         save(entries.map { if (it == entry) entry.copy(enabled = !entry.enabled) else it })
       }) { Text(if (entry.enabled) "Disable and revoke" else "Allow and enable") }
+      FilterChip(selected = entry.pinned, onClick = {
+        save(entries.map { if (it == entry) entry.copy(pinned = !entry.pinned) else it })
+      }, label = { Text(if (entry.pinned) "Pinned in Chapters" else "Pin in Chapters") })
       HorizontalDivider()
       Row {
             TextButton(enabled = !busy, onClick = {
@@ -245,7 +259,7 @@ internal fun ActionStudio(
             entry.previous?.let { older ->
               TextButton(enabled = !busy, onClick = {
                 details = null
-              editingId = a.id
+                editingId = a.id
                 review = Json.encodeToString(older)
               }) { Text("Roll back") }
             }
