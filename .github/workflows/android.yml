@@ -1,6 +1,7 @@
 name: Ondalira Android checks
 on:
   push:
+    tags-ignore: ["studio-preview-*"]
   pull_request:
   workflow_dispatch:
 concurrency:

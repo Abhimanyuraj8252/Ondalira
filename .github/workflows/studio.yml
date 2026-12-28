@@ -1,0 +1,38 @@
+name: Publish action studio companion
+on:
+  push:
+    tags: ['studio-preview-*']
+permissions:
+  contents: read
+jobs:
+  studio:
+    if: github.repository == 'Abhimanyuraj8252/Ondalira'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Package tracked examples and original branding
+        run: |
+          set -euo pipefail
+          sha256sum -c docs/branding.sha256
+          git archive --format=zip -o Ondalira-Action-Studio.zip HEAD sdk branding/ondalira/ondalira-dragon-192.png LICENSE TRADEMARK.md docs/GUIDE.md docs/PRIVACY.md
+          unzip -t Ondalira-Action-Studio.zip
+          sha256sum Ondalira-Action-Studio.zip > Ondalira-Action-Studio.zip.sha256
+      - name: Upload only to the matching development preview and compare the download
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          tag="${GITHUB_REF_NAME#studio-}"
+          [[ "$tag" =~ ^preview-[0-9]+$ ]]
+          test "$(gh release view "$tag" --json isPrerelease --jq .isPrerelease)" = true
+          gh release upload "$tag" Ondalira-Action-Studio.zip Ondalira-Action-Studio.zip.sha256
+          mkdir check
+          gh release download "$tag" --dir check -p 'Ondalira-Action-Studio.zip*'
+          (cd check && sha256sum -c ../Ondalira-Action-Studio.zip.sha256)
+          cmp Ondalira-Action-Studio.zip.sha256 check/Ondalira-Action-Studio.zip.sha256
