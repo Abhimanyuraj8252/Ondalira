@@ -60,7 +60,14 @@ internal object ActionStore {
 }
 
 @Composable
-internal fun ActionStudio(query: String) {
+internal fun ActionStudio(
+  query: String,
+  searchChanged: (String) -> Unit,
+  paused: Boolean,
+  toggle: (Boolean) -> Unit,
+  builtinState: Int,
+  builtinOpen: () -> Unit,
+) {
   val context = LocalContext.current
   val scope = rememberCoroutineScope()
   var entries by remember { mutableStateOf(ActionStore.all(context)) }
@@ -153,6 +160,8 @@ internal fun ActionStudio(query: String) {
       confirmButton = { TextButton(enabled = !conflict && (existing != null || entries.size < 24) && existing?.action != action, onClick = {
         if (existing == null) save(entries + InstalledAction(action))
         else save(entries.map { if (it == existing) it.replace(action) else it })
+        details = action.id
+        searchChanged("")
         editingId = null
         review = null
       }) { Text(if (existing == null) "Install" else "Update") } },
@@ -164,31 +173,68 @@ internal fun ActionStudio(query: String) {
       confirmButton = { TextButton(onClick = { save(entries - entry); remove = null }) { Text("Remove") } },
       dismissButton = { TextButton(onClick = { remove = null }) { Text("Cancel") } })
   }
-  Text("Player actions", style = MaterialTheme.typography.titleLarge)
-  Text("Create buttons for the Chapters panel. " + entries.size + " of 24 installed.")
-  Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-    Button(enabled = !busy && entries.size < 24, onClick = {
+  var details by rememberSaveable { mutableStateOf<String?>(null) }
+  var installedOnly by rememberSaveable { mutableStateOf(false) }
+  PluginBanner(
+    entries.size + if (builtinState > 0) 1 else 0,
+    entries.count { it.enabled } + if (builtinState == 2) 1 else 0,
+    paused, toggle,
+  )
+  Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    Button(modifier = Modifier.weight(1f), enabled = !busy && entries.size < 24, onClick = {
       editingId = null; id = ""; title = ""; label = ""; writes = true; editor = true
-    }) { Text("Create") }
-    OutlinedButton(enabled = !busy && entries.size < 24, onClick = { editingId = null; open.launch(arrayOf("*/*")) }) { Text("Import JSON") }
+    }) { Text("+  Create") }
+    FilledTonalButton(modifier = Modifier.weight(1f), enabled = !busy && entries.size < 24, onClick = {
+      editingId = null; open.launch(arrayOf("*/*"))
+    }) { Text("Import JSON") }
   }
+  if (entries.size == 24) Text("Remove an action to free one of the 24 local slots.")
   if (busy) LinearProgressIndicator()
   if (status.isNotEmpty()) Text(status)
-  entries.forEach { entry ->
+  OutlinedTextField(value = query, onValueChange = searchChanged, modifier = Modifier.fillMaxWidth(),
+    placeholder = { Text("Search plugins") }, singleLine = true, shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp),
+    trailingIcon = { if (query.isNotEmpty()) TextButton(onClick = { searchChanged("") }) { Text("Clear") } })
+  Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    FilterChip(selected = !installedOnly, onClick = { installedOnly = false }, label = { Text("All plugins") })
+    FilterChip(selected = installedOnly, onClick = { installedOnly = true }, label = { Text("Installed") })
+  }
+  val matches = entries.filter { entry ->
     val a = entry.action
-    if (listOf(a.title, a.id, a.operation, a.label).any { it.contains(query.trim(), true) }) {
-      OutlinedCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp)) {
-          Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-            Text(a.title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-            Switch(checked = entry.enabled, onCheckedChange = { enabled ->
-              save(entries.map { if (it == entry) entry.copy(enabled = enabled) else it })
-            })
-          }
-          Text(a.id + " · " + if (a.writes) "Read time and save bookmark" else "Read time only")
-          Text(a.render(42000), style = MaterialTheme.typography.bodySmall)
-          Row {
+    listOf(a.title, a.id, a.operation, a.label).any { it.contains(query.trim(), true) }
+  }
+  val showBuiltin = (builtinState > 0 || !installedOnly) &&
+    "Quick Scene dev.ondalira.samples.quickscene bookmark".contains(query.trim(), true)
+  if (showBuiltin) {
+    PluginCard("Quick Scene", "Built-in", when {
+      builtinState == 0 -> "Available"
+      builtinState == 1 -> "Disabled"
+      paused -> "Paused"
+      else -> "Active"
+    }, builtinState == 2 && !paused, builtinOpen)
+  }
+  if (matches.isEmpty() && !showBuiltin) {
+    Text(if (query.isBlank()) "No plugins installed. Create your own or browse All plugins." else "No matching plugins.")
+  }
+  matches.forEach { entry ->
+    val a = entry.action
+    PluginCard(a.title, if (a.writes) "Bookmark" else "Timestamp",
+      if (!entry.enabled) "Disabled" else if (paused) "Paused" else "Active", entry.enabled && !paused) { details = a.id }
+  }
+  entries.firstOrNull { it.action.id == details }?.let { entry ->
+    val a = entry.action
+    PluginDetails(a.title, "Local action  ·  API 1", { details = null }) {
+      Text(a.id, style = MaterialTheme.typography.bodySmall)
+      Text("Player → Chapters", style = MaterialTheme.typography.titleMedium)
+      Text(if (a.writes) "Reads playback time and saves a bookmark when you tap this action." else "Shows the elapsed time without writing to your library.")
+      Text("Example  ·  " + a.render(42000), color = MaterialTheme.colorScheme.primary)
+      if (paused) Text("Plugins are paused globally.")
+      Button(modifier = Modifier.fillMaxWidth(), onClick = {
+        save(entries.map { if (it == entry) entry.copy(enabled = !entry.enabled) else it })
+      }) { Text(if (entry.enabled) "Disable and revoke" else "Allow and enable") }
+      HorizontalDivider()
+      Row {
             TextButton(enabled = !busy, onClick = {
+              details = null
               editingId = a.id
               id = a.id
               title = a.title
@@ -198,7 +244,8 @@ internal fun ActionStudio(query: String) {
             }) { Text("Edit") }
             entry.previous?.let { older ->
               TextButton(enabled = !busy, onClick = {
-                editingId = a.id
+                details = null
+              editingId = a.id
                 review = Json.encodeToString(older)
               }) { Text("Roll back") }
             }
@@ -208,11 +255,8 @@ internal fun ActionStudio(query: String) {
               export = Json.encodeToString(a)
               create.launch(a.id + ".json")
             }) { Text("Export") }
-            TextButton(onClick = { remove = entry }) { Text("Remove") }
+            TextButton(onClick = { details = null; remove = entry }) { Text("Remove", color = MaterialTheme.colorScheme.error) }
           }
-        }
-      }
     }
   }
-  HorizontalDivider()
 }

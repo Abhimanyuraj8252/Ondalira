@@ -44,6 +44,7 @@ object PluginsScreen : ScrollableSettingsScreen {
     val stack = LocalBackStack.current
     val scope = rememberCoroutineScope()
     var query by rememberSaveable { mutableStateOf("") }
+    var builtinDetails by rememberSaveable { mutableStateOf(false) }
     var review by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
@@ -108,6 +109,7 @@ object PluginsScreen : ScrollableSettingsScreen {
 
     fun change(next: Int) {
       QuickScene.prefs(context).edit().putInt(QuickScene.HASH, next).apply()
+      builtinDetails = next != 0
       state = next
       review = false
       failed = false
@@ -194,25 +196,23 @@ object PluginsScreen : ScrollableSettingsScreen {
         Modifier.padding(padding).verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
       ) {
-        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-          Switch(checked = paused, onCheckedChange = {
-            paused = it
-            QuickScene.prefs(context).edit().putBoolean("paused", it).apply()
-          })
-          Text(stringResource(R.string.ond_pause_extensions), Modifier.padding(start = 8.dp))
-        }
-        if (recipeError) Text(stringResource(R.string.ond_recipe_error))
-        OutlinedTextField(value = query, onValueChange = { query = it }, label = { Text(stringResource(R.string.ond_search)) })
-        ActionStudio(query)
-        if (state == 0) {
-          Button(enabled = !busy, onClick = { picker.launch(arrayOf("*/*")) }) { Text(stringResource(R.string.ond_install)) }
-        }
+        ActionStudio(query, { query = it }, paused, {
+          paused = it
+          QuickScene.prefs(context).edit().putBoolean("paused", it).apply()
+        }, state) { builtinDetails = true }
         if (busy) LinearProgressIndicator()
-        if (failed) Text(stringResource(R.string.ond_rejected))
-        if (review || "Quick Scene dev.ondalira.samples.quickscene bookmark".contains(query.trim(), true)) {
-          Text("Quick Scene · 1.0.0", style = MaterialTheme.typography.titleLarge)
+        if (failed) Text(stringResource(R.string.ond_rejected), color = MaterialTheme.colorScheme.error)
+        if ((review || builtinDetails) && !recipeEditor && reviewedRecipe == null) {
+          PluginDetails("Quick Scene", "Built-in  ·  1.0.0  ·  API 1", {
+            review = false
+            builtinDetails = false
+          }) {
           Text(stringResource(R.string.ond_grants))
-          Text("API 1 · SHA-256\n" + QuickScene.HASH, style = MaterialTheme.typography.bodySmall)
+          if (paused) Text("Plugins are paused globally.")
+          if (recipeError) Text(stringResource(R.string.ond_recipe_error))
+          if (state == 0 && !review) {
+            OutlinedButton(enabled = !busy, onClick = { picker.launch(arrayOf("*/*")) }) { Text(stringResource(R.string.ond_install)) }
+          }
           when (state) {
             0 -> Button(onClick = { change(1) }) {
               Text(stringResource(if (review) R.string.ond_confirm else R.string.ond_builtin))
@@ -233,7 +233,11 @@ object PluginsScreen : ScrollableSettingsScreen {
               Text(stringResource(R.string.ond_recipe_export))
             }
 
-            TextButton(onClick = { change(0) }) { Text(stringResource(R.string.ond_remove)) }
+            TextButton(onClick = { change(0) }) { Text(stringResource(R.string.ond_remove), color = MaterialTheme.colorScheme.error) }
+          }
+          var technical by remember { mutableStateOf(false) }
+          TextButton(onClick = { technical = !technical }) { Text(if (technical) "Hide package details" else "Package details") }
+          if (technical) Text("dev.ondalira.samples.quickscene\nSHA-256\n" + QuickScene.HASH, style = MaterialTheme.typography.bodySmall)
           }
         }
       }

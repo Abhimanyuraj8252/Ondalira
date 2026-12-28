@@ -14,7 +14,7 @@ import androidx.compose.material3.Shapes
 import androidx.compose.ui.unit.dp
 
 /**
- * mpvRx expressive shape scale following Material 3 Expressive guidelines.
+ * Ondalira surface and control radii.
  * 8-level scale from 4dp (chips) to 48dp (high-emphasis expressive containers).
  */
 val AppShapes =
@@ -36,10 +36,10 @@ val AppShapes =
 object AppShapeScale {
   val none = RoundedCornerShape(0.dp)
   val extraSmall = RoundedCornerShape(4.dp)
-  val small = RoundedCornerShape(8.dp)
-  val medium = RoundedCornerShape(12.dp)
-  val large = RoundedCornerShape(16.dp)
-  val largeIncreased = RoundedCornerShape(20.dp)
+  val small = RoundedCornerShape(10.dp)
+  val medium = RoundedCornerShape(16.dp)
+  val large = RoundedCornerShape(20.dp)
+  val largeIncreased = RoundedCornerShape(24.dp)
   val extraLarge = RoundedCornerShape(28.dp)
   val extraLargeIncreased = RoundedCornerShape(32.dp)
   val extraExtraLarge = RoundedCornerShape(48.dp)

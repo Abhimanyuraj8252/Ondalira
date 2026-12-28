@@ -279,11 +279,10 @@ private fun TvRailHeader(expanded: Boolean) {
           .background(MaterialTheme.colorScheme.primary),
       contentAlignment = Alignment.Center,
     ) {
-      Text(
-        text = stringResource(R.string.app_name).take(1),
-        style = MaterialTheme.typography.titleMedium,
-        fontWeight = FontWeight.Bold,
-        color = MaterialTheme.colorScheme.onPrimary,
+      androidx.compose.foundation.Image(
+        painter = androidx.compose.ui.res.painterResource(R.drawable.ondalira_dragon),
+        contentDescription = stringResource(R.string.app_name),
+        modifier = Modifier.size(TvSideNavigationDefaults.LeadingVisualSize),
       )
     }
     AnimatedVisibility(

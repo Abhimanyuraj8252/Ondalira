@@ -261,6 +261,22 @@ object PreferencesScreen : ScrollableSettingsScreen {
           )
         }
 
+        item(key = "ondalira-plugins") {
+          Surface(
+            onClick = { onScreenSelected(PluginsScreen) },
+            modifier = Modifier.fillMaxWidth().padding(horizontal = SettingsLayout.horizontalMargin, vertical = 10.dp),
+            color = colorScheme.primaryContainer, shape = RoundedCornerShape(22.dp),
+          ) {
+            Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+              androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(R.drawable.ondalira_dragon), null, Modifier.size(44.dp))
+              Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
+                Text(stringResource(R.string.ond_plugins), style = emphasizedTypography.titleMedium)
+                Text("Create and manage player actions", style = MaterialTheme.typography.bodySmall)
+              }
+              Text("›", style = MaterialTheme.typography.headlineSmall)
+            }
+          }
+        }
         itemsIndexed(sections, key = { _, section -> section.title }) { index, section ->
           SettingsSectionBlock(
             section = section,
@@ -470,12 +486,6 @@ object PreferencesScreen : ScrollableSettingsScreen {
                 ).joinToString(", "),
               icon = Icons.Alternatives.AdvancedSettings,
               screen = AdvancedPreferencesScreen,
-            ),
-            SettingsDestination(
-              title = stringResource(R.string.ond_plugins),
-              summary = "Quick Scene",
-              icon = Icons.RoundedFilled.Bookmarks,
-              screen = PluginsScreen,
             ),
             SettingsDestination(
               title = stringResource(R.string.pref_codecs_title),

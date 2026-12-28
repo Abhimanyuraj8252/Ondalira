@@ -404,6 +404,13 @@ private fun NormalTopBar(
               Modifier
             },
         ) {
+          if (title == stringResource(R.string.app_name) && onBackClick == null &&
+            androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 420) {
+            androidx.compose.foundation.Image(
+              androidx.compose.ui.res.painterResource(R.drawable.ondalira_dragon), null,
+              Modifier.padding(end = 8.dp).size(32.dp),
+            )
+          }
           Box(
             modifier =
               Modifier

@@ -50,7 +50,7 @@ data class ConnectedShapeTokens(
 )
 
 /** Application defaults for Material 3 Expressive connected groups. */
-val AppConnectedShapeTokens = ConnectedShapeTokens()
+val AppConnectedShapeTokens = ConnectedShapeTokens(outerCorner = 22.dp, innerCorner = 10.dp, spacing = 6.dp)
 
 /** Tighter geometry for compact action groups where a 28dp corner would collapse into a pill. */
 val AppConnectedControlShapeTokens =

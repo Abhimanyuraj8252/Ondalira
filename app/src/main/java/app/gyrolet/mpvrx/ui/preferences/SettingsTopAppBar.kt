@@ -84,6 +84,7 @@ internal fun SettingsTopAppBar(
 ) {
   if (LocalPlayerSettingsPanel.current) return
   TopAppBar(
+    colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
     title = {
       Text(
         modifier = titleModifier,

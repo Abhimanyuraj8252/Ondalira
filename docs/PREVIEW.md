@@ -14,3 +14,7 @@ Known limits include incomplete script runtime support, download recovery covera
 - Export bookmark titles and timestamps as Markdown or JSON from Chapters.
 - Select restore categories and verify the integrity of new manual settings backups.
 - Retain completed yt-dlp transfers across restarts and check file identity on removal.
+
+## Preview 03 additions
+
+Each plugin has its own card. Tap it for permissions, controls, version information and removal. Quick Scene now keeps the package hash behind Package details. Find the plugin shortcut under the Settings search field. This preview updates the default palette, shared surfaces, TV logo, wide library toolbar and Downloads controls.

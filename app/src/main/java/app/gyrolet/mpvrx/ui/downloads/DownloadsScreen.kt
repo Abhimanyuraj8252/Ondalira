@@ -305,7 +305,7 @@ object DownloadsScreen : BottomOverlayAwareScreen {
           onInvertSelection = { selectionManager.invertSelection() },
           onDeselectAll = { selectionManager.clear() },
           forceHeadlineSmall = true,
-          colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface),
+          colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
         )
       },
     ) { padding ->
@@ -357,8 +357,12 @@ object DownloadsScreen : BottomOverlayAwareScreen {
         }
         if (!selectionManager.isInSelectionMode) {
           item(key = "batch-links") {
-            TextButton(onClick = { showBatchLinks = true }) {
-              Text(stringResource(R.string.ond_batch_title))
+            androidx.compose.material3.FilledTonalButton(
+              onClick = { showBatchLinks = true },
+              modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+              shape = RoundedCornerShape(16.dp),
+            ) {
+              Text("+  " + stringResource(R.string.ond_batch_title))
             }
           }
         }
