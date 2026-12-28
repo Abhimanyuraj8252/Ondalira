@@ -72,6 +72,8 @@ class YtdlpDownloadEngine(
   private data class JobFiles(
     val reservation: DownloadOutputReservations.Reservation,
     var published: File? = null,
+    var identity: CompletedDownload? = null,
+    var receipt: File? = null,
   )
 
   private data class Removal(
@@ -94,6 +96,29 @@ class YtdlpDownloadEngine(
   @Volatile
   private var cancelRequested = false
 
+  private val receipts = CompletedTransferStore(context)
+  private data class PriorOutput(val receipt: File, val identity: CompletedDownload)
+  private val priorOutputs = ConcurrentHashMap<Int, PriorOutput>()
+
+  private val loadHistory = cleanupScope.launch {
+      val previous = try {
+        receipts.read()
+      } catch (_: Exception) {
+        Log.w(TAG, "Could not load completed downloads")
+        emptyList()
+      }
+      val restored = previous.mapIndexedNotNull { index, (receipt, record) ->
+        val output = File(record.path)
+        val id = -2 - index
+        val identity = CompletedDownload.decode(record.fingerprint) ?: return@mapIndexedNotNull null
+        priorOutputs[id] = PriorOutput(receipt, identity)
+        Job(id, "", output.nameWithoutExtension, output.parent.orEmpty(),
+          state = JobState.SUCCESS, progressPercent = 100f, outputFile = record.path,
+          artifactFiles = setOf(record.path))
+      }
+      _jobs.update { current -> current + restored }
+  }
+
   fun enqueue(
     url: String,
     title: String,
@@ -103,8 +128,6 @@ class YtdlpDownloadEngine(
     posterUrl: String? = null,
   ): Int {
     val id = nextId.getAndIncrement()
-    if (!directory.exists()) directory.mkdirs()
-    cleanupWorkingDirectory(id)
     _jobs.update { current ->
       current +
         Job(
@@ -164,10 +187,19 @@ class YtdlpDownloadEngine(
 
   /** Runs queued jobs sequentially until the queue drains. Called from the service. */
   suspend fun drainQueue(onJobUpdate: (Job) -> Unit) {
+    loadHistory.join()
     while (true) {
       val job = _jobs.value.firstOrNull { it.state == JobState.QUEUED } ?: return
-      updateJob(job.id) { it.copy(state = JobState.RUNNING) }
-      currentJob(job.id)?.let(onJobUpdate)
+      cancelRequested = false
+      activeJobId = job.id
+      updateJob(job.id) { if (it.state == JobState.QUEUED) it.copy(state = JobState.RUNNING) else it }
+      val claimed = currentJob(job.id)
+      if (claimed?.state != JobState.RUNNING) {
+        activeJobId = -1
+        finishRemoval(job.id)
+        continue
+      }
+      onJobUpdate(claimed)
       runJob(job.id, onJobUpdate)
     }
   }
@@ -199,8 +231,6 @@ class YtdlpDownloadEngine(
     onJobUpdate: (Job) -> Unit,
   ) {
     val queuedJob = currentJob(id) ?: return
-    cancelRequested = false
-    activeJobId = id
 
     try {
       if (queuedJob.posterUrl.isNullOrBlank() && HttpUtils.isYouTubeUrl(Uri.parse(queuedJob.url))) {
@@ -256,6 +286,7 @@ class YtdlpDownloadEngine(
       return
     }
 
+    if (!jobFiles.containsKey(id)) cleanupWorkingDirectory(id)
     val temporaryDirectory = workingDirectory(id)
     check(
       temporaryDirectory.isDirectory || temporaryDirectory.mkdirs(),
@@ -358,10 +389,23 @@ class YtdlpDownloadEngine(
                 check(!cancelRequested && currentJob(id) != null) { "Download was cancelled before publication" }
                 val output = File(job.directory, "$outputBaseName.${temporaryOutput.extension}")
                 val coroutine = currentCoroutineContext()
+                val identity = CompletedDownload.capture(temporaryOutput) {
+                  coroutine.ensureActive()
+                  check(!cancelRequested && currentJob(id) != null) { "Verification cancelled" }
+                }
                 DownloadOutputReservations.publish(temporaryOutput, output) {
                   coroutine.ensureActive()
                   check(!cancelRequested && currentJob(id) != null) { "Download cancelled before publication" }
-                }.also { files.published = it }
+                }.also { completed ->
+                  files.published = completed
+                  files.identity = identity
+                  // The file is already public. A receipt failure must never schedule a duplicate.
+                  try {
+                    files.receipt = receipts.save(completed, identity)
+                  } catch (_: Exception) {
+                    Log.w(TAG, "Could not persist download receipt")
+                  }
+                }
               }
             resolvedResult
               .onSuccess { resolved ->
@@ -525,13 +569,24 @@ class YtdlpDownloadEngine(
   private suspend fun finishRemoval(id: Int) {
     val removal = removals.remove(id) ?: return
     val files = jobFiles.remove(id)
+    val prior = priorOutputs.remove(id)
     try {
-      if (removal.deleteFiles || removal.job.state != JobState.SUCCESS) {
-        files?.published?.let { output ->
-          if (output.exists() && !output.delete()) Log.w(TAG, "Could not delete owned download ${output.name}")
+      val output = files?.published ?: removal.job.outputFile?.let(::File)
+      val identity = files?.identity ?: prior?.identity
+      if (removal.deleteFiles && output != null && identity != null) {
+        val coroutine = currentCoroutineContext()
+        try {
+          if (identity.matches(output) { coroutine.ensureActive() } && !output.delete()) {
+            Log.w(TAG, "Could not delete owned download")
+          }
+        } catch (cancelled: CancellationException) {
+          throw cancelled
+        } catch (_: Exception) {
+          Log.w(TAG, "Kept download because ownership could not be verified")
         }
       }
-      cleanupWorkingDirectory(id)
+      (files?.receipt ?: prior?.receipt)?.let { if (!it.delete()) Log.w(TAG, "Could not remove receipt") }
+      if (id > 0) cleanupWorkingDirectory(id)
     } finally {
       files?.reservation?.let { outputReservations.release(it) }
     }
