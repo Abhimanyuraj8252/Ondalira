@@ -346,6 +346,13 @@ class AppDownloadManager(
             body.contentLength().takeIf { it > 0 } ?: 0L
           }
 
+          if (totalBytes > 0) {
+            val usableSpace = runCatching { android.os.StatFs(directory.absolutePath).availableBytes }.getOrNull()
+            check(usableSpace == null || totalBytes - resumeFrom <= usableSpace) {
+              "The download needs more free space in the selected folder"
+            }
+          }
+
           var downloaded = resumeFrom
           var windowBytes = 0L
           var windowStart = System.currentTimeMillis()

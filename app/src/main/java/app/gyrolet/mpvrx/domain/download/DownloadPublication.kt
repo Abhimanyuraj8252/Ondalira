@@ -20,6 +20,10 @@ internal object DownloadPublication {
     }
 
     val expectedBytes = sourceFile.length()
+    val usableSpace = targetDirectory.usableSpace
+    check(usableSpace == 0L || expectedBytes <= usableSpace) {
+      "The download needs more free space for the final copy"
+    }
     val pending = File.createTempFile(".ondalira-pending-", ".part", targetDirectory)
     try {
       val copied = sourceFile.inputStream().use { input ->
