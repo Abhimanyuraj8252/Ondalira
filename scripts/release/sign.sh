@@ -10,11 +10,12 @@ trap 'rm -f -- "$ks"' EXIT
 printf '%s' "$ANDROID_KEYSTORE_B64" | base64 --decode >"$ks"
 unset ANDROID_KEYSTORE_B64
 tools="$ANDROID_HOME/build-tools/37.0.0"
+input_directory=${APK_INPUT_DIRECTORY:-unsigned}
 mkdir signed
 for abi in universal arm64-v8a armeabi-v7a x86 x86_64; do
-  source="unsigned/app-$abi-standard-release-unsigned.apk"
+  source="$input_directory/app-$abi-standard-release-unsigned.apk"
   if [[ ! -f "$source" ]]; then
-    source="unsigned/app-standard-$abi-release-unsigned.apk"
+    source="$input_directory/app-standard-$abi-release-unsigned.apk"
   fi
   test -s "$source"
   out="signed/Ondalira-$abi-$GITHUB_REF_NAME.apk"

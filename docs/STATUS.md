@@ -30,3 +30,9 @@ Downloads can review pasted or imported links, select a subset, and retry all fa
 Manual settings restore now parses the selected document once and displays an in-memory merge preview. Server entries require an explicit choice and duplicate connections are skipped. Existing saved passwords are kept. UI and cross-device restore still need device tests.
 
 Quick Scene now offers a versioned bookmark preset with English labels, import preview, and export. The extension pause switch revokes the Quick Scene action until it is resumed. General extension runtimes, signed catalogs, profile isolation and plugin upgrades remain open.
+
+## Completion checkpoints and English handoff
+
+Direct transfers now claim queue rows atomically and checkpoint verified output before publication. Retries can recover an already-published file that matches the checkpoint. The transfer will stop before replacing a different file. The original direct and extractor queues remain distinct, and yt-dlp process-death recovery is still open.
+
+The independently checked standard ARM64 debug artifact for 6b4d4602 is version 3.5.0-2718. Build run 52210917870 passed 68 unit tests. APK SHA-256 `04db0519da4725f81e7c66993fbf538508e38a6e50b7a719062f25972ebb6995`. The release integration still lacks environment and signing secret access. Read GUIDE.md and RELEASE.md for the English test and release procedures.

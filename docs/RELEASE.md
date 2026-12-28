@@ -15,3 +15,5 @@ Run `python3 scripts/release/provision.py /absolute/path/Ondalira.p12 ondalira` 
 ## Verified debug artifact
 
 The [9863e28d CI artifacts](https://github.com/Abhimanyuraj8252/Ondalira/actions/runs/52173232502#artifacts) include direct ARM64 and Universal downloads. Android 8.0 and later. The ARM64 file was downloaded and independently verified as version 3.5.0-2714, version code 30999992, signed with the CI debug certificate. This artifact expires according to Actions retention. Emulator installation was blocked on that run by AVD setup. Release credentials and full acceptance remain pending.
+
+The signed candidate job also emits the resolved Android runtime dependency tree and an APK inventory with a SHA-256 digest for each payload entry. These support dependency and binary review. The license review and complete component SBOM still need to account for bundled native dependencies and their provenance.

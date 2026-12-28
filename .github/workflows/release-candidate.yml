@@ -38,10 +38,15 @@ jobs:
           python3 sdk/test_packages.py
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;37.0.0"
           ./gradlew :app:testStandardDebugUnitTest :app:lintStandardRelease :app:assembleStandardRelease --max-workers=2
+      - name: Record resolved Android runtime dependencies
+        run: |
+          ./gradlew :app:dependencies --configuration standardReleaseRuntimeClasspath --console=plain > runtime-dependencies.txt
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: unsigned
-          path: app/build/outputs/apk/standard/release/*-unsigned.apk
+          path: |
+            app/build/outputs/apk/standard/release/*-unsigned.apk
+            runtime-dependencies.txt
           if-no-files-found: error
           retention-days: 1
   sign:
@@ -57,6 +62,11 @@ jobs:
         with:
           name: unsigned
           path: unsigned
+      - name: Collect the five unsigned APKs
+        run: |
+          mkdir apk-inputs
+          find unsigned -type f -name '*-unsigned.apk' -exec cp -t apk-inputs -- {} +
+          test "$(find apk-inputs -type f -name '*.apk' | wc -l)" -eq 5
       - run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;37.0.0"'
       - name: Sign and verify every APK against the owner certificate
         env:
@@ -64,12 +74,14 @@ jobs:
           ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
           ANDROID_ALIAS: ${{ secrets.ANDROID_ALIAS }}
           ANDROID_CERT_SHA256: ${{ secrets.ANDROID_CERT_SHA256 }}
-        run: bash scripts/release/sign.sh
+        run: APK_INPUT_DIRECTORY=apk-inputs bash scripts/release/sign.sh
       - run: |
           git archive --format=tar.gz --prefix=Ondalira/ -o signed/source.tar.gz HEAD
           cp LICENSE TRADEMARK.md CHANGELOG.md signed/
+          cp unsigned/runtime-dependencies.txt signed/
+          python3 scripts/release/inventory.py signed "$GITHUB_SHA"
           cd signed
-          sha256sum *.apk source.tar.gz LICENSE TRADEMARK.md CHANGELOG.md >SHA256SUMS
+          sha256sum *.apk source.tar.gz LICENSE TRADEMARK.md CHANGELOG.md runtime-dependencies.txt apk-inventory.json >SHA256SUMS
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: signed-candidate
