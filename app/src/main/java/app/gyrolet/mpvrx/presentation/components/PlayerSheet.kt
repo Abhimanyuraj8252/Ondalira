@@ -541,7 +541,7 @@ fun PlayerSheetHeader(
       ) {
         leadingContent?.invoke()
         if (title.isNotBlank() || titleContent != null || subtitle != null) {
-          val titleWidth = if (scrollActions) Modifier.widthIn(max = maxWidth * 0.55f) else Modifier.weight(1f)
+          val titleWidth = if (scrollActions) Modifier.widthIn(max = actionMaxWidth * 1.1f) else Modifier.weight(1f)
           Column(titleWidth.padding(vertical = 10.dp)) {
             if (titleContent != null) {
               titleContent()
