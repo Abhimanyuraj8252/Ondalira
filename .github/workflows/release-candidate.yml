@@ -37,7 +37,7 @@ jobs:
           sha256sum -c docs/branding.sha256
           python3 sdk/test_packages.py
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;37.0.0"
-          ./gradlew :app:testStandardDebugUnitTest :app:lintStandardRelease :app:assembleStandardRelease --max-workers=2
+          ./gradlew '-Dorg.gradle.jvmargs=-Xmx4096m -Xms512m -XX:ReservedCodeCacheSize=256m -Dfile.encoding=UTF-8' :app:testStandardDebugUnitTest :app:lintStandardRelease :app:assembleStandardRelease --max-workers=2
       - name: Record resolved Android runtime dependencies
         run: |
           ./gradlew :app:dependencies --configuration standardReleaseRuntimeClasspath --console=plain > runtime-dependencies.txt

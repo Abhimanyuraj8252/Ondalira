@@ -28,7 +28,7 @@ jobs:
       - run: python3 sdk/test_packages.py
       - run: python3 scripts/test-download-queue.py
       - run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;37.0.0"'
-      - run: ./gradlew :app:testStandardDebugUnitTest :app:assembleStandardDebug :app:assembleStandardDebugAndroidTest --max-workers=2 --stacktrace
+      - run: ./gradlew '-Dorg.gradle.jvmargs=-Xmx4096m -Xms512m -XX:ReservedCodeCacheSize=256m -Dfile.encoding=UTF-8' :app:testStandardDebugUnitTest :app:assembleStandardDebug :app:assembleStandardDebugAndroidTest --max-workers=2 --stacktrace
       - name: Collect release runtime dependency graph
         run: |
           python3 scripts/release/test_sbom.py
