@@ -90,6 +90,10 @@ class AppDownloadManager(
     context.getSharedPreferences("ondalira_download_validators", Context.MODE_PRIVATE)
   }
 
+  private val outputCheckpoints by lazy {
+    context.getSharedPreferences("ondalira_download_outputs", Context.MODE_PRIVATE)
+  }
+
   private val httpClient =
     SharedHttpClient.derive {
       connectTimeout(30, TimeUnit.SECONDS)
@@ -111,17 +115,12 @@ class AppDownloadManager(
       .map { entities -> entities.map(::AppDownload) }
       .stateIn(scope, SharingStarted.Eagerly, emptyList())
 
+  private val queueRecovery = scope.async { dao.requeueInterrupted() }
+
   init {
-    // Rows left QUEUED/RUNNING by a killed process resume from their .part files.
     scope.launch {
-      val unfinished =
-        dao.getAll().filter {
-          AppDownloadStatus.from(it.status).let { s -> s == AppDownloadStatus.QUEUED || s == AppDownloadStatus.RUNNING }
-        }
-      if (unfinished.isNotEmpty()) {
-        unfinished.forEach { dao.update(it.copy(status = AppDownloadStatus.QUEUED.name)) }
-        DirectDownloadService.start(context)
-      }
+      queueRecovery.await()
+      if (dao.nextQueued() != null) DirectDownloadService.start(context)
     }
   }
 
@@ -242,14 +241,11 @@ class AppDownloadManager(
   /** Runs queued rows sequentially until the queue drains. Called from the service. */
   suspend fun drainQueue(onUpdate: (ActiveSnapshot) -> Unit) {
     try {
+      queueRecovery.await()
       while (true) {
         currentCoroutineContext().ensureActive()
-        val next =
-          dao
-            .getAll()
-            .filter { it.status == AppDownloadStatus.QUEUED.name }
-            .minByOrNull { it.timeQueued } ?: break
-        runDownload(next, onUpdate)
+        val next = dao.nextQueued() ?: break
+        if (dao.claimQueued(next.id) == 1) runDownload(next, onUpdate)
       }
     } finally {
       _activeSnapshot.value = null
@@ -268,8 +264,6 @@ class AppDownloadManager(
     onUpdate: (ActiveSnapshot) -> Unit,
   ) {
     val id = entity.id
-    cancelledIds.remove(id)
-    dao.update(entity.copy(status = AppDownloadStatus.RUNNING.name))
 
     val directory = File(entity.dirPath)
     val finalFile = File(directory, entity.fileName)
@@ -278,11 +272,28 @@ class AppDownloadManager(
     val result =
       runCatching {
         if (!directory.exists()) directory.mkdirs()
-        if (entity.source == DownloadSources.TORRENT) {
-          val total = transferTorrent(entity, partFile, onUpdate)
-          if (id in cancelledIds || dao.findById(id) == null) throw CancelledDownloadException()
+        val owner = partialValidatorKey(entity)
+        val checkpoint = CompletedDownload.decode(outputCheckpoints.getString(owner, null))
+        val coroutine = currentCoroutineContext()
+        val checkActive = {
+          coroutine.ensureActive()
+          if (id in cancelledIds) throw CancelledDownloadException()
+        }
+        if (finalFile.exists()) {
+          check(!partFile.exists() && checkpoint?.matches(finalFile, checkActive) == true) {
+            "The download destination is already occupied. The existing file was kept."
+          }
+          return@runCatching finalFile.length()
+        }
+        if (checkpoint != null && checkpoint.matches(partFile, checkActive)) {
+          if (dao.findById(id) == null) throw CancelledDownloadException()
           DownloadOutputReservations.publish(partFile, finalFile)
-          return@runCatching total
+          return@runCatching checkpoint.size
+        }
+        if (checkpoint != null) check(outputCheckpoints.edit().remove(owner).commit())
+        if (entity.source == DownloadSources.TORRENT) {
+          transferTorrent(entity, partFile, onUpdate)
+          return@runCatching publishVerifiedOutput(entity, partFile, finalFile)
         }
         val legacyPart = File(directory, entity.fileName + PART_SUFFIX)
         if (!partFile.exists() && legacyPart.isFile) {
@@ -390,9 +401,7 @@ class AppDownloadManager(
           check(downloaded > 0 && (totalBytes == 0L || downloaded == totalBytes)) {
             "Incomplete download"
           }
-          DownloadOutputReservations.publish(partFile, finalFile)
-          partialValidators.edit().remove(validatorKey).apply()
-          totalBytes.takeIf { it > 0 } ?: finalFile.length()
+          publishVerifiedOutput(entity, partFile, finalFile)
         }
       }
 
@@ -409,11 +418,14 @@ class AppDownloadManager(
             ),
           )
         }
+        outputCheckpoints.edit().remove(partialValidatorKey(entity)).apply()
+        partialValidators.edit().remove(partialValidatorKey(entity)).apply()
         notifyCompletedMedia(context, finalFile)
       }.onFailure { error ->
         if (error is CancellationException) throw error
         when {
           error is CancelledDownloadException || id in cancelledIds -> {
+            outputCheckpoints.edit().remove(partialValidatorKey(entity)).apply()
             partialValidators.edit().remove(partialValidatorKey(entity)).apply()
             val _ = runCatching { partFile.delete() }
             dao.findById(id)?.let { dao.update(it.copy(status = AppDownloadStatus.CANCELLED.name)) }
@@ -588,11 +600,8 @@ class AppDownloadManager(
   fun cancel(id: Long) {
     cancelledIds.add(id)
     scope.launch {
-      val entity = dao.findById(id) ?: return@launch
-      // The worker handles rows it is streaming; queued rows are finalized here.
-      if (entity.status == AppDownloadStatus.QUEUED.name) {
-        dao.update(entity.copy(status = AppDownloadStatus.CANCELLED.name))
-      }
+      // A claimed row stays RUNNING until its worker acknowledges the cancellation.
+      if (dao.cancelQueued(id) > 0) cancelledIds.remove(id)
     }
   }
 
@@ -617,6 +626,7 @@ class AppDownloadManager(
       val entity = download.entity
       if (download.isActive) cancelledIds.add(entity.id)
       dao.delete(entity.id)
+      outputCheckpoints.edit().remove(partialValidatorKey(entity)).apply()
       partialValidators.edit().remove(partialValidatorKey(entity)).apply()
       val _ = runCatching { partialFile(entity).delete() }
       if (deleteFile) {
@@ -629,6 +639,25 @@ class AppDownloadManager(
       }
       sidecarOwnership.edit().remove("${download.id}:${entity.timeQueued}").apply()
     }
+  }
+
+  private suspend fun publishVerifiedOutput(
+    entity: DownloadItemEntity,
+    staged: File,
+    destination: File,
+  ): Long {
+    val coroutine = currentCoroutineContext()
+    val verified = CompletedDownload.capture(staged) {
+      coroutine.ensureActive()
+      if (entity.id in cancelledIds) throw CancelledDownloadException()
+    }
+    check(outputCheckpoints.edit().putString(partialValidatorKey(entity), verified.encode()).commit()) {
+      "Could not save the download completion checkpoint"
+    }
+    coroutine.ensureActive()
+    if (entity.id in cancelledIds || dao.findById(entity.id) == null) throw CancelledDownloadException()
+    DownloadOutputReservations.publish(staged, destination)
+    return verified.size
   }
 
   private fun partialValidatorKey(entity: DownloadItemEntity): String = "${entity.id}:${entity.timeQueued}"
