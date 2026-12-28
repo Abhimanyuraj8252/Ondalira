@@ -1,0 +1,9 @@
+Android 8+ development preview for manual evaluation. Most recent phones use the arm64-v8a APK. Choose universal if unsure. Check SHA256SUMS and verification.txt before installing.
+
+- Create, import and export local bookmark and elapsed-time actions under Settings → Plugins. The attached JSON examples install disabled.
+- Filter Downloads by transfer source, sort completed titles and retry failed jobs by source.
+- Undo a skip within six seconds. Lower-memory devices use smaller thumbnail batches.
+
+This is a debuggable build with a temporary CI certificate. Use test data only. A previous debug installation may have a different signer. Export your settings before uninstalling because uninstalling clears app data. The stable app will have a separate ID.
+
+Known limits include incomplete script runtime support, download recovery coverage and device testing. See docs/GUIDE.md and docs/STATUS.md in the matching source.
