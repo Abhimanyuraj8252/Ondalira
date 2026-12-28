@@ -117,7 +117,7 @@ class SettingsManager(
         val size = DocumentFile.fromSingleUri(context, inputUri)?.length() ?: 0L
         require(size <= MAX_BACKUP_BYTES) { "Settings backup is too large" }
         context.contentResolver.openInputStream(inputUri)?.use { inputStream ->
-          val stats = readSettingsFromXml(inputStream)
+          val stats = readSettingsFromXml(BackupInputStream(inputStream, MAX_BACKUP_BYTES))
           Result.success(stats)
         } ?: Result.failure(Exception("Failed to open input stream"))
       } catch (cancelled: CancellationException) {

@@ -86,6 +86,10 @@ class AppDownloadManager(
     context.getSharedPreferences("download_sidecar_ownership", Context.MODE_PRIVATE)
   }
 
+  private val partialValidators by lazy {
+    context.getSharedPreferences("ondalira_download_validators", Context.MODE_PRIVATE)
+  }
+
   private val httpClient =
     SharedHttpClient.derive {
       connectTimeout(30, TimeUnit.SECONDS)
@@ -294,31 +298,42 @@ class AppDownloadManager(
             Log.w(TAG, "Leaving ambiguous legacy partial download untouched for item $id")
           }
         }
-        var resumeFrom = if (partFile.isFile) partFile.length() else 0L
-
+        val validatorKey = partialValidatorKey(entity)
+        val prior = partialValidators.getString(validatorKey, null)
+        var resumeFrom = if (partFile.isFile && prior != null) partFile.length() else 0L
         val requestBuilder = Request.Builder().url(entity.url).get()
         decodeHeaders(entity.stagingPath).forEach { (key, value) -> requestBuilder.header(key, value) }
-        if (resumeFrom > 0) requestBuilder.header("Range", "bytes=$resumeFrom-")
+        requestBuilder.removeHeader("Range").removeHeader("If-Range").header("Accept-Encoding", "identity")
+        if (resumeFrom > 0) {
+          requestBuilder.header("Range", "bytes=$resumeFrom-")
+          requestBuilder.header("If-Range", requireNotNull(prior).substringAfter(':'))
+        }
 
         httpClient.newCall(requestBuilder.build()).awaitResponse().use { response ->
-          if (resumeFrom > 0 && response.code != 206) {
-            // Server ignored the range; start over.
-            partFile.delete()
-            resumeFrom = 0
-          }
-          check(response.isSuccessful) { "HTTP ${response.code}" }
-          if (resumeFrom > 0) {
-            val rangeStart =
-              response
-                .header("Content-Range")
-                ?.substringAfter("bytes ", "")
-                ?.substringBefore('-')
-                ?.toLongOrNull()
-            check(rangeStart == resumeFrom) { "Server returned an incorrect download resume range" }
+          val contentEncoding = response.header("Content-Encoding")
+          check(contentEncoding == null || contentEncoding.equals("identity", ignoreCase = true)) {
+            "Unsupported download encoding"
           }
           val body = response.body
-          val totalBytes =
-            body.contentLength().takeIf { it > 0 }?.plus(resumeFrom) ?: 0L
+          val validator = HttpTransferRange.validator(response.request.url.toString(), response.header("ETag"))
+          val totalBytes = if (response.code == 206) {
+            val resumedSize = HttpTransferRange.completeSize(
+              response.header("Content-Range"), resumeFrom, body.contentLength(),
+            )
+            if (resumeFrom <= 0 || validator != prior || resumedSize == null) {
+              partialValidators.edit().remove(validatorKey).commit()
+              throw IOException("Remote media changed. Retry will restart the download.")
+            }
+            resumedSize
+          } else {
+            if (response.code == 416) partialValidators.edit().remove(validatorKey).commit()
+            check(response.code == 200) { "HTTP ${response.code}" }
+            if (response.header("Content-Range") != null) throw IOException("Unexpected HTTP content range")
+            resumeFrom = 0
+            // Invalidate the previous association before replacing bytes.
+            check(partialValidators.edit().remove(validatorKey).commit())
+            body.contentLength().takeIf { it > 0 } ?: 0L
+          }
 
           var downloaded = resumeFrom
           var windowBytes = 0L
@@ -327,12 +342,17 @@ class AppDownloadManager(
 
           body.byteStream().use { input ->
             FileOutputStream(partFile, resumeFrom > 0).use { output ->
+              // A crash before this write leaves the new partial without a validator.
+              if (resumeFrom == 0L && validator != null) {
+                check(partialValidators.edit().putString(validatorKey, validator).commit())
+              }
               val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
               while (true) {
                 currentCoroutineContext().ensureActive()
                 if (id in cancelledIds) throw CancelledDownloadException()
                 val read = input.read(buffer)
                 if (read < 0) break
+                check(totalBytes == 0L || read <= totalBytes - downloaded) { "Download exceeds advertised size" }
                 output.write(buffer, 0, read)
                 downloaded += read
                 windowBytes += read
@@ -367,7 +387,11 @@ class AppDownloadManager(
           }
 
           if (id in cancelledIds || dao.findById(id) == null) throw CancelledDownloadException()
+          check(downloaded > 0 && (totalBytes == 0L || downloaded == totalBytes)) {
+            "Incomplete download"
+          }
           DownloadOutputReservations.publish(partFile, finalFile)
+          partialValidators.edit().remove(validatorKey).apply()
           totalBytes.takeIf { it > 0 } ?: finalFile.length()
         }
       }
@@ -390,6 +414,7 @@ class AppDownloadManager(
         if (error is CancellationException) throw error
         when {
           error is CancelledDownloadException || id in cancelledIds -> {
+            partialValidators.edit().remove(partialValidatorKey(entity)).apply()
             val _ = runCatching { partFile.delete() }
             dao.findById(id)?.let { dao.update(it.copy(status = AppDownloadStatus.CANCELLED.name)) }
           }
@@ -593,6 +618,7 @@ class AppDownloadManager(
       val entity = download.entity
       if (download.isActive) cancelledIds.add(entity.id)
       dao.delete(entity.id)
+      partialValidators.edit().remove(partialValidatorKey(entity)).apply()
       val _ = runCatching { partialFile(entity).delete() }
       if (deleteFile) {
         ownedSidecars(download).forEach {
@@ -605,6 +631,8 @@ class AppDownloadManager(
       sidecarOwnership.edit().remove("${download.id}:${entity.timeQueued}").apply()
     }
   }
+
+  private fun partialValidatorKey(entity: DownloadItemEntity): String = "${entity.id}:${entity.timeQueued}"
 
   private fun partialFile(entity: DownloadItemEntity): File =
     File(entity.dirPath, ".mpvrx-download-${entity.id}-${entity.timeQueued}$PART_SUFFIX")
