@@ -61,4 +61,5 @@
   <string name="ond_recipe_import">Import bookmark preset</string>
   <string name="ond_recipe_export">Export bookmark preset</string>
   <string name="ond_recipe_error">Could not read or save the bookmark preset. Imported JSON must use the supported action and fit within 2 KB.</string>
+    <string name="ond_undo_skip">Undo skip</string>
 </resources>

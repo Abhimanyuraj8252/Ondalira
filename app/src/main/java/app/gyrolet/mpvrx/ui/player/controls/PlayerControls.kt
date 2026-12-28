@@ -598,6 +598,7 @@ fun PlayerControls(
   }
   val skipSegments by viewModel.skipSegments.collectAsState(persistentListOf())
   val currentSkippableSegment by viewModel.currentSkippableSegment.collectAsState()
+  val skipUndo by viewModel.skipUndo.collectAsState()
   val showSkipChipAuto by viewModel.showSkipChipAuto.collectAsState()
   val playlistMode by playerPreferences.playlistMode.collectAsState()
   val playlistItems by viewModel.playlistItems.collectAsState()
@@ -1038,7 +1039,8 @@ fun PlayerControls(
               showQualityButton = showVideoQualitySelector,
               playbackSpeed = playbackSpeed ?: 1f,
               decoder = decoder,
-              skipSegmentLabel = currentSkippableSegment?.type?.labelRes?.let { stringResource(it) },
+              onSkipButton = { viewModel.handleSkipButton(skipUndo) },
+              skipSegmentLabel = if (skipUndo != null) stringResource(R.string.ond_undo_skip) else currentSkippableSegment?.type?.labelRes?.let { stringResource(it) },
               showBuffering = showBufferingIndicator,
               autoHideMillis = playerTimeToDisappear.toLong(),
               onOpenSheet = onOpenSheet,
@@ -1587,9 +1589,9 @@ fun PlayerControls(
                   }
 
               val skipChipVisible =
-                currentSkippableSegment != null &&
-                  !areSlidersShown &&
-                  ((controlsShown && !areControlsLocked) || showSkipChipAuto)
+                (skipUndo != null || currentSkippableSegment != null) &&
+                  !areSlidersShown && !areControlsLocked &&
+                  (controlsShown || showSkipChipAuto || skipUndo != null)
 
               var updateInteracting by remember(currentPlayerUpdate) { mutableStateOf(false) }
               LaunchedEffect(currentPlayerUpdate, aspectRatio, videoZoom, updateInteracting) {
@@ -1948,7 +1950,7 @@ fun PlayerControls(
                     // ConstraintLayout can miss state reads in constrainAs, so the animated lift is placement-only.
                     .offset { IntOffset(0, -skipChipBottomOffset.roundToPx()) },
               ) {
-                val segment = currentSkippableSegment ?: return@AnimatedVisibility
+                val segment = skipUndo?.segment ?: currentSkippableSegment ?: return@AnimatedVisibility
                 val segmentColor = segment.type.accentColor
                 val segmentSurfaceColor =
                   Color(
@@ -1968,14 +1970,14 @@ fun PlayerControls(
                   LiquidPillButton(
                     onClick = {
                       resetControlsTimestamp.value = System.currentTimeMillis()
-                      viewModel.skipActiveSegment()
+                      viewModel.handleSkipButton(skipUndo)
                     },
                     surfaceColor = segmentSurfaceColor,
                     horizontalPadding = 16.dp,
                     height = 40.dp,
                   ) {
                     Text(
-                      text = stringResource(segment.type.labelRes),
+                      text = stringResource(if (skipUndo != null) R.string.ond_undo_skip else segment.type.labelRes),
                       style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                       color = segmentColor.copy(alpha = 1f),
                     )
@@ -1990,11 +1992,11 @@ fun PlayerControls(
                         .clip(RoundedCornerShape(999.dp))
                         .clickable {
                           resetControlsTimestamp.value = System.currentTimeMillis()
-                          viewModel.skipActiveSegment()
+                          viewModel.handleSkipButton(skipUndo)
                         },
                   ) {
                     Text(
-                      text = stringResource(segment.type.labelRes),
+                      text = stringResource(if (skipUndo != null) R.string.ond_undo_skip else segment.type.labelRes),
                       style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                       color = segmentColor.copy(alpha = 1f),
                       modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),

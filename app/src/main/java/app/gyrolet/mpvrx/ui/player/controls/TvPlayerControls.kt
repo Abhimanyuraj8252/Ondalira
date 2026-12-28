@@ -149,6 +149,7 @@ internal fun TvPlayerControls(
   playbackSpeed: Float,
   decoder: Decoder,
   skipSegmentLabel: String?,
+  onSkipButton: () -> Unit,
   showBuffering: Boolean,
   autoHideMillis: Long,
   onOpenSheet: (Sheets) -> Unit,
@@ -231,7 +232,7 @@ internal fun TvPlayerControls(
               text = skipSegmentLabel,
               onClick = {
                 markInteraction()
-                viewModel.skipActiveSegment()
+                onSkipButton()
               },
             )
             Spacer(Modifier.height(16.dp))

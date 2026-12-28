@@ -3740,6 +3740,7 @@ class PlayerViewModel(
     _skipSegments.value = emptyList()
     _currentSkippableSegment.value = null
     _showSkipChipAuto.value = false
+    clearSkipUndo()
     skippedSegments.clear()
     pendingIntroLookupTitle = currentMediaTitle.takeIf { it.isNotBlank() }
     _isOpeningMedia.value = true
@@ -5357,6 +5358,7 @@ class PlayerViewModel(
       syncplayManager.updateFileInfo(currentSyncplayFileInfo())
 
       restoreSavedVideoAspect(showUpdate = false)
+      clearSkipUndo()
       skippedSegments.clear()
       chapterDerivedSegments = emptyList()
       introDbSegments = emptyList()
@@ -5385,6 +5387,24 @@ class PlayerViewModel(
     }
   }
 
+  class SkipUndo(val segment: SkipSegment, val restore: () -> Unit)
+  private val pendingSkipUndo = MutableStateFlow<SkipUndo?>(null)
+  val skipUndo = pendingSkipUndo.asStateFlow()
+  private var undoTimeout: Job? = null
+
+  private fun clearSkipUndo() {
+    undoTimeout?.cancel()
+    pendingSkipUndo.value = null
+  }
+
+  fun handleSkipButton(undo: SkipUndo?) {
+    if (undo == null) {
+      if (pendingSkipUndo.value == null) skipActiveSegment()
+    } else if (pendingSkipUndo.compareAndSet(undo, null)) {
+      undo.restore()
+    }
+  }
+
   private fun maybeAutoSkipIntro(positionSeconds: Double) {
     val activeSegment =
       skipSegmentsSnapshot.firstOrNull { segment ->
@@ -5396,6 +5416,7 @@ class PlayerViewModel(
     val autoSkipEnabled =
       when {
         activeSegment == null -> false
+        activeSegment.type == SkipSegmentType.PREVIEW -> false
         activeSegment.type.isOpening -> playerPreferences.autoSkipIntro.get()
         else -> playerPreferences.autoSkipOutro.get()
       }
@@ -5413,13 +5434,11 @@ class PlayerViewModel(
     // A scrub passing through a segment is the user picking a position; skipping would fight the finger.
     if (paused == true || activeSegment == null || !autoSkipEnabled || isScrubHoldingPosition()) return
 
-    skippedSegments += activeSegment
     seekPastSkipSegment(activeSegment, auto = true)
   }
 
   fun skipActiveSegment() {
     val segment = _currentSkippableSegment.value ?: return
-    skippedSegments += segment
     _showSkipChipAuto.value = false
     seekPastSkipSegment(segment, auto = false)
   }
@@ -5428,7 +5447,26 @@ class PlayerViewModel(
     segment: SkipSegment,
     auto: Boolean,
   ) {
+    val item = PlaybackSession.state.value.currentItem ?: return
+    val before = PlaybackSession.getPropertyDouble("time-pos") ?: return
+    if (!before.isFinite() || before < 0 || before < segment.startSeconds || before >= segment.endSeconds) return
     val seekTarget = SkipMarkerResolver.seekTarget(segment, currentDurationSeconds())
+    if (!seekTarget.isFinite() || seekTarget <= before) return
+    skippedSegments += segment
+    _currentSkippableSegment.value = null
+    clearSkipUndo()
+    val undo = SkipUndo(segment) {
+      if (PlaybackSession.state.value.currentItem == item && !isScrubHoldingPosition()) {
+        cancelScrubSeeks()
+        PlaybackSession.setPropertyDouble("time-pos", before)
+        syncplayManager.updatePlayerState(before, PlaybackSession.getPropertyBoolean("pause") ?: false, doSeek = true)
+      }
+    }
+    pendingSkipUndo.value = undo
+    undoTimeout = viewModelScope.launch {
+      delay(6000L)
+      pendingSkipUndo.compareAndSet(undo, null)
+    }
     cancelScrubSeeks()
     PlaybackSession.setPropertyDouble("time-pos", seekTarget)
     syncplayManager.updatePlayerState(
