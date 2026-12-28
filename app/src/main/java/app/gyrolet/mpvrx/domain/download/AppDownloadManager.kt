@@ -631,12 +631,19 @@ class AppDownloadManager(
   ) {
     scope.launch {
       val entity = download.entity
-      if (download.isActive) cancelledIds.add(entity.id)
+      val registered = dao.findById(entity.id) ?: return@launch
+      // The destination belongs to this job only after successful publication.
+      // A failed job may point at a file that already occupied the name.
+      val deletePublishedMedia = deleteFile && download.isCompleted &&
+        registered.status == AppDownloadStatus.SUCCESS.name &&
+        registered.timeQueued == entity.timeQueued &&
+        registered.dirPath == entity.dirPath && registered.fileName == entity.fileName
+      if (AppDownload(registered).isActive) cancelledIds.add(entity.id)
       dao.delete(entity.id)
       outputCheckpoints.edit().remove(partialValidatorKey(entity)).apply()
       partialValidators.edit().remove(partialValidatorKey(entity)).apply()
       val _ = runCatching { partialFile(entity).delete() }
-      if (deleteFile) {
+      if (deletePublishedMedia) {
         ownedSidecars(download).forEach {
           runCatching {
             if (it.exists() && !it.delete()) Log.w(TAG, "Could not delete owned subtitle ${it.name}")
