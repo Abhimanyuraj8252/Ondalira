@@ -1,0 +1,102 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+package app.gyrolet.mpvrx.ui.preferences
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import app.gyrolet.mpvrx.preferences.BackupInputStream
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.*
+import okhttp3.OkHttpClient
+import okhttp3.Request
+
+private val catalogClient by lazy {
+  OkHttpClient.Builder().followRedirects(false).followSslRedirects(false)
+    .callTimeout(15, TimeUnit.SECONDS).build()
+}
+
+@Composable
+internal fun CatalogPanel(
+  query: String,
+  entries: List<InstalledAction>,
+  open: (PlayerAction, SignedCatalog) -> Unit,
+) {
+  val prefs = LocalContext.current.getSharedPreferences("ondalira_catalog", 0)
+  val scope = rememberCoroutineScope()
+  var url by remember { mutableStateOf(prefs.getString("url", "").orEmpty()) }
+  var pin by remember { mutableStateOf(prefs.getString("pin", "").orEmpty()) }
+  var catalog by remember { mutableStateOf<SignedCatalog?>(null) }
+  var busy by remember { mutableStateOf(true) }
+  var message by remember { mutableStateOf("") }
+  LaunchedEffect(Unit) {
+    val raw = prefs.getString("data", null)
+    if (raw != null) {
+      catalog = withContext(Dispatchers.Default) { runCatching { SignedCatalog.verify(raw, pin) }.getOrNull() }
+      if (catalog == null) message = "Cached signature invalid. Refresh or remove this catalog."
+    }
+    busy = false
+  }
+  val current = catalog
+  OutlinedCard(Modifier.fillMaxWidth()) {
+    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+      Text("Publisher catalog", style = MaterialTheme.typography.titleMedium)
+      if (current == null) {
+        Text("Use a public raw.githubusercontent.com URL. Confirm the publisher’s key fingerprint separately before connecting.", style = MaterialTheme.typography.bodySmall)
+        OutlinedTextField(url, { url = it.trim().take(512) }, enabled = !busy, singleLine = true, label = { Text("HTTPS catalog URL") })
+        OutlinedTextField(pin, { pin = it.trim().lowercase().replace(":", "") }, enabled = !busy, singleLine = true, label = { Text("Public key SHA-256 · hex") })
+      } else {
+        Text("Verified · Revision " + current.revision + " · " + current.actions.size + " actions")
+        Text(url + "\n" + current.signer, style = MaterialTheme.typography.bodySmall)
+      }
+      if (busy) LinearProgressIndicator()
+      if (message.isNotEmpty()) Text(message, style = MaterialTheme.typography.bodySmall)
+      Row {
+        TextButton(enabled = !busy && SignedCatalog.validUrl(url) && pin.matches(Regex("[0-9a-f]{64}")), onClick = {
+          busy = true
+          message = ""
+          scope.launch {
+            try {
+              val next = withContext(Dispatchers.IO) {
+                val request = Request.Builder().url(url).build()
+                val raw = catalogClient.newCall(request).execute().use { response ->
+                  require(response.code == 200)
+                  BackupInputStream(checkNotNull(response.body).byteStream(), SignedCatalog.LIMIT.toLong())
+                    .readBytes().decodeToString(throwOnInvalidSequence = true)
+                }
+                val verified = SignedCatalog.verify(raw, pin)
+                if (current != null) require(verified.revision > current.revision || verified == current)
+                ensureActive()
+                check(prefs.edit().putString("url", url).putString("pin", pin).putString("data", raw).commit())
+                verified
+              }
+              catalog = next
+              message = "Signature checked. Choose an action to review."
+            } catch (e: CancellationException) { throw e }
+            catch (_: Exception) { message = "Fetch rejected. Check the URL, trusted fingerprint, format and revision." }
+            finally { busy = false }
+          }
+        }) { Text(if (current == null) "Verify and cache" else "Refresh") }
+        TextButton(enabled = !busy, onClick = {
+          prefs.edit().clear().apply()
+          url = ""; pin = ""; catalog = null; message = "Cache cleared. Installed actions are unchanged."
+        }) { Text("Remove cache") }
+      }
+    }
+  }
+  current?.actions?.filter { a ->
+    listOf(a.title, a.id, a.operation, a.label).any { it.contains(query.trim(), true) }
+  }?.forEach { a ->
+    val old = entries.find { it.action.id == a.id }
+    val status = when {
+      old == null -> "Available"
+      old.signer != current.signer -> "Different source"
+      old.action == a -> "Installed"
+      old.revision >= current.revision -> "Older or conflicting"
+      else -> "Update"
+    }
+    PluginCard(a.title, "Signed · " + a.operation, status, old?.enabled == true) { open(a, current) }
+  }
+}

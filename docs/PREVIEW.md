@@ -50,3 +50,8 @@ Open a folder's three-dot menu → Folder tools to resume playback, browse new o
 ## Preview 10 additions
 
 Open Plugins → Discover to try five built-in player actions offline. Choose Install file to review a local JSON action or unsigned .vqp action package. Confirm the file hash with its author and read the source before installing. Updates require a new grant. Tap a plugin card to export JSON or VQP. Intro start and end create bookmarks only.
+
+## Preview 11 additions
+
+- Folder tools → Inbox combines new and partially watched videos for the current folder. Snooze for a day, mute, undo or restore from Later. Playback positions and NEW badges stay intact.
+- Plugins → Discover can cache one signed catalog from a public raw.githubusercontent.com URL. Confirm the publisher key SHA-256 independently. Refresh is manual. Review each installation and update, then grant access separately. Use Fork to edit a signed action under another ID.

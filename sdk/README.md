@@ -52,3 +52,17 @@ For operation javascript, include a sixth field source containing a function bod
 Run `python3 sdk/vqp pack sdk/samples/actions/clock.json` to write clock.vqp next to the JSON file. Use `python3 sdk/vqp inspect sdk/samples/actions/clock.vqp --template action` to inspect it. The app exports this same format from an installed card. Use Plugins → Install file. The original Quick Scene bundle has a different entry contract and uses its own card.
 
 An unsigned action package is a ZIP of at most 8192 bytes, with exactly two uncompressed entries in order. The UTF-8 manifest.json (512 bytes maximum) contains api 1, id matching the action, entry action.json and sha256 of the exact action.json bytes (4096 bytes maximum). No executable host code, grants or history are exported. The digest detects content changes but does not authenticate the publisher. Verify the file hash with the author before installation.
+
+## Signed action catalogs · Preview 11
+
+Use Python 3.11+ and cryptography 46+. Prepare an encrypted RSA publisher key in a private directory outside the checkout. Keep it separate from the Android signing key. For example, on a trusted publisher computer run the following commands from the repository root.
+
+```sh
+openssl genpkey -algorithm RSA -aes-256-cbc -pkeyopt rsa_keygen_bits:3072 -out "$HOME/ondalira-publisher.pem"
+python3 sdk/vqp pack sdk/samples/actions/clock.json
+python3 sdk/catalog.py "$HOME/ondalira-publisher.pem" 1 clock.catalog sdk/samples/actions/clock.vqp
+```
+
+Generate the key once and protect a backup. Publish only the resulting catalog on a public GitHub repository without altering bytes or line endings. Share the printed SHA-256 of the DER public key via a separate trusted channel. Plugins → Discover accepts one raw.githubusercontent.com URL and a 64-digit hex fingerprint. No query parameters or redirects are accepted. Catalogs contain up to 12 actions and fit in 128 KiB. The fingerprint identifies a key and cannot establish the real identity of an unknown publisher.
+
+To update, sign the complete catalog with the same key and a higher positive integer revision. Refresh, tap the changed card, review and re-enable. One previous installed version can be restored. Lower revisions and unsigned replacements are blocked while the signed action remains installed. Fork or export creates an unsigned local copy without the publisher claim. Removing the cache preserves installed actions. Uninstalling an action removes its signer and revision history.

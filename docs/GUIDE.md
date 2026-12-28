@@ -76,3 +76,9 @@ Open a regular folder and choose the three-dot menu → Folder tools. Continue s
 Episodes groups recognized filenames by series and season. Season zero appears as Special. Gaps only cover numbers between known episodes. Files starting at the same number remain separate. Edit changes the grouping temporarily until the folder list changes or the dialog closes.
 
 Copies checks readable local files in this folder only. It compares equal-size candidates using SHA-256. Close the dialog or switch tabs to stop. The estimate counts extra matching files and cannot guarantee reclaimed space. No files are changed or removed.
+
+## Folder inbox and signed actions
+
+Open Folder tools → Inbox. Snooze a video, select Later and restore it. Undo reverses the last mute, snooze or restore while the inbox remains open. The folder's ordinary playback list remains available. This view covers local library videos, while unfinished transfers remain in Downloads.
+
+Open Plugins → Discover. Enter a public GitHub raw catalog URL and the publisher fingerprint received through an independent trusted channel. Tap Verify and cache. Check the code and requested access before installing. Updates and rollbacks require a new grant. Remove cache to disconnect.

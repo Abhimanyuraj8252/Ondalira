@@ -7,6 +7,10 @@ import kotlin.io.path.createTempDirectory
 import org.junit.Test
 
 class FolderReviewTest {
+  @Test fun snoozeAndMuteDurations() {
+    check(inboxUntil(1000L, false) == 86401000L)
+    check(inboxUntil(1000L, true) == Long.MAX_VALUE)
+  }
   @Test fun rangesAndVariants() {
     val rows = organizeEpisodes(listOf(
       EpisodeSlot(0, "Show", 1, 7, 7),

@@ -157,3 +157,5 @@ lint/tmp/
 *.hprof
 
 scripts/release/__pycache__/
+
+__pycache__/

@@ -11,3 +11,7 @@ The local history repository suppresses dot files and descendants of dot directo
 A provider can omit the real filename or conceal marker files. Renaming files outside the app, provider-only media, cast queues, recent tasks and historical backups can expose other references. This filtering does not supply encrypted storage. Resume records may contain a media identifier and have a separate device sync path. Turn off history sync if identifiers should stay on this device.
 
 Preview 09 adds an opt-in JavaScript formatter separate from Quick Scene. Only elapsed milliseconds are supplied to a fresh AndroidX JavaScript sandbox. The result is shown locally. The definition, previous version and latest failure category remain in plugin preferences. Uninstall the action to remove them. Only test trusted definitions while the runtime is experimental.
+
+The folder inbox stores hashed media identities and mute or snooze deadlines in private preferences. Muting only affects Inbox. The Later list uses current folder visibility. These hashes do not encrypt paths.
+
+Verify and cache or Refresh sends a request to raw.githubusercontent.com for the selected catalog. The server sees the device network address and requested path. There is no automatic refresh. The URL, public key fingerprint and signed payload stay on the device until Remove cache. Installed definitions and signer history are separate. Removing an installed action removes its update history.

@@ -103,11 +103,11 @@ internal fun FolderTools(
           TextButton(onClick = dismiss) { Text("Done") }
         }
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-          listOf("Continue", "New", "Unwatched", "Pinned", "Episodes", "Copies").forEach { tab ->
+          listOf("Inbox", "Continue", "New", "Unwatched", "Pinned", "Episodes", "Copies").forEach { tab ->
             FilterChip(selected = mode == tab, onClick = { if (mode != tab) { mode = tab; scan = false } }, label = { Text(tab) })
           }
         }
-        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (mode == "Inbox") WatchInbox(entries, pinned, onPin, onPlay) else LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
           when (mode) {
             "Copies" -> {
               item {
@@ -158,7 +158,7 @@ internal fun FolderTools(
 }
 
 @Composable
-private fun ReviewItem(video: Video, play: () -> Unit, label: String, act: () -> Unit) {
+internal fun ReviewItem(video: Video, play: () -> Unit, label: String, act: () -> Unit) {
   Surface(onClick = play, shape = MaterialTheme.shapes.medium) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
       Text(video.displayName, Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)

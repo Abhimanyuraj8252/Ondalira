@@ -44,10 +44,22 @@ internal data class InstalledAction(
   val previous: PlayerAction? = null,
   val pinned: Boolean = false,
   val failure: String? = null,
+  val signer: String? = null,
+  val revision: Int = 0,
+  val previousRevision: Int = 0,
+  val highestRevision: Int = 0,
 ) {
-  fun replace(next: PlayerAction): InstalledAction {
-    require(next.id == action.id)
-    return InstalledAction(next, enabled = false, previous = action, pinned = pinned)
+  fun allows(next: PlayerAction, key: String?, version: Int, rollback: Boolean = false): Boolean =
+    action.id == next.id && signer == key && when {
+      rollback -> next == previous && version == previousRevision
+      signer == null -> version == 0
+      else -> version > highestRevision
+    }
+
+  fun replace(next: PlayerAction, key: String? = null, version: Int = 0, rollback: Boolean = false): InstalledAction {
+    require(allows(next, key, version, rollback))
+    return InstalledAction(next, enabled = false, previous = action, pinned = pinned,
+      signer = key, revision = version, previousRevision = revision, highestRevision = maxOf(version, highestRevision))
   }
 }
 
@@ -119,6 +131,10 @@ internal fun ActionStudio(
   var scripted by rememberSaveable { mutableStateOf(false) }
   var source by rememberSaveable { mutableStateOf(TimeScript.SAMPLE) }
   var review by rememberSaveable { mutableStateOf<String?>(null) }
+  var publisher by rememberSaveable { mutableStateOf<String?>(null) }
+  var version by rememberSaveable { mutableIntStateOf(0) }
+  var rollback by rememberSaveable { mutableStateOf(false) }
+  fun localReview() { publisher = null; version = 0; rollback = false }
   var fileInfo by rememberSaveable { mutableStateOf("") }
   var bundle by rememberSaveable { mutableStateOf(false) }
   var filter by rememberSaveable { mutableStateOf("All") }
@@ -149,6 +165,7 @@ internal fun ActionStudio(
         Json.encodeToString(ActionPackage.read(bytes)) to
           ("Local file · " + bytes.size + " bytes\nSHA-256 · " + ActionPackage.hash(bytes))
       }
+      localReview()
       fileInfo = result.second
       review = result.first
     }
@@ -185,7 +202,7 @@ internal fun ActionStudio(
         }
       },
       confirmButton = { TextButton(enabled = draft != null, onClick = {
-        draft?.let { fileInfo = "Local editor"; review = Json.encodeToString(it) }
+        draft?.let { localReview(); fileInfo = "Local editor"; review = Json.encodeToString(it) }
         editor = false
       }) { Text("Review") } },
       dismissButton = { TextButton(onClick = { editor = false }) { Text("Cancel") } })
@@ -193,10 +210,11 @@ internal fun ActionStudio(
   review?.let { raw ->
     val action = Json.decodeFromString<PlayerAction>(raw)
     val existing = entries.firstOrNull { it.action.id == action.id }
+    val blocked = existing != null && !existing.allows(action, publisher, version, rollback)
     val conflict = entries.any {
       it != existing && (it.action.id == action.id || it.action.title.equals(action.title, true))
     }
-    AlertDialog(onDismissRequest = { review = null }, title = { Text("Review local action") },
+    AlertDialog(onDismissRequest = { review = null }, title = { Text("Review action") },
       text = { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(action.title, style = MaterialTheme.typography.titleMedium)
         Text(fileInfo, style = MaterialTheme.typography.bodySmall)
@@ -213,12 +231,13 @@ internal fun ActionStudio(
           if (!existing.action.writes && action.writes) Text("New permission: save bookmarks", color = MaterialTheme.colorScheme.error)
           Text("The previous version will be available for rollback. Enable again after updating.")
         }
-        Text("Unsigned · No network access. Installed disabled.")
+        Text(if (publisher == null) "Unsigned · No network access. Installed disabled." else "Signed · Revision $version · Installed disabled")
+        if (blocked) Text("Publisher mismatch or revision already seen. Remove the installed action first to change publishers.", color = MaterialTheme.colorScheme.error)
         if (conflict) Text("ID or title already installed. Choose another.", color = MaterialTheme.colorScheme.error)
       } },
-      confirmButton = { TextButton(enabled = !conflict && (existing != null || entries.size < 24) && existing?.action != action, onClick = {
-        if (existing == null) save(entries + InstalledAction(action))
-        else save(entries.map { if (it == existing) it.replace(action) else it })
+      confirmButton = { TextButton(enabled = !blocked && !conflict && (existing != null || entries.size < 24) && existing?.action != action, onClick = {
+        if (existing == null) save(entries + InstalledAction(action, signer = publisher, revision = version, highestRevision = version))
+        else save(entries.map { if (it == existing) it.replace(action, publisher, version, rollback) else it })
         filter = "Installed"
         details = action.id
         searchChanged("")
@@ -294,9 +313,19 @@ internal fun ActionStudio(
     filter == "Discover" && entries.none { it.action.id == sample.id } &&
       listOf(sample.title, sample.operation, sample.id, "Ondalira").any { it.contains(query.trim(), true) }
   }
-  if (filter == "Discover") Text("Offline examples · Tap to review permissions and source")
+  if (filter == "Discover") {
+    CatalogPanel(query, entries) { action, catalog ->
+      publisher = catalog.signer
+      version = catalog.revision
+      rollback = false
+      fileInfo = "Verified publisher key · " + catalog.signer
+      review = Json.encodeToString(action)
+    }
+    Text("Offline examples · Tap to review permissions and source")
+  }
   available.forEach { sample ->
     PluginCard(sample.title, "Ondalira · " + sample.operation, "Available", false) {
+      localReview()
       fileInfo = "Included example · Ondalira"
       review = Json.encodeToString(sample)
     }
@@ -317,7 +346,8 @@ internal fun ActionStudio(
   }
   entries.firstOrNull { it.action.id == details }?.let { entry ->
     val a = entry.action
-    PluginDetails(a.title, "Local action  ·  API 1", { details = null }) {
+    PluginDetails(a.title, if (entry.signer == null) "Local action  ·  API 1" else "Signed · Revision " + entry.revision, { details = null }) {
+      entry.signer?.let { Text("Publisher key · " + it + "\nExports are unsigned copies.", style = MaterialTheme.typography.bodySmall) }
       Text(a.id, style = MaterialTheme.typography.bodySmall)
       Text("Player → Chapters", style = MaterialTheme.typography.titleMedium)
       Text(if (a.writes) "Reads playback time and saves a bookmark when you tap this action." else "Shows the elapsed time without writing to your library.")
@@ -365,20 +395,23 @@ internal fun ActionStudio(
       Row {
             TextButton(enabled = !busy, onClick = {
               details = null
-              editingId = a.id
-              id = a.id
+              editingId = if (entry.signer == null) a.id else null
+              id = if (entry.signer == null) a.id else ""
               title = a.title
               label = a.label
               scripted = a.script
               source = a.source ?: TimeScript.SAMPLE
               writes = a.writes
               editor = true
-            }) { Text("Edit") }
+            }) { Text(if (entry.signer == null) "Edit" else "Fork") }
             entry.previous?.let { older ->
               TextButton(enabled = !busy, onClick = {
                 details = null
                 editingId = a.id
-                fileInfo = "Previous local version"
+                publisher = entry.signer
+                version = entry.previousRevision
+                rollback = true
+                fileInfo = "Previous installed version"
                 review = Json.encodeToString(older)
               }) { Text("Roll back") }
             }
