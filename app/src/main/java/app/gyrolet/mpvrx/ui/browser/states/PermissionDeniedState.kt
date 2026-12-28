@@ -466,14 +466,18 @@ fun PermissionDeniedState(
                     OnboardingStep.FINISH -> Icons.RoundedFilled.CheckCircle
                   }
 
-                if (step == OnboardingStep.STORAGE && !isTelevision &&
-                  androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp >= 640
-                ) {
+                val window = androidx.compose.ui.platform.LocalConfiguration.current
+                if (step == OnboardingStep.STORAGE && !isTelevision && window.screenHeightDp >= 640) {
+                  val compactArtwork = window.screenHeightDp < 720 || window.screenWidthDp < 360
                   androidx.compose.foundation.Image(
                     painter = androidx.compose.ui.res.painterResource(R.drawable.ondalira_splash),
                     contentDescription = stringResource(R.string.app_name),
                     contentScale = androidx.compose.ui.layout.ContentScale.Fit,
-                    modifier = Modifier.size(width = 112.dp, height = 140.dp),
+                    modifier = if (compactArtwork) {
+                      Modifier.size(width = 72.dp, height = 90.dp)
+                    } else {
+                      Modifier.size(width = 112.dp, height = 140.dp)
+                    },
                   )
                 } else Surface(
                   modifier = Modifier.size(72.dp),

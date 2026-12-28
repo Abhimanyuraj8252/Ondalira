@@ -317,6 +317,8 @@ private fun NormalTopBar(
   val themeTransition = LocalThemeTransitionState.current
   val coroutineScope = rememberCoroutineScope()
   val seasonalEvent = rememberSeasonalEvent()
+  val compactAppTitle = title == stringResource(R.string.app_name) &&
+    androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 360
 
   // Track title bounds for animation position
   val titleBounds = remember { mutableStateOf(Rect.Zero) }
@@ -416,17 +418,17 @@ private fun NormalTopBar(
               // expressive Google Sans Flex variable-display cut (or the user's chosen
               // display font), without overriding accessibility or language fallbacks.
               style =
-                if (forceHeadlineSmall) {
-                  MaterialTheme.typography.headlineSmallEmphasized.copy(fontWeight = FontWeight.ExtraBold)
-                } else {
-                  MaterialTheme.typography.headlineMediumEmphasized.copy(fontWeight = FontWeight.ExtraBold)
+                when {
+                  compactAppTitle -> MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold)
+                  forceHeadlineSmall -> MaterialTheme.typography.headlineSmallEmphasized.copy(fontWeight = FontWeight.ExtraBold)
+                  else -> MaterialTheme.typography.headlineMediumEmphasized.copy(fontWeight = FontWeight.ExtraBold)
                 },
               color = MaterialTheme.colorScheme.primary.onWallpaper(),
               maxLines = 1,
               overflow = TextOverflow.Ellipsis,
             )
           }
-          if (seasonalEvent != null && onBackClick == null) {
+          if (seasonalEvent != null && onBackClick == null && !compactAppTitle) {
             SeasonalTitleIcon(event = seasonalEvent, modifier = Modifier.padding(start = 4.dp))
           }
           if (titleTrailing != null) {

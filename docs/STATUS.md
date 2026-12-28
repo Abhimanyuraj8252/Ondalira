@@ -36,3 +36,9 @@ Quick Scene now offers a versioned bookmark preset with English labels, import p
 Direct transfers now claim queue rows atomically and checkpoint verified output before publication. Retries can recover an already-published file that matches the checkpoint. The transfer will stop before replacing a different file. The original direct and extractor queues remain distinct, and yt-dlp process-death recovery is still open.
 
 The independently checked standard ARM64 debug artifact for 6b4d4602 is version 3.5.0-2718. Build run 52210917870 passed 68 unit tests. APK SHA-256 `04db0519da4725f81e7c66993fbf538508e38a6e50b7a719062f25972ebb6995`. The release integration still lacks environment and signing secret access. Read GUIDE.md and RELEASE.md for the English test and release procedures.
+
+## API 35 smoke test
+
+CI run 52213258904 passed 72 unit tests plus fresh install, cold launch, reinstall of the same build, and another launch on an API 35 x86_64 emulator. Both crash buffers were empty. The screenshots showed English onboarding at 320 dp. Revision 994e840a is also available as an independently verified ARM64 debug APK, version 3.5.0-2721. APK SHA-256 `04c8b96e35140b7ab9c1e2c2ee467dceda161cc894d0a97b369800f4eca625f1`.
+
+The 320 dp screenshot showed the app name truncated and limited space for onboarding instructions. The compact layout now reserves more room for the title and reduces the artwork height. Recheck these changes on the next screenshot. Smoke tests do not cover the three library acceptance flows or performance targets.
