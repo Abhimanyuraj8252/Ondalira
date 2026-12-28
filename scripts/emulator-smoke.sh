@@ -8,12 +8,34 @@ mkdir -p evidence
 bash scripts/verify-android.sh "$apk" "$package" | tee evidence/verification.txt
 export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
 sdkmanager 'platform-tools' 'emulator' 'system-images;android-35;google_apis;x86_64'
-echo no | avdmanager create avd -n ondalira_ci -k 'system-images;android-35;google_apis;x86_64'
+# Both tools must use the same runner-local directories.
+export ANDROID_USER_HOME="${RUNNER_TEMP:?}/ondalira-android"
+export ANDROID_EMULATOR_HOME="$ANDROID_USER_HOME"
+export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+mkdir -p "$ANDROID_AVD_HOME"
+printf 'no\n' | avdmanager --verbose create avd --force --name ondalira_ci \
+  --package 'system-images;android-35;google_apis;x86_64' \
+  --path "$ANDROID_AVD_HOME/ondalira_ci.avd"
+test -s "$ANDROID_AVD_HOME/ondalira_ci.ini"
+test -s "$ANDROID_AVD_HOME/ondalira_ci.avd/config.ini"
+emulator -list-avds | tee evidence/avds.txt
+grep -Fxq ondalira_ci evidence/avds.txt
 export ANDROID_SERIAL=emulator-5580
 emulator -avd ondalira_ci -port 5580 -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect >evidence/emulator.log 2>&1 &
 pid=$!
 trap 'kill "$pid" 2>/dev/null || true' EXIT
-timeout 240 bash -c 'until adb shell getprop sys.boot_completed 2>/dev/null | grep -q 1; do sleep 3; done'
+for attempt in $(seq 80); do
+  if ! kill -0 "$pid" 2>/dev/null; then
+    cat evidence/emulator.log
+    exit 1
+  fi
+  if [[ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" == 1 ]]; then
+    booted=true
+    break
+  fi
+  sleep 3
+done
+test "${booted:-}" = true
 adb shell input keyevent 82
 adb install "$apk"
 for attempt in first reinstall; do
