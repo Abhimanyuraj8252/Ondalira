@@ -1088,15 +1088,19 @@ private fun ChaptersSheetWithBookmarks(
   var deleting by remember(mediaId) { mutableStateOf(false) }
   val actions = remember(context) { app.gyrolet.mpvrx.ui.preferences.ActionStore.active(context) }
   val builtin = app.gyrolet.mpvrx.ui.preferences.QuickScene.enabled(context)
+  val notes = remember(bookmarks, mediaId) { bookmarks.filter { it.mediaId == mediaId } }
   ChaptersSheet(
     chapters = chapters,
     currentChapter = chapter,
     onClick = { onSeekToChapter(chapters.indexOf(it)) },
     onDismissRequest = onDismissRequest,
-    quickScene = if (builtin || actions.isNotEmpty()) {
+    quickScene = if (builtin || actions.isNotEmpty() || notes.isNotEmpty()) {
       {
         var saving by remember { mutableStateOf(false) }
         androidx.compose.foundation.layout.Column {
+          if (notes.isNotEmpty()) {
+            SceneNotebook { notes.map { SceneNote(viewModel.bookmarkPositionMs(it), it.title) } }
+          }
           val buttons: List<app.gyrolet.mpvrx.ui.preferences.PlayerAction?> = if (builtin) listOf(null) + actions else actions
           buttons.forEach { action ->
             androidx.compose.material3.TextButton(enabled = !saving, onClick = {
