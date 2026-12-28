@@ -32,3 +32,7 @@ Hidden files and dot folders now share a switch independent of .nomedia in folde
 Direct and Jellyfin transfers can be paused and resumed. Find paused jobs under Needs attention. Safe byte-range resume requires an unchanged resource URL and strong ETag. Otherwise the file restarts from zero. Extractor and torrent transfers do not offer Pause.
 
 Custom player actions now have an Allow once option and a slider for testing a timestamp without affecting your library. Pausing plugins clears single-use grants.
+
+## Preview 07 additions
+
+Downloads includes an offline storage planner. Set a budget, check an expected download against free space and review large tracked files. Pins exclude files from the cleanup estimate. This tool does not delete files.

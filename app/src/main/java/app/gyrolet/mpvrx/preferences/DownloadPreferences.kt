@@ -14,6 +14,7 @@ import app.gyrolet.mpvrx.preferences.preference.PreferenceStore
 class DownloadPreferences(
   preferenceStore: PreferenceStore,
 ) {
+  val storageBudgetMb = preferenceStore.getInt("offline_storage_budget_mb", 1024)
   /** Persisted SAF tree URI of the user-picked download folder; blank = app-private default. */
   val downloadLocationTreeUri = preferenceStore.getString("download_location_tree_uri", "")
 

@@ -141,6 +141,9 @@ object DownloadsScreen : BottomOverlayAwareScreen {
     var pendingDelete by remember { mutableStateOf<AppDownload?>(null) }
     var showBatchDeleteDialog by remember { mutableStateOf(false) }
 
+    var showPlanner by rememberSaveable { mutableStateOf(false) }
+    if (showPlanner) StoragePlanner(downloadManager, ytdlpEngine, downloadPreferences) { showPlanner = false }
+
     var showBatchLinks by rememberSaveable { mutableStateOf(false) }
     if (showBatchLinks) {
       BatchLinksDialog(
@@ -357,12 +360,15 @@ object DownloadsScreen : BottomOverlayAwareScreen {
         }
         if (!selectionManager.isInSelectionMode) {
           item(key = "batch-links") {
+            Column {
+              androidx.compose.material3.OutlinedButton(onClick = { showPlanner = true }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) { Text("Offline storage planner") }
             androidx.compose.material3.FilledTonalButton(
               onClick = { showBatchLinks = true },
               modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
               shape = RoundedCornerShape(16.dp),
             ) {
               Text("+  " + stringResource(R.string.ond_batch_title))
+              }
             }
           }
         }

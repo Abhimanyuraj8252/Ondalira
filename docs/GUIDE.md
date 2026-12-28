@@ -64,3 +64,7 @@ Tap Pause next to a queued or running direct or Jellyfin download. Once the stre
 ## Single-use player permissions
 
 Select a disabled local action and move the sample-time slider to preview its result. Allow once permits one tap in Chapters. It expires on the first attempt even if playback is unavailable. It also expires when plugins are paused, the definition changes, the action is removed or the app process ends. No persistent grant is exported.
+
+## Offline storage planner
+
+Open Downloads → Offline storage planner. Enter the desired budget and expected file size in MB. Use Refresh after changing storage. This is a planning estimate for tracked completed files under the active folder. It excludes temporary files, other folders and untracked originals. Merging can require extra space. Pins take effect immediately and exclude files from the cleanup estimate. They do not prevent a manual deletion. No cleanup runs automatically.
