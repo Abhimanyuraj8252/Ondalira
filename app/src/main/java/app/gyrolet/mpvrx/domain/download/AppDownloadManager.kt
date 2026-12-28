@@ -425,7 +425,7 @@ class AppDownloadManager(
             ),
           )
         }
-        outputCheckpoints.edit().remove(partialValidatorKey(entity)).apply()
+        // Keep the fingerprint for deletion checks after the download completes.
         partialValidators.edit().remove(partialValidatorKey(entity)).apply()
         notifyCompletedMedia(context, finalFile)
       }.onFailure { error ->
@@ -638,12 +638,25 @@ class AppDownloadManager(
         registered.status == AppDownloadStatus.SUCCESS.name &&
         registered.timeQueued == entity.timeQueued &&
         registered.dirPath == entity.dirPath && registered.fileName == entity.fileName
+      val storedFingerprint = outputCheckpoints.getString(partialValidatorKey(entity), null)
+      val coroutine = currentCoroutineContext()
+      val destinationStillOwned = deletePublishedMedia && (
+        storedFingerprint == null || try {
+          CompletedDownload.decode(storedFingerprint)?.matches(download.file) {
+            coroutine.ensureActive()
+          } == true
+        } catch (cancelled: CancellationException) {
+          throw cancelled
+        } catch (_: Exception) {
+          false
+        }
+      )
       if (AppDownload(registered).isActive) cancelledIds.add(entity.id)
       dao.delete(entity.id)
       outputCheckpoints.edit().remove(partialValidatorKey(entity)).apply()
       partialValidators.edit().remove(partialValidatorKey(entity)).apply()
       val _ = runCatching { partialFile(entity).delete() }
-      if (deletePublishedMedia) {
+      if (destinationStillOwned) {
         ownedSidecars(download).forEach {
           runCatching {
             if (it.exists() && !it.delete()) Log.w(TAG, "Could not delete owned subtitle ${it.name}")
