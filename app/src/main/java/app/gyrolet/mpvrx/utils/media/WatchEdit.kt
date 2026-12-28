@@ -2,6 +2,25 @@
 package app.gyrolet.mpvrx.utils.media
 
 import app.gyrolet.mpvrx.database.entities.PlaybackStateEntity
+import app.gyrolet.mpvrx.domain.media.model.Video
+import app.gyrolet.mpvrx.ui.browser.videolist.videoPlaybackIdentifiers
+import app.gyrolet.mpvrx.ui.player.PlaybackIdentity
+import java.io.File
+
+internal data class WatchTarget(
+  val key: String,
+  val durationSeconds: Int,
+  val requiredFile: File? = null,
+) {
+  companion object {
+    fun fromVideo(video: Video): WatchTarget =
+      WatchTarget(videoPlaybackIdentifiers(video).first(), (video.duration / 1000L).coerceIn(0, Int.MAX_VALUE.toLong()).toInt())
+
+    fun fromDownload(file: File): WatchTarget =
+      WatchTarget(PlaybackIdentity.forLocalPath(file.absolutePath), 0, requiredFile = file)
+  }
+}
+
 
 enum class WatchEdit {
   CLEAR, RESTORE, WATCHED, UNWATCHED;

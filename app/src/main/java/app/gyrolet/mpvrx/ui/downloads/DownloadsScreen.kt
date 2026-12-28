@@ -90,6 +90,7 @@ import app.gyrolet.mpvrx.ui.browser.cards.SelectionIndicator
 import app.gyrolet.mpvrx.ui.browser.cards.animatedSelectionColor
 import app.gyrolet.mpvrx.ui.browser.cards.mediaCardClickable
 import app.gyrolet.mpvrx.ui.browser.components.BrowserTopBar
+import app.gyrolet.mpvrx.ui.browser.components.WatchMenu
 import app.gyrolet.mpvrx.ui.browser.fab.FabPlacement
 import app.gyrolet.mpvrx.ui.browser.selection.rememberSelectionManager
 import app.gyrolet.mpvrx.ui.browser.states.EmptyState
@@ -103,6 +104,8 @@ import app.gyrolet.mpvrx.ui.utils.LocalBackStack
 import app.gyrolet.mpvrx.ui.utils.popSafely
 import app.gyrolet.mpvrx.ui.utils.rememberAppHaptics
 import app.gyrolet.mpvrx.utils.media.MediaUtils
+import app.gyrolet.mpvrx.utils.media.WatchTarget
+import app.gyrolet.mpvrx.utils.storage.FileTypeUtils
 import kotlinx.serialization.Serializable
 import org.koin.compose.koinInject
 import java.io.File
@@ -262,6 +265,23 @@ object DownloadsScreen : BottomOverlayAwareScreen {
           PaddingValues(start = 16.dp, top = 12.dp, end = 16.dp, bottom = LocalNavigationBarHeight.current + 12.dp),
         verticalArrangement = Arrangement.spacedBy(AppConnectedShapeTokens.spacing),
       ) {
+        if (selectionManager.isInSelectionMode) {
+          val targets = selectionManager.getSelectedItems().mapNotNull { item ->
+            val file = when (item) {
+              is SelectableDownload.App -> item.download.file.takeUnless { item.download.entity.isAudio }
+              is SelectableDownload.Ytdlp -> item.job.outputFile?.let(::File)
+            }
+            file?.takeIf(FileTypeUtils::isVideoFile)?.let(WatchTarget::fromDownload)
+          }
+          if (targets.isNotEmpty()) {
+            item(key = "selected-watch-status") {
+              Row(verticalAlignment = Alignment.CenterVertically) {
+                WatchMenu(targets)
+                Text(stringResource(R.string.ond_badge))
+              }
+            }
+          }
+        }
         item(key = "overview") {
           DownloadOverview(filter = filter, counts = counts, onSelect = { filter = it })
         }

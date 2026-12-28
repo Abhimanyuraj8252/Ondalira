@@ -41,6 +41,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import app.gyrolet.mpvrx.domain.media.model.Video
 import app.gyrolet.mpvrx.utils.media.WatchEdit
 import app.gyrolet.mpvrx.utils.media.WatchUndo
+import app.gyrolet.mpvrx.utils.media.WatchTarget
 import app.gyrolet.mpvrx.utils.media.PlaybackStateOps
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.getValue
@@ -352,7 +353,7 @@ fun BrowserBottomBar(
             verticalAlignment = Alignment.CenterVertically,
           ) {
             if (watchVideos.any { !it.isAudio }) {
-              WatchMenu(watchVideos.filterNot { it.isAudio })
+              WatchMenu(watchVideos.filterNot { it.isAudio }.map(WatchTarget::fromVideo))
             }
             BrowserBottomBarButton(
               effectiveShowCopy,
@@ -483,7 +484,7 @@ private fun BrowserBottomBarButton(
 }
 
 @Composable
-private fun WatchMenu(videos: List<Video>) {
+internal fun WatchMenu(targets: List<WatchTarget>) {
   val scope = rememberCoroutineScope()
   var expanded by remember { mutableStateOf(false) }
   var busy by remember { mutableStateOf(false) }
@@ -496,7 +497,7 @@ private fun WatchMenu(videos: List<Video>) {
     scope.launch {
       try {
         if (edit != null) {
-          undo = PlaybackStateOps.changeLabels(videos, edit)
+          undo = PlaybackStateOps.changeLabels(targets, edit)
         } else {
           PlaybackStateOps.undoLabels(checkNotNull(undo))
           undo = null
@@ -523,7 +524,7 @@ private fun WatchMenu(videos: List<Video>) {
         WatchEdit.UNWATCHED to R.string.ond_unwatched,
       ).forEach { (action, label) ->
         androidx.compose.material3.DropdownMenuItem(
-          text = { Text(stringResource(label) + " (" + videos.size + ")") },
+          text = { Text(stringResource(label) + " (" + targets.size + ")") },
           onClick = { apply(action) },
         )
       }

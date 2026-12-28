@@ -41,12 +41,12 @@ object PlaybackStateOps {
     PlaybackStateEvents.notifyChanged(key)
   }
 
-  suspend fun changeLabels(videos: List<Video>, edit: WatchEdit): WatchUndo = withContext(Dispatchers.IO) {
-    val items = videos.filterNot { it.isAudio }.associateBy { videoPlaybackIdentifiers(it).first() }
-    require(items.isNotEmpty())
+  internal suspend fun changeLabels(targets: List<WatchTarget>, edit: WatchEdit): WatchUndo = withContext(Dispatchers.IO) {
+    val items = targets.associateBy(WatchTarget::key)
+    require(items.isNotEmpty() && items.values.all { it.requiredFile?.isFile != false })
     val undo = WatchUndo()
     repository.editBatch(items.keys) { key, row ->
-      val updated = edit.applyTo(key, (items.getValue(key).duration / 1000L).toInt(), row)
+      val updated = edit.applyTo(key, items.getValue(key).durationSeconds, row)
       undo.record(key, row, updated)
       updated
     }
