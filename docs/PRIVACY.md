@@ -3,3 +3,9 @@
 Hidden media switches affect discovery. They are not a vault. Each needs Android read access. The Quick Scene preview checks a bounded local document digest and only offers a built-in bookmark action. It executes no imported code. Disabling the action retains existing personal bookmarks. The legacy mpv script path is separate and must be treated as trusted code.
 
 Outstanding checks include stale thumbnails, shared storage grants, notifications, history across profiles, backup exclusions, provider request consent and disabled online modules. Do not share playback logs or private media with issue reports.
+
+## Private playback
+
+The local history repository suppresses dot files and descendants of dot directories, including names resolved from local file paths or supported document URIs. It checks readable .nomedia ancestors on an IO dispatcher. Before sending the initial list, the repository removes matching legacy history rows in batches. Showing the file again does not recreate a deleted entry. The operation does not delete media, playback positions or bookmarks.
+
+A provider can omit the real filename or conceal marker files. Renaming files outside the app, provider-only media, cast queues, recent tasks and historical backups can expose other references. This filtering does not supply encrypted storage. Resume records may contain a media identifier and have a separate device sync path. Turn off history sync if identifiers should stay on this device.

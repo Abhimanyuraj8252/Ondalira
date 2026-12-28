@@ -48,3 +48,13 @@ The 320 dp screenshot showed the app name truncated and limited space for onboar
 Commit `2672906b72cd48e4df8016666986134c89a191b4` passed [Android CI run 52214897850](https://github.com/Abhimanyuraj8252/Ondalira/actions/runs/52214897850). All 76 unit tests passed. The API 35 x86_64 emulator passed fresh install, cold launch and reinstall of the same build. Cold launch took 8.56 seconds and the launch after reinstall took 6.87 seconds on that hosted emulator. These are smoke timings. The physical-device performance target and the three library acceptance flows remain open.
 
 The [ARM64 debug APK](https://github.com/Abhimanyuraj8252/Ondalira/actions/runs/52214897850/artifacts/18019191644) has SHA-256 `3133f26b0e16d745bd9c5de1b981ab36cdab512cd5854fb6bfa3f0254673c051`. CI verified version code `30999992`, package `io.github.abhimanyuraj8252.ondalira.debug`, and debug certificate SHA-256 `cb6b0ec0de74b6826afc3ba5837a94e997288fc7966efde0e8fe8fac29586448`. The [Universal debug APK](https://github.com/Abhimanyuraj8252/Ondalira/actions/runs/52214897850/artifacts/18018687175) and [emulator evidence](https://github.com/Abhimanyuraj8252/Ondalira/actions/runs/52214897850/artifacts/18019396029) are also available.
+
+## Preview series
+
+Earlier notes describe checkpoints. Debug builds are now public GitHub prereleases. They use per-build temporary certificates. A different signer requires a separate installation or uninstall after backing up data. Stable signing remains unconfigured.
+
+- 984fc143 and 003eafb4 introduce separate plugin cards and management dialogs, Tools links, filter chips, a configurable folder shortcut, pinning and shared visual updates. The earlier 984fc143 build failed on a declaration-order error corrected in 003eafb4.
+- 95b910b6 adds hidden media history suppression, cleanup of prior history rows and open-folder refresh. The local repository check uses a simulated DAO with 503 records. Android document providers require additional device checks.
+- 79363dc8 includes the offline visual builder and CLI. f1e3720c provides five disabled trusted Lua buttons and a command harness. These are separate from the JSON action host.
+
+See features.csv for the remaining scope. An APK passing CI does not certify all requirements, devices, performance targets or inherited issues.
