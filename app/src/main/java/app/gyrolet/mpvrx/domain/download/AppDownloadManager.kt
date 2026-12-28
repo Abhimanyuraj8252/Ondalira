@@ -554,9 +554,10 @@ class AppDownloadManager(
       download.file.parentFile
         ?.listFiles()
         .orEmpty()
+    val mediaTypes = FileTypeUtils.VIDEO_EXTENSIONS + FileTypeUtils.AUDIO_EXTENSIONS
     val mediaFiles =
       siblings.filter {
-        it.isFile && it.extension.lowercase() in (FileTypeUtils.VIDEO_EXTENSIONS + FileTypeUtils.AUDIO_EXTENSIONS)
+        it.extension.lowercase() in mediaTypes && it.isFile
       }
     if (mediaFiles.any {
         it.name != download.entity.fileName &&
@@ -575,7 +576,7 @@ class AppDownloadManager(
       }
     val inferred =
       siblings.filter { file ->
-        file.isFile &&
+        file.extension.lowercase() in SUBTITLE_EXTENSIONS &&
           file.name != download.entity.fileName &&
           !file.name.endsWith(PART_SUFFIX) &&
           (
@@ -586,7 +587,7 @@ class AppDownloadManager(
             file.nameWithoutExtension.equals(it, ignoreCase = true) ||
               file.nameWithoutExtension.startsWith("$it.", ignoreCase = true)
           } &&
-          file.extension.lowercase() in SUBTITLE_EXTENSIONS
+          file.isFile
       }
     return (owned + inferred).distinctBy(File::getAbsolutePath)
   }

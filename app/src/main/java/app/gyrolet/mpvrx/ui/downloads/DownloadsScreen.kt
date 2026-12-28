@@ -47,6 +47,13 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.FilterChip
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -144,9 +151,43 @@ object DownloadsScreen : BottomOverlayAwareScreen {
       )
     }
 
-    val downloads by downloadManager.downloads.collectAsState()
-    val ytdlpJobs by ytdlpEngine.jobs.collectAsState()
+    val allDownloads by downloadManager.downloads.collectAsState()
+    val allJobs by ytdlpEngine.jobs.collectAsState()
     val activeSnapshot by downloadManager.activeSnapshot.collectAsState()
+
+    var source by rememberSaveable { mutableStateOf(TransferSource.ALL) }
+    var alphabetical by rememberSaveable { mutableStateOf(false) }
+    val downloads = if (source == TransferSource.WEB) emptyList() else allDownloads
+    val ytdlpJobs = if (source == TransferSource.DIRECT) emptyList() else allJobs
+    val playScope = rememberCoroutineScope()
+    var opening by remember { mutableStateOf(false) }
+    fun openMedia(download: AppDownload) {
+      if (opening) return
+      opening = true
+      playScope.launch {
+        try {
+          val subtitles = withContext(Dispatchers.IO) {
+            check(download.isPlayable)
+            downloadManager.sidecarSubtitles(download).map { Uri.fromFile(it) }
+          }
+          MediaUtils.playFile(
+            source = download.file.absolutePath,
+            context = context,
+            launchSource = "downloads",
+            title = download.displayTitle,
+            subtitles = subtitles,
+            posterUrl = download.entity.posterUrl,
+            isAudio = download.entity.isAudio,
+          )
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+          throw cancelled
+        } catch (_: Exception) {
+          Toast.makeText(context, "Cannot open this download. Check file access.", Toast.LENGTH_SHORT).show()
+        } finally {
+          opening = false
+        }
+      }
+    }
 
     val locationPicker =
       rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri: Uri? ->
@@ -164,14 +205,16 @@ object DownloadsScreen : BottomOverlayAwareScreen {
         }
       }
 
-    val counts =
+    val counts = remember(downloads, ytdlpJobs) {
       DownloadFilter.entries.associateWith { category ->
         downloads.count { category.matches(it) } + ytdlpJobs.count { category.matches(it) }
       }
-    val failedCount = downloads.count { it.status == AppDownloadStatus.FAILED } +
+    }
+    val failedCount = remember(downloads, ytdlpJobs) { downloads.count { it.status == AppDownloadStatus.FAILED } +
       ytdlpJobs.count { it.state == YtdlpDownloadEngine.JobState.FAILED }
+    }
     val search = query.trim()
-    val matchingDownloads =
+    val matchingDownloads = remember(downloads, filter, search) {
       downloads.filter {
         filter.matches(it) &&
           (
@@ -181,15 +224,22 @@ object DownloadsScreen : BottomOverlayAwareScreen {
               it.entity.jellyfinSeriesName.orEmpty().contains(search, true)
           )
       }
-    val matchingYtdlp =
+    }
+    val matchingYtdlp = remember(ytdlpJobs, filter, search) {
       ytdlpJobs.filter {
         filter.matches(it) &&
           (search.isEmpty() || it.title.contains(search, true) || it.outputFile.orEmpty().contains(search, true))
       }
 
-    val completedDownloads = remember(matchingDownloads) { matchingDownloads.filter { it.isCompleted } }
-    val completedYtdlp =
-      remember(matchingYtdlp) { matchingYtdlp.filter { it.state == YtdlpDownloadEngine.JobState.SUCCESS } }
+    }
+    val completedDownloads = remember(matchingDownloads, alphabetical) {
+      val items = matchingDownloads.filter { it.isCompleted }
+      if (alphabetical) items.sortedBy { it.displayTitle.lowercase() } else items
+    }
+    val completedYtdlp = remember(matchingYtdlp, alphabetical) {
+      val items = matchingYtdlp.filter { it.state == YtdlpDownloadEngine.JobState.SUCCESS }
+      if (alphabetical) items.sortedBy { it.title.lowercase() } else items
+    }
     val seriesGroups = remember(completedDownloads) { groupJellyfinSeries(completedDownloads) }
     val standaloneDownloads =
       remember(completedDownloads) { completedDownloads.filter { it.entity.jellyfinSeriesName.isNullOrBlank() } }
@@ -282,14 +332,24 @@ object DownloadsScreen : BottomOverlayAwareScreen {
             }
           }
         }
+        if (!selectionManager.isInSelectionMode) {
+          item(key = "sources") {
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+              TransferSource.entries.forEach { option ->
+                FilterChip(selected = source == option, onClick = { source = option }, label = { Text(option.title) })
+              }
+              FilterChip(selected = alphabetical, onClick = { alphabetical = !alphabetical }, label = { Text("Completed A–Z") })
+            }
+          }
+        }
         item(key = "overview") {
           DownloadOverview(filter = filter, counts = counts, onSelect = { filter = it })
         }
         if (failedCount > 0 && filter == DownloadFilter.ATTENTION && !selectionManager.isInSelectionMode) {
           item(key = "retry-failed") {
             TextButton(onClick = {
-              downloadManager.retryFailed()
-              ytdlpEngine.retryFailed()
+              if (source != TransferSource.WEB) downloadManager.retryFailed()
+              if (source != TransferSource.DIRECT) ytdlpEngine.retryFailed()
             }) {
               Text(stringResource(R.string.ond_retry_failed, failedCount))
             }
@@ -322,7 +382,7 @@ object DownloadsScreen : BottomOverlayAwareScreen {
         }
         item(key = "location") {
           DownloadLocationCard(
-            path = locationPath.ifBlank { downloadManager.locations.defaultRoot().absolutePath },
+            path = locationPath,
             isCustom = locationPath.isNotBlank(),
             onPick = { locationPicker.launch(null) },
             onReset = { downloadManager.locations.clearCustomLocation() },
@@ -335,8 +395,8 @@ object DownloadsScreen : BottomOverlayAwareScreen {
               icon = Icons.RoundedFilled.FileDownload,
               title =
                 stringResource(
-                  if (downloads.isEmpty() &&
-                    ytdlpJobs.isEmpty()
+                  if (allDownloads.isEmpty() &&
+                    allJobs.isEmpty()
                   ) {
                     R.string.downloads_empty
                   } else {
@@ -345,8 +405,8 @@ object DownloadsScreen : BottomOverlayAwareScreen {
                 ),
               message =
                 stringResource(
-                  if (downloads.isEmpty() &&
-                    ytdlpJobs.isEmpty()
+                  if (allDownloads.isEmpty() &&
+                    allJobs.isEmpty()
                   ) {
                     R.string.downloads_empty_hint
                   } else {
@@ -408,7 +468,7 @@ object DownloadsScreen : BottomOverlayAwareScreen {
           ) { index, job ->
             val selectable = SelectableDownload.Ytdlp(job)
             val isSelected = selectionManager.isSelected(selectable)
-            val playable = job.outputFile?.let { File(it).isFile } == true
+            val playable = availableFile(job.outputFile)
             val onPlay = {
               job.outputFile?.let { path ->
                 MediaUtils.playFile(source = path, context = context, launchSource = "downloads", title = job.title)
@@ -496,17 +556,8 @@ object DownloadsScreen : BottomOverlayAwareScreen {
                 ) { epIndex, ep ->
                   val selectable = SelectableDownload.App(ep)
                   val isSelected = selectionManager.isSelected(selectable)
-                  val onPlay = {
-                    MediaUtils.playFile(
-                      source = ep.file.absolutePath,
-                      context = context,
-                      launchSource = "downloads",
-                      title = ep.displayTitle,
-                      subtitles = downloadManager.sidecarSubtitles(ep).map { Uri.fromFile(it) },
-                      posterUrl = ep.entity.posterUrl,
-                      isAudio = ep.entity.isAudio,
-                    )
-                  }
+                  val playable = availableFile(ep.file.absolutePath)
+                  val onPlay = { openMedia(ep) }
                   CompletedRow(
                     title = formatEpisodeTitle(ep),
                     shape = rememberConnectedShape(epIndex, season.episodes.size, ConnectedLayout.Vertical),
@@ -520,14 +571,14 @@ object DownloadsScreen : BottomOverlayAwareScreen {
                           append(ep.entity.fileName)
                         }
                       },
-                    playable = ep.isPlayable,
+                    playable = playable,
                     selected = isSelected,
                     inSelectionMode = selectionManager.isInSelectionMode,
                     modifier = Modifier.padding(start = 12.dp),
                     onClick = {
                       if (selectionManager.isInSelectionMode) {
                         selectionManager.toggleFromUser(selectable)
-                      } else if (ep.isPlayable) {
+                      } else if (playable) {
                         onPlay()
                       }
                     },
@@ -546,17 +597,8 @@ object DownloadsScreen : BottomOverlayAwareScreen {
           ) { index, download ->
             val selectable = SelectableDownload.App(download)
             val isSelected = selectionManager.isSelected(selectable)
-            val onPlay = {
-              MediaUtils.playFile(
-                source = download.file.absolutePath,
-                context = context,
-                launchSource = "downloads",
-                title = download.displayTitle,
-                subtitles = downloadManager.sidecarSubtitles(download).map { Uri.fromFile(it) },
-                posterUrl = download.entity.posterUrl,
-                isAudio = download.entity.isAudio,
-              )
-            }
+            val playable = availableFile(download.file.absolutePath)
+            val onPlay = { openMedia(download) }
             CompletedRow(
               title = download.displayTitle,
               shape =
@@ -575,13 +617,13 @@ object DownloadsScreen : BottomOverlayAwareScreen {
                     append(formatBytes(download.entity.totalBytes))
                   }
                 },
-              playable = download.isPlayable,
+              playable = playable,
               selected = isSelected,
               inSelectionMode = selectionManager.isInSelectionMode,
               onClick = {
                 if (selectionManager.isInSelectionMode) {
                   selectionManager.toggleFromUser(selectable)
-                } else if (download.isPlayable) {
+                } else if (playable) {
                   onPlay()
                 }
               },
@@ -661,6 +703,20 @@ private fun DeleteDownloadDialog(
       TextButton(onClick = onDismissRequest) { Text(stringResource(R.string.generic_cancel)) }
     },
   )
+}
+
+private enum class TransferSource(val title: String) {
+  ALL("All sources"), DIRECT("Direct & servers"), WEB("yt-dlp")
+}
+
+@Composable
+private fun availableFile(path: String?): Boolean = androidx.compose.runtime.key(path) {
+  val available by produceState(false, path) {
+    value = withContext(Dispatchers.IO) {
+      try { path != null && File(path).isFile } catch (_: SecurityException) { false }
+    }
+  }
+  available
 }
 
 private enum class DownloadFilter(
