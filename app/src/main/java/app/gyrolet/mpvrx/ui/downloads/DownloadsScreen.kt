@@ -131,6 +131,16 @@ object DownloadsScreen : BottomOverlayAwareScreen {
     var pendingDelete by remember { mutableStateOf<AppDownload?>(null) }
     var showBatchDeleteDialog by remember { mutableStateOf(false) }
 
+    var showBatchLinks by rememberSaveable { mutableStateOf(false) }
+    if (showBatchLinks) {
+      BatchLinksDialog(
+        onDismiss = { showBatchLinks = false },
+        onQueued = { count ->
+          Toast.makeText(context, context.getString(R.string.ond_batch_queued, count), Toast.LENGTH_SHORT).show()
+        },
+      )
+    }
+
     val downloads by downloadManager.downloads.collectAsState()
     val ytdlpJobs by ytdlpEngine.jobs.collectAsState()
     val activeSnapshot by downloadManager.activeSnapshot.collectAsState()
@@ -262,6 +272,13 @@ object DownloadsScreen : BottomOverlayAwareScreen {
               ytdlpEngine.retryFailed()
             }) {
               Text(stringResource(R.string.ond_retry_failed, failedCount))
+            }
+          }
+        }
+        if (!selectionManager.isInSelectionMode) {
+          item(key = "batch-links") {
+            TextButton(onClick = { showBatchLinks = true }) {
+              Text(stringResource(R.string.ond_batch_title))
             }
           }
         }

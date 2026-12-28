@@ -1102,7 +1102,8 @@ private fun ChaptersSheetWithBookmarks(
               check(viewModel.preparePlaybackBookmark())
               val draft = checkNotNull(viewModel.bookmarkDraft.value)
               check(draft.mediaId == mediaId && draft.mediaId == viewModel.bookmarkMediaId.value)
-              viewModel.savePlaybackBookmark(draft, "Scene " + draft.positionMs / 1000 + "s")
+              val recipe = app.gyrolet.mpvrx.ui.preferences.QuickScene.recipe(context)
+              viewModel.savePlaybackBookmark(draft, recipe.bookmarkTitle(draft.positionMs))
               Toast.makeText(context, R.string.ond_saved, Toast.LENGTH_SHORT).show()
             } catch (e: kotlinx.coroutines.CancellationException) {
               throw e

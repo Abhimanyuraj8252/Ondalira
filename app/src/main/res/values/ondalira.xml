@@ -39,4 +39,26 @@
   <string name="ond_restore_preview_summary">This backup was created by version %1$s and has %2$d eligible settings. Matching settings will be replaced. Other settings will be kept.</string>
   <string name="ond_restore_servers">Add %1$d server entries from the backup. Existing servers and saved passwords will be kept.</string>
   <string name="ond_restore_merge">Merge settings</string>
+  <string name="ond_batch_title">Download links in bulk</string>
+  <string name="ond_batch_paste">Paste one link per line</string>
+  <string name="ond_batch_import">Open a text file</string>
+  <string name="ond_batch_file_error">Could not read the file. Choose a UTF-8 text file of 64 KB or less.</string>
+  <string name="ond_batch_limit">Reduce the list to %1$d links or fewer.</string>
+  <string name="ond_batch_invalid">Invalid lines (%2$d total): %1$s</string>
+  <string name="ond_batch_duplicates">Duplicate lines skipped: %1$d</string>
+  <string name="ond_batch_unsupported">Links unsupported by this edition: %1$d</string>
+  <string name="ond_batch_review_count">%1$d of %2$d links selected</string>
+  <string name="ond_batch_link">%1$d. %2$s</string>
+  <string name="ond_batch_review">Review links</string>
+  <string name="ond_batch_queue">Add to queue</string>
+  <string name="ond_batch_edit">Edit list</string>
+  <string name="ond_batch_queued">Links added to the queue: %1$d</string>
+  <string name="ond_pause_extensions">Pause Ondalira extensions</string>
+  <string name="ond_recipe_edit">Edit bookmark preset</string>
+  <string name="ond_recipe_label">Bookmark label</string>
+  <string name="ond_recipe_preview">Example bookmark: %1$s</string>
+  <string name="ond_recipe_save">Save preset</string>
+  <string name="ond_recipe_import">Import bookmark preset</string>
+  <string name="ond_recipe_export">Export bookmark preset</string>
+  <string name="ond_recipe_error">Could not read or save the bookmark preset. Imported JSON must use the supported action and fit within 2 KB.</string>
 </resources>

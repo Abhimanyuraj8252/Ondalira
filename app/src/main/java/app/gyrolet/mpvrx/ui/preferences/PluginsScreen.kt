@@ -22,12 +22,17 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import app.gyrolet.mpvrx.preferences.BackupInputStream
 
 // Only the reviewed sample has a native equivalent. Never evaluate imported source.
 internal object QuickScene {
   const val HASH = "6898ae0dfef020da4c49df2642a32d65447f8c8b09cee7bc7df6a315327e59bf"
   fun prefs(context: Context) = context.getSharedPreferences("ondalira_extensions", Context.MODE_PRIVATE)
-  fun enabled(context: Context) = prefs(context).getInt(HASH, 0) == 2
+  fun enabled(context: Context) = prefs(context).let { it.getInt(HASH, 0) == 2 && !it.getBoolean("paused", false) }
+  fun recipe(context: Context): SceneRecipe = runCatching {
+    Json.decodeFromString<SceneRecipe>(prefs(context).getString("scene_recipe", null) ?: "{}")
+  }.getOrDefault(SceneRecipe())
 }
 
 @Serializable
@@ -43,6 +48,64 @@ object PluginsScreen : ScrollableSettingsScreen {
     var failed by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var state by remember { mutableIntStateOf(QuickScene.prefs(context).getInt(QuickScene.HASH, 0)) }
+    var paused by remember { mutableStateOf(QuickScene.prefs(context).getBoolean("paused", false)) }
+    var recipe by remember { mutableStateOf(QuickScene.recipe(context)) }
+    var recipeEditor by remember { mutableStateOf(false) }
+    var recipeLabel by remember { mutableStateOf(recipe.label) }
+    var recipeError by remember { mutableStateOf(false) }
+    var reviewedRecipe by remember { mutableStateOf<SceneRecipe?>(null) }
+    var recipeBusy by remember { mutableStateOf(false) }
+    fun saveRecipe(next: SceneRecipe) {
+      QuickScene.prefs(context).edit().putString("scene_recipe", Json.encodeToString(SceneRecipe.serializer(), next)).apply()
+      recipe = next
+    }
+    val recipeImport = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+      if (uri != null) {
+        recipeBusy = true
+        scope.launch {
+          try {
+            reviewedRecipe = withContext(Dispatchers.IO) {
+              val content = checkNotNull(context.contentResolver.openInputStream(uri)).use { stream ->
+                BackupInputStream(stream, SceneRecipe.MAX_BYTES.toLong()).readBytes().decodeToString(throwOnInvalidSequence = true)
+              }
+              Json.decodeFromString<SceneRecipe>(content)
+            }
+            recipeError = false
+          } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+          } catch (_: Exception) {
+            recipeError = true
+            reviewedRecipe = null
+          } finally {
+            recipeBusy = false
+          }
+        }
+      }
+    }
+    val recipeExport = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+      if (uri != null) {
+        recipeBusy = true
+        val snapshot = recipe
+        scope.launch {
+          try {
+            withContext(Dispatchers.IO) {
+              val payload = Json { encodeDefaults = true }.encodeToString(SceneRecipe.serializer(), snapshot)
+              checkNotNull(context.contentResolver.openOutputStream(uri, "wt")).use {
+                it.write(payload.encodeToByteArray())
+              }
+            }
+            recipeError = false
+          } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+          } catch (_: Exception) {
+            recipeError = true
+          } finally {
+            recipeBusy = false
+          }
+        }
+      }
+    }
+
     fun change(next: Int) {
       QuickScene.prefs(context).edit().putInt(QuickScene.HASH, next).apply()
       state = next
@@ -81,6 +144,49 @@ object PluginsScreen : ScrollableSettingsScreen {
         }
       }
     }
+    if (recipeEditor) {
+      val preview = runCatching { SceneRecipe(label = recipeLabel.trim()) }.getOrNull()
+      AlertDialog(
+        onDismissRequest = { recipeEditor = false },
+        title = { Text(stringResource(R.string.ond_recipe_edit)) },
+        text = {
+          Column {
+            OutlinedTextField(
+              value = recipeLabel,
+              onValueChange = { if (it.length <= SceneRecipe.MAX_LABEL_LENGTH) recipeLabel = it },
+              singleLine = true,
+              label = { Text(stringResource(R.string.ond_recipe_label)) },
+            )
+            preview?.let { Text(stringResource(R.string.ond_recipe_preview, it.bookmarkTitle(42000))) }
+          }
+        },
+        confirmButton = {
+          TextButton(enabled = preview != null, onClick = {
+            preview?.let(::saveRecipe)
+            recipeEditor = false
+          }) { Text(stringResource(R.string.ond_recipe_save)) }
+        },
+        dismissButton = {
+          TextButton(onClick = { recipeEditor = false }) { Text(stringResource(R.string.generic_cancel)) }
+        },
+      )
+    }
+    reviewedRecipe?.let { candidate ->
+      AlertDialog(
+        onDismissRequest = { reviewedRecipe = null },
+        title = { Text(stringResource(R.string.ond_recipe_import)) },
+        text = { Text(stringResource(R.string.ond_recipe_preview, candidate.bookmarkTitle(42000))) },
+        confirmButton = {
+          TextButton(onClick = {
+            saveRecipe(candidate)
+            reviewedRecipe = null
+          }) { Text(stringResource(R.string.ond_recipe_save)) }
+        },
+        dismissButton = {
+          TextButton(onClick = { reviewedRecipe = null }) { Text(stringResource(R.string.generic_cancel)) }
+        },
+      )
+    }
     Scaffold(topBar = {
       SettingsTopAppBar(title = stringResource(R.string.ond_plugins), onBack = { stack.popSafely() })
     }) { padding ->
@@ -88,6 +194,14 @@ object PluginsScreen : ScrollableSettingsScreen {
         Modifier.padding(padding).verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
       ) {
+        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+          Switch(checked = paused, onCheckedChange = {
+            paused = it
+            QuickScene.prefs(context).edit().putBoolean("paused", it).apply()
+          })
+          Text(stringResource(R.string.ond_pause_extensions), Modifier.padding(start = 8.dp))
+        }
+        if (recipeError) Text(stringResource(R.string.ond_recipe_error))
         OutlinedTextField(value = query, onValueChange = { query = it }, label = { Text(stringResource(R.string.ond_search)) })
         if (state == 0) {
           Button(enabled = !busy, onClick = { picker.launch(arrayOf("*/*")) }) { Text(stringResource(R.string.ond_install)) }
@@ -106,6 +220,18 @@ object PluginsScreen : ScrollableSettingsScreen {
             2 -> Button(onClick = { change(1) }) { Text(stringResource(R.string.ond_revoke)) }
           }
           if (state > 0) {
+            Text(stringResource(R.string.ond_recipe_preview, recipe.bookmarkTitle(42000)))
+            TextButton(enabled = !recipeBusy, onClick = {
+              recipeLabel = recipe.label
+              recipeEditor = true
+            }) { Text(stringResource(R.string.ond_recipe_edit)) }
+            TextButton(enabled = !recipeBusy, onClick = { recipeImport.launch(arrayOf("application/json", "*/*")) }) {
+              Text(stringResource(R.string.ond_recipe_import))
+            }
+            TextButton(enabled = !recipeBusy, onClick = { recipeExport.launch("ondalira-scene-recipe.json") }) {
+              Text(stringResource(R.string.ond_recipe_export))
+            }
+
             TextButton(onClick = { change(0) }) { Text(stringResource(R.string.ond_remove)) }
           }
         }
