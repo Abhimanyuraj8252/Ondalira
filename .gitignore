@@ -155,3 +155,5 @@ lint/tmp/
 # Profiling
 # =========================
 *.hprof
+
+scripts/release/__pycache__/

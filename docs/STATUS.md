@@ -16,3 +16,9 @@ Linux amd64, OpenJDK 21.0.13, SDK 37.2 r2. No attached Android device or KVM. Gr
 
 ## Backup safety
 Added selective XML export and excluded known vault, script and credential keys by default. Unknown format versions and damaged tails are rejected before committing preferences. Server details are optional. Android restore, size enforcement on streaming providers, transactional rollback, portable relinking and encryption remain release gates. Debug APKs are CI artifacts only.
+
+## Debug build and recovery verification
+
+CI run 52173232502 built five debug APKs and passed 65 unit tests on revision 9863e28d. The ARM64 APK was downloaded and independently verified with Android Build Tools. SHA-256 `a54991be434c5ea385353decd0b30e60586a5a37dfa95fbaade2d4f941788e80`. Debug certificate SHA-256 `a8f3c861b777b4e4088417e8c8d8c1827ab6356b60b9390ab80c6a1c2508b710`. That run's emulator could not find its AVD. Commit 9fed09a5 uses identical Android tool directories and checks AVD creation and boot. See run 52210566639.
+
+Direct HTTP recovery now validates a strong ETag and the final resource URL before appending. A partial without proof of identity restarts from zero. Completion checks the advertised size before publishing. Streaming settings exports from Android document providers are checked on import against the byte limit, even if a provider omits length. Three focused JVM checks passed. Device integration and interruption tests remain pending.

@@ -823,7 +823,7 @@ Riteshp2001/mpvRx,1241,https://github.com/Riteshp2001/mpvRx/issues/1241,closed,2
 Riteshp2001/mpvRx,1242,https://github.com/Riteshp2001/mpvRx/issues/1242,closed,2026-12-26T11:21:38Z,"[performance] Diagnose UI jank across browser, preferences, and player (follow-up to #1236)",,,,,needs reproduction,,,,
 Riteshp2001/mpvRx,1244,https://github.com/Riteshp2001/mpvRx/issues/1244,closed,2026-12-27T06:07:18Z,Tree View: Missing 'Move to Secure Folder' (lock) action in selection top bar,,,,,needs reproduction,,,,
 Riteshp2001/mpvRx,1245,https://github.com/Riteshp2001/mpvRx/issues/1245,closed,2026-12-26T20:36:28Z,Etiquetas,,,,,needs reproduction,,,,
-Riteshp2001/mpvRx,1246,https://github.com/Riteshp2001/mpvRx/issues/1246,closed,2026-12-27T06:19:17Z,"Add ""Show hidden files & folders"" toggle next to Sort (AZ) in library view",,,,,needs reproduction,,OND-1246,,
+Riteshp2001/mpvRx,1246,https://github.com/Riteshp2001/mpvRx/issues/1246,closed,2026-12-27T06:19:17Z,"Add ""Show hidden files & folders"" toggle next to Sort (AZ) in library view",Android,standard,Local library visibility and NEW state,Run filter matrix and 50-item edits in TEST_MATRIX.md,"partial, needs device verification",Ondalira,OND-1246,ec5a9af6,OwnerRegressionTest.kt
 mpvRex/REX-Player,29,https://github.com/mpvRex/REX-Player/issues/29,closed,2026-04-27T12:18:55Z,Video grid thumbnail and metadata fields issue in mpvRex v2.0.0,,,,,needs reproduction,,,,
 mpvRex/REX-Player,30,https://github.com/mpvRex/REX-Player/issues/30,closed,2026-04-30T12:07:54Z,Folder text color (dimmed) bug.,,,,,needs reproduction,,,,
 mpvRex/REX-Player,31,https://github.com/mpvRex/REX-Player/issues/31,open,2026-12-25T15:32:37Z,Volume bug,,,,,needs reproduction,,,,
