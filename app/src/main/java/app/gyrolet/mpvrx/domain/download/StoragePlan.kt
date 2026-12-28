@@ -22,3 +22,14 @@ internal fun planStorage(used: Long, free: Long, budget: Long, request: Long): S
     diskExceeded = request > free,
   )
 }
+
+/** Count only the contiguous prefix that fits in queue order. */
+internal fun fittingDownloads(available: Long, sizes: List<Long>): Int {
+  require(available >= 0 && sizes.all { it > 0 })
+  var remaining = available
+  for ((i, size) in sizes.withIndex()) {
+    if (size > remaining) return i
+    remaining -= size
+  }
+  return sizes.size
+}

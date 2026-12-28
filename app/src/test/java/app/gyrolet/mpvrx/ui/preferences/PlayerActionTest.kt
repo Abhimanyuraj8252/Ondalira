@@ -47,4 +47,23 @@ class PlayerActionTest {
       { Json.decodeFromString<PlayerAction>(Json.encodeToString(InstalledAction(sample, true))) },
     ).forEach { assertTrue(runCatching(it).isFailure) }
   }
+
+  @Test fun isolatedFormatterLimits() {
+    val action = sample.copy(operation = "javascript", source = TimeScript.SAMPLE)
+    assertFalse(action.writes)
+    assertEquals(action, Json.decodeFromString<PlayerAction>(Json.encodeToString(action)))
+    assertTrue(runCatching { action.copy(source = null) }.isFailure)
+    assertTrue(runCatching { action.copy(source = "é".repeat(1025)) }.isFailure)
+    assertTrue(runCatching { action.copy(operation = "bookmark") }.isFailure)
+    assertEquals("42s", TimeScript.validateResult("42s"))
+    for (bad in listOf("", "a".repeat(81), "A\u202eB", "two\nlines")) {
+      assertTrue(runCatching { TimeScript.validateResult(bad) }.isFailure)
+    }
+  }
+
+  @Test fun queueOrderIsRespected() {
+    assertEquals(1, app.gyrolet.mpvrx.domain.download.fittingDownloads(1024, listOf(700L, 400L, 100L)))
+    assertEquals(2, app.gyrolet.mpvrx.domain.download.fittingDownloads(1024, listOf(700L, 324L)))
+    assertEquals(0, app.gyrolet.mpvrx.domain.download.fittingDownloads(0, listOf(12L)))
+  }
 }

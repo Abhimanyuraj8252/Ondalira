@@ -40,3 +40,9 @@ The API 1 object contains exactly api, id, title, label and operation. IDs start
 Open studio.html in a browser from the extracted project. Edit the ID, button title and timestamp label. Drag the sample time slider and click the preview button. Download JSON saves a local definition. Open JSON reloads an existing definition. No account, web service or JavaScript plugin execution is involved.
 
 Choose Study note, Elapsed time or Scene notebook to start from a recipe. Undo and Redo cover the last 100 changes, including opening another definition. Save checkpoint keeps up to 20 versions in the open page. Select a checkpoint to compare the fields and bookmark permission before restoring. Download each definition you want to keep. Reloading clears this history. Run `node sdk/test_studio.mjs` to check the editor logic.
+
+## Android time formatter · Preview 09
+
+Import [clock.json](samples/actions/clock.json) through Plugins and inspect the complete source. Install disabled and select Run with 42s. Expect “Elapsed · 0 min 42 sec”. Allow once and try it in Chapters. The standalone HTML editor supports the original two operations only.
+
+For operation javascript, include a sixth field source containing a function body up to 2048 UTF-8 bytes. It receives positionMs and must return one nonblank string of up to 80 UTF-16 units without control or formatting characters. The Android host requires sandbox termination, a 32 MiB isolate heap setting and a 512-byte return cap. Evaluation waits up to 750 ms after setup. A playback failure disables the definition and records a reason under Quarantined. Try the sample again after correcting it. The CLI validates the definition without evaluating third-party code.

@@ -40,3 +40,9 @@ Downloads includes an offline storage planner. Set a budget, check an expected d
 ## Preview 08 additions
 
 Open a folder's three-dot menu → Folder tools to resume playback, browse new or pinned items, review episode gaps and alternate versions, or run a read-only duplicate scan. Episode corrections are temporary. Copies excludes document-only sources and archives.
+
+## Preview 09 additions
+
+- Choose Plugins → Create → JavaScript formatter or import clock.json. Inspect the source, install disabled, and run a sample time before granting access. Requires a compatible Android System WebView sandbox. This experimental action returns text only. Runtime isolation and failure recovery still need device testing.
+- Open Downloads → Offline storage planner to estimate several files in order under a 1 GiB or custom budget.
+- Open Folder tools → Unwatched to include videos below the watched threshold regardless of age.

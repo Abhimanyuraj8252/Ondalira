@@ -45,10 +45,14 @@ def read(path):
     return m,result
 
 def validate_action(data):
-    require(type(data) is dict and set(data) == {'api','id','title','label','operation'}, 'invalid action fields')
+    script = isinstance(data, dict) and data.get('operation') == 'javascript'
+    if script:
+        source = data.get('source')
+        require(isinstance(source,str) and source.strip() and len(source.encode()) <= 2048 and '\0' not in source, 'invalid script')
+    require(type(data) is dict and set(data) == {'api','id','title','label','operation'} | ({'source'} if script else set()), 'invalid action fields')
     require(type(data['api']) is int and data['api'] == 1, 'unsupported API')
     require(type(data['id']) is str and re.fullmatch('[a-z][a-z0-9-]{0,39}', data['id']), 'bad action ID')
-    require(data['operation'] in ('bookmark','timestamp'), 'invalid operation')
+    require(data['operation'] in ('bookmark','timestamp','javascript'), 'invalid operation')
     for key in ('title','label'):
         value = data[key]
         require(type(value) is str and value == value.strip() and 0 < len(value.encode('utf-16-le')) <= 80, 'invalid '+key)
@@ -87,6 +91,7 @@ def main():
             print('Reads playback time' + (' and writes bookmarks' if data['operation']=='bookmark' else ''))
         if a.command == 'test':
             require(0 <= a.position_ms < 2**63, 'invalid playback time')
+            require(data['operation'] != 'javascript', 'Test scripts in the Android sandbox under Plugins')
             print(data['title'], '->', data['label'], str(a.position_ms//1000)+'s')
         print('OK',data['id'])
         return

@@ -54,6 +54,7 @@ internal fun FolderTools(
       when (mode) {
         "Continue" -> !item.isWatched && (item.progressPercentage ?: 0f) > 0f
         "New" -> item.isOldAndUnplayed
+        "Unwatched" -> !item.isWatched && !item.video.isAudio
         "Pinned" -> item.video.path in pinned
         else -> false
       }
@@ -102,7 +103,7 @@ internal fun FolderTools(
           TextButton(onClick = dismiss) { Text("Done") }
         }
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-          listOf("Continue", "New", "Pinned", "Episodes", "Copies").forEach { tab ->
+          listOf("Continue", "New", "Unwatched", "Pinned", "Episodes", "Copies").forEach { tab ->
             FilterChip(selected = mode == tab, onClick = { if (mode != tab) { mode = tab; scan = false } }, label = { Text(tab) })
           }
         }

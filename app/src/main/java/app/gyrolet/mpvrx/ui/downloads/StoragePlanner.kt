@@ -38,6 +38,7 @@ internal fun StoragePlanner(
   var pins by remember { mutableStateOf(prefs.getStringSet("pins", emptySet()).orEmpty().toSet()) }
   var budget by rememberSaveable { mutableStateOf(preferences.storageBudgetMb.get().toString()) }
   var request by rememberSaveable { mutableStateOf("") }
+  var estimates by rememberSaveable { mutableStateOf(intArrayOf()) }
   var refresh by remember { mutableIntStateOf(0) }
   var error by remember { mutableStateOf(false) }
   var snapshot by remember { mutableStateOf<FolderSnapshot?>(null) }
@@ -66,7 +67,9 @@ internal fun StoragePlanner(
     }
   }
   val limit = budget.toIntOrNull()?.takeIf { it in 1..9999999 }
-  val expected = request.ifBlank { "0" }.toLongOrNull()
+  val pending = request.toIntOrNull() ?: 0
+  val sizes = (estimates.toList() + listOfNotNull(pending.takeIf { it > 0 })).map { it * MIB }
+  val expected = sizes.sum()
   val data = snapshot
   AlertDialog(
     onDismissRequest = dismiss,
@@ -77,14 +80,27 @@ internal fun StoragePlanner(
           Text("Estimate space in your download folder. This planner never deletes files or blocks transfers.", style = MaterialTheme.typography.bodyMedium)
         }
         item {
+          TextButton(onClick = { budget = "1024" }) { Text("Use 1 GiB budget") }
           OutlinedTextField(budget, { if (it.length <= 7 && it.all { c -> c in '0'..'9' }) budget = it },
-            label = { Text("Budget in MB") }, singleLine = true, isError = limit == null,
+            label = { Text("Budget in MiB") }, singleLine = true, isError = limit == null,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
         }
         item {
           OutlinedTextField(request, { if (it.length <= 7 && it.all { c -> c in '0'..'9' }) request = it },
-            label = { Text("New download in MB") }, singleLine = true,
+            label = { Text("Next download in MiB") }, singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+        }
+        item {
+          Row {
+            TextButton(enabled = pending > 0 && estimates.size < 99, onClick = {
+              estimates = estimates + pending
+              request = ""
+            }) { Text("Add another") }
+            TextButton(enabled = estimates.isNotEmpty(), onClick = {
+              estimates = estimates.copyOf(estimates.size - 1)
+            }) { Text("Remove last") }
+          }
+          if (sizes.isNotEmpty()) Text(sizes.joinToString(" + ") { (it / MIB).toString() } + " MiB")
         }
         if (data == null) {
           item { if (error) Text("Cannot inspect this folder. Check storage access.") else LinearProgressIndicator() }
@@ -92,14 +108,15 @@ internal fun StoragePlanner(
           item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
               Text(formatBytes(data.used) + " downloaded · " + formatBytes(data.free) + " device space free")
-              if (limit != null && expected != null) {
-                val plan = planStorage(data.used, data.free, limit * MIB, expected * MIB)
+              if (limit != null) {
+                val plan = planStorage(data.used, data.free, limit * MIB, expected)
+                if (sizes.isNotEmpty()) Text("In order · " + fittingDownloads(plan.available, sizes) + " of " + sizes.size + " fit · Total " + formatBytes(expected))
                 LinearProgressIndicator(progress = { (data.used.toFloat() / (limit * MIB)).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
                 Text("Available within budget · " + formatBytes(plan.available), style = MaterialTheme.typography.titleSmall)
                 if (plan.diskExceeded) Text("Choose a smaller format or another drive. Device storage is insufficient.", color = MaterialTheme.colorScheme.error)
                 if (plan.budgetExceeded) Text("Increase the budget or review completed downloads.", color = MaterialTheme.colorScheme.error)
                 if (plan.shortfall > 0) Text("Request exceeds available space by " + formatBytes(plan.shortfall))
-                else if (expected > 0 && !plan.budgetExceeded) Text("Estimated file fits. Merging may need additional temporary space.")
+                else if (expected > 0 && !plan.budgetExceeded) Text("Estimated queue fits. Merging may need additional temporary space.")
               }
             }
           }

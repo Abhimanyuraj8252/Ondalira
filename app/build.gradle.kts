@@ -475,6 +475,7 @@ dependencies {
     exclude(group = "com.google.guava", module = "guava")
   }
   implementation(libs.guava)
+  implementation("androidx.javascriptengine:javascriptengine:1.1.0")
   implementation(libs.commons.net)
   implementation(libs.jsch)
   implementation(libs.sardine.android) {

@@ -1,0 +1,1 @@
+{"api":1,"id":"clock","title":"Show minutes and seconds","label":"Elapsed","operation":"javascript","source":"return Math.floor(positionMs / 60000) + ' min ' + Math.floor(positionMs / 1000 % 60) + ' sec'"}

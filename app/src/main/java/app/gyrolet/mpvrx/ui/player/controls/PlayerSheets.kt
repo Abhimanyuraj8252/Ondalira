@@ -9,6 +9,9 @@
 
 package app.gyrolet.mpvrx.ui.player.controls
 
+import app.gyrolet.mpvrx.ui.preferences.TimeScript
+import app.gyrolet.mpvrx.ui.preferences.ActionStore
+
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -1113,6 +1116,25 @@ private fun ChaptersSheetWithBookmarks(
                   check(viewModel.preparePlaybackBookmark())
                   val draft = checkNotNull(viewModel.bookmarkDraft.value)
                   check(draft.mediaId == mediaId && draft.mediaId == viewModel.bookmarkMediaId.value)
+                  if (action != null && action.script) {
+                    val grant = ActionStore.generation
+                    val output = try {
+                      TimeScript.run(context, action, draft.positionMs)
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                      throw e
+                    } catch (e: Exception) {
+                      if (grant != ActionStore.generation) return@launch
+                      ActionStore.quarantine(context, action, TimeScript.reason(e))
+                      Toast.makeText(context, action.title + " disabled. See Plugins.", Toast.LENGTH_SHORT).show()
+                      return@launch
+                    }
+                    if (grant == ActionStore.generation && draft.mediaId == viewModel.bookmarkMediaId.value &&
+                      !app.gyrolet.mpvrx.ui.preferences.QuickScene.prefs(context).getBoolean("paused", false) &&
+                      ActionStore.all(context).any { it.action == action && it.failure == null }) {
+                      Toast.makeText(context, output, Toast.LENGTH_SHORT).show()
+                    }
+                    return@launch
+                  }
                   val title = action?.render(draft.positionMs) ?: app.gyrolet.mpvrx.ui.preferences.QuickScene.recipe(context).bookmarkTitle(draft.positionMs)
                   if (action?.writes == false) {
                     Toast.makeText(context, title, Toast.LENGTH_SHORT).show()

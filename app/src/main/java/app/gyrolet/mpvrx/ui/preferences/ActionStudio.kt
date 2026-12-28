@@ -21,16 +21,19 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
 @Serializable
-internal data class PlayerAction(val api: Int, val id: String, val title: String, val label: String, val operation: String) {
+internal data class PlayerAction(val api: Int, val id: String, val title: String, val label: String, val operation: String, val source: String? = null) {
   init {
     require(api == 1 && id.matches(Regex("[a-z][a-z0-9-]{0,39}")))
     require(listOf(title, label).all { s ->
       s.isNotBlank() && s.length <= 40 && s == s.trim() &&
         s.none { it.isISOControl() || it.category == CharCategory.FORMAT || it == '\u2028' || it == '\u2029' }
     })
-    require(operation in listOf("bookmark", "timestamp"))
+    if (script) {
+      require(!source.isNullOrBlank() && source.encodeToByteArray().size <= 2048 && '\u0000' !in source)
+    } else require(source == null && operation in listOf("bookmark", "timestamp"))
   }
   fun render(ms: Long) = SceneRecipe(label = label).bookmarkTitle(ms)
+  val script get() = operation == "javascript"
   val writes get() = operation == "bookmark"
 }
 
@@ -40,6 +43,7 @@ internal data class InstalledAction(
   val enabled: Boolean = false,
   val previous: PlayerAction? = null,
   val pinned: Boolean = false,
+  val failure: String? = null,
 ) {
   fun replace(next: PlayerAction): InstalledAction {
     require(next.id == action.id)
@@ -49,11 +53,13 @@ internal data class InstalledAction(
 
 internal object ActionStore {
   // Only the current process can use a single-use grant. Never serialize it.
+  var generation by mutableIntStateOf(0)
+    private set
   private val once = mutableStateMapOf<String, PlayerAction>()
   fun pending(action: PlayerAction) = once[action.id] == action
   fun grantOnce(action: PlayerAction) { once[action.id] = action }
   fun revokeOnce(action: PlayerAction) { once.remove(action.id) }
-  fun clearTemporary() { once.clear() }
+  fun clearTemporary() { once.clear(); generation++ }
 
   fun claim(context: Context, action: PlayerAction): Boolean {
     if (QuickScene.prefs(context).getBoolean("paused", false)) return false
@@ -68,8 +74,18 @@ internal object ActionStore {
     Json.decodeFromString<List<InstalledAction>>(QuickScene.prefs(context).getString("actions_v1", null) ?: "[]")
   }.getOrDefault(emptyList())
 
-  fun active(context: Context) = if (QuickScene.prefs(context).getBoolean("paused", false)) emptyList()
+  fun active(context: Context): List<PlayerAction> {
+    generation
+    return if (QuickScene.prefs(context).getBoolean("paused", false)) emptyList()
     else all(context).filter { it.enabled || pending(it.action) }.sortedByDescending { it.pinned }.map { it.action }
+  }
+
+  fun quarantine(context: Context, action: PlayerAction, reason: String) {
+    revokeOnce(action)
+    save(context, all(context).map {
+      if (it.action == action) it.copy(enabled = false, failure = reason) else it
+    })
+  }
 
   fun save(context: Context, entries: List<InstalledAction>) {
     require(entries.size <= 24 && entries.distinctBy { it.action.id }.size == entries.size)
@@ -77,6 +93,7 @@ internal object ActionStore {
       if (entries.none { it.action == once[id] && !it.enabled }) once.remove(id)
     }
     QuickScene.prefs(context).edit().putString("actions_v1", Json.encodeToString(entries)).apply()
+    generation++
   }
 }
 
@@ -91,7 +108,7 @@ internal fun ActionStudio(
 ) {
   val context = LocalContext.current
   val scope = rememberCoroutineScope()
-  var entries by remember { mutableStateOf(ActionStore.all(context)) }
+  val entries = remember(ActionStore.generation) { ActionStore.all(context) }
   var details by rememberSaveable { mutableStateOf<String?>(null) }
   var editingId by rememberSaveable { mutableStateOf<String?>(null) }
   var editor by rememberSaveable { mutableStateOf(false) }
@@ -99,6 +116,8 @@ internal fun ActionStudio(
   var title by rememberSaveable { mutableStateOf("") }
   var label by rememberSaveable { mutableStateOf("") }
   var writes by rememberSaveable { mutableStateOf(true) }
+  var scripted by rememberSaveable { mutableStateOf(false) }
+  var source by rememberSaveable { mutableStateOf(TimeScript.SAMPLE) }
   var review by rememberSaveable { mutableStateOf<String?>(null) }
   var export by rememberSaveable { mutableStateOf<String?>(null) }
   var remove by remember { mutableStateOf<InstalledAction?>(null) }
@@ -106,7 +125,6 @@ internal fun ActionStudio(
   var busy by remember { mutableStateOf(false) }
   fun save(next: List<InstalledAction>) {
     ActionStore.save(context, next)
-    entries = next
     status = ""
   }
   fun transfer(block: suspend () -> Unit) {
@@ -124,7 +142,10 @@ internal fun ActionStudio(
       review = withContext(Dispatchers.IO) {
         checkNotNull(context.contentResolver.openInputStream(uri)).use {
           val raw = BackupInputStream(it, 4096L).readBytes().decodeToString(throwOnInvalidSequence = true)
-          Json.encodeToString(Json.decodeFromString<PlayerAction>(raw))
+          val decoded = Json.decodeFromString<PlayerAction>(raw)
+          val normalized = Json.encodeToString(decoded)
+          require(normalized.encodeToByteArray().size <= 4096)
+          normalized
         }
       }
     }
@@ -140,7 +161,8 @@ internal fun ActionStudio(
     }
   }
   if (editor) {
-    val draft = runCatching { PlayerAction(1, id.trim(), title.trim(), label.trim(), if (writes) "bookmark" else "timestamp") }.getOrNull()
+    val draft = runCatching { PlayerAction(1, id.trim(), title.trim(), label.trim(), if (scripted) "javascript" else if (writes) "bookmark" else "timestamp", if (scripted) source else null)
+        .also { require(Json.encodeToString(it).encodeToByteArray().size <= 4096) } }.getOrNull()
     AlertDialog(onDismissRequest = { editor = false }, title = { Text(if (editingId == null) "Create player action" else "Edit player action") },
       text = {
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -148,9 +170,13 @@ internal fun ActionStudio(
             supportingText = { Text("Start with a lowercase letter. Use a–z, 0–9 and hyphens.") })
           OutlinedTextField(title, { title = it.take(40) }, singleLine = true, label = { Text("Button title") })
           OutlinedTextField(label, { label = it.take(40) }, singleLine = true, label = { Text("Timestamp label") })
-          FilterChip(selected = writes, onClick = { writes = true }, label = { Text("Save bookmark") })
-          FilterChip(selected = !writes, onClick = { writes = false }, label = { Text("Show timestamp only") })
-          draft?.let { Text("Preview at 00:42 · " + it.render(42000)) }
+          FilterChip(selected = writes && !scripted, onClick = { scripted = false; writes = true }, label = { Text("Save bookmark") })
+          FilterChip(selected = !writes && !scripted, onClick = { scripted = false; writes = false }, label = { Text("Show timestamp only") })
+          FilterChip(selected = scripted, onClick = { scripted = true }, label = { Text("JavaScript formatter") })
+          if (scripted) {
+            OutlinedTextField(source, { if (it.encodeToByteArray().size <= 2048) source = it }, minLines = 3, maxLines = 8,
+              label = { Text("Function body") }, supportingText = { Text("Return one short string using positionMs. Up to 2 KB. Test after installation.") })
+          } else draft?.let { Text("Preview at 00:42 · " + it.render(42000)) }
         }
       },
       confirmButton = { TextButton(enabled = draft != null, onClick = {
@@ -161,7 +187,7 @@ internal fun ActionStudio(
   }
   review?.let { raw ->
     val action = Json.decodeFromString<PlayerAction>(raw)
-    val existing = entries.firstOrNull { it.action.id == editingId && action.id == editingId }
+    val existing = entries.firstOrNull { it.action.id == action.id }
     val conflict = entries.any {
       it != existing && (it.action.id == action.id || it.action.title.equals(action.title, true))
     }
@@ -170,13 +196,16 @@ internal fun ActionStudio(
         Text(action.title, style = MaterialTheme.typography.titleMedium)
         Text("API 1 · " + action.id + "\nPlayer → Chapters")
         Text(if (action.writes) "Reads playback time and writes a bookmark on tap." else "Reads and displays playback time on tap.")
-        Text("Example · " + action.render(42000))
+        if (action.script) {
+          Text("JavaScript · Reads milliseconds only. Runs in Android System WebView’s isolated engine. Review the entire source before granting access.")
+          Text(action.source.orEmpty(), style = MaterialTheme.typography.bodySmall)
+        } else Text("Example · " + action.render(42000))
         if (existing != null) {
           Text("Replacing: " + existing.action.title + " · " + existing.action.operation)
           if (!existing.action.writes && action.writes) Text("New permission: save bookmarks", color = MaterialTheme.colorScheme.error)
           Text("The previous version will be available for rollback. Enable again after updating.")
         }
-        Text("Unsigned · No network or script access. Installed disabled.")
+        Text("Unsigned · No network access. Installed disabled.")
         if (conflict) Text("ID or title already installed. Choose another.", color = MaterialTheme.colorScheme.error)
       } },
       confirmButton = { TextButton(enabled = !conflict && (existing != null || entries.size < 24) && existing?.action != action, onClick = {
@@ -204,9 +233,9 @@ internal fun ActionStudio(
   )
   Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
     Button(modifier = Modifier.weight(1f), enabled = !busy && entries.size < 24, onClick = {
-      editingId = null; id = ""; title = ""; label = ""; writes = true; editor = true
+      editingId = null; scripted = false; source = TimeScript.SAMPLE; id = ""; title = ""; label = ""; writes = true; editor = true
     }) { Text("+  Create") }
-    FilledTonalButton(modifier = Modifier.weight(1f), enabled = !busy && entries.size < 24, onClick = {
+    FilledTonalButton(modifier = Modifier.weight(1f), enabled = !busy, onClick = {
       editingId = null; open.launch(arrayOf("*/*"))
     }) { Text("Import JSON") }
   }
@@ -217,7 +246,7 @@ internal fun ActionStudio(
     placeholder = { Text("Search plugins") }, singleLine = true, shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp),
     trailingIcon = { if (query.isNotEmpty()) TextButton(onClick = { searchChanged("") }) { Text("Clear") } })
   Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-    listOf("All", "Installed", "Active", "Disabled").forEach { option ->
+    listOf("All", "Installed", "Active", "Disabled", "Quarantined").forEach { option ->
       FilterChip(selected = filter == option, onClick = { filter = option }, label = { Text(option) })
     }
     FilterChip(selected = byName, onClick = { byName = !byName }, label = { Text("A–Z") })
@@ -230,9 +259,9 @@ internal fun ActionStudio(
   }
   val matches = entries.filter { entry ->
     val a = entry.action
-    accepts(true, entry.enabled || ActionStore.pending(a)) && listOf(a.title, a.id, a.operation, a.label).any { it.contains(query.trim(), true) }
+    (if (filter == "Quarantined") entry.failure != null else accepts(true, entry.enabled || ActionStore.pending(a))) && listOf(a.title, a.id, a.operation, a.label).any { it.contains(query.trim(), true) }
   }.sortedWith(compareByDescending<InstalledAction> { it.pinned }.thenBy { if (byName) it.action.title.lowercase() else "" })
-  val showBuiltin = accepts(builtinState > 0, builtinState == 2) &&
+  val showBuiltin = filter != "Quarantined" && accepts(builtinState > 0, builtinState == 2) &&
     "Quick Scene dev.ondalira.samples.quickscene bookmark".contains(query.trim(), true)
   if (showBuiltin) {
     PluginCard("Quick Scene", "Built-in", when {
@@ -247,8 +276,9 @@ internal fun ActionStudio(
   }
   matches.forEach { entry ->
     val a = entry.action
-    PluginCard(a.title, (if (entry.pinned) "Pinned · " else "") + if (a.writes) "Bookmark" else "Timestamp",
+    PluginCard(a.title, (if (entry.pinned) "Pinned · " else "") + if (a.script) "JavaScript" else if (a.writes) "Bookmark" else "Timestamp",
       when {
+        entry.failure != null -> "Quarantined"
         paused -> "Paused"
         ActionStore.pending(a) -> "One use"
         entry.enabled -> "Active"
@@ -266,15 +296,32 @@ internal fun ActionStudio(
         Column(Modifier.fillMaxWidth().padding(14.dp)) {
           Text("Test with sample time", style = MaterialTheme.typography.labelLarge)
           Slider(value = sampleSeconds.toFloat(), onValueChange = { sampleSeconds = it.toInt() }, valueRange = 0f..600f)
-          Text(a.render(sampleSeconds * 1000L), color = MaterialTheme.colorScheme.primary)
+          if (a.script) {
+            var result by remember(a) { mutableStateOf("") }
+            var running by remember(a) { mutableStateOf(false) }
+            val testScope = rememberCoroutineScope()
+            Text(a.source.orEmpty(), style = MaterialTheme.typography.bodySmall)
+            TextButton(enabled = !running && !paused, onClick = {
+              running = true
+              val ms = sampleSeconds * 1000L
+              testScope.launch {
+                try { result = TimeScript.run(context, a, ms) }
+                catch (e: CancellationException) { throw e }
+                catch (e: Exception) { result = TimeScript.reason(e) }
+                finally { running = false }
+              }
+            }) { Text(if (running) "Running…" else "Run with " + sampleSeconds + "s") }
+            Text(result)
+          } else Text(a.render(sampleSeconds * 1000L), color = MaterialTheme.colorScheme.primary)
           Text("Preview only. Nothing is saved.", style = MaterialTheme.typography.bodySmall)
         }
       }
+      entry.failure?.let { Text(it, color = MaterialTheme.colorScheme.error) }
       if (paused) Text("Plugins are paused globally.")
       Button(modifier = Modifier.fillMaxWidth(), onClick = {
-        save(entries.map { if (it == entry) entry.copy(enabled = !entry.enabled) else it })
+        save(entries.map { if (it == entry) entry.copy(enabled = !entry.enabled, failure = null) else it })
       }) { Text(if (entry.enabled) "Disable and revoke" else "Allow and enable") }
-      if (!entry.enabled && !paused) {
+      if (!entry.enabled && !paused && entry.failure == null) {
         val pending = ActionStore.pending(a)
         OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = {
           if (pending) ActionStore.revokeOnce(a) else ActionStore.grantOnce(a)
@@ -292,6 +339,8 @@ internal fun ActionStudio(
               id = a.id
               title = a.title
               label = a.label
+              scripted = a.script
+              source = a.source ?: TimeScript.SAMPLE
               writes = a.writes
               editor = true
             }) { Text("Edit") }
