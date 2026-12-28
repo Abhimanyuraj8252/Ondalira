@@ -27,6 +27,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withContext
@@ -132,17 +133,22 @@ class YtdlpDownloadEngine(
     }
   }
 
-  fun retry(id: Int) {
-    _jobs.update { current ->
-      current.map { job ->
-        if (job.id == id && (job.state == JobState.FAILED || job.state == JobState.CANCELLED)) {
+  fun retry(id: Int) =
+    retryMatching { it.id == id && (it.state == JobState.FAILED || it.state == JobState.CANCELLED) }
+
+  fun retryFailed() = retryMatching { it.state == JobState.FAILED }
+
+  private fun retryMatching(matches: (Job) -> Boolean) {
+    val previous = _jobs.getAndUpdate { jobs ->
+      jobs.map { job ->
+        if (matches(job)) {
           job.copy(state = JobState.QUEUED, progressPercent = 0f, error = null, detail = "", outputFile = null)
         } else {
           job
         }
       }
     }
-    YtdlpDownloadService.start(context)
+    if (previous.any(matches)) YtdlpDownloadService.start(context)
   }
 
   fun remove(

@@ -28,6 +28,12 @@ interface DownloadItemDao {
   @Query("SELECT * FROM download_items WHERE id = :id LIMIT 1")
   suspend fun findById(id: Long): DownloadItemEntity?
 
+  @Query("UPDATE download_items SET status = 'QUEUED', failureReason = NULL WHERE id = :id AND status IN ('FAILED', 'CANCELLED')")
+  suspend fun retry(id: Long): Int
+
+  @Query("UPDATE download_items SET status = 'QUEUED', failureReason = NULL WHERE status = 'FAILED'")
+  suspend fun retryFailed(): Int
+
   @Insert(onConflict = OnConflictStrategy.REPLACE)
   suspend fun insert(entity: DownloadItemEntity): Long
 

@@ -9,6 +9,7 @@
 
 package app.gyrolet.mpvrx.preferences
 
+import androidx.room.withTransaction
 import android.content.Context
 import android.content.SharedPreferences
 import android.net.Uri
@@ -463,7 +464,12 @@ class SettingsManager(
   private suspend fun readSettingsFromXml(
     inputStream: InputStream,
     acceptKey: (String) -> Boolean = { BackupPolicy.allows(it) },
-  ): ImportStats {
+  ): ImportStats = applySettingsPlan(parseSettings(inputStream, acceptKey), includeServers = true)
+
+  private suspend fun parseSettings(
+    inputStream: InputStream,
+    acceptKey: (String) -> Boolean = { BackupPolicy.allows(it) },
+  ): RestorePlan {
     declareAllPreferences()
     val parser: XmlPullParser = Xml.newPullParser()
     parser.setFeature(XmlPullParser.FEATURE_PROCESS_NAMESPACES, false)
@@ -539,6 +545,35 @@ class SettingsManager(
       stats.errors.joinToString("\n")
     }
 
+    return RestorePlan(stats.version, imported.toMap(), networkConnections.toList())
+  }
+
+  internal suspend fun previewRestore(uri: Uri): Result<RestorePlan> = withContext(Dispatchers.IO) {
+    try {
+      val stream = requireNotNull(context.contentResolver.openInputStream(uri)) { "Unable to open backup" }
+      Result.success(stream.use { parseSettings(BackupInputStream(it, MAX_BACKUP_BYTES)) })
+    } catch (cancelled: CancellationException) {
+      throw cancelled
+    } catch (e: Exception) {
+      Result.failure(e)
+    }
+  }
+
+  internal suspend fun restoreReviewed(plan: RestorePlan, includeServers: Boolean): Result<ImportStats> =
+    withContext(Dispatchers.IO) {
+      try {
+        Result.success(applySettingsPlan(plan, includeServers))
+      } catch (cancelled: CancellationException) {
+        throw cancelled
+      } catch (e: Exception) {
+        Result.failure(e)
+      }
+    }
+
+  private suspend fun applySettingsPlan(plan: RestorePlan, includeServers: Boolean): ImportStats {
+    val imported = plan.preferences
+    val networkConnections = if (includeServers) plan.servers else emptyList()
+    val stats = ImportStats(version = plan.version)
     if (imported.isNotEmpty()) {
       // Every valid entry is kept for good; invalid ones were skipped above and counted in stats.failed.
       val editor = context.defaultSharedPreferences().edit()
@@ -550,8 +585,13 @@ class SettingsManager(
     // Insert all database data
     try {
       if (networkConnections.isNotEmpty()) {
-        database.networkConnectionDao().insertAll(networkConnections)
-        stats.imported += networkConnections.size
+        stats.imported += database.withTransaction {
+          val dao = database.networkConnectionDao()
+          val known = dao.getAllConnectionsIncludingDeleted().mapTo(mutableSetOf()) { it.restoreIdentity() }
+          val newConnections = networkConnections.filter { known.add(it.restoreIdentity()) }.map { it.copy(id = 0) }
+          dao.insertAll(newConnections)
+          newConnections.size
+        }
       }
     } catch (cancelled: CancellationException) {
       throw cancelled
@@ -561,6 +601,18 @@ class SettingsManager(
     }
 
     return stats
+  }
+
+  private fun NetworkConnection.restoreIdentity(): List<Any> =
+    listOf(protocol, host, port, username, path, useHttps, isAnonymous)
+
+  internal data class RestorePlan(
+    val version: String,
+    internal val preferences: Map<String, Any>,
+    internal val servers: List<NetworkConnection>,
+  ) {
+    val preferenceCount: Int get() = preferences.size
+    val serverCount: Int get() = servers.size
   }
 
   /** Every preference declares its kind when created; make sure all of them exist before validating. */

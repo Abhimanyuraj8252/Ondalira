@@ -53,6 +53,8 @@ class YtdlpDownloadEngine(
 
   fun retry(id: Int) = Unit
 
+  fun retryFailed() = Unit
+
   fun remove(
     id: Int,
     deleteFiles: Boolean = false,

@@ -598,14 +598,13 @@ class AppDownloadManager(
 
   fun retry(id: Long) {
     scope.launch {
-      val entity = dao.findById(id) ?: return@launch
-      dao.update(
-        entity.copy(
-          status = AppDownloadStatus.QUEUED.name,
-          failureReason = null,
-        ),
-      )
-      DirectDownloadService.start(context)
+      if (dao.retry(id) > 0) DirectDownloadService.start(context)
+    }
+  }
+
+  fun retryFailed() {
+    scope.launch {
+      if (dao.retryFailed() > 0) DirectDownloadService.start(context)
     }
   }
 

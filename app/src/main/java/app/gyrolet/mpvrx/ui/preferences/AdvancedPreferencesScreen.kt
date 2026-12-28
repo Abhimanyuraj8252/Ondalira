@@ -190,42 +190,89 @@ object AdvancedPreferencesScreen : ScrollableSettingsScreen {
         }
       }
 
-    // Import settings launcher
+    var pendingRestore by remember { mutableStateOf<SettingsManager.RestorePlan?>(null) }
+    var includeRestoreServers by remember { mutableStateOf(false) }
+    var restoreBusy by remember { mutableStateOf(false) }
+
+    fun showRestoreFailure(error: Throwable) {
+      Toast.makeText(
+        context,
+        context.getString(R.string.pref_import_failed, error.message ?: unknownError),
+        Toast.LENGTH_LONG,
+      ).show()
+    }
+
     val importLauncher =
-      rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument(),
-      ) { uri ->
-        uri?.let {
+      rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null && !restoreBusy) {
+          restoreBusy = true
           scope.launch {
-            settingsManager.importSettings(it).fold(
-              onSuccess = { stats ->
-                importStats = stats
-                showImportDialog = true
-                if (stats.failed > 0) {
-                  val text =
-                    context.resources.getQuantityString(
-                      R.plurals.pref_import_skipped_invalid,
-                      stats.failed,
-                      stats.failed,
-                    )
-                  Toast.warning(context, text)
-                }
-              },
-              onFailure = { error ->
-                Toast
-                  .makeText(
-                    context,
-                    context.getString(
-                      R.string.pref_import_failed,
-                      error.message ?: context.getString(R.string.generic_unknown_error),
-                    ),
-                    Toast.LENGTH_LONG,
-                  ).show()
-              },
-            )
+            try {
+              settingsManager.previewRestore(uri).fold(
+                onSuccess = { plan ->
+                  includeRestoreServers = false
+                  pendingRestore = plan
+                },
+                onFailure = ::showRestoreFailure,
+              )
+            } finally {
+              restoreBusy = false
+            }
           }
         }
       }
+
+    pendingRestore?.let { plan ->
+      AlertDialog(
+        onDismissRequest = { if (!restoreBusy) pendingRestore = null },
+        title = { Text(stringResource(R.string.ond_restore_preview)) },
+        text = {
+          Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+            Text(stringResource(R.string.ond_restore_preview_summary, plan.version, plan.preferenceCount))
+            if (plan.serverCount > 0) {
+              androidx.compose.foundation.layout.Row(
+                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+              ) {
+                androidx.compose.material3.Checkbox(
+                  checked = includeRestoreServers,
+                  onCheckedChange = { includeRestoreServers = it },
+                  enabled = !restoreBusy,
+                )
+                Text(stringResource(R.string.ond_restore_servers, plan.serverCount))
+              }
+            }
+          }
+        },
+        confirmButton = {
+          TextButton(
+            enabled = !restoreBusy && (plan.preferenceCount > 0 || includeRestoreServers),
+            onClick = {
+              restoreBusy = true
+              val includeServers = includeRestoreServers
+              scope.launch {
+                try {
+                  settingsManager.restoreReviewed(plan, includeServers).fold(
+                    onSuccess = {
+                      pendingRestore = null
+                      importStats = it
+                      showImportDialog = true
+                    },
+                    onFailure = ::showRestoreFailure,
+                  )
+                } finally {
+                  restoreBusy = false
+                }
+              }
+            },
+          ) { Text(stringResource(R.string.ond_restore_merge)) }
+        },
+        dismissButton = {
+          TextButton(enabled = !restoreBusy, onClick = { pendingRestore = null }) {
+            Text(stringResource(R.string.generic_cancel))
+          }
+        },
+      )
+    }
 
     val autoBackupEnabled by preferences.autoBackupEnabled.collectAsState()
     val configurationFolderUri by preferences.mpvConfStorageUri.collectAsState()
@@ -481,7 +528,7 @@ object AdvancedPreferencesScreen : ScrollableSettingsScreen {
                     )
                   },
                   onClick = {
-                    importLauncher.launch(arrayOf("text/xml", "application/xml", "*/*"))
+                    if (!restoreBusy) importLauncher.launch(arrayOf("text/xml", "application/xml", "*/*"))
                   },
                 )
               }

@@ -155,6 +155,8 @@ object DownloadsScreen : BottomOverlayAwareScreen {
       DownloadFilter.entries.associateWith { category ->
         downloads.count { category.matches(it) } + ytdlpJobs.count { category.matches(it) }
       }
+    val failedCount = downloads.count { it.status == AppDownloadStatus.FAILED } +
+      ytdlpJobs.count { it.state == YtdlpDownloadEngine.JobState.FAILED }
     val search = query.trim()
     val matchingDownloads =
       downloads.filter {
@@ -252,6 +254,16 @@ object DownloadsScreen : BottomOverlayAwareScreen {
       ) {
         item(key = "overview") {
           DownloadOverview(filter = filter, counts = counts, onSelect = { filter = it })
+        }
+        if (failedCount > 0 && filter == DownloadFilter.ATTENTION && !selectionManager.isInSelectionMode) {
+          item(key = "retry-failed") {
+            TextButton(onClick = {
+              downloadManager.retryFailed()
+              ytdlpEngine.retryFailed()
+            }) {
+              Text(stringResource(R.string.ond_retry_failed, failedCount))
+            }
+          }
         }
         item(key = "search") {
           OutlinedTextField(

@@ -34,4 +34,9 @@
   <string name="ond_library">Library and filters</string>
   <string name="ond_other">Other settings</string>
   <string name="ond_servers">Server details</string>
+  <string name="ond_retry_failed">Retry all failed (%1$d)</string>
+  <string name="ond_restore_preview">Review backup</string>
+  <string name="ond_restore_preview_summary">This backup was created by version %1$s and has %2$d eligible settings. Matching settings will be replaced. Other settings will be kept.</string>
+  <string name="ond_restore_servers">Add %1$d server entries from the backup. Existing servers and saved passwords will be kept.</string>
+  <string name="ond_restore_merge">Merge settings</string>
 </resources>
