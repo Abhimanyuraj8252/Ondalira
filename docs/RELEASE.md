@@ -17,3 +17,7 @@ Run `python3 scripts/release/provision.py /absolute/path/Ondalira.p12 ondalira` 
 The [9863e28d CI artifacts](https://github.com/Abhimanyuraj8252/Ondalira/actions/runs/52173232502#artifacts) include direct ARM64 and Universal downloads. Android 8.0 and later. The ARM64 file was downloaded and independently verified as version 3.5.0-2714, version code 30999992, signed with the CI debug certificate. This artifact expires according to Actions retention. Emulator installation was blocked on that run by AVD setup. Release credentials and full acceptance remain pending.
 
 The signed candidate job also emits the resolved Android runtime dependency tree and an APK inventory with a SHA-256 digest for each payload entry. These support dependency and binary review. The license review and complete component SBOM still need to account for bundled native dependencies and their provenance.
+
+## Dependency inventory
+
+Android checks and the candidate pipeline resolve standardReleaseRuntimeClasspath using scripts/release/sbom.init.gradle. The CycloneDX 1.5 file runtime.cdx.json identifies the source commit and selected Gradle components. The candidate pipeline includes it in the signed artifact directory and checksums. It describes the release dependency graph even during debug checks. Inspect apk-inventory.json separately for embedded native libraries and assets. Vendored code, licenses, notices and build tooling still need separate review.

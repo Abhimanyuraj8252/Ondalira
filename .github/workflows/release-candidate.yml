@@ -41,12 +41,16 @@ jobs:
       - name: Record resolved Android runtime dependencies
         run: |
           ./gradlew :app:dependencies --configuration standardReleaseRuntimeClasspath --console=plain > runtime-dependencies.txt
+          python3 scripts/release/test_sbom.py
+          ./gradlew -I scripts/release/sbom.init.gradle :app:ondaliraRuntimeGraph --no-configuration-cache
+          python3 scripts/release/sbom.py runtime-graph.json "$GITHUB_SHA" > runtime.cdx.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: unsigned
           path: |
             app/build/outputs/apk/standard/release/*-unsigned.apk
             runtime-dependencies.txt
+            runtime.cdx.json
           if-no-files-found: error
           retention-days: 1
   sign:
@@ -78,10 +82,10 @@ jobs:
       - run: |
           git archive --format=tar.gz --prefix=Ondalira/ -o signed/source.tar.gz HEAD
           cp LICENSE TRADEMARK.md CHANGELOG.md signed/
-          cp unsigned/runtime-dependencies.txt signed/
+          cp unsigned/runtime-dependencies.txt unsigned/runtime.cdx.json signed/
           python3 scripts/release/inventory.py signed "$GITHUB_SHA"
           cd signed
-          sha256sum *.apk source.tar.gz LICENSE TRADEMARK.md CHANGELOG.md runtime-dependencies.txt apk-inventory.json >SHA256SUMS
+          sha256sum *.apk source.tar.gz LICENSE TRADEMARK.md CHANGELOG.md runtime-dependencies.txt runtime.cdx.json apk-inventory.json >SHA256SUMS
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: signed-candidate
