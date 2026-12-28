@@ -56,7 +56,7 @@ Open Plugins → Discover to try five built-in player actions offline. Choose In
 - Folder tools → Inbox combines new and partially watched videos for the current folder. Snooze for a day, mute, undo or restore from Later. Playback positions and NEW badges stay intact.
 - Plugins → Discover can cache one signed catalog from a public raw.githubusercontent.com URL. Confirm the publisher key SHA-256 independently. Refresh is manual. Review each installation and update, then grant access separately. Use Fork to edit a signed action under another ID.
 
-## Preview 12 · Interface update
+## Preview 13 · Interface update
 
 Open Plugins, then tap Quick Scene. The action now has a fixed close control, an access switch, a bookmark preview, labeled preset controls and a separate uninstall confirmation. Local actions use the same management layout. The attached screenshots show the actual plugin screen on an API 35 emulator with Quick Scene enabled for the test.
 

@@ -68,6 +68,9 @@ adb install -t "$test_apk"
 timeout 90 adb shell am instrument -w -r -e class app.gyrolet.mpvrx.ui.preferences.TimeScriptDeviceTest \
   "$package.test/androidx.test.runner.AndroidJUnitRunner" | tee evidence/sandbox.txt
 grep -Fq 'OK (1 test)' evidence/sandbox.txt
+adb shell pm grant "$package" android.permission.POST_NOTIFICATIONS
+adb shell pm grant "$package" android.permission.READ_MEDIA_VIDEO
+adb shell pm grant "$package" android.permission.READ_MEDIA_AUDIO
 timeout 90 adb shell am instrument -w -r -e class app.gyrolet.mpvrx.ui.preferences.PluginLayoutTest \
   "$package.test/androidx.test.runner.AndroidJUnitRunner" | tee evidence/plugin-layout.txt
 grep -Fq 'OK (1 test)' evidence/plugin-layout.txt

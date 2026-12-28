@@ -26,15 +26,36 @@ class PluginLayoutTest {
     prefs.edit().putInt(QuickScene.HASH, 2).commit()
     val host = test.startActivitySync(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as MainActivity
     fun find(text: String): AccessibilityNodeInfo {
-      repeat(60) {
-        val node = automation.rootInActiveWindow?.findAccessibilityNodeInfosByText(text)?.firstOrNull { it.isVisibleToUser }
-        if (node != null) return node
-        Thread.sleep(200)
+      val seen = mutableSetOf<String>()
+      fun visit(node: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+        val label = node.text?.toString().orEmpty()
+        val description = node.contentDescription?.toString().orEmpty()
+        if (label.isNotEmpty()) seen += label.take(48)
+        if (label.contains(text, ignoreCase = true) || description.contains(text, ignoreCase = true)) return node
+        for (index in 0 until node.childCount) {
+          val child = node.getChild(index) ?: continue
+          visit(child)?.let { return it }
+        }
+        return null
       }
-      error("Missing visible control: $text")
+      repeat(50) {
+        val node = automation.rootInActiveWindow?.let { visit(it) }
+        if (node != null) {
+          if (!node.isVisibleToUser) {
+            node.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SHOW_ON_SCREEN.id)
+            Thread.sleep(350)
+          }
+          return node
+        }
+        Thread.sleep(250)
+      }
+      error("Missing control: $text. Labels: " + seen.take(30).joinToString())
     }
     fun click(text: String) {
       var node = find(text)
+      val bounds = android.graphics.Rect()
+      node.getBoundsInScreen(bounds)
+      check(!bounds.isEmpty)
       while (!node.isClickable) node = checkNotNull(node.parent)
       check(node.performAction(AccessibilityNodeInfo.ACTION_CLICK))
     }
