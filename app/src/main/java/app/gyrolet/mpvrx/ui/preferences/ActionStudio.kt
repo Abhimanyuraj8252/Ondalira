@@ -1,0 +1,182 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+package app.gyrolet.mpvrx.ui.preferences
+
+import android.content.Context
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import app.gyrolet.mpvrx.preferences.BackupInputStream
+import kotlinx.coroutines.*
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+
+@Serializable
+internal data class PlayerAction(val api: Int, val id: String, val title: String, val label: String, val operation: String) {
+  init {
+    require(api == 1 && id.matches(Regex("[a-z][a-z0-9-]{0,39}")))
+    require(listOf(title, label).all { s ->
+      s.isNotBlank() && s.length <= 40 && s == s.trim() &&
+        s.none { it.isISOControl() || it.category == CharCategory.FORMAT || it == '\u2028' || it == '\u2029' }
+    })
+    require(operation in listOf("bookmark", "timestamp"))
+  }
+  fun render(ms: Long) = SceneRecipe(label = label).bookmarkTitle(ms)
+  val writes get() = operation == "bookmark"
+}
+
+@Serializable
+internal data class InstalledAction(val action: PlayerAction, val enabled: Boolean = false)
+
+internal object ActionStore {
+  fun all(context: Context): List<InstalledAction> = runCatching {
+    Json.decodeFromString<List<InstalledAction>>(QuickScene.prefs(context).getString("actions_v1", null) ?: "[]")
+  }.getOrDefault(emptyList())
+
+  fun active(context: Context) = if (QuickScene.prefs(context).getBoolean("paused", false)) emptyList()
+    else all(context).filter { it.enabled }.map { it.action }
+
+  fun save(context: Context, entries: List<InstalledAction>) {
+    require(entries.size <= 24 && entries.distinctBy { it.action.id }.size == entries.size)
+    QuickScene.prefs(context).edit().putString("actions_v1", Json.encodeToString(entries)).apply()
+  }
+}
+
+@Composable
+internal fun ActionStudio(query: String) {
+  val context = LocalContext.current
+  val scope = rememberCoroutineScope()
+  var entries by remember { mutableStateOf(ActionStore.all(context)) }
+  var editor by rememberSaveable { mutableStateOf(false) }
+  var id by rememberSaveable { mutableStateOf("") }
+  var title by rememberSaveable { mutableStateOf("") }
+  var label by rememberSaveable { mutableStateOf("") }
+  var writes by rememberSaveable { mutableStateOf(true) }
+  var review by rememberSaveable { mutableStateOf<String?>(null) }
+  var export by rememberSaveable { mutableStateOf<String?>(null) }
+  var remove by remember { mutableStateOf<InstalledAction?>(null) }
+  var status by remember { mutableStateOf("") }
+  var busy by remember { mutableStateOf(false) }
+  fun save(next: List<InstalledAction>) {
+    ActionStore.save(context, next)
+    entries = next
+    status = ""
+  }
+  fun transfer(block: suspend () -> Unit) {
+    busy = true
+    status = ""
+    scope.launch {
+      try { block() }
+      catch (e: CancellationException) { throw e }
+      catch (_: Exception) { status = "Could not read or write this file. Check access and the API 1 action format (4 KB maximum)." }
+      finally { busy = false }
+    }
+  }
+  val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+    if (uri != null) transfer {
+      review = withContext(Dispatchers.IO) {
+        checkNotNull(context.contentResolver.openInputStream(uri)).use {
+          val raw = BackupInputStream(it, 4096L).readBytes().decodeToString(throwOnInvalidSequence = true)
+          Json.encodeToString(Json.decodeFromString<PlayerAction>(raw))
+        }
+      }
+    }
+  }
+  val create = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+    val payload = export
+    export = null
+    if (uri != null && payload != null) transfer {
+      withContext(Dispatchers.IO) {
+        checkNotNull(context.contentResolver.openOutputStream(uri, "wt")).use { it.write(payload.encodeToByteArray()) }
+      }
+      status = "Action exported"
+    }
+  }
+  if (editor) {
+    val draft = runCatching { PlayerAction(1, id.trim(), title.trim(), label.trim(), if (writes) "bookmark" else "timestamp") }.getOrNull()
+    AlertDialog(onDismissRequest = { editor = false }, title = { Text("Create player action") },
+      text = {
+        Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+          OutlinedTextField(id, { id = it.take(40) }, singleLine = true, label = { Text("Unique ID") },
+            supportingText = { Text("Start with a lowercase letter. Use a–z, 0–9 and hyphens.") })
+          OutlinedTextField(title, { title = it.take(40) }, singleLine = true, label = { Text("Button title") })
+          OutlinedTextField(label, { label = it.take(40) }, singleLine = true, label = { Text("Timestamp label") })
+          FilterChip(selected = writes, onClick = { writes = true }, label = { Text("Save bookmark") })
+          FilterChip(selected = !writes, onClick = { writes = false }, label = { Text("Show timestamp only") })
+          draft?.let { Text("Preview at 00:42 · " + it.render(42000)) }
+        }
+      },
+      confirmButton = { TextButton(enabled = draft != null, onClick = {
+        draft?.let { review = Json.encodeToString(it) }
+        editor = false
+      }) { Text("Review") } },
+      dismissButton = { TextButton(onClick = { editor = false }) { Text("Cancel") } })
+  }
+  review?.let { raw ->
+    val action = Json.decodeFromString<PlayerAction>(raw)
+    val conflict = entries.any { it.action.id == action.id || it.action.title.equals(action.title, true) }
+    AlertDialog(onDismissRequest = { review = null }, title = { Text("Review local action") },
+      text = { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(action.title, style = MaterialTheme.typography.titleMedium)
+        Text("API 1 · " + action.id + "\nPlayer → Chapters")
+        Text(if (action.writes) "Reads playback time and writes a bookmark on tap." else "Reads and displays playback time on tap.")
+        Text("Example · " + action.render(42000))
+        Text("Unsigned · No network or script access. Installed disabled.")
+        if (conflict) Text("ID or title already installed. Choose another.", color = MaterialTheme.colorScheme.error)
+      } },
+      confirmButton = { TextButton(enabled = !conflict && entries.size < 24, onClick = {
+        save(entries + InstalledAction(action))
+        review = null
+      }) { Text("Install") } },
+      dismissButton = { TextButton(onClick = { review = null }) { Text("Cancel") } })
+  }
+  remove?.let { entry ->
+    AlertDialog(onDismissRequest = { remove = null }, title = { Text("Remove " + entry.action.title + "?") },
+      text = { Text("Existing bookmarks will stay in your library.") },
+      confirmButton = { TextButton(onClick = { save(entries - entry); remove = null }) { Text("Remove") } },
+      dismissButton = { TextButton(onClick = { remove = null }) { Text("Cancel") } })
+  }
+  Text("Player actions", style = MaterialTheme.typography.titleLarge)
+  Text("Create buttons for the Chapters panel. " + entries.size + " of 24 installed.")
+  Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Button(enabled = !busy && entries.size < 24, onClick = {
+      id = ""; title = ""; label = ""; writes = true; editor = true
+    }) { Text("Create") }
+    OutlinedButton(enabled = !busy && entries.size < 24, onClick = { open.launch(arrayOf("*/*")) }) { Text("Import JSON") }
+  }
+  if (busy) LinearProgressIndicator()
+  if (status.isNotEmpty()) Text(status)
+  entries.forEach { entry ->
+    val a = entry.action
+    if (listOf(a.title, a.id, a.operation, a.label).any { it.contains(query.trim(), true) }) {
+      OutlinedCard(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp)) {
+          Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            Text(a.title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+            Switch(checked = entry.enabled, onCheckedChange = { enabled ->
+              save(entries.map { if (it == entry) entry.copy(enabled = enabled) else it })
+            })
+          }
+          Text(a.id + " · " + if (a.writes) "Read time and save bookmark" else "Read time only")
+          Text(a.render(42000), style = MaterialTheme.typography.bodySmall)
+          Row {
+            TextButton(enabled = !busy, onClick = {
+              export = Json.encodeToString(a)
+              create.launch(a.id + ".json")
+            }) { Text("Export") }
+            TextButton(onClick = { remove = entry }) { Text("Remove") }
+          }
+        }
+      }
+    }
+  }
+  HorizontalDivider()
+}

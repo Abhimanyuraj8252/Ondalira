@@ -203,6 +203,7 @@ object PluginsScreen : ScrollableSettingsScreen {
         }
         if (recipeError) Text(stringResource(R.string.ond_recipe_error))
         OutlinedTextField(value = query, onValueChange = { query = it }, label = { Text(stringResource(R.string.ond_search)) })
+        ActionStudio(query)
         if (state == 0) {
           Button(enabled = !busy, onClick = { picker.launch(arrayOf("*/*")) }) { Text(stringResource(R.string.ond_install)) }
         }

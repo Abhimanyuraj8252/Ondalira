@@ -1086,34 +1086,45 @@ private fun ChaptersSheetWithBookmarks(
   val scope = rememberCoroutineScope()
   val context = LocalContext.current
   var deleting by remember(mediaId) { mutableStateOf(false) }
+  val actions = remember(context) { app.gyrolet.mpvrx.ui.preferences.ActionStore.active(context) }
+  val builtin = app.gyrolet.mpvrx.ui.preferences.QuickScene.enabled(context)
   ChaptersSheet(
     chapters = chapters,
     currentChapter = chapter,
     onClick = { onSeekToChapter(chapters.indexOf(it)) },
     onDismissRequest = onDismissRequest,
-    quickScene = if (app.gyrolet.mpvrx.ui.preferences.QuickScene.enabled(context)) {
+    quickScene = if (builtin || actions.isNotEmpty()) {
       {
         var saving by remember { mutableStateOf(false) }
-        androidx.compose.material3.TextButton(enabled = !saving, onClick = {
-          saving = true
-          scope.launch {
-            try {
-              check(app.gyrolet.mpvrx.ui.preferences.QuickScene.enabled(context))
-              check(viewModel.preparePlaybackBookmark())
-              val draft = checkNotNull(viewModel.bookmarkDraft.value)
-              check(draft.mediaId == mediaId && draft.mediaId == viewModel.bookmarkMediaId.value)
-              val recipe = app.gyrolet.mpvrx.ui.preferences.QuickScene.recipe(context)
-              viewModel.savePlaybackBookmark(draft, recipe.bookmarkTitle(draft.positionMs))
-              Toast.makeText(context, R.string.ond_saved, Toast.LENGTH_SHORT).show()
-            } catch (e: kotlinx.coroutines.CancellationException) {
-              throw e
-            } catch (e: Exception) {
-              Toast.makeText(context, R.string.playback_bookmark_update_failed, Toast.LENGTH_SHORT).show()
-            } finally {
-              saving = false
-            }
+        androidx.compose.foundation.layout.Column {
+          val buttons: List<app.gyrolet.mpvrx.ui.preferences.PlayerAction?> = if (builtin) listOf(null) + actions else actions
+          buttons.forEach { action ->
+            androidx.compose.material3.TextButton(enabled = !saving, onClick = {
+              saving = true
+              scope.launch {
+                try {
+                  check(if (action == null) app.gyrolet.mpvrx.ui.preferences.QuickScene.enabled(context) else action in app.gyrolet.mpvrx.ui.preferences.ActionStore.active(context))
+                  check(viewModel.preparePlaybackBookmark())
+                  val draft = checkNotNull(viewModel.bookmarkDraft.value)
+                  check(draft.mediaId == mediaId && draft.mediaId == viewModel.bookmarkMediaId.value)
+                  val title = action?.render(draft.positionMs) ?: app.gyrolet.mpvrx.ui.preferences.QuickScene.recipe(context).bookmarkTitle(draft.positionMs)
+                  if (action?.writes == false) {
+                    Toast.makeText(context, title, Toast.LENGTH_SHORT).show()
+                  } else {
+                    viewModel.savePlaybackBookmark(draft, title)
+                    Toast.makeText(context, R.string.ond_saved, Toast.LENGTH_SHORT).show()
+                  }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                  throw e
+                } catch (e: Exception) {
+                  Toast.makeText(context, R.string.playback_bookmark_update_failed, Toast.LENGTH_SHORT).show()
+                } finally {
+                  saving = false
+                }
+              }
+            }) { androidx.compose.material3.Text(action?.title ?: androidx.compose.ui.res.stringResource(R.string.ond_save)) }
           }
-        }) { androidx.compose.material3.Text(androidx.compose.ui.res.stringResource(R.string.ond_save)) }
+        }
       }
     } else null,
     itemActions = { segment ->
