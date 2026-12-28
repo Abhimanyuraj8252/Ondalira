@@ -58,3 +58,9 @@ for attempt in first reinstall; do
   adb shell pidof "$package"
   if grep -Fq "Process: $package," "evidence/crash-$attempt.log"; then exit 1; fi
 done
+test_apk=$(find artifacts/app/build/outputs/apk/androidTest -name '*.apk' -print -quit)
+test -s "$test_apk"
+adb install -t "$test_apk"
+timeout 90 adb shell am instrument -w -r -e class app.gyrolet.mpvrx.ui.preferences.TimeScriptDeviceTest \
+  "$package.test/androidx.test.runner.AndroidJUnitRunner" | tee evidence/sandbox.txt
+grep -Fq 'OK (1 test)' evidence/sandbox.txt

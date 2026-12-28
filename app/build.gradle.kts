@@ -104,6 +104,7 @@ android {
   ndkVersion = "27.3.13750724"
 
   defaultConfig {
+    testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     applicationId = "io.github.abhimanyuraj8252.ondalira"
     minSdk = 26
     targetSdk = 36
@@ -403,6 +404,8 @@ configurations.configureEach {
 
 dependencies {
   testImplementation("junit:junit:4.13.2")
+  androidTestImplementation("androidx.test:runner:1.6.2")
+  androidTestImplementation("junit:junit:4.13.2")
   implementation("io.github.kyant0:taglib:1.0.6")
   implementation(libs.androidx.activity.compose)
   implementation(platform(libs.androidx.compose.bom))

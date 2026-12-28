@@ -28,7 +28,7 @@ jobs:
       - run: python3 sdk/test_packages.py
       - run: python3 scripts/test-download-queue.py
       - run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;37.0.0"'
-      - run: ./gradlew :app:testStandardDebugUnitTest :app:assembleStandardDebug --max-workers=2 --stacktrace
+      - run: ./gradlew :app:testStandardDebugUnitTest :app:assembleStandardDebug :app:assembleStandardDebugAndroidTest --max-workers=2 --stacktrace
       - name: Verify package, signer and ABI for each debug APK
         run: |
           set -eo pipefail
@@ -82,6 +82,7 @@ jobs:
             verified/Ondalira-x86-debug.apk
             verified/Ondalira-armeabi-v7a-debug.apk
             app/build/reports/tests/
+            app/build/outputs/apk/androidTest/standard/debug/*.apk
       - name: Collect debug preview and sample actions
         if: startsWith(github.ref, 'refs/tags/preview-')
         run: |
@@ -116,7 +117,7 @@ jobs:
         run: |
           sudo chown "$(whoami)" /dev/kvm
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;37.0.0"
-          bash scripts/emulator-smoke.sh "$(find artifacts -name '*x86_64*.apk' -print -quit)"
+          bash scripts/emulator-smoke.sh "$(find artifacts/verified -name '*x86_64*.apk' -print -quit)"
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
@@ -124,7 +125,7 @@ jobs:
           retention-days: 7
           path: evidence
   preview:
-    needs: build
+    needs: [build, smoke]
     if: github.repository == 'Abhimanyuraj8252/Ondalira' && github.event_name == 'push' && startsWith(github.ref, 'refs/tags/preview-')
     runs-on: ubuntu-24.04
     timeout-minutes: 15
