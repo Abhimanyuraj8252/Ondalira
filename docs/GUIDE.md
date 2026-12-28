@@ -14,3 +14,17 @@ Use a disposable Android device or emulator and media you have permission to use
 | Settings restore | Open Settings → Advanced → Backup & Restore. Export selected categories and then open the XML through Import Settings. | Review shows the version and eligible setting count before applying a merge. Server entries are optional and credentials must be entered again. |
 
 Record the build revision, device model, Android version and observed result for each check. See [status](STATUS.md), [verification matrix](TEST_MATRIX.md), and [release gates](RELEASE.md).
+
+## Create a player action
+
+Open Settings → Plugins → Player actions → Create. Enter a unique ID such as study-note, a button title and a timestamp label. Choose Save bookmark or Show timestamp only. Review the example, install, then enable the switch. During playback open Chapters and tap the title. Pause all extensions temporarily suppresses every action. Removing an action keeps saved bookmarks.
+
+Export writes one unsigned API 1 JSON file without grants. Import JSON accepts files up to 4096 bytes. Try sdk/samples/actions/study-note.json and elapsed.json. Up to 24 local actions can be installed. This host accepts only the two listed operations. JS, Lua, WASM and Kotlin packages cannot run here.
+
+## Download sources
+
+Filter by direct and server transfers or yt-dlp. Retry failed applies to the selected source, including failed jobs outside a text search. Completed A–Z sorts titles within each source while series retain their episode order.
+
+## Skip recovery
+
+After a skip, tap Undo skip within six seconds to return to the previous position. The skipped marker stays suppressed for this playback. Changing media clears Undo. Preview markers require a manual tap.
