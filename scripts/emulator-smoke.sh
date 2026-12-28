@@ -7,7 +7,11 @@ package=io.github.abhimanyuraj8252.ondalira.debug
 mkdir -p evidence
 bash scripts/verify-android.sh "$apk" "$package" | tee evidence/verification.txt
 export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
-sdkmanager 'platform-tools' 'emulator' 'system-images;android-35;google_apis;x86_64'
+for attempt in 1 2 3; do
+  if sdkmanager 'platform-tools' 'emulator' 'system-images;android-35;google_apis;x86_64'; then break; fi
+  if [[ "$attempt" == 3 ]]; then exit 1; fi
+  sleep $((attempt * 15))
+done
 # Both tools must use the same runner-local directories.
 export ANDROID_USER_HOME="${RUNNER_TEMP:?}/ondalira-android"
 export ANDROID_EMULATOR_HOME="$ANDROID_USER_HOME"

@@ -66,6 +66,29 @@ def read_action(path):
     require(len(raw) <= 4096, 'action exceeds 4096 bytes')
     return validate_action(json.loads(raw.decode(), object_pairs_hook=unique))
 
+def pack_action(path):
+    data = read_action(path)
+    content = json.dumps(data,ensure_ascii=False,separators=(',',':')).encode()
+    require(len(content)<=4096,'normalized action too large')
+    manifest = dict(api=1,id=data['id'],entry='action.json',sha256=hashlib.sha256(content).hexdigest())
+    target = path.with_suffix('.vqp')
+    with zipfile.ZipFile(target,'x') as archive:
+        archive.writestr(zipfile.ZipInfo('manifest.json'),json.dumps(manifest,separators=(',',':')).encode())
+        archive.writestr(zipfile.ZipInfo('action.json'),content)
+    return target
+
+def inspect_action(path):
+    require(path.stat().st_size<=8192,'action package too large')
+    with zipfile.ZipFile(path) as archive:
+        require(archive.namelist()==['manifest.json','action.json'],'unexpected entries')
+        for item,limit in zip(archive.infolist(),(512,4096)):
+            require(item.compress_type==zipfile.ZIP_STORED and 0<item.file_size<=limit and item.compress_size==item.file_size,'bad entry')
+        content=archive.read('action.json')
+        data=validate_action(json.loads(content.decode(),object_pairs_hook=unique))
+        manifest=json.loads(archive.read('manifest.json').decode(),object_pairs_hook=unique)
+        require(type(manifest.get('api')) is int and manifest==dict(api=1,id=data['id'],entry='action.json',sha256=hashlib.sha256(content).hexdigest()),'manifest mismatch')
+        return data
+
 def main():
     p=argparse.ArgumentParser()
     p.add_argument('command',choices=['init','validate','test','pack','inspect','sign','verify'])
@@ -78,6 +101,13 @@ def main():
     p.add_argument('--operation', choices=['bookmark', 'timestamp'], default='bookmark')
     p.add_argument('--position-ms', type=int, default=42000)
     a=p.parse_args()
+    if a.command=='pack' and a.path.suffix=='.json':
+        print(pack_action(a.path))
+        return
+    if a.template=='action' and a.path.suffix=='.vqp':
+        require(a.command in ('inspect','validate'),'use inspect or validate')
+        print(json.dumps(inspect_action(a.path),ensure_ascii=False,indent=2))
+        return
     if a.template == 'action' or a.path.suffix == '.json':
         require(a.command in ('init','inspect','test','validate'), 'JSON actions are directly installable')
         if a.command == 'init':

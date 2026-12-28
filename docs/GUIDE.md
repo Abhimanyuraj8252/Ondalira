@@ -19,7 +19,7 @@ Record the build revision, device model, Android version and observed result for
 
 Open Settings → Plugins → Player actions → Create. Enter a unique ID such as study-note, a button title and a timestamp label. Choose Save bookmark or Show timestamp only. Review the example, install, then enable the switch. During playback open Chapters and tap the title. Pause all extensions temporarily suppresses every action. Removing an action keeps saved bookmarks.
 
-Export writes one unsigned API 1 JSON file without grants. Import JSON accepts files up to 4096 bytes. Try sdk/samples/actions/study-note.json and elapsed.json. Up to 24 local actions can be installed. Preview 09 also supports an experimental isolated JavaScript time formatter. General JS, Lua, WASM and Kotlin packages cannot run here.
+Export writes one unsigned API 1 JSON file without grants. Install file accepts files up to 4096 bytes. Try sdk/samples/actions/study-note.json and elapsed.json. Up to 24 local actions can be installed. Preview 09 also supports an experimental isolated JavaScript time formatter. General JS, Lua, WASM and Kotlin packages cannot run here.
 
 ## Download sources
 

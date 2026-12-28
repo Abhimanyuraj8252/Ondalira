@@ -46,3 +46,7 @@ Open a folder's three-dot menu → Folder tools to resume playback, browse new o
 - Choose Plugins → Create → JavaScript formatter or import clock.json. Inspect the source, install disabled, and run a sample time before granting access. Requires a compatible Android System WebView sandbox. This experimental action returns text only. Runtime isolation and failure recovery still need device testing.
 - Open Downloads → Offline storage planner to estimate several files in order under a 1 GiB or custom budget.
 - Open Folder tools → Unwatched to include videos below the watched threshold regardless of age.
+
+## Preview 10 additions
+
+Open Plugins → Discover to try five built-in player actions offline. Choose Install file to review a local JSON action or unsigned .vqp action package. Confirm the file hash with its author and read the source before installing. Updates require a new grant. Tap a plugin card to export JSON or VQP. Intro start and end create bookmarks only.

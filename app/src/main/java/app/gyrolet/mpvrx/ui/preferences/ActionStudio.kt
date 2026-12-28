@@ -119,6 +119,9 @@ internal fun ActionStudio(
   var scripted by rememberSaveable { mutableStateOf(false) }
   var source by rememberSaveable { mutableStateOf(TimeScript.SAMPLE) }
   var review by rememberSaveable { mutableStateOf<String?>(null) }
+  var fileInfo by rememberSaveable { mutableStateOf("") }
+  var bundle by rememberSaveable { mutableStateOf(false) }
+  var filter by rememberSaveable { mutableStateOf("All") }
   var export by rememberSaveable { mutableStateOf<String?>(null) }
   var remove by remember { mutableStateOf<InstalledAction?>(null) }
   var status by remember { mutableStateOf("") }
@@ -133,29 +136,31 @@ internal fun ActionStudio(
     scope.launch {
       try { block() }
       catch (e: CancellationException) { throw e }
-      catch (_: Exception) { status = "Could not read or write this file. Check access and the API 1 action format (4 KB maximum)." }
+      catch (_: Exception) { status = "Could not read or write this file. Check access, package integrity and size (4 KB JSON or 8 KB action VQP)." }
       finally { busy = false }
     }
   }
   val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
     if (uri != null) transfer {
-      review = withContext(Dispatchers.IO) {
-        checkNotNull(context.contentResolver.openInputStream(uri)).use {
-          val raw = BackupInputStream(it, 4096L).readBytes().decodeToString(throwOnInvalidSequence = true)
-          val decoded = Json.decodeFromString<PlayerAction>(raw)
-          val normalized = Json.encodeToString(decoded)
-          require(normalized.encodeToByteArray().size <= 4096)
-          normalized
+      val result = withContext(Dispatchers.IO) {
+        val bytes = checkNotNull(context.contentResolver.openInputStream(uri)).use {
+          BackupInputStream(it, 8192L).readBytes()
         }
+        Json.encodeToString(ActionPackage.read(bytes)) to
+          ("Local file · " + bytes.size + " bytes\nSHA-256 · " + ActionPackage.hash(bytes))
       }
+      fileInfo = result.second
+      review = result.first
     }
   }
-  val create = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+  val create = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
     val payload = export
+    val packaged = bundle
     export = null
     if (uri != null && payload != null) transfer {
       withContext(Dispatchers.IO) {
-        checkNotNull(context.contentResolver.openOutputStream(uri, "wt")).use { it.write(payload.encodeToByteArray()) }
+        val bytes = if (packaged) ActionPackage.pack(Json.decodeFromString<PlayerAction>(payload)) else payload.encodeToByteArray()
+        checkNotNull(context.contentResolver.openOutputStream(uri, "wt")).use { it.write(bytes) }
       }
       status = "Action exported"
     }
@@ -180,7 +185,7 @@ internal fun ActionStudio(
         }
       },
       confirmButton = { TextButton(enabled = draft != null, onClick = {
-        draft?.let { review = Json.encodeToString(it) }
+        draft?.let { fileInfo = "Local editor"; review = Json.encodeToString(it) }
         editor = false
       }) { Text("Review") } },
       dismissButton = { TextButton(onClick = { editor = false }) { Text("Cancel") } })
@@ -194,6 +199,7 @@ internal fun ActionStudio(
     AlertDialog(onDismissRequest = { review = null }, title = { Text("Review local action") },
       text = { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(action.title, style = MaterialTheme.typography.titleMedium)
+        Text(fileInfo, style = MaterialTheme.typography.bodySmall)
         Text("API 1 · " + action.id + "\nPlayer → Chapters")
         Text(if (action.writes) "Reads playback time and writes a bookmark on tap." else "Reads and displays playback time on tap.")
         if (action.script) {
@@ -202,6 +208,8 @@ internal fun ActionStudio(
         } else Text("Example · " + action.render(42000))
         if (existing != null) {
           Text("Replacing: " + existing.action.title + " · " + existing.action.operation)
+          if (existing.action == action) Text("Already installed")
+          if (!existing.action.script && action.script) Text("New capability · Run JavaScript", color = MaterialTheme.colorScheme.error)
           if (!existing.action.writes && action.writes) Text("New permission: save bookmarks", color = MaterialTheme.colorScheme.error)
           Text("The previous version will be available for rollback. Enable again after updating.")
         }
@@ -211,6 +219,7 @@ internal fun ActionStudio(
       confirmButton = { TextButton(enabled = !conflict && (existing != null || entries.size < 24) && existing?.action != action, onClick = {
         if (existing == null) save(entries + InstalledAction(action))
         else save(entries.map { if (it == existing) it.replace(action) else it })
+        filter = "Installed"
         details = action.id
         searchChanged("")
         editingId = null
@@ -224,7 +233,6 @@ internal fun ActionStudio(
       confirmButton = { TextButton(onClick = { save(entries - entry); remove = null }) { Text("Remove") } },
       dismissButton = { TextButton(onClick = { remove = null }) { Text("Cancel") } })
   }
-  var filter by rememberSaveable { mutableStateOf("All") }
   var byName by rememberSaveable { mutableStateOf(false) }
   PluginBanner(
     entries.size + if (builtinState > 0) 1 else 0,
@@ -237,8 +245,9 @@ internal fun ActionStudio(
     }) { Text("+  Create") }
     FilledTonalButton(modifier = Modifier.weight(1f), enabled = !busy, onClick = {
       editingId = null; open.launch(arrayOf("*/*"))
-    }) { Text("Import JSON") }
+    }) { Text("Install file") }
   }
+  Text("JSON or .vqp action package · Review before installing", style = MaterialTheme.typography.bodySmall)
   if (entries.size == 24) Text("Remove an action to free one of the 24 local slots.")
   if (busy) LinearProgressIndicator()
   if (status.isNotEmpty()) Text(status)
@@ -246,12 +255,13 @@ internal fun ActionStudio(
     placeholder = { Text("Search plugins") }, singleLine = true, shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp),
     trailingIcon = { if (query.isNotEmpty()) TextButton(onClick = { searchChanged("") }) { Text("Clear") } })
   Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-    listOf("All", "Installed", "Active", "Disabled", "Quarantined").forEach { option ->
+    listOf("All", "Discover", "Installed", "Active", "Disabled", "Quarantined").forEach { option ->
       FilterChip(selected = filter == option, onClick = { filter = option }, label = { Text(option) })
     }
     FilterChip(selected = byName, onClick = { byName = !byName }, label = { Text("A–Z") })
   }
   fun accepts(installed: Boolean, enabled: Boolean) = when (filter) {
+    "Discover" -> !installed
     "Installed" -> installed
     "Active" -> enabled && !paused
     "Disabled" -> installed && !enabled
@@ -271,7 +281,27 @@ internal fun ActionStudio(
       else -> "Active"
     }, builtinState == 2 && !paused, builtinOpen)
   }
-  if (matches.isEmpty() && !showBuiltin) {
+  val recipes = remember {
+    listOf(
+      PlayerAction(1, "clock", "Show minutes and seconds", "Elapsed", "javascript", TimeScript.SAMPLE),
+      PlayerAction(1, "study-note", "Mark for revision", "Review", "bookmark"),
+      PlayerAction(1, "elapsed", "Show elapsed seconds", "Elapsed", "timestamp"),
+      PlayerAction(1, "intro-start", "Mark intro start", "Intro start", "bookmark"),
+      PlayerAction(1, "intro-end", "Mark intro end", "Intro end", "bookmark"),
+    )
+  }
+  val available = recipes.filter { sample ->
+    filter == "Discover" && entries.none { it.action.id == sample.id } &&
+      listOf(sample.title, sample.operation, sample.id, "Ondalira").any { it.contains(query.trim(), true) }
+  }
+  if (filter == "Discover") Text("Offline examples · Tap to review permissions and source")
+  available.forEach { sample ->
+    PluginCard(sample.title, "Ondalira · " + sample.operation, "Available", false) {
+      fileInfo = "Included example · Ondalira"
+      review = Json.encodeToString(sample)
+    }
+  }
+  if (matches.isEmpty() && !showBuiltin && available.isEmpty()) {
     Text(if (query.isBlank()) "No plugins in this view. Select All to browse." else "No matching plugins.")
   }
   matches.forEach { entry ->
@@ -348,15 +378,22 @@ internal fun ActionStudio(
               TextButton(enabled = !busy, onClick = {
                 details = null
                 editingId = a.id
+                fileInfo = "Previous local version"
                 review = Json.encodeToString(older)
               }) { Text("Roll back") }
             }
           }
           Row {
             TextButton(enabled = !busy, onClick = {
+              bundle = false
               export = Json.encodeToString(a)
               create.launch(a.id + ".json")
-            }) { Text("Export") }
+            }) { Text("JSON") }
+            TextButton(enabled = !busy, onClick = {
+              bundle = true
+              export = Json.encodeToString(a)
+              create.launch(a.id + ".vqp")
+            }) { Text("VQP") }
             TextButton(onClick = { details = null; remove = entry }) { Text("Remove", color = MaterialTheme.colorScheme.error) }
           }
     }

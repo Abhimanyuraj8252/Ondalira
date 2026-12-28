@@ -87,8 +87,9 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/preview-')
         run: |
           cp verification.txt docs/PREVIEW.md sdk/samples/actions/*.json verified/
+          for action in verified/*.json; do python3 sdk/vqp pack "$action"; done
           cd verified
-          sha256sum ./*.apk ./*.json verification.txt > SHA256SUMS
+          sha256sum ./*.apk ./*.json ./*.vqp verification.txt > SHA256SUMS
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: startsWith(github.ref, 'refs/tags/preview-')
         with:
@@ -148,7 +149,7 @@ jobs:
           [[ "$TAG" =~ ^preview-[a-zA-Z0-9.-]+$ ]]
           sha256sum -c SHA256SUMS
           gh release create "$TAG" --verify-tag --draft --prerelease --latest=false \
-            --title "Ondalira $TAG (debug)" --notes-file PREVIEW.md ./*.apk SHA256SUMS verification.txt ./*.json
+            --title "Ondalira $TAG (debug)" --notes-file PREVIEW.md ./*.apk SHA256SUMS verification.txt ./*.json ./*.vqp
           mkdir check
           gh release download "$TAG" --dir check
           (cd check && sha256sum -c ../SHA256SUMS)

@@ -55,3 +55,20 @@ with TemporaryDirectory() as folder:
     else:
         raise AssertionError('duplicate key accepted')
 print('PASS player action creation, preview and validation')
+
+import tempfile
+with tempfile.TemporaryDirectory() as folder:
+    for sample in (root/'samples/actions').glob('*.json'):
+        local = Path(folder)/sample.name
+        local.write_bytes(sample.read_bytes())
+        bundle = sdk['pack_action'](local)
+        assert sdk['inspect_action'](bundle) == sdk['read_action'](sample)
+        with ZipFile(bundle,'a') as archive:
+            archive.writestr('../unexpected',b'bad')
+        try:
+            sdk['inspect_action'](bundle)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError('unexpected file accepted')
+print('PASS action package round trips and extra file rejection')

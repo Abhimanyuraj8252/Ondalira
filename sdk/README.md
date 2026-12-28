@@ -46,3 +46,9 @@ Choose Study note, Elapsed time or Scene notebook to start from a recipe. Undo a
 Import [clock.json](samples/actions/clock.json) through Plugins and inspect the complete source. Install disabled and select Run with 42s. Expect “Elapsed · 0 min 42 sec”. Allow once and try it in Chapters. The standalone HTML editor edits all three operations and never executes scripts.
 
 For operation javascript, include a sixth field source containing a function body up to 2048 UTF-8 bytes. It receives positionMs and must return one nonblank string of up to 80 UTF-16 units without control or formatting characters. The Android host requires sandbox termination, a 32 MiB isolate heap setting and a 512-byte return cap. Evaluation waits up to 750 ms after setup. A playback failure disables the definition and records a reason under Quarantined. Try the sample again after correcting it. The CLI validates the definition without evaluating third-party code.
+
+## Local action packages · Preview 10
+
+Run `python3 sdk/vqp pack sdk/samples/actions/clock.json` to write clock.vqp next to the JSON file. Use `python3 sdk/vqp inspect sdk/samples/actions/clock.vqp --template action` to inspect it. The app exports this same format from an installed card. Use Plugins → Install file. The original Quick Scene bundle has a different entry contract and uses its own card.
+
+An unsigned action package is a ZIP of at most 8192 bytes, with exactly two uncompressed entries in order. The UTF-8 manifest.json (512 bytes maximum) contains api 1, id matching the action, entry action.json and sha256 of the exact action.json bytes (4096 bytes maximum). No executable host code, grants or history are exported. The digest detects content changes but does not authenticate the publisher. Verify the file hash with the author before installation.
