@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self' file: data:; form-action 'none'; base-uri 'none'">
+<title>Ondalira · Player action studio</title>
+<style>
+*{box-sizing:border-box}body{color:#f7f5fc;background:#0d0e13;margin:0;font:16px/1.55 system-ui,sans-serif}main{max-width:1024px;margin:auto;padding:32px 24px}header,.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header{border-bottom:1px solid #323441;padding-bottom:22px;letter-spacing:.02em}header b{font-size:22px}small,.hint,p{color:#b4b6c8}header small{margin-left:auto}h1{font-size:clamp(32px,5vw,48px);line-height:1.1;letter-spacing:-.04em;margin:42px 0 12px}h2{font-size:21px;margin:0}p{margin:0 0 28px}.grid{display:grid;grid-template-columns:1.15fr 1fr;gap:24px}section{min-width:0;border:1px solid #333544;background:#171821;border-radius:22px;padding:24px}label{display:block;margin:18px 0 6px;font-weight:600}input,select,button{font:inherit;border-radius:12px;color:inherit;border:1px solid #444657;background:#101119;padding:12px;width:100%;min-width:0}button{font-weight:650;cursor:pointer;width:auto;background:#262938}button:hover{border-color:#baa6ff}button:disabled{opacity:.45;cursor:default}input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid #b39cfb;outline-offset:3px}.primary{background:#c5b5ff;color:#231342;border:0}.row{margin-top:20px}.hint{font-size:14px}.preview{display:flex;flex-direction:column;justify-content:center;align-items:center;min-height:175px;padding:16px;margin:18px 0;border-radius:16px;background:radial-gradient(ellipse at top,#443465,#0a0b11);overflow-wrap:anywhere;text-align:center}.preview button{background:#ede7ff;color:#30204f;max-width:100%;margin:10px 0}output{min-height:25px;color:#adf5cd}input[type=range]{accent-color:#c5b5ff;padding:0}pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;color:#d0c4ff}summary{cursor:pointer;margin-top:16px}#notice{color:#ffbcac;min-height:24px;margin-top:12px}footer{margin:24px 0;color:#b4b6c8;font-size:14px}ol{padding-left:20px}li{margin:8px 0}@media(max-width:740px){.grid{grid-template-columns:1fr}main{padding:20px 16px}section{padding:18px}header small{margin-left:0}}
+</style>
+<main>
+<header><img width="48" height="48" src="../branding/ondalira/ondalira-dragon-192.png" alt=""><b>Ondalira</b><small>Player actions · API 1</small></header>
+<h1>Create a player action</h1>
+<p>Build a button for Chapters and try it against a sample timeline. Your files stay on this device.</p>
+<div class="grid">
+<section>
+<h2>Action details</h2>
+<label for="op">When tapped</label>
+<select id="op"><option value="bookmark">Save a bookmark</option><option value="timestamp">Show elapsed seconds</option></select>
+<label for="title">Button title</label><input id="title" maxlength="40" value="Mark for revision">
+<label for="label">Timestamp label</label><input id="label" maxlength="40" value="Review">
+<label for="identifier">Unique ID</label><input id="identifier" maxlength="40" value="study-note" spellcheck="false" autocapitalize="none">
+<div class="hint">Start with a lowercase letter. Use a–z, 0–9 and hyphens.</div>
+<div class="row"><button id="save" class="primary">Download JSON</button><button id="open">Open JSON</button><input type="file" hidden id="file" accept=".json,application/json"></div>
+<div id="notice" role="alert"></div>
+</section>
+<section>
+<h2>Player preview</h2>
+<div class="preview"><small>CHAPTERS</small><button id="simulate"></button><output id="result" aria-live="polite"></output></div>
+<label for="time">Sample time · <span id="clock"></span></label><input id="time" type="range" min="0" max="3600" value="42">
+<p class="hint" id="grants"></p>
+<details><summary>View JSON</summary><pre id="code"></pre></details>
+</section>
+</div>
+<footer><b>Install on Android</b><ol><li>Transfer the downloaded JSON file to your phone.</li><li>Open Settings → Plugins → Import JSON. Review the permissions and choose Install.</li><li>Enable the action and open Chapters during playback.</li></ol>Ondalira branding belongs to Abhimanyu Raj. See TRADEMARK.md.</footer>
+</main>
+<script>
+'use strict'
+const el=id=>document.getElementById(id)
+function validate(a){
+ if(!a||Object.keys(a).sort().join()!=='api,id,label,operation,title'||a.api!==1||!['bookmark','timestamp'].includes(a.operation))return 'Choose an API 1 player action.'
+ if(typeof a.id!=='string'||!/^[a-z][a-z0-9-]{0,39}$/.test(a.id))return 'Enter a valid ID with up to 40 characters.'
+ for(const s of [a.title,a.label]){
+   if(typeof s!=='string'||!s||s!==s.trim()||s.length>40||/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{Cs}]/u.test(s))return 'Enter a title and a label of 1–40 characters without outer spaces or invisible controls.'
+ }
+ return ''
+}
+function current(){return {api:1,id:el('identifier').value,title:el('title').value,label:el('label').value,operation:el('op').value}}
+function render(){
+ const a=current(),problem=validate(a),t=Number(el('time').value)
+ el('clock').textContent=[Math.floor(t/3600),Math.floor(t/60)%60,t%60].map(n=>String(n).padStart(2,'0')).join(':')
+ el('notice').textContent=problem
+ el('simulate').disabled=el('save').disabled=!!problem
+ el('simulate').textContent=a.title||'Preview'
+ el('code').textContent=JSON.stringify(a,null,2)
+ el('grants').textContent=a.operation==='bookmark'?'Reads playback time and saves a bookmark when tapped.':'Reads playback time when tapped. No bookmark is saved.'
+ el('result').textContent=''
+}
+for(const id of ['identifier','title','label','op','time'])el(id).oninput=render
+el('simulate').onclick=()=>{const a=current();el('result').textContent=(a.operation==='bookmark'?'Sample bookmark · ':'')+a.label+' '+el('time').value+'s'}
+el('save').onclick=()=>{
+ const a=current()
+ if(validate(a))return
+ const link=document.createElement('a')
+ link.download=a.id+'.json'
+ link.href=URL.createObjectURL(new Blob([JSON.stringify(a,null,2)],{type:'application/json'}))
+ link.click()
+ setTimeout(()=>URL.revokeObjectURL(link.href),30000)
+}
+el('open').onclick=()=>el('file').click()
+el('file').onchange=async e=>{
+ const f=e.target.files[0]
+ if(!f)return
+ e.target.value=''
+ try{
+   if(f.size>4096)throw Error()
+   const raw=new TextDecoder('utf-8',{fatal:true}).decode(await f.arrayBuffer())
+   const a=JSON.parse(raw)
+   if(validate(a)||raw.replace(/"(?:[^"\\]|\\.)*"/g,'').split(':').length!==6)throw Error()
+   el('identifier').value=a.id;el('title').value=a.title;el('label').value=a.label;el('op').value=a.operation
+   render()
+ }catch{el('notice').textContent='Cannot open this file. Choose a valid API 1 action up to 4 KB.'}
+}
+render()
+</script>
+</html>

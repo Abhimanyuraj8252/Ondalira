@@ -19,3 +19,22 @@ The Android preview recognizes one exact reference bundle by SHA-256 and maps it
 ## Bookmark preset
 
 Quick Scene supports a small declarative JSON format for its bookmark label. Start with [the sample](samples/bookmark-preset/scene.json) and validate against [the schema](samples/bookmark-preset/schema.json). The Android host also requires a non-blank label without control characters and caps imports at 2 KB. Open Settings → Plugins → Quick Scene → Import bookmark preset and review the example before saving. The preset does not enable Quick Scene or add any permission. Export it from the same screen. The pause switch covers Ondalira extensions. Legacy mpv scripts have their own settings.
+
+## Player actions for Android previews
+
+Use Python 3.11+ to create an unsigned local JSON action. No Node installation is necessary for this format.
+
+```sh
+python3 sdk/vqp init pause-note.json --template action --id pause-note --title "Mark for later" --label "Review" --operation bookmark
+python3 sdk/vqp validate pause-note.json
+python3 sdk/vqp inspect pause-note.json
+python3 sdk/vqp test pause-note.json --position-ms 72345
+```
+
+The test prints “Review 72s”. Transfer the file to your phone and choose Settings → Plugins → Import JSON. Review the action and enable it. Open Chapters during playback. To show elapsed seconds without saving a bookmark use the timestamp operation.
+
+The API 1 object contains exactly api, id, title, label and operation. IDs start with a lowercase ASCII letter followed by lowercase letters, digits or hyphens. All text fields have a 40 UTF-16 unit limit. The file must fit in 4096 UTF-8 bytes. Grants and revisions are local to the installation. Preview 02 supports editing and rolling back one revision. The CLI refuses to overwrite existing files.
+
+## Offline visual editor
+
+Open studio.html in a browser from the extracted project. Edit the ID, button title and timestamp label. Drag the sample time slider and click the preview button. Download JSON saves a local definition. Open JSON reloads an existing definition. No account, web service or JavaScript plugin execution is involved.

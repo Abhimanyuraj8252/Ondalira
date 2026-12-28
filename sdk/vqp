@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Offline SDK v1 for the Quick Scene JS contract."""
+import unicodedata
 import argparse, hashlib, json, os, re, shutil, stat, subprocess, zipfile
 from pathlib import Path
 
@@ -43,13 +44,52 @@ def read(path):
     require(result[FILES[1]].decode().strip() and b'\0' not in result[FILES[1]],'invalid entry')
     return m,result
 
+def validate_action(data):
+    require(type(data) is dict and set(data) == {'api','id','title','label','operation'}, 'invalid action fields')
+    require(type(data['api']) is int and data['api'] == 1, 'unsupported API')
+    require(type(data['id']) is str and re.fullmatch('[a-z][a-z0-9-]{0,39}', data['id']), 'bad action ID')
+    require(data['operation'] in ('bookmark','timestamp'), 'invalid operation')
+    for key in ('title','label'):
+        value = data[key]
+        require(type(value) is str and value == value.strip() and 0 < len(value.encode('utf-16-le')) <= 80, 'invalid '+key)
+        require(all(unicodedata.category(c) not in ('Cc','Cf','Zl','Zp') for c in value), 'unsafe '+key)
+    return data
+
+def read_action(path):
+    require(path.is_file() and not path.is_symlink(), 'select a local file')
+    with path.open('rb') as source:
+        raw = source.read(4097)
+    require(len(raw) <= 4096, 'action exceeds 4096 bytes')
+    return validate_action(json.loads(raw.decode(), object_pairs_hook=unique))
+
 def main():
     p=argparse.ArgumentParser()
     p.add_argument('command',choices=['init','validate','test','pack','inspect','sign','verify'])
     p.add_argument('path',nargs='?',type=Path,default=Path('.'))
-    p.add_argument('--template',choices=['js'],default='js')
+    p.add_argument('--template',choices=['js','action'],default='js')
     p.add_argument('--key',type=Path)
+    p.add_argument('--id', default='my-scene')
+    p.add_argument('--title', default='Mark this scene')
+    p.add_argument('--label', default='Scene')
+    p.add_argument('--operation', choices=['bookmark', 'timestamp'], default='bookmark')
+    p.add_argument('--position-ms', type=int, default=42000)
     a=p.parse_args()
+    if a.template == 'action' or a.path.suffix == '.json':
+        require(a.command in ('init','inspect','test','validate'), 'JSON actions are directly installable')
+        if a.command == 'init':
+            data = validate_action(dict(api=1, id=a.id, title=a.title, label=a.label, operation=a.operation))
+            with a.path.open('x', encoding='utf-8') as target:
+                json.dump(data, target, ensure_ascii=False, indent=2)
+                target.write('\n')
+        data = read_action(a.path)
+        if a.command == 'inspect':
+            print(json.dumps(data, ensure_ascii=False, indent=2))
+            print('Reads playback time' + (' and writes bookmarks' if data['operation']=='bookmark' else ''))
+        if a.command == 'test':
+            require(0 <= a.position_ms < 2**63, 'invalid playback time')
+            print(data['title'], '->', data['label'], str(a.position_ms//1000)+'s')
+        print('OK',data['id'])
+        return
     if a.command=='init':
         shutil.copytree(Path(__file__).resolve().parent/'samples/quick-scene',a.path)
         return

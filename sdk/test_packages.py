@@ -29,3 +29,29 @@ with TemporaryDirectory() as d:
         except ValueError: pass
         else: raise AssertionError(case)
 print('PASS 9 package rejection checks')
+
+sdk = run_path(str(root/'vqp'))
+for path in (root/'samples/actions').glob('*.json'):
+    assert sdk['read_action'](path)['api'] == 1
+with TemporaryDirectory() as folder:
+    filename = Path(folder)/'note.json'
+    cli = [sys.executable, str(root/'vqp')]
+    subprocess.run(cli+['init', str(filename), '--template','action','--label','Study'], check=True)
+    assert 'Study 9s' in subprocess.check_output(cli+['test',str(filename),'--position-ms','9999'], text=True)
+    assert subprocess.run(cli+['init',str(filename)],capture_output=True).returncode
+    base = sdk['read_action'](filename)
+    for change in [dict(api=True),dict(id='a/b'),dict(operation='run'),dict(label='\u202e'),
+                   dict(title='🐲'*21),dict(enabled=True),dict(label='')]:
+        try:
+            sdk['validate_action'](base | change)
+        except ValueError:
+            continue
+        raise AssertionError(change)
+    filename.write_text('{"api":1,"api":1}', encoding='utf-8')
+    try:
+        sdk['read_action'](filename)
+    except ValueError as error:
+        assert 'duplicate' in str(error)
+    else:
+        raise AssertionError('duplicate key accepted')
+print('PASS player action creation, preview and validation')
