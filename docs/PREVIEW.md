@@ -22,3 +22,7 @@ Each plugin has its own card. Tap it for permissions, controls, version informat
 ## Preview 04 additions
 
 Profile → Tools opens Downloads and Plugins. You can add a Plugins shortcut to the folders toolbar, filter by active or disabled state, sort local actions by title and pin frequent actions in Chapters.
+
+## Preview 05 additions
+
+Hidden files and dot folders now share a switch independent of .nomedia in folder settings. Open folders refresh when visibility changes. Dot-prefixed local media, descendants of dot folders and files under readable .nomedia markers stay out of Recently Played. Old matching history entries are removed when history is first read. Playback resume positions and bookmarks remain separate.

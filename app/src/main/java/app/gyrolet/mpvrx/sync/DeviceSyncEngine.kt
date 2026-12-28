@@ -2,6 +2,7 @@
 package app.gyrolet.mpvrx.sync
 
 import android.content.Context
+import app.gyrolet.mpvrx.utils.history.HiddenHistory
 import app.gyrolet.mpvrx.data.network.credentials.NetworkCredentialCipher
 import app.gyrolet.mpvrx.database.MpvRxDatabase
 import app.gyrolet.mpvrx.database.entities.PlaybackStateEntity
@@ -57,7 +58,7 @@ internal class DeviceSyncEngine(
         settingsXml =
           if (config.settings) settingsManager.exportForSync(config.credentials).decodeToString() else null,
         playbackStates = if (config.history) playbackStates.getAllPlaybackStates() else null,
-        recentlyPlayed = if (config.history) database.recentlyPlayedDao().getForSync(HISTORY_LIMIT) else null,
+        recentlyPlayed = if (config.history) database.recentlyPlayedDao().getForSync(HISTORY_LIMIT).filterNot { HiddenHistory.privateItem(it.filePath, it.fileName) } else null,
         playlists = if (config.library) readPlaylists() else null,
         bookmarks =
           if (config.library) {
@@ -136,7 +137,10 @@ internal class DeviceSyncEngine(
   ): SyncSummary {
     var changed = 0
     val recentDao = database.recentlyPlayedDao()
-    val remoteRecent = snapshot.recentlyPlayed.orEmpty()
+    val remoteRecent = snapshot.recentlyPlayed.orEmpty().filterNot {
+      app.gyrolet.mpvrx.utils.history.HiddenPath.hasDotComponent(it.fileName) ||
+        app.gyrolet.mpvrx.utils.history.HiddenPath.hasDotComponent(it.filePath)
+    }
 
     snapshot.playbackStates?.let { remoteStates ->
       val local = playbackStates.getAllPlaybackStates().associateBy { it.mediaTitle }
@@ -174,6 +178,7 @@ internal class DeviceSyncEngine(
       } else {
         // A local file is the same video here only if a file of that name was played on this device.
         val current = recentDao.getNewestByFileName(remote.fileName) ?: continue
+        if (HiddenHistory.privateItem(current.filePath, current.fileName)) continue
         if (isNewer(remote.timestamp, current.timestamp, overwrite)) {
           recentDao.insert(current.copy(timestamp = remote.timestamp))
           changed++

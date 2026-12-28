@@ -129,7 +129,9 @@ object VideoScanUtils : KoinComponent {
         val fallback =
           paths.entries.filter { (key, _) ->
             val mediaStoreRows = listings.videos.getValue(key).size
-            shouldRunFilesystemVideoCheck(forceFileSystemCheck, mediaStoreRows)
+            // A normal folder can contain indexed videos and unindexed dot files.
+            (options.includeDotFolders && singleFolder != null) ||
+              shouldRunFilesystemVideoCheck(forceFileSystemCheck, mediaStoreRows)
           }
 
         suspend fun listFallback(

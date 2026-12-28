@@ -16,8 +16,17 @@ import androidx.room.Query
 import app.gyrolet.mpvrx.database.entities.RecentlyPlayedEntity
 import kotlinx.coroutines.flow.Flow
 
+data class HistoryIdentity(val id: Int, val filePath: String, val fileName: String)
+
 @Dao
 interface RecentlyPlayedDao {
+  @Query("SELECT id, filePath, fileName FROM RecentlyPlayedEntity WHERE id > :after ORDER BY id LIMIT 200")
+  suspend fun historyIdentities(after: Int): List<HistoryIdentity>
+
+  @Query("DELETE FROM RecentlyPlayedEntity WHERE id IN (:ids)")
+  suspend fun removeHistoryIds(ids: List<Int>)
+
+
   @Insert(onConflict = OnConflictStrategy.REPLACE)
   suspend fun insert(recentlyPlayed: RecentlyPlayedEntity)
 

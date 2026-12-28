@@ -189,19 +189,41 @@ class VideoListViewModel(
     liveFolderWatcher.stop()
   }
 
-  private val cacheKey = "$bucketId|audio=$includeAudio"
+  private val folderPrefs: app.gyrolet.mpvrx.preferences.FoldersPreferences by inject()
+  private fun listingKey() = "$bucketId|audio=$includeAudio|" +
+    MediaFileRepository.currentScanOptions(if (includeAudio) true else null).cacheKey
 
   init {
-    // Show the last known contents instantly; loadVideos() revalidates in the background.
+    // An open folder owns its filter observer too. Never reuse a cache from a more
+    // permissive mode or allow a superseded scan to publish under the new key.
     viewModelScope.launch(Dispatchers.IO) {
-      val cached = VideoListCache.load(getApplication(), cacheKey)
-      if (!cached.isNullOrEmpty() && _videos.value.isEmpty()) {
-        previousVideoCount = cached.size
-        _videos.value = cached
-        loadPlaybackInfo(cached)
-        _isLoading.value = false
+      var initial = true
+      kotlinx.coroutines.flow.combine(
+        folderPrefs.sharedScanDotFolders.changes(),
+        folderPrefs.includeNoMediaFolders.changes(),
+        folderPrefs.sharedScanMarkedFolders.changes(),
+        folderPrefs.foldersHiddenScanEnabled.changes(),
+        browserPreferences.includeAudioBrowser.changes(),
+      ) { _, _, _, _, _ -> listingKey() }.collectLatest { key ->
+        if (initial) {
+          initial = false
+          val cached = VideoListCache.load(getApplication(), key)
+          if (!cached.isNullOrEmpty() && _videos.value.isEmpty() && key == listingKey()) {
+            previousVideoCount = cached.size
+            _videos.value = cached
+            loadPlaybackInfo(cached)
+            _isLoading.value = false
+          }
+        } else {
+          loadVideosJob?.cancel()
+          scopedMetadataJob?.cancel()
+          _videos.value = emptyList()
+          _videosWithPlaybackInfo.value = emptyList()
+          previousVideoCount = 0
+          _isLoading.value = true
+        }
+        loadVideos(forceFileSystemCheck = folderPrefs.sharedScanDotFolders.get())
       }
-      loadVideos()
     }
 
     // Listen for global media library changes and refresh this list when they occur
@@ -262,6 +284,7 @@ class VideoListViewModel(
     loadVideosJob =
       viewModelScope.launch(Dispatchers.IO) {
         try {
+          val cacheKey = listingKey()
           val scopedFolder = ScopedHiddenFolderScanner.isScopedFolder(bucketId)
           val archiveFolder = ZipArchiveMedia.isBrowserPath(bucketId)
           val knownHiddenFolder = !scopedFolder && MediaFileRepository.isIndexedHiddenFolder(bucketId)
@@ -299,6 +322,8 @@ class VideoListViewModel(
             Log.d(tag, "Metadata extraction not required")
           }
 
+          ensureActive()
+          if (listingKey() != cacheKey) return@launch
           // Check if folder became empty after having videos
           if (previousVideoCount > 0 && videoList.isEmpty()) {
             _videosWereDeletedOrMoved.value = true
@@ -338,6 +363,8 @@ class VideoListViewModel(
             }
             previousVideoCount = retryVideoList.size
 
+            ensureActive()
+            if (listingKey() != cacheKey) return@launch
             _videos.value = retryVideoList
             _isLoading.value = false
             loadPlaybackInfo(retryVideoList)
@@ -407,6 +434,7 @@ class VideoListViewModel(
     if (pending.isEmpty()) return
     scopedMetadataJob =
       viewModelScope.launch(Dispatchers.IO) {
+        val cacheKey = listingKey()
         val probed = HashMap<String, Video>()
         pending.forEachIndexed { index, video ->
           ensureActive()
@@ -434,7 +462,8 @@ class VideoListViewModel(
             }
           }
         }
-        VideoListCache.save(getApplication(), cacheKey, _videos.value)
+        ensureActive()
+        if (cacheKey == listingKey()) VideoListCache.save(getApplication(), cacheKey, _videos.value)
       }
   }
 

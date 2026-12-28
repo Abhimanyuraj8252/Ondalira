@@ -1531,7 +1531,7 @@ private fun HiddenScanSettingsCard(
           verticalAlignment = Alignment.CenterVertically,
         ) {
           Text(
-            text = stringResource(R.string.pref_hidden_scan_per_mode_title),
+            text = stringResource(R.string.ond_marker),
             style = MaterialTheme.typography.bodyLargeEmphasized,
             color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.weight(1f).semantics { heading() },
@@ -1554,7 +1554,7 @@ private fun HiddenScanSettingsCard(
             title = stringResource(R.string.pref_hidden_scan_library),
             checked = libraryModeEnabled,
             onCheckedChange = onLibraryModeChanged,
-            enabled = enabled,
+            enabled = enabled || dotEnabled,
             modifier = Modifier.weight(1f),
             shape = rememberConnectedShape(0, 3, ConnectedLayout.Horizontal),
           )
@@ -1562,7 +1562,7 @@ private fun HiddenScanSettingsCard(
             title = stringResource(R.string.pref_hidden_scan_tree),
             checked = treeModeEnabled,
             onCheckedChange = onTreeModeChanged,
-            enabled = enabled,
+            enabled = enabled || dotEnabled,
             modifier = Modifier.weight(1f),
             shape = rememberConnectedShape(1, 3, ConnectedLayout.Horizontal),
           )
@@ -1570,7 +1570,7 @@ private fun HiddenScanSettingsCard(
             title = stringResource(R.string.pref_hidden_scan_folders),
             checked = foldersModeEnabled,
             onCheckedChange = onFoldersModeChanged,
-            enabled = enabled,
+            enabled = enabled || dotEnabled,
             modifier = Modifier.weight(1f),
             shape = rememberConnectedShape(2, 3, ConnectedLayout.Horizontal),
           )
@@ -1639,9 +1639,9 @@ private fun HiddenScanSettingsCard(
       }
     }
     CompactHiddenScanOption(
-      title = stringResource(R.string.pref_hidden_scan_dot),
+      title = stringResource(R.string.ond_hidden),
       checked = dotEnabled,
-      enabled = enabled,
+      enabled = true,
       onCheckedChange = onDotChanged,
       shape = rememberConnectedShape(offset + 3, groupSize, ConnectedLayout.Vertical),
     )
