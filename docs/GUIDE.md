@@ -44,3 +44,15 @@ Manual version 3 exports have a SHA-256 checksum. Restore verifies it before sho
 ## Completed web transfers
 
 New yt-dlp completions have private receipts for the output path, size, digest and completion time. After restart, the list displays filenames. Removal checks the saved digest before deleting a file. Receipts exclude extractor arguments and source URLs. Interrupted yt-dlp jobs are still session-only.
+
+## Plugin cards and shortcuts
+
+Tap a plugin card to open its management dialog. Use Active or Disabled to narrow the list. Pin a local action to prioritize it in Chapters. Quick Scene's checksum is under Package details. Profile → Tools opens Plugins and Downloads. To add a shortcut to the folder toolbar, use the switch below the plugin cards.
+
+## Private local history
+
+Show hidden folders and files works independently of Show .nomedia Folders in both folder settings and A–Z → Filters. Dot-prefixed local media and files under detectable .nomedia markers stay out of Recently Played. Old private entries are removed before the first history read. This leaves bookmarks and resume points intact. A document provider may hide the real path or marker, so this filter cannot guarantee privacy for every provider. It is not a vault.
+
+## Additional player controls
+
+See sdk/samples/player-buttons/README.md for five optional Lua controls. Export existing Custom buttons before selecting any slots to replace.

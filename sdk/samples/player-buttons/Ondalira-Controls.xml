@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<customButtons>
+  <button slot="0">
+    <id>ond-chapters</id><title>Chapter</title><enabled>false</enabled><scriptLanguage>LUA</scriptLanguage>
+    <content><![CDATA[
+local current = mp.get_property_number("chapter", -1)
+local total = mp.get_property_number("chapters", 0)
+if current + 1 >= total then mp.osd_message("No next chapter") return end
+mp.set_property_number("chapter", current + 1)
+    ]]></content>
+    <longPressContent><![CDATA[
+local current = mp.get_property_number("chapter", -1)
+if current < 0 then mp.osd_message("No chapters") return end
+mp.set_property_number("chapter", math.max(0,current - 1))
+    ]]></longPressContent>
+    <onStartup><![CDATA[]]></onStartup>
+  </button>
+  <button slot="1">
+    <id>ond-intro</id><title>Intro</title><enabled>false</enabled><scriptLanguage>LUA</scriptLanguage>
+    <content><![CDATA[
+local pos = mp.get_property_number("time-pos")
+if not pos or pos < 0 or not mp.get_property_bool("seekable",false) then mp.osd_message("Seek unavailable") return end
+if not ond_intro_a then
+  ond_intro_a = pos
+  mp.osd_message("Start marked. Tap again at the end.")
+elseif not ond_intro_b then
+  if pos <= ond_intro_a then mp.osd_message("Choose a later end point") return end
+  ond_intro_b = pos
+  mp.osd_message(string.format("Intro %.1f – %.1f s",ond_intro_a,ond_intro_b))
+elseif pos >= ond_intro_a and pos < ond_intro_b then
+  ond_intro_undo = pos
+  mp.commandv("seek",tostring(ond_intro_b),"absolute+exact")
+  mp.osd_message("Skipped. Hold Intro to undo.")
+else
+  mp.osd_message("Outside intro. Hold to clear markers.")
+end
+    ]]></content>
+    <longPressContent><![CDATA[
+if ond_intro_undo then
+  mp.commandv("seek",tostring(ond_intro_undo),"absolute+exact")
+  ond_intro_undo = nil
+else
+  ond_intro_a,ond_intro_b = nil,nil
+  mp.osd_message("Intro markers cleared")
+end
+    ]]></longPressContent>
+    <onStartup><![CDATA[
+local ond_intro_a,ond_intro_b,ond_intro_undo
+mp.register_event("start-file",function()
+  ond_intro_a,ond_intro_b,ond_intro_undo = nil,nil,nil
+end)
+    ]]></onStartup>
+  </button>
+  <button slot="2">
+    <id>ond-study</id><title>Study</title><enabled>false</enabled><scriptLanguage>LUA</scriptLanguage>
+    <content><![CDATA[
+local first = mp.get_property("sub-text","")
+local second = mp.get_property("secondary-sub-text","")
+if first == "" and second == "" then mp.osd_message("No active dialogue") return end
+mp.osd_message(first .. (second ~= "" and "\n" .. second or ""), 5)
+    ]]></content>
+    <longPressContent><![CDATA[
+local pos = mp.get_property_number("sub-start")
+if not pos or not mp.get_property_bool("seekable",false) then mp.osd_message("No seekable subtitle") return end
+local delay = mp.get_property_number("sub-delay",0)
+mp.commandv("seek",tostring(math.max(0,pos+delay-0.15)),"absolute+exact")
+    ]]></longPressContent>
+    <onStartup><![CDATA[]]></onStartup>
+  </button>
+  <button slot="3">
+    <id>ond-night</id><title>Anime at Night</title><enabled>false</enabled><scriptLanguage>LUA</scriptLanguage>
+    <content><![CDATA[
+if ond_night then ond_restore_night() return end
+local scale = mp.get_property_number("sub-scale")
+local volume = mp.get_property_number("volume")
+if not scale or not volume then mp.osd_message("Controls unavailable") return end
+ond_night = {scale=scale,volume=volume,newscale=math.min(3,scale*1.15),newvolume=math.min(45,volume)}
+mp.set_property_number("volume",ond_night.newvolume)
+mp.set_property_number("sub-scale",ond_night.newscale)
+mp.osd_message("Night mode on")
+    ]]></content>
+    <longPressContent><![CDATA[
+ond_restore_night()
+    ]]></longPressContent>
+    <onStartup><![CDATA[
+local ond_night
+local function ond_restore_night()
+  if not ond_night then return end
+  if mp.get_property_number("volume") == ond_night.newvolume then
+    mp.set_property_number("volume",ond_night.volume)
+  end
+  if math.abs(mp.get_property_number("sub-scale",0)-ond_night.newscale) < 0.001 then
+    mp.set_property_number("sub-scale",ond_night.scale)
+  end
+  ond_night = nil
+  mp.osd_message("Night mode off")
+end
+mp.register_event("end-file",function()
+  if is_active_instance() then ond_restore_night() end
+end)
+    ]]></onStartup>
+  </button>
+  <button slot="4">
+    <id>ond-info</id><title>Stream info</title><enabled>false</enabled><scriptLanguage>LUA</scriptLanguage>
+    <content><![CDATA[
+local video = mp.get_property("video-codec","No video")
+local audio = mp.get_property("audio-codec-name","No audio")
+local hw = mp.get_property("hwdec-current","unknown")
+local dropped = mp.get_property_number("frame-drop-count",0)
+mp.osd_message(video.." · "..audio.."\nDecoder: "..hw.." · Dropped: "..tostring(dropped),4)
+    ]]></content>
+    <longPressContent><![CDATA[
+local buffer = mp.get_property_number("demuxer-cache-duration",0)
+local bitrate = mp.get_property_number("video-bitrate",0)
+mp.osd_message(string.format("Buffered %.1f s · Video %.2f Mb/s",buffer,bitrate/1000000),4)
+    ]]></longPressContent>
+    <onStartup><![CDATA[]]></onStartup>
+  </button>
+</customButtons>
