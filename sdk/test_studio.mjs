@@ -10,7 +10,7 @@ for(const [,id,attrs] of html.matchAll(/id="([^"]+)"([^>]*)>/g)){
 }
 fields.op.value='bookmark'
 runInNewContext(html.split('<script>')[1].split('</script>')[0],{
-  document:{getElementById:id=>fields[id]},Option:class {constructor(label,value){Object.assign(this,{label,value})}},TextDecoder
+  document:{getElementById:id=>fields[id]},Option:class {constructor(label,value){Object.assign(this,{label,value})}},TextEncoder,TextDecoder
 })
 const f=fields
 assert.equal(f.undo.disabled,true)
@@ -46,3 +46,14 @@ assert.match(f.notice.textContent,/Cannot open/)
 f.undo.onclick()
 assert.equal(f.identifier.value,'scene-note')
 console.log('Studio history, recipes, imports and validation passed')
+const clock=readFileSync(new URL('samples/actions/clock.json',import.meta.url),'utf8')
+await load(clock)
+assert.equal(f.sourcebox.hidden,false)
+assert.equal(f.simulate.disabled,true)
+assert.deepEqual(JSON.parse(f.code.textContent),JSON.parse(clock))
+f.source.value='é'.repeat(1025)
+f.source.oninput()
+assert.equal(f.save.disabled,true)
+f.undo.onclick()
+assert.equal(f.save.disabled,false)
+console.log('Script imports stay inert and source size is checked')

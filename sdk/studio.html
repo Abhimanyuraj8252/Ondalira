@@ -17,7 +17,10 @@
 <div class="row"><button id="study">Study note</button><button id="elapsed">Elapsed time</button><button id="scene">Scene notebook</button></div>
 <div class="row"><button id="undo">Undo</button><button id="redo">Redo</button></div>
 <label for="op">When tapped</label>
-<select id="op"><option value="bookmark">Save a bookmark</option><option value="timestamp">Show elapsed seconds</option></select>
+<select id="op"><option value="bookmark">Save a bookmark</option><option value="timestamp">Show elapsed seconds</option><option value="javascript">Format time with JavaScript</option></select>
+<div hidden id="sourcebox"><label for="source">Function body</label>
+<textarea id="source" spellcheck="false" rows="6" maxlength="2048" style="width:100%;background:#181920;color:inherit;padding:12px;border-radius:12px"></textarea>
+<div class="hint">Return a single line of up to 80 characters using positionMs. Test in Android Plugins.</div></div>
 <label for="title">Button title</label><input id="title" maxlength="40" value="Mark for revision">
 <label for="label">Timestamp label</label><input id="label" maxlength="40" value="Review">
 <label for="identifier">Unique ID</label><input id="identifier" maxlength="40" value="study-note" spellcheck="false" autocapitalize="none">
@@ -44,24 +47,32 @@
 <script>
 'use strict'
 const el=id=>document.getElementById(id)
+const defaultSource="return Math.floor(positionMs / 60000) + ' min ' + Math.floor(positionMs / 1000 % 60) + ' sec'"
+el('source').value=defaultSource
 function validate(a){
- if(!a||Object.keys(a).sort().join()!=='api,id,label,operation,title'||a.api!==1||!['bookmark','timestamp'].includes(a.operation))return 'Choose an API 1 player action.'
+ const js=a?.operation==='javascript'
+ const fields=js?'api,id,label,operation,source,title':'api,id,label,operation,title'
+ if(js&&(typeof a.source!=='string'||!a.source.trim()||a.source.includes('\0')||new TextEncoder().encode(a.source).length>2048))return 'Use a nonempty function body up to 2048 bytes.'
+ if(new TextEncoder().encode(JSON.stringify(a,null,2)).length>4096)return 'Reduce the definition to 4 KB.'
+ if(!a||Object.keys(a).sort().join()!==fields||a.api!==1||!['bookmark','timestamp','javascript'].includes(a.operation))return 'Choose an API 1 player action.'
  if(typeof a.id!=='string'||!/^[a-z][a-z0-9-]{0,39}$/.test(a.id))return 'Enter a valid ID with up to 40 characters.'
  for(const s of [a.title,a.label]){
    if(typeof s!=='string'||!s||s!==s.trim()||s.length>40||/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{Cs}]/u.test(s))return 'Enter a title and a label of 1–40 characters without outer spaces or invisible controls.'
  }
  return ''
 }
-function current(){return {api:1,id:el('identifier').value,title:el('title').value,label:el('label').value,operation:el('op').value}}
+function current(){return {api:1,id:el('identifier').value,title:el('title').value,label:el('label').value,operation:el('op').value,...(el('op').value==='javascript'?{source:el('source').value}:{})}}
 function render(){
  const a=current(),problem=validate(a),t=Number(el('time').value)
  el('clock').textContent=[Math.floor(t/3600),Math.floor(t/60)%60,t%60].map(n=>String(n).padStart(2,'0')).join(':')
  el('notice').textContent=problem
  el('simulate').disabled=el('save').disabled=!!problem
+ el('sourcebox').hidden=a.operation!=='javascript'
+ if(a.operation==='javascript')el('simulate').disabled=true
  el('simulate').textContent=a.title||'Preview'
  el('code').textContent=JSON.stringify(a,null,2)
  el('grants').textContent=a.operation==='bookmark'?'Reads playback time and saves a bookmark when tapped.':'Reads playback time when tapped. No bookmark is saved.'
- el('result').textContent=''
+ el('result').textContent=a.operation==='javascript'?'Run in the Android sandbox':''
 }
 const edits=[current()],versions=[]
 let cursor=0,revision=0
@@ -75,7 +86,7 @@ function refresh(){
  const a=current()
  const fields=old?Object.keys(a).filter(k=>a[k]!==old[k]):[]
  el('changes').textContent=!old?'No checkpoints yet.':!fields.length?'Same as this version.':
-   'Changed fields · '+fields.join(', ')+(fields.includes('operation')?(a.operation==='bookmark'?' · Adds bookmark writing':' · Removes bookmark writing'):'')
+   'Changed fields · '+fields.join(', ')+(fields.includes('operation')?(a.operation==='bookmark'?' · Adds bookmark writing':a.operation==='javascript'?' · Runs isolated JavaScript' :old.operation==='bookmark'?' · Removes bookmark writing':' · Displays elapsed time'):'')
 }
 function record(){
  const a=current()
@@ -88,7 +99,7 @@ function record(){
  refresh()
 }
 function applyAction(a,save=true){
- el('identifier').value=a.id;el('title').value=a.title;el('label').value=a.label;el('op').value=a.operation
+ el('source').value=a.source??defaultSource;el('identifier').value=a.id;el('title').value=a.title;el('label').value=a.label;el('op').value=a.operation
  if(save)record();else refresh()
 }
 el('study').onclick=()=>applyAction({api:1,id:'study-note',title:'Mark for revision',label:'Review',operation:'bookmark'})
@@ -108,7 +119,7 @@ el('snapshot').onclick=()=>{
 }
 el('versions').onchange=refresh
 el('restore').onclick=()=>{const a=versions[Number(el('versions').value)];if(a)applyAction(a)}
-for(const id of ['identifier','title','label','op'])el(id).oninput=record
+for(const id of ['identifier','title','label','op','source'])el(id).oninput=record
 el('time').oninput=render
 el('simulate').onclick=()=>{const a=current();el('result').textContent=(a.operation==='bookmark'?'Sample bookmark · ':'')+a.label+' '+el('time').value+'s'}
 el('save').onclick=()=>{
@@ -129,7 +140,7 @@ el('file').onchange=async e=>{
    if(f.size>4096)throw Error()
    const raw=new TextDecoder('utf-8',{fatal:true}).decode(await f.arrayBuffer())
    const a=JSON.parse(raw)
-   if(validate(a)||raw.replace(/"(?:[^"\\]|\\.)*"/g,'').split(':').length!==6)throw Error()
+   if(validate(a)||raw.replace(/"(?:[^"\\]|\\.)*"/g,'').split(':').length!==Object.keys(a).length+1)throw Error()
    applyAction(a)
  }catch{el('notice').textContent='Cannot open this file. Choose a valid API 1 action up to 4 KB.'}
 }

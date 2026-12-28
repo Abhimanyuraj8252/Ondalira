@@ -43,6 +43,6 @@ Choose Study note, Elapsed time or Scene notebook to start from a recipe. Undo a
 
 ## Android time formatter · Preview 09
 
-Import [clock.json](samples/actions/clock.json) through Plugins and inspect the complete source. Install disabled and select Run with 42s. Expect “Elapsed · 0 min 42 sec”. Allow once and try it in Chapters. The standalone HTML editor supports the original two operations only.
+Import [clock.json](samples/actions/clock.json) through Plugins and inspect the complete source. Install disabled and select Run with 42s. Expect “Elapsed · 0 min 42 sec”. Allow once and try it in Chapters. The standalone HTML editor edits all three operations and never executes scripts.
 
 For operation javascript, include a sixth field source containing a function body up to 2048 UTF-8 bytes. It receives positionMs and must return one nonblank string of up to 80 UTF-16 units without control or formatting characters. The Android host requires sandbox termination, a 32 MiB isolate heap setting and a 512-byte return cap. Evaluation waits up to 750 ms after setup. A playback failure disables the definition and records a reason under Quarantined. Try the sample again after correcting it. The CLI validates the definition without evaluating third-party code.
