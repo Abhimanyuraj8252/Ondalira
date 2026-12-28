@@ -111,14 +111,15 @@ class ThumbnailRepository(
     KoinJavaComponent.get<NetworkImageRepository>(NetworkImageRepository::class.java)
   }
 
-  private val memoryCache = BitmapMemoryCache<String>(heapDivisor = 8, maxSizeMiB = 48)
+  private val lowMemory = app.gyrolet.mpvrx.utils.device.DevicePerformance.isLowEnd
+  private val memoryCache = BitmapMemoryCache<String>(heapDivisor = 8, maxSizeMiB = if (lowMemory) 16 else 48)
   private val localDiskDir = File(context.filesDir, "thumbnails/local").apply { mkdirs() }
   private val networkDiskDir = File(context.filesDir, "thumbnails/network").apply { mkdirs() }
   private val diskCacheLock = ReentrantReadWriteLock()
   private val _cacheRevision = MutableStateFlow(0L)
   val cacheRevision = _cacheRevision.asStateFlow()
   private val ongoingOperations = ConcurrentHashMap<String, Deferred<Bitmap?>>()
-  private val diskVideoBaseKeyCache = ConcurrentHashMap<String, String>()
+  private val diskVideoBaseKeyCache = LruCache<String, String>(if (lowMemory) 1024 else 4096)
 
   // Lets composition reuse keys already computed on worker threads.
   private val resolvedThumbnailKeys = LruCache<String, String>(4096)
@@ -140,7 +141,7 @@ class ThumbnailRepository(
   private data class CachedMetadata(val metadata: ResolvedMetadata, val resolvedAt: Long)
   private val localMetadataCache = LruCache<MetadataVersion, CachedMetadata>(2048)
   private val repositoryScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-  private val maxConcurrentFolders = 3
+  private val maxConcurrentFolders = if (lowMemory) 1 else 3
 
   private class WorkLimits(
     val parallelism: Int,
@@ -151,10 +152,10 @@ class ThumbnailRepository(
     val cachedReads = Semaphore(parallelism)
   }
 
-  @Volatile private var workLimits = WorkLimits(thumbnailParallelism())
+  @Volatile private var workLimits = WorkLimits(thumbnailParallelism(lowMemory))
 
   private val networkGenerationSemaphore = Semaphore(1)
-  private val maxFolderBatchSize = 12
+  private val maxFolderBatchSize = if (lowMemory) 4 else 12
 
   private data class FolderState(
     val signature: String,
@@ -165,7 +166,7 @@ class ThumbnailRepository(
   private val folderJobs = ConcurrentHashMap<String, Job>()
 
   // Throttle transient failures while still allowing remote files to recover during this process.
-  private val networkThumbnailFailedAt = ConcurrentHashMap<String, Long>()
+  private val networkThumbnailFailedAt = LruCache<String, Long>(512)
 
   // Bounded, versioned negative cache: a broken local file must not be decoded on every scroll.
   private val localThumbnailFailedAt = LruCache<String, Long>(256)
@@ -389,12 +390,12 @@ class ThumbnailRepository(
       ongoingOperations.values.forEach { it.cancel() }
       ongoingOperations.clear()
       // Cancelled native work can still hold its old permit until its decoder returns.
-      workLimits = WorkLimits(thumbnailParallelism())
-      diskVideoBaseKeyCache.clear()
+      workLimits = WorkLimits(thumbnailParallelism(lowMemory))
+      diskVideoBaseKeyCache.evictAll()
       resolvedThumbnailKeys.evictAll()
       resolvedContentPaths.evictAll()
       localMetadataCache.evictAll()
-      networkThumbnailFailedAt.clear()
+      networkThumbnailFailedAt.evictAll()
       synchronized(localThumbnailFailedAt) { localThumbnailFailedAt.evictAll() }
 
       synchronized(memoryCache) {
@@ -766,7 +767,9 @@ class ThumbnailRepository(
         ?.let { artwork -> "|art:${artwork.name}:${artwork.length()}:${artwork.lastModified()}" }
         .orEmpty()
     val resolvedKey = "$baseKey$artworkSignature"
-    return diskVideoBaseKeyCache.putIfAbsent(baseKey, resolvedKey) ?: resolvedKey
+    return synchronized(diskVideoBaseKeyCache) {
+      diskVideoBaseKeyCache[baseKey] ?: resolvedKey.also { diskVideoBaseKeyCache.put(baseKey, it) }
+    }
   }
 
   private suspend fun generateLocalThumbnail(
@@ -1446,7 +1449,7 @@ class ThumbnailRepository(
               "ThumbnailRepository",
               "All strategies failed for network stream $path",
             )
-            networkThumbnailFailedAt[identity] = SystemClock.elapsedRealtime()
+            networkThumbnailFailedAt.put(identity, SystemClock.elapsedRealtime())
             return@async null
           }
 
@@ -1562,7 +1565,7 @@ class ThumbnailRepository(
     if (bitmap == null) {
       app.gyrolet.mpvrx.utils.logging.Log
         .w("ThumbnailRepository", "All strategies failed for network path $path")
-      networkThumbnailFailedAt[identity] = SystemClock.elapsedRealtime()
+      networkThumbnailFailedAt.put(identity, SystemClock.elapsedRealtime())
       return null
     }
 
@@ -1659,7 +1662,9 @@ class ThumbnailRepository(
   private fun hasRecentNetworkThumbnailFailure(identity: String): Boolean {
     val failedAt = networkThumbnailFailedAt[identity] ?: return false
     if (SystemClock.elapsedRealtime() - failedAt < NETWORK_THUMBNAIL_FAILURE_RETRY_MS) return true
-    networkThumbnailFailedAt.remove(identity, failedAt)
+    synchronized(networkThumbnailFailedAt) {
+      if (networkThumbnailFailedAt[identity] == failedAt) networkThumbnailFailedAt.remove(identity)
+    }
     return false
   }
 

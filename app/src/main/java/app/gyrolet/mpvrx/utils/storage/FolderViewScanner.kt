@@ -346,7 +346,7 @@ object FolderViewScanner {
               continue
             }
 
-            val files = runCatching { directory.listFiles()?.toList() }.getOrNull() ?: continue
+            val files = runCatching { directory.listFiles()?.asList() }.getOrNull() ?: continue
             if (work.isNoMediaRoot && !isHiddenMediaRoot(directory, options, files)) {
               invalidRootKeys += workRootKey
               dao.deleteRoot(scanKey, work.rootPath)
@@ -586,7 +586,7 @@ object FolderViewScanner {
           continue
         }
 
-        val files = runCatching { directory.listFiles()?.toList() }.getOrNull() ?: continue
+        val files = runCatching { directory.listFiles()?.asList() }.getOrNull() ?: continue
         val isHiddenRoot = isHiddenMediaRoot(directory, options, files)
         DirectoryScanEntity(
           scanKey = discoveryScanKey,
@@ -1148,6 +1148,7 @@ object FolderViewScanner {
         var lastModified = 0L
         var totalDuration = 0L
         for (media in added) {
+          currentCoroutineContext().ensureActive()
           val stat = mediaStats.getValue(media)
           totalSize += stat.size
           if (FileTypeUtils.isAudioFile(media)) {
