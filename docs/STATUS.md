@@ -179,3 +179,25 @@ See features.csv for the remaining scope. An APK passing CI does not certify all
   - `Ondalira-universal-v3.5.0.apk`: `fb914622603f3467540b65e7471773c4de30b24d24959d05629416819f3e4c40`
   - `Ondalira-x86_64-v3.5.0.apk`: `6607a4075b4b913d43449be2aa58aedea74a7d2224f0516d4cd758722cc2bc04`
   - `Ondalira-x86-v3.5.0.apk`: `5ea0d694058b92d8b94bacdb074a538e75a396957e27baf68b6a1a39228b4d3b`
+
+
+## Final 3-Batch Completion: Media Studio, Study/Profiles, Advanced Macro Studio & SDK Samples
+
+- **Batch 1 — Local Media Studio & Live Diagnostics:**
+  - `LocalMediaStudioEngine.kt` + `LocalMediaStudioScreen.kt`: Hardware-backed lossless MP4/M4A clip trimming & audio extraction (`MediaExtractor` + `MediaMuxer` with atomic temp publish), subtitle converter (`SRT`/`VTT`/`LRC`/`ASS`), 3×3 timestamped PNG contact sheet generator (`MediaMetadataRetriever`), and compression bitrate/size estimator.
+  - `PlayerDiagnosticsScreen.kt`: Real-time decoder (`hwdec-current`), `current-vo`, video/audio codecs, FPS, dropped frames, audio route, Android thermal status, free storage, and redacted diagnostic report copy.
+- **Batch 2 — Study, Scene Notebook, Watch Inbox & Multi-Profile:**
+  - `StudyModeScreen.kt`: Configurable sentence repeats (`1–10×`), reflection gap (`0–3000 ms`), speed ramp, bilingual subtitles toggle, and persistent Vocabulary/Phrase deck with Markdown export.
+  - `SceneNotebookScreen.kt`: Timestamped scene/dialogue note capture (including one-tap fill from active `PlaybackSession`), tag filtering, and Markdown/JSON export.
+  - `WatchInboxScreen.kt`: Unified inbox combining In-Progress playback states, Recently Played, and Failed/Paused downloads with Snooze + Undo.
+  - `UserProfilesScreen.kt`: Personal, Anime, Study, Kids Safe, and History-Free Guest profiles with optional lock toggle.
+- **Batch 3 — Advanced Custom Macro & Code Studio + SDK Samples:**
+  - Upgraded `BuiltinPluginCatalog.kt` (`Create Custom Macro`) with **Visual Builder** (Triggers, Conditions + folder keyword match, `Restore defaults on session end`, 27 searchable actions, step reordering `↑`/`×`, Clone & Edit) AND **Code / JSON Mode** + `.json` file import (`AutomationMacroParser`).
+  - Added `sdk/samples/typescript-panel/`, `sdk/samples/lua-chapters/`, `sdk/samples/wasm-markers/`, and `sdk/samples/android-companion/` contracts & starter code.
+- **Verification:** `sha256sum -c docs/branding.sha256` 7/7 OK, `python3 sdk/test_packages.py` passed, `127/127` JVM unit tests passed (`0` failures, `0` errors, `0` skipped), **0 Kotlin compiler warnings** (debug & release), `:app:assembleStandardRelease` succeeded (16 KB aligned). Installed `Ondalira-arm64-v8a-v3.5.0.apk` on Android 15 (`V2312`, `arm64-v8a`) in `2094 ms`, cold launch `2995 ms` (PID `17631`), empty crash buffer.
+- **Final signed APKs** (`/home/abhimanyu/.gemini/antigravity/scratch/ondalira-release-v3.5.0/`, cert SHA-256 `0c1bd6b744a168ce7da5f224d0ffbd2c37d13a1e17de25e87d7fc4c06c472a0f`):
+  - `Ondalira-arm64-v8a-v3.5.0.apk`: `b5033da62e310b84fff27a93013df6cc01031f8224a9319c3522eaf605c48326`
+  - `Ondalira-armeabi-v7a-v3.5.0.apk`: `2e5d66c0154097ee29837db3328844cd376d1151f9f0d55433ba272809ef2835`
+  - `Ondalira-universal-v3.5.0.apk`: `7c4054e40e584b7ad665f0484d9883f2ea6915ecfd7b84ad28050596ecc46214`
+  - `Ondalira-x86_64-v3.5.0.apk`: `387857641f506b75b534e1983f7e88b4bf8ecc33f6b1ef129c83a457e61fd9a0`
+  - `Ondalira-x86-v3.5.0.apk`: `0a7f56603a7163447bd39d13e0de806ef8d8b3d0d14996bb8442560d99cdd083`

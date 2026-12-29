@@ -1,0 +1,280 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+package app.gyrolet.mpvrx.ui.preferences
+
+import android.content.Context
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import app.gyrolet.mpvrx.domain.media.LocalMediaStudioEngine
+import app.gyrolet.mpvrx.presentation.components.AppTextField
+import app.gyrolet.mpvrx.ui.player.PlaybackSession
+import app.gyrolet.mpvrx.ui.utils.LocalBackStack
+import app.gyrolet.mpvrx.ui.utils.popSafely
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+
+@Serializable
+data class SceneNoteEntry(
+  val id: String,
+  val mediaTitle: String,
+  val timestampMs: Long,
+  val caption: String,
+  val note: String,
+  val tag: String = "Scene",
+)
+
+object SceneNotebookStore {
+  private const val PREFS = "ondalira_scene_notebook"
+  private const val KEY_NOTES = "notes"
+  private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; prettyPrint = true }
+
+  fun loadNotes(context: Context): List<SceneNoteEntry> =
+    runCatching {
+      val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_NOTES, null)
+      if (raw.isNullOrBlank()) emptyList() else json.decodeFromString<List<SceneNoteEntry>>(raw)
+    }.getOrDefault(emptyList())
+
+  fun saveNotes(context: Context, notes: List<SceneNoteEntry>) {
+    context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+      .edit()
+      .putString(KEY_NOTES, json.encodeToString(notes))
+      .apply()
+  }
+
+  fun exportMarkdown(notes: List<SceneNoteEntry>): String =
+    buildString {
+      appendLine("# Ondalira Scene Notebook")
+      appendLine()
+      notes.forEach { entry ->
+        val ts = LocalMediaStudioEngine.formatTimestampSrt(entry.timestampMs).substringBefore(',')
+        appendLine("## [${entry.tag}] ${entry.mediaTitle} · `$ts`")
+        if (entry.caption.isNotBlank()) appendLine("> ${entry.caption}")
+        if (entry.note.isNotBlank()) appendLine(entry.note)
+        appendLine()
+      }
+    }
+
+  fun exportJson(notes: List<SceneNoteEntry>): String = json.encodeToString(notes)
+}
+
+@Serializable
+object SceneNotebookScreen : ScrollableSettingsScreen {
+  @OptIn(ExperimentalMaterial3Api::class)
+  @Composable
+  override fun Content() {
+    val backstack = LocalBackStack.current
+    val context = LocalContext.current
+    val cs = MaterialTheme.colorScheme
+
+    var notes by remember { mutableStateOf(SceneNotebookStore.loadNotes(context)) }
+    var mediaTitle by rememberSaveable { mutableStateOf("") }
+    var timestampSec by rememberSaveable { mutableStateOf("") }
+    var caption by rememberSaveable { mutableStateOf("") }
+    var noteText by rememberSaveable { mutableStateOf("") }
+    var selectedTag by rememberSaveable { mutableStateOf("Scene") }
+    var filterTag by rememberSaveable { mutableStateOf("All") }
+    var status by rememberSaveable { mutableStateOf("") }
+
+    val exportMd =
+      rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/markdown")) { uri: Uri? ->
+        if (uri != null) {
+          runCatching {
+            context.contentResolver.openOutputStream(uri, "wt")?.use {
+              it.write(SceneNotebookStore.exportMarkdown(notes).encodeToByteArray())
+            }
+          }.onSuccess { status = "Exported ${notes.size} scene notes to Markdown." }
+        }
+      }
+
+    val exportJsonDoc =
+      rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri: Uri? ->
+        if (uri != null) {
+          runCatching {
+            context.contentResolver.openOutputStream(uri, "wt")?.use {
+              it.write(SceneNotebookStore.exportJson(notes).encodeToByteArray())
+            }
+          }.onSuccess { status = "Exported ${notes.size} scene notes to JSON." }
+        }
+      }
+
+    Scaffold(
+      contentWindowInsets = settingsContentWindowInsets(),
+      topBar = {
+        SettingsTopAppBar(title = "Scene Notebook", onBack = { backstack.popSafely() })
+      },
+    ) { padding ->
+      Column(
+        modifier =
+          Modifier
+            .fillMaxSize()
+            .settingsScaffoldPadding(padding)
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+      ) {
+        Surface(
+          shape = RoundedCornerShape(20.dp),
+          color = cs.surfaceContainer,
+          border = BorderStroke(0.85.dp, cs.outlineVariant.copy(alpha = 0.28f)),
+          modifier = Modifier.fillMaxWidth(),
+        ) {
+          Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+              Text("Capture Scene Note", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+              TextButton(onClick = {
+                val activeTitle = PlaybackSession.propString["media-title"].value ?: PlaybackSession.propString["filename"].value
+                val activePos = PlaybackSession.getPropertyDouble("time-pos")?.toLong()
+                val activeSub = PlaybackSession.propString["sub-text"].value.orEmpty()
+                if (!activeTitle.isNullOrBlank()) mediaTitle = activeTitle
+                if (activePos != null) timestampSec = activePos.toString()
+                if (activeSub.isNotBlank()) caption = activeSub
+                status = if (activeTitle.isNullOrBlank()) "No active playback session; enter details manually." else "Filled from active playback."
+              }) {
+                Text("Fill from Player")
+              }
+            }
+            AppTextField(
+              value = mediaTitle,
+              onValueChange = { mediaTitle = it.take(120) },
+              label = { Text("Video / Episode title") },
+              singleLine = true,
+              modifier = Modifier.fillMaxWidth(),
+            )
+            AppTextField(
+              value = timestampSec,
+              onValueChange = { timestampSec = it.filter(Char::isDigit).take(6) },
+              label = { Text("Timestamp (seconds)") },
+              singleLine = true,
+              modifier = Modifier.fillMaxWidth(),
+            )
+            AppTextField(
+              value = caption,
+              onValueChange = { caption = it.take(240) },
+              label = { Text("Subtitle / Quote (optional)") },
+              singleLine = true,
+              modifier = Modifier.fillMaxWidth(),
+            )
+            AppTextField(
+              value = noteText,
+              onValueChange = { noteText = it.take(500) },
+              label = { Text("Your note") },
+              minLines = 2,
+              maxLines = 4,
+              modifier = Modifier.fillMaxWidth(),
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+              listOf("Scene", "Study", "Quote", "Edit").forEach { tag ->
+                FilterChip(selected = selectedTag == tag, onClick = { selectedTag = tag }, label = { Text(tag) })
+              }
+            }
+            Button(
+              onClick = {
+                val entry =
+                  SceneNoteEntry(
+                    id = "sn_${System.currentTimeMillis()}",
+                    mediaTitle = mediaTitle.trim(),
+                    timestampMs = (timestampSec.toLongOrNull() ?: 0L) * 1000L,
+                    caption = caption.trim(),
+                    note = noteText.trim(),
+                    tag = selectedTag,
+                  )
+                val next = listOf(entry) + notes
+                notes = next
+                SceneNotebookStore.saveNotes(context, next)
+                noteText = ""
+                caption = ""
+                status = "Saved note at ${LocalMediaStudioEngine.formatTimestampSrt(entry.timestampMs).substringBefore(',')}."
+              },
+              enabled = mediaTitle.isNotBlank() && (noteText.isNotBlank() || caption.isNotBlank()),
+              modifier = Modifier.fillMaxWidth(),
+            ) {
+              Text("Save Scene Note")
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+              OutlinedButton(onClick = { exportMd.launch("ondalira_notes.md") }, enabled = notes.isNotEmpty(), modifier = Modifier.weight(1f)) {
+                Text("Export .md")
+              }
+              OutlinedButton(onClick = { exportJsonDoc.launch("ondalira_notes.json") }, enabled = notes.isNotEmpty(), modifier = Modifier.weight(1f)) {
+                Text("Export .json")
+              }
+            }
+            if (status.isNotBlank()) Text(status, style = MaterialTheme.typography.bodySmall, color = cs.primary)
+          }
+        }
+
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+          listOf("All", "Scene", "Study", "Quote", "Edit").forEach { tag ->
+            FilterChip(selected = filterTag == tag, onClick = { filterTag = tag }, label = { Text(tag) })
+          }
+        }
+
+        val visibleNotes = notes.filter { filterTag == "All" || it.tag == filterTag }
+        visibleNotes.forEach { entry ->
+          val ts = LocalMediaStudioEngine.formatTimestampSrt(entry.timestampMs).substringBefore(',')
+          Surface(
+            shape = RoundedCornerShape(18.dp),
+            color = cs.surfaceContainer,
+            border = BorderStroke(0.85.dp, cs.outlineVariant.copy(alpha = 0.28f)),
+            modifier = Modifier.fillMaxWidth(),
+          ) {
+            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+              Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(entry.mediaTitle, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                Text(
+                  "${entry.tag} · $ts",
+                  style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace, fontFeatureSettings = "tnum"),
+                  color = cs.primary,
+                )
+              }
+              if (entry.caption.isNotBlank()) {
+                Text("“${entry.caption}”", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+              }
+              if (entry.note.isNotBlank()) {
+                Text(entry.note, style = MaterialTheme.typography.bodyMedium)
+              }
+              TextButton(onClick = {
+                val next = notes.filterNot { it.id == entry.id }
+                notes = next
+                SceneNotebookStore.saveNotes(context, next)
+              }) {
+                Text("Delete")
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

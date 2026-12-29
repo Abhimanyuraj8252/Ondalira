@@ -1,0 +1,11 @@
+{
+  "name": "ondalira-ts-metadata-panel",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "build": "tsc --noEmit && tsc"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.0"
+  }
+}

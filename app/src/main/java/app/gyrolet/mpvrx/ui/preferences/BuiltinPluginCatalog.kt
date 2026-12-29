@@ -4,6 +4,9 @@ package app.gyrolet.mpvrx.ui.preferences
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -13,12 +16,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -27,8 +32,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -51,6 +58,7 @@ import app.gyrolet.mpvrx.presentation.components.AppAlertDialog
 import app.gyrolet.mpvrx.presentation.components.AppDialogTextButton
 import app.gyrolet.mpvrx.presentation.components.AppTextField
 import app.gyrolet.mpvrx.ui.components.AppToast
+import app.gyrolet.mpvrx.ui.components.IconSwitch
 import app.gyrolet.mpvrx.ui.icons.AppIcon
 import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
@@ -60,6 +68,7 @@ import app.gyrolet.mpvrx.ui.utils.LocalBackStack
 import app.gyrolet.mpvrx.ui.utils.navigateTo
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import org.koin.compose.koinInject
 
@@ -72,18 +81,49 @@ data class AutomationMacro(
   val steps: List<String>,
   val enabled: Boolean = true,
   val starter: Boolean = false,
+  val trigger: String = "Manual Tap",
+  val condition: String = "Always",
+  val conditionValue: String = "",
+  val restoreOnEnd: Boolean = false,
+  val customCode: String = "",
+  val runtime: String = "ondalira-action-macro-v1",
 ) {
-  fun toJsonString(): String =
-    """
-    {
-      "id": "$id",
-      "name": "${name.replace("\"", "\\\"")}",
-      "targetSlot": "$targetSlot",
-      "description": "${description.replace("\"", "\\\"")}",
-      "runtime": "ondalira-action-macro-v1",
-      "steps": [${steps.joinToString { "\"$it\"" }}]
+  fun toJsonString(): String = macroJsonPretty.encodeToString(serializer(), this)
+}
+
+private val macroJsonPretty = Json { ignoreUnknownKeys = true; encodeDefaults = true; prettyPrint = true }
+
+internal object AutomationMacroParser {
+  fun parseFromCode(raw: String): Result<AutomationMacro> =
+    runCatching {
+      val trimmed = raw.trim()
+      require(trimmed.isNotBlank()) { "Paste JSON macro or JS snippet first." }
+      if (trimmed.startsWith("{")) {
+        val parsed = macroJsonPretty.decodeFromString(AutomationMacro.serializer(), trimmed)
+        require(parsed.name.isNotBlank()) { "Macro 'name' is required." }
+        require(parsed.steps.isNotEmpty() || parsed.customCode.isNotBlank()) {
+          "Provide at least one action step or customCode."
+        }
+        parsed.copy(
+          id = parsed.id.ifBlank { "user_${System.currentTimeMillis()}" },
+          starter = false,
+        )
+      } else {
+        // Treat non-JSON input as a JS snippet / custom script macro wrapped cleanly.
+        require(trimmed.length <= 4096) { "Code snippet exceeds 4096 chars." }
+        AutomationMacro(
+          id = "user_js_${System.currentTimeMillis()}",
+          name = "Custom Code Macro",
+          targetSlot = "Player Action",
+          description = "Imported from user JS/script snippet",
+          steps = listOf("precise_seek"),
+          trigger = "Manual Tap",
+          condition = "Always",
+          customCode = trimmed,
+          starter = false,
+        )
+      }
     }
-    """.trimIndent()
 }
 
 internal object AutomationStepCatalog {
@@ -91,16 +131,26 @@ internal object AutomationStepCatalog {
     linkedMapOf(
       "cinema_hdr" to "Enable Cinema HDR + Debanding",
       "anime4k_on" to "Enable Anime4K Mode A",
+      "anime4k_b" to "Enable Anime4K Mode B (Balanced)",
       "anime4k_off" to "Disable Anime4K (Battery Save)",
+      "gpu_next_on" to "Enable GPU Next Renderer",
+      "precise_seek" to "Enable Precise Frame Seeking",
       "dialogue_boost" to "Enable Dialogue Boost & DRC",
       "skip_silence_on" to "Turn On Silence Trimmer",
+      "pitch_correct_on" to "Enable Audio Pitch Correction",
+      "speed_0_75" to "Set Speed → 0.75× (Study Slow)",
       "speed_1_0" to "Set Speed → 1.0×",
       "speed_1_25" to "Set Speed → 1.25×",
       "speed_1_5" to "Set Speed → 1.5×",
+      "speed_1_75" to "Set Speed → 1.75×",
       "speed_2_0" to "Set Speed → 2.0×",
       "high_contrast_subs" to "Apply High-Contrast Captions",
       "normal_subs" to "Reset Captions to Standard",
-      "precise_seek" to "Enable Precise Frame Seeking",
+      "open_media_studio" to "Open Local Media Studio",
+      "open_study_mode" to "Open Study Mode & Vocab",
+      "open_scene_notebook" to "Open Scene Notebook",
+      "open_watch_inbox" to "Open Watch Inbox",
+      "open_diagnostics" to "Open Player Diagnostics",
       "open_reels" to "Open Short-Video Feed",
       "open_link_analyzer" to "Open Safe Link Analyzer",
       "open_lan_share" to "Open Local Sharing (LAN)",
@@ -109,6 +159,8 @@ internal object AutomationStepCatalog {
     )
 
   val targets = listOf("Player Action", "Workflow Macro", "Study Shortcut", "Quick Launch")
+  val triggers = listOf("Manual Tap", "On Playback Start", "On Folder Match", "Night Window (21–06)", "Low Battery (<20%)")
+  val conditions = listOf("Always", "Folder Contains", "Video Only", "Audio Only", "HD / 4K (>=1080p)", "Offline Mode")
 }
 
 internal object BuiltinPluginCatalog {
@@ -122,6 +174,10 @@ internal object BuiltinPluginCatalog {
         targetSlot = "Workflow Macro",
         description = "Turns on Anime4K Mode A, sharp bold subtitles, and normal 1.0× speed for crisp late-night episodes.",
         steps = listOf("anime4k_on", "high_contrast_subs", "speed_1_0"),
+        trigger = "Night Window (21–06)",
+        condition = "Folder Contains",
+        conditionValue = "Anime",
+        restoreOnEnd = true,
         starter = true,
       ),
       AutomationMacro(
@@ -130,6 +186,9 @@ internal object BuiltinPluginCatalog {
         targetSlot = "Workflow Macro",
         description = "Enables HDR + Debanding with Dialogue Boost so quiet voices stay clear without waking others.",
         steps = listOf("cinema_hdr", "dialogue_boost", "precise_seek"),
+        trigger = "On Playback Start",
+        condition = "Video Only",
+        restoreOnEnd = true,
         starter = true,
       ),
       AutomationMacro(
@@ -146,6 +205,7 @@ internal object BuiltinPluginCatalog {
         targetSlot = "Player Action",
         description = "Disables heavy shaders and resets speed & captions for cool, low-drain playback on budget phones.",
         steps = listOf("anime4k_off", "normal_subs", "speed_1_0"),
+        trigger = "Low Battery (<20%)",
         starter = true,
       ),
       AutomationMacro(
@@ -186,22 +246,30 @@ internal fun BuiltinPluginsGallery(
   val audio = koinInject<AudioPreferences>()
   val player = koinInject<PlayerPreferences>()
   val subtitles = koinInject<SubtitlesPreferences>()
-  val json = remember { Json { ignoreUnknownKeys = true; encodeDefaults = true } }
   val prefs = remember { QuickScene.prefs(context) }
 
   var userMacros by remember {
     mutableStateOf(
       runCatching {
         val raw = prefs.getString(BuiltinPluginCatalog.PREFS_KEY_USER_MACROS, "[]") ?: "[]"
-        json.decodeFromString(ListSerializer(AutomationMacro.serializer()), raw)
+        macroJsonPretty.decodeFromString(ListSerializer(AutomationMacro.serializer()), raw)
       }.getOrDefault(emptyList()),
     )
   }
   var selectedMacro by remember { mutableStateOf<AutomationMacro?>(null) }
   var builderOpen by remember { mutableStateOf(false) }
+  var builderMode by remember { mutableIntStateOf(0) } // 0=Visual Builder, 1=Code / JSON Import
+  var editingMacroId by remember { mutableStateOf<String?>(null) }
   var draftName by remember { mutableStateOf("") }
   var draftDesc by remember { mutableStateOf("") }
   var draftSlot by remember { mutableStateOf(AutomationStepCatalog.targets.first()) }
+  var draftTrigger by remember { mutableStateOf(AutomationStepCatalog.triggers.first()) }
+  var draftCondition by remember { mutableStateOf(AutomationStepCatalog.conditions.first()) }
+  var draftConditionValue by remember { mutableStateOf("") }
+  var draftRestoreOnEnd by remember { mutableStateOf(false) }
+  var draftStepFilter by remember { mutableStateOf("") }
+  var draftCodeText by remember { mutableStateOf("") }
+  var codeParseError by remember { mutableStateOf("") }
   val draftSteps = remember { mutableStateListOf<String>() }
 
   fun saveUserMacros(next: List<AutomationMacro>) {
@@ -210,8 +278,54 @@ internal fun BuiltinPluginsGallery(
       .edit()
       .putString(
         BuiltinPluginCatalog.PREFS_KEY_USER_MACROS,
-        json.encodeToString(ListSerializer(AutomationMacro.serializer()), next),
+        macroJsonPretty.encodeToString(ListSerializer(AutomationMacro.serializer()), next),
       ).apply()
+  }
+
+  val importJsonPicker =
+    rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+      if (uri != null) {
+        runCatching {
+          val text = checkNotNull(context.contentResolver.openInputStream(uri)).bufferedReader().use { it.readText() }
+          AutomationMacroParser.parseFromCode(text).getOrThrow()
+        }.onSuccess { parsed ->
+          saveUserMacros(listOf(parsed) + userMacros)
+          AppToast.makeText(context, "Imported '${parsed.name}'", AppToast.LENGTH_SHORT).show()
+        }.onFailure { err ->
+          AppToast.makeText(context, "Import failed: ${err.message}", AppToast.LENGTH_SHORT).show()
+        }
+      }
+    }
+
+  fun openBuilderFor(existing: AutomationMacro?) {
+    editingMacroId = existing?.id
+    draftName = existing?.name.orEmpty()
+    draftDesc = existing?.description.orEmpty()
+    draftSlot = existing?.targetSlot ?: AutomationStepCatalog.targets.first()
+    draftTrigger = existing?.trigger ?: AutomationStepCatalog.triggers.first()
+    draftCondition = existing?.condition ?: AutomationStepCatalog.conditions.first()
+    draftConditionValue = existing?.conditionValue.orEmpty()
+    draftRestoreOnEnd = existing?.restoreOnEnd ?: false
+    draftStepFilter = ""
+    draftSteps.clear()
+    if (existing != null) draftSteps.addAll(existing.steps)
+    draftCodeText =
+      existing?.toJsonString()
+        ?: """
+        {
+          "name": "My Custom Feature",
+          "targetSlot": "Workflow Macro",
+          "description": "Custom JSON workflow",
+          "trigger": "On Playback Start",
+          "condition": "Folder Contains",
+          "conditionValue": "Anime",
+          "restoreOnEnd": true,
+          "steps": ["anime4k_on", "high_contrast_subs", "speed_1_0"]
+        }
+        """.trimIndent()
+    codeParseError = ""
+    builderMode = 0
+    builderOpen = true
   }
 
   fun executeMacro(macro: AutomationMacro) {
@@ -233,7 +347,14 @@ internal fun BuiltinPluginsGallery(
           decoder.gpuNext.set(true)
           decoder.anime4kMode.set("A")
         }
+        "anime4k_b" -> {
+          decoder.enableAnime4K.set(true)
+          decoder.gpuNext.set(true)
+          decoder.anime4kMode.set("B")
+        }
         "anime4k_off" -> decoder.enableAnime4K.set(false)
+        "gpu_next_on" -> decoder.gpuNext.set(true)
+        "precise_seek" -> player.usePreciseSeeking.set(true)
         "dialogue_boost" -> {
           audio.volumeNormalization.set(true)
           audio.drcEnabled.set(true)
@@ -242,9 +363,12 @@ internal fun BuiltinPluginsGallery(
           audio.skipSilence.set(true)
           audio.audioPitchCorrection.set(true)
         }
+        "pitch_correct_on" -> audio.audioPitchCorrection.set(true)
+        "speed_0_75" -> player.defaultSpeed.set(0.75f)
         "speed_1_0" -> player.defaultSpeed.set(1f)
         "speed_1_25" -> player.defaultSpeed.set(1.25f)
         "speed_1_5" -> player.defaultSpeed.set(1.5f)
+        "speed_1_75" -> player.defaultSpeed.set(1.75f)
         "speed_2_0" -> player.defaultSpeed.set(2f)
         "high_contrast_subs" -> {
           subtitles.bold.set(true)
@@ -261,7 +385,26 @@ internal fun BuiltinPluginsGallery(
           subtitles.borderStyle.set(SubtitlesBorderStyle.OutlineAndShadow)
           subtitles.subScale.set(1f)
         }
-        "precise_seek" -> player.usePreciseSeeking.set(true)
+        "open_media_studio" -> {
+          backstack.navigateTo(LocalMediaStudioScreen)
+          navigated = true
+        }
+        "open_study_mode" -> {
+          backstack.navigateTo(StudyModeScreen)
+          navigated = true
+        }
+        "open_scene_notebook" -> {
+          backstack.navigateTo(SceneNotebookScreen)
+          navigated = true
+        }
+        "open_watch_inbox" -> {
+          backstack.navigateTo(WatchInboxScreen)
+          navigated = true
+        }
+        "open_diagnostics" -> {
+          backstack.navigateTo(PlayerDiagnosticsScreen)
+          navigated = true
+        }
         "open_reels" -> {
           backstack.navigateTo(ShortVideoFeedScreen)
           navigated = true
@@ -297,7 +440,8 @@ internal fun BuiltinPluginsGallery(
         q.isBlank() ||
           it.name.lowercase().contains(q) ||
           it.description.lowercase().contains(q) ||
-          it.targetSlot.lowercase().contains(q)
+          it.targetSlot.lowercase().contains(q) ||
+          it.trigger.lowercase().contains(q)
       }
     }
 
@@ -310,26 +454,28 @@ internal fun BuiltinPluginsGallery(
       modifier = Modifier.fillMaxWidth(),
     ) {
       Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("CUSTOM ACTION & MACRO BUILDER", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.ExtraBold, color = cs.primary)
+        Text("ADVANCED CUSTOM MACRO & CODE STUDIO", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.ExtraBold, color = cs.primary)
         Text(
-          "Build your own custom Ondalira features by chaining real player, audio, subtitle, shader and tool actions — then run, clone or export them as JSON.",
+          "Build full custom Ondalira features with triggers, conditions, session-restore, step ordering, or paste/import raw JSON & JS code.",
           style = MaterialTheme.typography.bodySmall,
           color = cs.onSurfaceVariant,
         )
-        Button(
-          onClick = {
-            draftName = ""
-            draftDesc = ""
-            draftSlot = AutomationStepCatalog.targets.first()
-            draftSteps.clear()
-            builderOpen = true
-          },
-          shape = RoundedCornerShape(50),
-          modifier = Modifier.fillMaxWidth(),
-        ) {
-          Icon(Icons.RoundedFilled.Add, null, Modifier.size(18.dp))
-          Spacer(Modifier.width(6.dp))
-          Text("Create Custom Macro")
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+          Button(
+            onClick = { openBuilderFor(null) },
+            shape = RoundedCornerShape(50),
+            modifier = Modifier.weight(1f),
+          ) {
+            Icon(Icons.RoundedFilled.Add, null, Modifier.size(18.dp))
+            Spacer(Modifier.width(6.dp))
+            Text("Create Custom Macro")
+          }
+          OutlinedButton(
+            onClick = { importJsonPicker.launch(arrayOf("application/json", "text/*")) },
+            shape = RoundedCornerShape(50),
+          ) {
+            Text("Import Code")
+          }
         }
       }
     }
@@ -368,7 +514,7 @@ internal fun BuiltinPluginsGallery(
               }
               Text(macro.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
               val stepWord = if (macro.steps.size == 1) "step" else "steps"
-              Text("${macro.steps.size} $stepWord · ${macro.targetSlot}", style = MaterialTheme.typography.labelSmall, color = cs.primary)
+              Text("${macro.steps.size} $stepWord · ${macro.trigger}", style = MaterialTheme.typography.labelSmall, color = cs.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
               Text(macro.description, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant, maxLines = 3, minLines = 3, overflow = TextOverflow.Ellipsis)
             }
           }
@@ -385,6 +531,14 @@ internal fun BuiltinPluginsGallery(
       subtitle = "${if (macro.starter) "Starter Macro" else "Custom User Macro"}  ·  ${macro.targetSlot}  ·  ${macro.steps.size} ${if (macro.steps.size == 1) "step" else "steps"}",
       dismiss = { selectedMacro = null },
     ) {
+      PluginGroup("Trigger & Condition") {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+          Text("Trigger: ${macro.trigger}", style = MaterialTheme.typography.bodySmall)
+          val condLine = if (macro.conditionValue.isNotBlank()) "${macro.condition} (${macro.conditionValue})" else macro.condition
+          Text("Condition: $condLine", style = MaterialTheme.typography.bodySmall)
+          Text("Restore on session end: ${if (macro.restoreOnEnd) "Yes" else "No"}", style = MaterialTheme.typography.bodySmall)
+        }
+      }
       PluginGroup("What it does") {
         Text(macro.description, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(16.dp))
       }
@@ -392,6 +546,9 @@ internal fun BuiltinPluginsGallery(
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
           macro.steps.forEachIndexed { idx, step ->
             Text("${idx + 1}. ${AutomationStepCatalog.labels[step] ?: step}", style = MaterialTheme.typography.bodySmall)
+          }
+          if (macro.customCode.isNotBlank()) {
+            Text("Custom Code: ${macro.customCode.take(120)}", style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
           }
         }
       }
@@ -407,14 +564,19 @@ internal fun BuiltinPluginsGallery(
       Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
         OutlinedButton(
           onClick = {
-            val clone = macro.copy(id = "user_${System.currentTimeMillis()}", name = "${macro.name} (Custom)", starter = false)
-            saveUserMacros(listOf(clone) + userMacros)
-            AppToast.makeText(context, "Cloned to Your Macros", AppToast.LENGTH_SHORT).show()
-            selectedMacro = null
+            if (!macro.starter) {
+              selectedMacro = null
+              openBuilderFor(macro)
+            } else {
+              val clone = macro.copy(id = "user_${System.currentTimeMillis()}", name = "${macro.name} (Custom)", starter = false)
+              saveUserMacros(listOf(clone) + userMacros)
+              AppToast.makeText(context, "Cloned to Your Macros", AppToast.LENGTH_SHORT).show()
+              selectedMacro = null
+            }
           },
           shape = RoundedCornerShape(50),
           modifier = Modifier.weight(1f),
-        ) { Text("Clone") }
+        ) { Text(if (macro.starter) "Clone & Edit" else "Edit Macro") }
         OutlinedButton(
           onClick = {
             val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
@@ -450,55 +612,155 @@ internal fun BuiltinPluginsGallery(
   if (builderOpen) {
     AppAlertDialog(
       onDismissRequest = { builderOpen = false },
-      title = { Text("Create Custom Macro") },
+      scrollableBody = true,
+      title = { Text(if (editingMacroId == null) "Create Custom Macro" else "Edit Custom Macro") },
       text = {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-          AppTextField(draftName, { draftName = it.take(40) }, label = { Text("Feature / Macro Name") }, singleLine = true)
-          AppTextField(draftDesc, { draftDesc = it.take(140) }, label = { Text("What does it do?") }, maxLines = 2)
-          Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            AutomationStepCatalog.targets.forEach { t ->
-              FilterChip(selected = draftSlot == t, onClick = { draftSlot = t }, label = { Text(t) })
-            }
+        Column(modifier = Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+          Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(selected = builderMode == 0, onClick = { builderMode = 0 }, label = { Text("Visual Builder") })
+            FilterChip(selected = builderMode == 1, onClick = { builderMode = 1 }, label = { Text("Code / JSON") })
           }
-          Text("Tap actions to chain (${draftSteps.size} selected):", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-          Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            AutomationStepCatalog.labels.entries.take(10).forEach { (key, label) ->
-              val picked = key in draftSteps
-              Row(
-                modifier =
-                  Modifier
-                    .fillMaxWidth()
-                    .clickable {
-                      if (picked) draftSteps.remove(key) else draftSteps.add(key)
-                    }.padding(vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-              ) {
-                Text(label, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
-                Text(if (picked) "✓ Added" else "+ Add", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+
+          if (builderMode == 0) {
+            AppTextField(draftName, { draftName = it.take(48) }, label = { Text("Feature / Macro Name") }, singleLine = true)
+            AppTextField(draftDesc, { draftDesc = it.take(160) }, label = { Text("Description") }, maxLines = 2)
+
+            Text("Target Slot", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+            Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+              AutomationStepCatalog.targets.forEach { t ->
+                FilterChip(selected = draftSlot == t, onClick = { draftSlot = t }, label = { Text(t) })
               }
+            }
+
+            Text("Trigger", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+            Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+              AutomationStepCatalog.triggers.forEach { tr ->
+                FilterChip(selected = draftTrigger == tr, onClick = { draftTrigger = tr }, label = { Text(tr) })
+              }
+            }
+
+            Text("Condition", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+            Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+              AutomationStepCatalog.conditions.forEach { cond ->
+                FilterChip(selected = draftCondition == cond, onClick = { draftCondition = cond }, label = { Text(cond) })
+              }
+            }
+            if (draftCondition == "Folder Contains") {
+              AppTextField(
+                draftConditionValue,
+                { draftConditionValue = it.take(40) },
+                label = { Text("Folder keyword (e.g. Anime)") },
+                singleLine = true,
+              )
+            }
+
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+              Text("Restore defaults on session end", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+              IconSwitch(checked = draftRestoreOnEnd, onCheckedChange = { draftRestoreOnEnd = it })
+            }
+
+            if (draftSteps.isNotEmpty()) {
+              Text("Selected Steps (${draftSteps.size}) — Reorder:", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+              draftSteps.forEachIndexed { idx, key ->
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                  Text("${idx + 1}. ${AutomationStepCatalog.labels[key] ?: key}", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                  if (idx > 0) {
+                    TextButton(onClick = {
+                      val item = draftSteps.removeAt(idx)
+                      draftSteps.add(idx - 1, item)
+                    }) { Text("↑") }
+                  }
+                  TextButton(onClick = { draftSteps.removeAt(idx) }) { Text("×") }
+                }
+              }
+            }
+
+            AppTextField(
+              draftStepFilter,
+              { draftStepFilter = it },
+              label = { Text("Search all ${AutomationStepCatalog.labels.size} actions...") },
+              singleLine = true,
+            )
+            val fq = draftStepFilter.trim().lowercase()
+            AutomationStepCatalog.labels.entries
+              .filter { fq.isEmpty() || it.value.lowercase().contains(fq) || it.key.lowercase().contains(fq) }
+              .forEach { (key, label) ->
+                val picked = key in draftSteps
+                Row(
+                  modifier =
+                    Modifier
+                      .fillMaxWidth()
+                      .clickable {
+                        if (picked) draftSteps.remove(key) else draftSteps.add(key)
+                      }.padding(vertical = 4.dp),
+                  verticalAlignment = Alignment.CenterVertically,
+                  horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                  Text(label, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                  Text(if (picked) "✓ Added" else "+ Add", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                }
+              }
+          } else {
+            Text(
+              "Paste a full JSON macro OR a custom JavaScript snippet. Validated before saving.",
+              style = MaterialTheme.typography.bodySmall,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            AppTextField(
+              value = draftCodeText,
+              onValueChange = {
+                draftCodeText = it
+                codeParseError = ""
+              },
+              label = { Text("Macro JSON or Code") },
+              minLines = 8,
+              maxLines = 14,
+              modifier = Modifier.fillMaxWidth(),
+            )
+            if (codeParseError.isNotBlank()) {
+              Text(codeParseError, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
             }
           }
         }
       },
       confirmButton = {
         AppDialogTextButton(
-          enabled = draftName.isNotBlank() && draftSteps.isNotEmpty(),
+          enabled = if (builderMode == 0) draftName.isNotBlank() && draftSteps.isNotEmpty() else draftCodeText.isNotBlank(),
           onClick = {
-            val created =
-              AutomationMacro(
-                id = "user_${System.currentTimeMillis()}",
-                name = draftName.trim(),
-                targetSlot = draftSlot,
-                description = draftDesc.trim().ifBlank { "Custom user automation workflow" },
-                steps = draftSteps.toList(),
-                starter = false,
+            if (builderMode == 0) {
+              val id = editingMacroId ?: "user_${System.currentTimeMillis()}"
+              val created =
+                AutomationMacro(
+                  id = id,
+                  name = draftName.trim(),
+                  targetSlot = draftSlot,
+                  description = draftDesc.trim().ifBlank { "Custom user automation workflow" },
+                  steps = draftSteps.toList(),
+                  trigger = draftTrigger,
+                  condition = draftCondition,
+                  conditionValue = draftConditionValue.trim(),
+                  restoreOnEnd = draftRestoreOnEnd,
+                  starter = false,
+                )
+              val next = listOf(created) + userMacros.filterNot { it.id == id }
+              saveUserMacros(next)
+              builderOpen = false
+              AppToast.makeText(context, "Saved '${created.name}'", AppToast.LENGTH_SHORT).show()
+            } else {
+              AutomationMacroParser.parseFromCode(draftCodeText).fold(
+                onSuccess = { parsed ->
+                  val next = listOf(parsed) + userMacros.filterNot { it.id == parsed.id }
+                  saveUserMacros(next)
+                  builderOpen = false
+                  AppToast.makeText(context, "Imported '${parsed.name}'", AppToast.LENGTH_SHORT).show()
+                },
+                onFailure = { err ->
+                  codeParseError = err.message ?: "Invalid macro code"
+                },
               )
-            saveUserMacros(listOf(created) + userMacros)
-            builderOpen = false
-            AppToast.makeText(context, "Saved '${created.name}'", AppToast.LENGTH_SHORT).show()
+            }
           },
-        ) { Text("Save Macro") }
+        ) { Text(if (builderMode == 0) "Save Macro" else "Import & Save") }
       },
       dismissButton = { AppDialogTextButton(onClick = { builderOpen = false }) { Text("Cancel") } },
     )
