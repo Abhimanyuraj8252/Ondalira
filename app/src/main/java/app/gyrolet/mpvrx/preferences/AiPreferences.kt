@@ -131,25 +131,43 @@ class AiPreferences(
   init {
     val currentProvider = provider.get()
     if (currentProvider != AiProvider.CUSTOM_OPENAI) {
-      val providerModel = selectedModelFor(currentProvider)
-      if (providerModel.get().isBlank() && selectedModel.get().isNotBlank()) {
-        providerModel.set(selectedModel.get())
-      }
-      val providerModels = availableModelsFor(currentProvider)
-      if (providerModels.get() == "[]" && availableModels.get() != "[]") {
-        providerModels.set(availableModels.get())
+      val hasKey = apiKeyFor(currentProvider).get().isNotBlank()
+      if (hasKey) {
+        val providerModel = selectedModelFor(currentProvider)
+        if (providerModel.get().isBlank() && selectedModel.get().isNotBlank()) {
+          providerModel.set(selectedModel.get())
+        }
+        val providerModels = availableModelsFor(currentProvider)
+        if (providerModels.get() == "[]" && availableModels.get() != "[]") {
+          providerModels.set(availableModels.get())
+        }
       }
     }
     val currentSttProvider = sttProvider.get()
-    val providerSttModel = sttModelFor(currentSttProvider)
-    if (currentSttProvider != AiProvider.CUSTOM_OPENAI && providerSttModel.get().isBlank() && sttModel.get().isNotBlank()) {
-      providerSttModel.set(sttModel.get())
-    }
-    val providerSttModels = sttAvailableModelsFor(currentSttProvider)
-    if (providerSttModels.get() == "[]" && sttAvailableModels.get() != "[]") {
-      providerSttModels.set(sttAvailableModels.get())
+    val hasSttKey =
+      currentSttProvider == AiProvider.CUSTOM_OPENAI || apiKeyFor(currentSttProvider).get().isNotBlank()
+    if (hasSttKey) {
+      val providerSttModel = sttModelFor(currentSttProvider)
+      if (currentSttProvider != AiProvider.CUSTOM_OPENAI && providerSttModel.get().isBlank() && sttModel.get().isNotBlank()) {
+        providerSttModel.set(sttModel.get())
+      }
+      val providerSttModels = sttAvailableModelsFor(currentSttProvider)
+      if (providerSttModels.get() == "[]" && sttAvailableModels.get() != "[]") {
+        providerSttModels.set(sttAvailableModels.get())
+      }
     }
   }
+
+  fun apiKeyFor(provider: AiProvider): Preference<String> =
+    when (provider) {
+      AiProvider.OPENCODE -> openCodeApiKey
+      AiProvider.GROQ -> groqApiKey
+      AiProvider.OPENAI -> openaiApiKey
+      AiProvider.ANTHROPIC -> anthropicApiKey
+      AiProvider.OPENROUTER -> openrouterApiKey
+      AiProvider.TOGETHER -> togetherApiKey
+      AiProvider.CUSTOM_OPENAI -> customOpenAiApiKey
+    }
 
   fun selectedModelFor(provider: AiProvider): Preference<String> =
     when (provider) {

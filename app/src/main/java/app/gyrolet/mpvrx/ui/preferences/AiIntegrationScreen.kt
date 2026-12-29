@@ -265,16 +265,18 @@ object AiIntegrationScreen : ScrollableSettingsScreen {
       verifyResult = null
       verifyModelResult = null
       showApiKey = false
-      val stored = preferences.availableModelsFor(provider).get()
-      if (stored.isNotBlank() && stored != "[]") {
-        try {
-          models =
-            json.decodeFromString(
-              kotlinx.serialization.builtins.ListSerializer(AiModelInfo.serializer()),
-              stored,
-            )
-        } catch (_: SerializationException) {
-          modelLoadError = context.getString(R.string.pref_ai_cached_models_invalid)
+      if (providerConfigured) {
+        val stored = preferences.availableModelsFor(provider).get()
+        if (stored.isNotBlank() && stored != "[]") {
+          try {
+            models =
+              json.decodeFromString(
+                kotlinx.serialization.builtins.ListSerializer(AiModelInfo.serializer()),
+                stored,
+              )
+          } catch (_: SerializationException) {
+            modelLoadError = context.getString(R.string.pref_ai_cached_models_invalid)
+          }
         }
       }
       if (enabled && providerConfigured) {
@@ -492,7 +494,15 @@ object AiIntegrationScreen : ScrollableSettingsScreen {
                           Modifier
                         },
                       value = apiKeyInfo.apiKey,
-                      onValueChange = apiKeyInfo.onChange,
+                      onValueChange = { newKey ->
+                        val previousKey = apiKeyInfo.apiKey
+                        apiKeyInfo.onChange(newKey)
+                        if (newKey != previousKey && !isCustomProvider) {
+                          preferences.availableModelsFor(provider).set("[]")
+                          preferences.selectedModelFor(provider).set("")
+                          preferences.lastVerified.set(0L)
+                        }
+                      },
                       textToValue = { it.trim() },
                       title = { Text(apiKeyInfo.title) },
                       summary = {
@@ -831,10 +841,15 @@ object AiIntegrationScreen : ScrollableSettingsScreen {
                   } else {
                     Text(
                       text =
-                        if (isCustomProvider) {
-                          stringResource(R.string.pref_custom_openai_model_summary)
-                        } else {
-                          "Tap 'Fetch Models' to load available models from ${provider.displayName}"
+                        when {
+                          isCustomProvider && customOpenAiBaseUrl.isBlank() ->
+                            stringResource(R.string.pref_custom_openai_base_url_summary)
+                          !isCustomProvider && activeApiKey.isBlank() ->
+                            "Enter your ${provider.displayName} API key above to fetch live models."
+                          isCustomProvider ->
+                            stringResource(R.string.pref_custom_openai_model_summary)
+                          else ->
+                            "Tap 'Fetch Models' to load available models from ${provider.displayName}"
                         },
                       style = MaterialTheme.typography.bodySmall,
                       color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -937,7 +952,7 @@ object AiIntegrationScreen : ScrollableSettingsScreen {
                             val isWarning =
                               line.startsWith("Quota") ||
                                 line.startsWith("Paid") ||
-                                line.startsWith("âš ")
+                                line.startsWith("⚠")
                             Row(
                               verticalAlignment = Alignment.CenterVertically,
                               horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -1544,7 +1559,7 @@ object AiIntegrationScreen : ScrollableSettingsScreen {
       showDialog = false
       requestId++
       isLoadingStt = false
-      sttModels = cachedModels()
+      sttModels = if (apiKey.isNotBlank()) cachedModels() else emptyList()
       if (apiKey.isNotBlank()) {
         delay(600L)
         refreshModels(openWhenReady = false, showError = false)
@@ -1553,6 +1568,15 @@ object AiIntegrationScreen : ScrollableSettingsScreen {
 
     Surface(
       onClick = {
+        if (apiKey.isBlank()) {
+          Toast
+            .makeText(
+              context,
+              "Enter your ${sttProvider.displayName} API key first to fetch speech models.",
+              Toast.LENGTH_SHORT,
+            ).show()
+          return@Surface
+        }
         if (sttModels.isNotEmpty()) {
           showDialog = true
         }
@@ -1589,12 +1613,11 @@ object AiIntegrationScreen : ScrollableSettingsScreen {
           )
           Text(
             text =
-              if (sttModel.isNotBlank()) {
-                sttModel
-              } else if (isLoadingStt) {
-                "Loading..."
-              } else {
-                "Tap to select STT model"
+              when {
+                apiKey.isBlank() -> "Enter your ${sttProvider.displayName} API key first"
+                sttModel.isNotBlank() -> sttModel
+                isLoadingStt -> "Loading..."
+                else -> "Tap to select STT model"
               },
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,

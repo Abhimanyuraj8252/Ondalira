@@ -1203,11 +1203,11 @@ internal fun ExpressivePillNavigationBar(
       derivedStateOf {
         val dock = NavigationBarState.dockProgress
         if (dock <= 0f) {
-          RoundedCornerShape(16.dp)
+          RoundedCornerShape(24.dp)
         } else {
-          val standaloneCorner = 16.dp
+          val standaloneCorner = 24.dp
           val joiningCorner = standaloneCorner * (1f - dock) + NavigationBarState.connectedDockCorner * dock
-          val outsideCorner = standaloneCorner * (1f - dock) + 20.dp * dock
+          val outsideCorner = standaloneCorner * (1f - dock) + 24.dp * dock
           RoundedCornerShape(
             topStart = joiningCorner,
             topEnd = joiningCorner,
@@ -1235,8 +1235,8 @@ internal fun ExpressivePillNavigationBar(
   val surfaceColor = MaterialTheme.colorScheme.surfaceContainerHigh
   val accentColor = MaterialTheme.colorScheme.primary
   val mutedColor = MaterialTheme.colorScheme.onSurfaceVariant
-  val selectedSurface = MaterialTheme.colorScheme.primaryContainer
-  val selectedContent = MaterialTheme.colorScheme.onPrimaryContainer
+  val selectedSurface = accentColor.copy(alpha = 0.14f)
+  val selectedContent = accentColor
 
   val tabRow: @Composable (Boolean) -> Unit = { active ->
     Row(
@@ -1447,8 +1447,20 @@ internal fun ExpressivePillNavigationBar(
           Modifier.matchParentSize().drawWithContent {
             val pillPath = navigationJellyPath(motion.frame, visibleTabs.size)
             drawPath(pillPath, selectedSurface)
+            // Architectural Command Dock: crisp top luminous indicator pill bar on active tab
+            val tabWidth = size.width / visibleTabs.size.coerceAtLeast(1)
+            val activeBounds = pillPath.getBounds()
+            val barWidth = (tabWidth * 0.34f).coerceIn(18.dp.toPx(), 36.dp.toPx())
+            val barHeight = 3.dp.toPx()
+            val barLeft = (activeBounds.center.x - barWidth / 2f).coerceIn(4.dp.toPx(), (size.width - barWidth - 4.dp.toPx()).coerceAtLeast(4.dp.toPx()))
+            drawRoundRect(
+              color = accentColor,
+              topLeft = androidx.compose.ui.geometry.Offset(barLeft, 2.dp.toPx()),
+              size = androidx.compose.ui.geometry.Size(barWidth, barHeight),
+              cornerRadius = androidx.compose.ui.geometry.CornerRadius(barHeight / 2f, barHeight / 2f),
+            )
             clipPath(pillPath) {
-              drawNavigationJellyGlow(motion.frame, accentColor.copy(alpha = glowStrength))
+              drawNavigationJellyGlow(motion.frame, accentColor.copy(alpha = glowStrength * 0.55f))
               this@drawWithContent.drawContent()
             }
           },

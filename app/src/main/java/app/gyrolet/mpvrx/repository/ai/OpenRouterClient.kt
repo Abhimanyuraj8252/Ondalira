@@ -66,13 +66,14 @@ class OpenRouterClient(
   private val apiClient: OkHttpClient =
     client.withAiChatTimeouts()
 
-  override suspend fun fetchModels(apiKey: String) = catalog(apiKey, "models?output_modalities=text")
+  override suspend fun fetchModels(apiKey: String) = catalog(apiKey, "models")
 
   override suspend fun fetchSpeechModels(apiKey: String) = catalog(apiKey, "audio/transcriptions/models")
 
   private suspend fun catalog(apiKey: String, path: String): Result<List<AiModelInfo>> =
     withContext(Dispatchers.IO) {
       runCatchingCancellable {
+        require(apiKey.isNotBlank()) { "OpenRouter API key is required to fetch models" }
         val request =
           bearerGetRequest("$BASE_URL/$path", apiKey)
 
@@ -143,7 +144,7 @@ class OpenRouterClient(
             .Builder()
             .url("$BASE_URL/chat/completions")
             .header("Authorization", "Bearer $apiKey")
-            .header("HTTP-Referer", "https://mpvrx.app")
+            .header("HTTP-Referer", "https://github.com/Abhimanyuraj8252/Ondalira")
             .header("X-OpenRouter-Title", "Ondalira")
             .post(requestBody.toRequestBody(JSON_MEDIA_TYPE))
             .build()

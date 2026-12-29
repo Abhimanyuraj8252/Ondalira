@@ -507,21 +507,28 @@ fun PermissionDeniedState(
                     OnboardingStep.CONFIGURATION -> stringResource(R.string.onboarding_configuration_title)
                     else -> stringResource(R.string.ui_app_permissions)
                   }
-                Text(
-                  text = "${steps.indexOf(step) + 1} / ${steps.size}",
-                  style = MaterialTheme.typography.labelLarge,
-                  fontWeight = FontWeight.Bold,
-                  color = MaterialTheme.colorScheme.primary,
-                )
+                Surface(
+                  shape = androidx.compose.foundation.shape.RoundedCornerShape(50),
+                  color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f),
+                  border = BorderStroke(0.9.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.42f)),
+                ) {
+                  Text(
+                    text = "STEP ${steps.indexOf(step) + 1} OF ${steps.size}",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                  )
+                }
 
-                Spacer(modifier = Modifier.height(6.dp))
+                Spacer(modifier = Modifier.height(10.dp))
 
                 Text(
                   text = pageTitle,
                   style =
                     MaterialTheme.typography.displaySmall.copy(
                       fontFamily = expressiveDisplayFontForText(pageTitle),
-                      fontWeight = FontWeight.Normal,
+                      fontWeight = FontWeight.Bold,
                     ),
                   textAlign = if (isTelevision) TextAlign.Center else TextAlign.Start,
                   color = MaterialTheme.colorScheme.onSurface,

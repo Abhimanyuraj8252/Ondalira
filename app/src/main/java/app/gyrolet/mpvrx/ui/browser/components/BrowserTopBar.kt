@@ -144,8 +144,40 @@ private fun SeasonalTitleIcon(
   }
 }
 
+@Composable
+private fun TopBarActionChip(
+  icon: app.gyrolet.mpvrx.ui.icons.AppIcon,
+  contentDescription: String?,
+  tint: Color,
+) {
+  val chipShape = RoundedCornerShape(12.dp)
+  val wallpaperActive = LocalAppWallpaperActive.current
+  val chipFill =
+    if (wallpaperActive) {
+      MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.68f)
+    } else {
+      MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.9f)
+    }
+  Box(
+    modifier =
+      Modifier
+        .size(36.dp)
+        .clip(chipShape)
+        .background(chipFill, chipShape)
+        .border(0.9.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f), chipShape),
+    contentAlignment = Alignment.Center,
+  ) {
+    Icon(
+      icon,
+      contentDescription = contentDescription,
+      modifier = Modifier.size(20.dp),
+      tint = tint,
+    )
+  }
+}
+
 /**
- * Top-bar action matching the built-in [BrowserTopBar] actions (touch target, spacing, 24dp icon,
+ * Top-bar action matching the built-in [BrowserTopBar] actions (touch target, spacing, squircle chip,
  * TV focus), for screens that add their own actions via `additionalActions`.
  */
 @Composable
@@ -158,14 +190,9 @@ fun BrowserTopBarActionButton(
 ) {
   IconButton(
     onClick = onClick,
-    modifier = modifier.padding(horizontal = 2.dp).browserTopBarFocus(),
+    modifier = modifier.browserTopBarFocus(),
   ) {
-    Icon(
-      icon,
-      contentDescription = contentDescription,
-      modifier = Modifier.size(24.dp),
-      tint = tint,
-    )
+    TopBarActionChip(icon = icon, contentDescription = contentDescription, tint = tint)
   }
 }
 
@@ -454,13 +481,12 @@ private fun NormalTopBar(
       if (onBackClick != null) {
         IconButton(
           onClick = onBackClick,
-          modifier = Modifier.padding(horizontal = 2.dp).browserTopBarFocus(),
+          modifier = Modifier.padding(start = 4.dp).browserTopBarFocus(),
         ) {
-          Icon(
-            Icons.RoundedFilled.ArrowBack,
+          TopBarActionChip(
+            icon = Icons.RoundedFilled.ArrowBack,
             contentDescription = stringResource(R.string.back),
-            modifier = Modifier.size(24.dp),
-            tint = MaterialTheme.colorScheme.secondary.onWallpaper(),
+            tint = MaterialTheme.colorScheme.onSurface.onWallpaper(),
           )
         }
       }
@@ -470,15 +496,14 @@ private fun NormalTopBar(
       if (onRequestClick != null) {
         IconButton(
           onClick = onRequestClick,
-          modifier = Modifier.padding(horizontal = 2.dp).browserTopBarFocus(),
+          modifier = Modifier.browserTopBarFocus(),
         ) {
-          Icon(
-            Icons.RoundedFilled.Seerr,
+          TopBarActionChip(
+            icon = Icons.RoundedFilled.Seerr,
             contentDescription =
               androidx.compose.ui.res.stringResource(
                 app.gyrolet.mpvrx.R.string.seerr_discover,
               ),
-            modifier = Modifier.size(24.dp),
             tint = MaterialTheme.colorScheme.secondary.onWallpaper(),
           )
         }
@@ -486,15 +511,14 @@ private fun NormalTopBar(
       if (onSearchClick != null) {
         IconButton(
           onClick = onSearchClick,
-          modifier = Modifier.padding(horizontal = 2.dp).browserTopBarFocus(),
+          modifier = Modifier.browserTopBarFocus(),
         ) {
-          Icon(
-            Icons.RoundedFilled.Search,
+          TopBarActionChip(
+            icon = Icons.RoundedFilled.Search,
             contentDescription =
               androidx.compose.ui.res.stringResource(
                 app.gyrolet.mpvrx.R.string.settings_search_title,
               ),
-            modifier = Modifier.size(24.dp),
             tint = MaterialTheme.colorScheme.secondary.onWallpaper(),
           )
         }
@@ -503,12 +527,11 @@ private fun NormalTopBar(
       if (onSortClick != null) {
         IconButton(
           onClick = onSortClick,
-          modifier = Modifier.padding(horizontal = 2.dp).browserTopBarFocus(),
+          modifier = Modifier.browserTopBarFocus(),
         ) {
-          Icon(
-            Icons.RoundedFilled.SortByAlpha,
+          TopBarActionChip(
+            icon = Icons.RoundedFilled.SortByAlpha,
             contentDescription = stringResource(R.string.sort),
-            modifier = Modifier.size(24.dp),
             tint = MaterialTheme.colorScheme.secondary.onWallpaper(),
           )
         }
@@ -517,15 +540,14 @@ private fun NormalTopBar(
       if (onSettingsClick != null) {
         IconButton(
           onClick = onSettingsClick,
-          modifier = Modifier.padding(horizontal = 2.dp).browserTopBarFocus(),
+          modifier = Modifier.padding(end = 4.dp).browserTopBarFocus(),
         ) {
-          Icon(
-            Icons.RoundedFilled.Settings,
+          TopBarActionChip(
+            icon = Icons.RoundedFilled.Settings,
             contentDescription =
               androidx.compose.ui.res
                 .stringResource(app.gyrolet.mpvrx.R.string.ui_settings),
-            modifier = Modifier.size(24.dp),
-            tint = MaterialTheme.colorScheme.secondary.onWallpaper(),
+            tint = MaterialTheme.colorScheme.primary.onWallpaper(),
           )
         }
       }

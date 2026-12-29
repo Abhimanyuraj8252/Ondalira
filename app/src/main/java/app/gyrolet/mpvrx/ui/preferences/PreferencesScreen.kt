@@ -265,18 +265,59 @@ object PreferencesScreen : ScrollableSettingsScreen {
         }
 
         item(key = "ondalira-plugins") {
+          val bannerShape = RoundedCornerShape(24.dp)
           Surface(
             onClick = { onScreenSelected(PluginsScreen) },
-            modifier = Modifier.fillMaxWidth().padding(horizontal = SettingsLayout.horizontalMargin, vertical = 10.dp),
-            color = colorScheme.primaryContainer, shape = RoundedCornerShape(22.dp),
+            modifier =
+              Modifier
+                .fillMaxWidth()
+                .padding(horizontal = SettingsLayout.horizontalMargin, vertical = 10.dp),
+            color = colorScheme.surfaceContainer,
+            border = BorderStroke(1.dp, colorScheme.primary.copy(alpha = 0.42f)),
+            shape = bannerShape,
           ) {
-            Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-              androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(R.drawable.ondalira_dragon), null, Modifier.size(44.dp))
-              Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
-                Text(stringResource(R.string.ond_plugins), style = emphasizedTypography.titleMedium)
-                Text("Create and manage player actions", style = MaterialTheme.typography.bodySmall)
+            Row(
+              modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+              verticalAlignment = Alignment.CenterVertically,
+            ) {
+              Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = colorScheme.primaryContainer.copy(alpha = 0.55f),
+                border = BorderStroke(0.85.dp, colorScheme.primary.copy(alpha = 0.35f)),
+              ) {
+                Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                  androidx.compose.foundation.Image(
+                    androidx.compose.ui.res.painterResource(R.drawable.ondalira_dragon),
+                    null,
+                    Modifier.size(34.dp),
+                  )
+                }
               }
-              Text("›", style = MaterialTheme.typography.headlineSmall)
+              Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
+                Text(
+                  stringResource(R.string.ond_plugins),
+                  style = emphasizedTypography.titleMedium,
+                  fontWeight = FontWeight.Bold,
+                )
+                Text(
+                  "Create, install and manage player actions",
+                  style = MaterialTheme.typography.bodySmall,
+                  color = colorScheme.onSurfaceVariant,
+                )
+              }
+              Surface(
+                shape = androidx.compose.foundation.shape.CircleShape,
+                color = colorScheme.primaryContainer,
+              ) {
+                Box(modifier = Modifier.size(32.dp), contentAlignment = Alignment.Center) {
+                  Icon(
+                    imageVector = Icons.RoundedFilled.ChevronRight,
+                    contentDescription = null,
+                    modifier = Modifier.size(20.dp),
+                    tint = colorScheme.onPrimaryContainer,
+                  )
+                }
+              }
             }
           }
         }
@@ -527,45 +568,53 @@ private fun SettingsSearchEntry(
   onClick: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
+  val cs = MaterialTheme.colorScheme
+  val pillShape = RoundedCornerShape(50)
   Surface(
     modifier =
       modifier
         .fillMaxWidth()
-        .tvFocusHighlight(MaterialTheme.shapes.large, focusedScale = 1.02f)
-        .clip(MaterialTheme.shapes.large)
+        .tvFocusHighlight(pillShape, focusedScale = 1.02f)
+        .clip(pillShape)
         .clickable(onClick = onClick),
-    shape = MaterialTheme.shapes.large,
-    color = MaterialTheme.colorScheme.secondaryContainer,
-    tonalElevation = 1.dp,
-    shadowElevation = 1.dp,
+    shape = pillShape,
+    color = cs.surfaceContainer,
+    border = BorderStroke(1.dp, cs.outlineVariant.copy(alpha = 0.55f)),
+    tonalElevation = 0.dp,
   ) {
     Row(
       modifier =
         Modifier
           .fillMaxWidth()
-          .padding(horizontal = SettingsLayout.rowHorizontalPadding, vertical = 16.dp),
+          .padding(horizontal = 10.dp, vertical = 9.dp),
       verticalAlignment = Alignment.CenterVertically,
     ) {
-      Icon(
-        imageVector = Icons.RoundedFilled.Search,
-        contentDescription = null,
-        modifier = Modifier.size(28.dp),
-        tint = MaterialTheme.colorScheme.onSecondaryContainer,
-      )
-      Spacer(modifier = Modifier.width(14.dp))
-      Column(modifier = Modifier.weight(1f)) {
-        Text(
-          text = stringResource(R.string.settings_search_hint),
-          style = MaterialTheme.typography.titleMedium,
-          fontWeight = FontWeight.Bold,
-          color = MaterialTheme.colorScheme.onSecondaryContainer,
-        )
+      Surface(
+        shape = androidx.compose.foundation.shape.CircleShape,
+        color = cs.primaryContainer,
+      ) {
+        Box(modifier = Modifier.size(36.dp), contentAlignment = Alignment.Center) {
+          Icon(
+            imageVector = Icons.RoundedFilled.Search,
+            contentDescription = null,
+            modifier = Modifier.size(20.dp),
+            tint = cs.onPrimaryContainer,
+          )
+        }
       }
+      Spacer(modifier = Modifier.width(12.dp))
+      Text(
+        text = stringResource(R.string.settings_search_hint),
+        modifier = Modifier.weight(1f),
+        style = MaterialTheme.typography.titleMedium,
+        fontWeight = FontWeight.Medium,
+        color = cs.onSurfaceVariant,
+      )
       Icon(
         imageVector = Icons.RoundedFilled.ChevronRight,
         contentDescription = null,
-        modifier = Modifier.size(24.dp),
-        tint = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.72f),
+        modifier = Modifier.padding(end = 6.dp).size(22.dp),
+        tint = cs.primary.copy(alpha = 0.8f),
       )
     }
   }
@@ -609,11 +658,12 @@ private fun SettingsDestinationGroup(
   modifier: Modifier = Modifier,
 ) {
   BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
-    // Keep phones legible; spacious settings panes can show connected 2-column bento tiles.
-    val columns = if (maxWidth >= 560.dp && section.items.size >= 2) 2 else 1
-    Column(verticalArrangement = Arrangement.spacedBy(AppConnectedShapeTokens.spacing)) {
+    // Ondalira Bento Dashboard: 2-column sculpted cards on phones (with full-width lone/trailing card).
+    val columns = if (maxWidth >= 300.dp && section.items.size >= 2) 2 else 1
+    val gap = 10.dp
+    Column(verticalArrangement = Arrangement.spacedBy(gap)) {
       section.items.chunked(columns).forEachIndexed { rowIndex, rowItems ->
-        if (columns == 1) {
+        if (columns == 1 || rowItems.size == 1) {
           val item = rowItems.first()
           SettingsDestinationRow(
             item = item,
@@ -623,10 +673,14 @@ private fun SettingsDestinationGroup(
             iconContainerColor = section.iconContainerColor,
             iconShape = iconShape,
             isSelected = selectedScreen == item.screen,
+            isBentoTile = false,
             onClick = { onItemClick(item) },
           )
         } else {
-          Row(horizontalArrangement = Arrangement.spacedBy(AppConnectedShapeTokens.spacing)) {
+          Row(
+            horizontalArrangement = Arrangement.spacedBy(gap),
+            modifier = Modifier.fillMaxWidth(),
+          ) {
             rowItems.forEachIndexed { columnIndex, item ->
               SettingsDestinationRow(
                 item = item,
@@ -636,6 +690,7 @@ private fun SettingsDestinationGroup(
                 iconContainerColor = section.iconContainerColor,
                 iconShape = iconShape,
                 isSelected = selectedScreen == item.screen,
+                isBentoTile = true,
                 onClick = { onItemClick(item) },
                 modifier = Modifier.weight(1f),
                 layout = ConnectedLayout.Grid,
@@ -658,31 +713,26 @@ private fun SettingsDestinationRow(
   iconContainerColor: Color,
   iconShape: Shape,
   isSelected: Boolean,
+  isBentoTile: Boolean = false,
   onClick: () -> Unit,
   modifier: Modifier = Modifier,
   layout: ConnectedLayout = ConnectedLayout.Vertical,
   columns: Int = 1,
 ) {
-  val shape =
-    rememberConnectedShape(
-      index = index,
-      itemCount = itemCount,
-      layout = layout,
-      columns = columns,
-    )
+  val shape = remember { RoundedCornerShape(22.dp) }
   val cs = MaterialTheme.colorScheme
   val containerColor =
     if (isSelected) {
-      cs.primaryContainer.copy(alpha = 0.55f)
+      cs.primaryContainer.copy(alpha = 0.58f)
     } else {
-      cs.surfaceContainerLow
+      cs.surfaceContainer
     }
   Surface(
     modifier =
       modifier
         .fillMaxWidth()
         .tvFocusMemory(item.screen)
-        .tvFocusHighlight(shape, focusedScale = 1.01f)
+        .tvFocusHighlight(shape, focusedScale = 1.015f)
         .clip(shape)
         .semantics { selected = isSelected }
         .clickable(onClick = onClick),
@@ -690,94 +740,170 @@ private fun SettingsDestinationRow(
     color = containerColor,
     border =
       BorderStroke(
-        width = if (isSelected) 1.25.dp else 0.8.dp,
-        color = if (isSelected) cs.primary.copy(alpha = 0.65f) else cs.outlineVariant.copy(alpha = 0.34f),
+        width = if (isSelected) 1.4.dp else 1.dp,
+        color = if (isSelected) cs.primary.copy(alpha = 0.72f) else cs.outlineVariant.copy(alpha = 0.45f),
       ),
     tonalElevation = 0.dp,
   ) {
-    Row(
-      modifier =
-        Modifier.fillMaxWidth().padding(
-          horizontal = SettingsLayout.rowHorizontalPadding,
-          vertical = SettingsLayout.rowVerticalPadding,
-        ),
-      verticalAlignment = Alignment.CenterVertically,
-    ) {
-      Surface(
-        shape = iconShape,
-        color = if (isSelected) cs.primaryContainer else iconContainerColor.copy(alpha = 0.72f),
-        border = BorderStroke(0.75.dp, tint.copy(alpha = if (isSelected) 0.55f else 0.28f)),
+    if (isBentoTile) {
+      Column(
+        modifier =
+          Modifier
+            .fillMaxWidth()
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
       ) {
-        Box(
-          modifier = Modifier.size(44.dp),
-          contentAlignment = Alignment.Center,
-        ) {
-          Icon(
-            imageVector = item.icon,
-            contentDescription = null,
-            modifier = Modifier.size(23.dp),
-            tint = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else tint,
-          )
-        }
-      }
-
-      Spacer(modifier = Modifier.width(14.dp))
-
-      Column(modifier = Modifier.weight(1f)) {
         Row(
-          horizontalArrangement = Arrangement.spacedBy(8.dp),
-          verticalAlignment = Alignment.CenterVertically,
+          modifier = Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.SpaceBetween,
+          verticalAlignment = Alignment.Top,
         ) {
-          Text(
-            text = item.title,
-            modifier = Modifier.weight(1f, fill = false),
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.SemiBold,
-            color =
-              if (isSelected) {
-                MaterialTheme.colorScheme.onSecondaryContainer
-              } else {
-                MaterialTheme.colorScheme.onSurface
-              },
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-          )
+          Surface(
+            shape = RoundedCornerShape(14.dp),
+            color = if (isSelected) cs.primaryContainer else iconContainerColor.copy(alpha = 0.85f),
+            border = BorderStroke(0.85.dp, tint.copy(alpha = if (isSelected) 0.6f else 0.34f)),
+          ) {
+            Box(
+              modifier = Modifier.size(40.dp),
+              contentAlignment = Alignment.Center,
+            ) {
+              Icon(
+                imageVector = item.icon,
+                contentDescription = null,
+                modifier = Modifier.size(22.dp),
+                tint = if (isSelected) cs.onPrimaryContainer else tint,
+              )
+            }
+          }
           if (item.experimental) {
             Surface(
-              color = MaterialTheme.colorScheme.tertiaryContainer,
-              shape = RoundedCornerShape(50.dp),
+              color = cs.tertiaryContainer,
+              shape = RoundedCornerShape(50),
             ) {
               Text(
                 text = stringResource(R.string.pref_experimental_badge),
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onTertiaryContainer,
-                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                color = cs.onTertiaryContainer,
+                modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
               )
+            }
+          } else {
+            Surface(
+              shape = androidx.compose.foundation.shape.CircleShape,
+              color = cs.surfaceContainerHigh,
+            ) {
+              Box(modifier = Modifier.size(26.dp), contentAlignment = Alignment.Center) {
+                Icon(
+                  imageVector = Icons.RoundedFilled.ChevronRight,
+                  contentDescription = null,
+                  modifier = Modifier.size(16.dp),
+                  tint = cs.onSurfaceVariant,
+                )
+              }
             }
           }
         }
-        Text(
-          text = item.summary,
-          style = MaterialTheme.typography.bodyMedium,
-          color =
-            if (isSelected) {
-              MaterialTheme.colorScheme.onSecondaryContainer
-            } else {
-              MaterialTheme.colorScheme.onSurfaceVariant
-            },
-          maxLines = 2,
-          overflow = TextOverflow.Ellipsis,
-        )
+        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+          Text(
+            text = item.title,
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Bold,
+            color = if (isSelected) cs.onPrimaryContainer else cs.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+          )
+          Text(
+            text = item.summary,
+            style = MaterialTheme.typography.bodySmall,
+            color = if (isSelected) cs.onPrimaryContainer.copy(alpha = 0.82f) else cs.onSurfaceVariant,
+            maxLines = 2,
+            minLines = 2,
+            overflow = TextOverflow.Ellipsis,
+          )
+        }
       }
+    } else {
+      Row(
+        modifier =
+          Modifier.fillMaxWidth().padding(
+            horizontal = SettingsLayout.rowHorizontalPadding,
+            vertical = SettingsLayout.rowVerticalPadding,
+          ),
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        Surface(
+          shape = RoundedCornerShape(14.dp),
+          color = if (isSelected) cs.primaryContainer else iconContainerColor.copy(alpha = 0.85f),
+          border = BorderStroke(0.85.dp, tint.copy(alpha = if (isSelected) 0.6f else 0.34f)),
+        ) {
+          Box(
+            modifier = Modifier.size(42.dp),
+            contentAlignment = Alignment.Center,
+          ) {
+            Icon(
+              imageVector = item.icon,
+              contentDescription = null,
+              modifier = Modifier.size(22.dp),
+              tint = if (isSelected) cs.onPrimaryContainer else tint,
+            )
+          }
+        }
 
-      Spacer(modifier = Modifier.width(10.dp))
+        Spacer(modifier = Modifier.width(14.dp))
 
-      Icon(
-        imageVector = Icons.RoundedFilled.ChevronRight,
-        contentDescription = null,
-        modifier = Modifier.size(24.dp),
-        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-      )
+        Column(modifier = Modifier.weight(1f)) {
+          Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+          ) {
+            Text(
+              text = item.title,
+              modifier = Modifier.weight(1f, fill = false),
+              style = MaterialTheme.typography.titleMedium,
+              fontWeight = FontWeight.Bold,
+              color = if (isSelected) cs.onPrimaryContainer else cs.onSurface,
+              maxLines = 2,
+              overflow = TextOverflow.Ellipsis,
+            )
+            if (item.experimental) {
+              Surface(
+                color = cs.tertiaryContainer,
+                shape = RoundedCornerShape(50),
+              ) {
+                Text(
+                  text = stringResource(R.string.pref_experimental_badge),
+                  style = MaterialTheme.typography.labelSmall,
+                  color = cs.onTertiaryContainer,
+                  modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                )
+              }
+            }
+          }
+          Text(
+            text = item.summary,
+            style = MaterialTheme.typography.bodySmall,
+            color = if (isSelected) cs.onPrimaryContainer.copy(alpha = 0.82f) else cs.onSurfaceVariant,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+          )
+        }
+
+        Spacer(modifier = Modifier.width(10.dp))
+
+        Surface(
+          shape = androidx.compose.foundation.shape.CircleShape,
+          color = cs.surfaceContainerHigh,
+        ) {
+          Box(modifier = Modifier.size(28.dp), contentAlignment = Alignment.Center) {
+            Icon(
+              imageVector = Icons.RoundedFilled.ChevronRight,
+              contentDescription = null,
+              modifier = Modifier.size(18.dp),
+              tint = cs.onSurfaceVariant,
+            )
+          }
+        }
+      }
     }
   }
 }

@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
@@ -94,40 +95,25 @@ fun PreferenceCard(
   content: @Composable ColumnScope.() -> Unit,
 ) {
   val colors = MaterialTheme.colorScheme
-  val spacingPx = with(LocalDensity.current) { AppConnectedShapeTokens.spacing.roundToPx() }
+  val spacingPx = with(LocalDensity.current) { 8.dp.roundToPx() }
   var tileFrames by remember { mutableStateOf(emptyList<ConnectedPreferenceFrame>()) }
   val reduceMotion = AppMotion.shouldReduceMotion()
   val playerPanel = LocalPlayerSettingsPanel.current
   val lowEnd = rememberLowEndDevice()
+  val cardShape = remember { RoundedCornerShape(18.dp) }
   val frames = tileFrames
   val tileColors =
     frames.map { frame ->
       animatedConnectedContainerColorState(
         selected = frame.selected,
         pressed = frame.pressed,
-        containerColor = colors.surfaceContainerLow,
+        containerColor = colors.surfaceContainer,
         reduceMotion = reduceMotion || lowEnd,
       )
     }
   val tileShapes =
-    frames.mapIndexed { index, frame ->
-      rememberConnectedShape(
-        index,
-        frames.size,
-        ConnectedLayout.Vertical,
-        pressed = frame.pressed,
-        selected = frame.selected,
-        reduceMotion = reduceMotion || lowEnd,
-      )
-    }
-  val groupShape =
-    rememberConnectedShape(
-      0,
-      1,
-      ConnectedLayout.Vertical,
-      pressed = frames.firstOrNull()?.pressed == true || frames.lastOrNull()?.pressed == true,
-      reduceMotion = reduceMotion || lowEnd,
-    )
+    frames.map { cardShape }
+  val groupShape = cardShape
 
   // The outer mask keeps highlight/ripple surfaces within the expressive group boundary.
   Column(
@@ -155,10 +141,10 @@ fun PreferenceCard(
                 val outline = tileShapes[index].createOutline(Size(size.width, bottom - top), layoutDirection, this)
                 Triple(outline, index, top)
               }
-            val rimStroke = Stroke(width = 0.85.dp.toPx())
-            val selectedRimStroke = Stroke(width = 1.25.dp.toPx())
-            val rimColor = colors.outlineVariant.copy(alpha = 0.34f)
-            val activeRimColor = colors.primary.copy(alpha = 0.58f)
+            val rimStroke = Stroke(width = 1.dp.toPx())
+            val selectedRimStroke = Stroke(width = 1.4.dp.toPx())
+            val rimColor = colors.outlineVariant.copy(alpha = 0.45f)
+            val activeRimColor = colors.primary.copy(alpha = 0.72f)
             onDrawBehind {
               connectedOutlines.forEach { (outline, index, top) ->
                 val frame = frames.getOrNull(index)
@@ -247,12 +233,12 @@ fun ExpressivePreferenceGroup(
           horizontal = if (playerPanel) SettingsLayout.panelHorizontalMargin else SettingsLayout.horizontalMargin,
           vertical = if (playerPanel) 0.dp else SettingsLayout.cardVerticalPadding,
         ),
-    verticalArrangement = Arrangement.spacedBy(AppConnectedShapeTokens.spacing),
+    verticalArrangement = Arrangement.spacedBy(8.dp),
     content = content,
   )
 }
 
-/** A full-width tile whose outer and inner corners follow its position in a vertical group. */
+/** A full-width floating rounded card tile for Ondalira preference lists. */
 @Composable
 fun ExpressivePreferenceTile(
   index: Int,
@@ -265,27 +251,21 @@ fun ExpressivePreferenceTile(
   val containerColor by animateColorAsState(
     targetValue =
       playerGlassContainerColor(
-        if (selected) colors.secondaryContainer else colors.surfaceContainerLow,
+        if (selected) colors.secondaryContainer else colors.surfaceContainer,
         selected = selected,
       ),
     animationSpec = AppMotion.spatial(AppMotion.Effect.Color, snap()),
     label = "expressivePreferenceTileColor",
   )
-  val shape =
-    rememberConnectedShape(
-      index = index,
-      itemCount = itemCount,
-      layout = ConnectedLayout.Vertical,
-      selected = selected,
-    )
+  val shape = remember { RoundedCornerShape(18.dp) }
   Surface(
     modifier = modifier.fillMaxWidth(),
     shape = shape,
     color = containerColor,
     border =
       BorderStroke(
-        width = if (selected) 1.25.dp else 0.8.dp,
-        color = if (selected) colors.primary.copy(alpha = 0.6f) else colors.outlineVariant.copy(alpha = 0.34f),
+        width = if (selected) 1.4.dp else 1.dp,
+        color = if (selected) colors.primary.copy(alpha = 0.72f) else colors.outlineVariant.copy(alpha = 0.45f),
       ),
   ) {
     // The tile already owns the row surface and the 16dp group inset. Nested
@@ -371,7 +351,7 @@ fun PreferenceDivider(modifier: Modifier = Modifier) {
   if (LocalPlayerSettingsPanel.current) return
   if (LocalInsidePreferenceCard.current) {
     Spacer(
-      modifier = modifier.fillMaxWidth().height(AppConnectedShapeTokens.spacing).layoutId(CONNECTED_PREFERENCE_GAP),
+      modifier = modifier.fillMaxWidth().height(8.dp).layoutId(CONNECTED_PREFERENCE_GAP),
     )
   } else {
     HorizontalDivider(
@@ -412,13 +392,21 @@ fun PreferenceSectionHeader(
         ),
     verticalAlignment = Alignment.CenterVertically,
   ) {
+    Box(
+      modifier =
+        Modifier
+          .size(7.dp)
+          .background(cs.primary, RoundedCornerShape(2.dp)),
+    )
+    Spacer(modifier = Modifier.width(8.dp))
     Text(
       text = title.uppercase(java.util.Locale.getDefault()),
-      modifier = Modifier.weight(1f, fill = false).semantics { heading() },
+      modifier = Modifier.semantics { heading() },
       style = MaterialTheme.typography.labelLarge,
-      fontWeight = FontWeight.Bold,
+      fontWeight = FontWeight.ExtraBold,
       color = cs.primary,
-      letterSpacing = 1.1.sp,
+      letterSpacing = 1.2.sp,
+      maxLines = 2,
     )
     Spacer(modifier = Modifier.width(12.dp))
     Box(
