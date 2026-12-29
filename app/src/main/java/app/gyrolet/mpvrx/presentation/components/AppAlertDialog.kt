@@ -79,76 +79,85 @@ fun AppAlertDialog(
   val sections = (if (hasHeader) 1 else 0) + (if (text != null) 1 else 0) + 1
   val bodyIndex = if (hasHeader) 1 else 0
   val popupBlur = rememberPopupBlur(containerColor, shape)
-  val surfaceColor = popupBlur?.surfaceColor ?: containerColor
+  val surfaceColor = popupBlur?.surfaceColor ?: colors.surfaceContainerHigh
+  val unifiedShape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp)
+  val dialogRim =
+    androidx.compose.ui.graphics.Brush.linearGradient(
+      listOf(
+        colors.primary.copy(alpha = 0.38f),
+        colors.outlineVariant.copy(alpha = 0.28f),
+        colors.secondary.copy(alpha = 0.24f),
+      ),
+    )
   BasicAlertDialog(onDismissRequest = onDismissRequest, modifier = modifier, properties = properties) {
     Surface(
       modifier = Modifier.appDialogEnter().then(popupBlur?.modifier ?: Modifier),
-      shape = shape,
+      shape = unifiedShape,
       color = surfaceColor,
-      border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.45f)),
-      tonalElevation = if (popupBlur != null) 0.dp else tonalElevation,
+      border = BorderStroke(1.dp, dialogRim),
+      tonalElevation = if (popupBlur != null) 0.dp else 4.dp,
     ) {
       Column(
         modifier =
-          Modifier.widthIn(min = 280.dp, max = 560.dp).heightIn(max = maximumHeight)
-            .padding(if (compactHeight) 4.dp else 8.dp),
-        verticalArrangement = Arrangement.spacedBy(AppConnectedShapeTokens.spacing),
+          Modifier.widthIn(min = 280.dp, max = 560.dp).heightIn(max = maximumHeight),
       ) {
         if (hasHeader) {
-          Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = rememberConnectedShape(0, sections, ConnectedLayout.Vertical),
-            color = colors.surfaceContainerHighest,
-            contentColor = titleContentColor,
+          Row(
+            modifier =
+              Modifier
+                .fillMaxWidth()
+                .padding(
+                  start = if (compactHeight) 16.dp else 22.dp,
+                  end = if (compactHeight) 16.dp else 22.dp,
+                  top = if (compactHeight) 14.dp else 20.dp,
+                  bottom = if (text != null) 8.dp else 14.dp,
+                ),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
           ) {
-            Row(
-              modifier = Modifier.padding(sectionPadding),
-              horizontalArrangement = Arrangement.spacedBy(16.dp),
-              verticalAlignment = Alignment.CenterVertically,
-            ) {
-              if (icon != null) {
-                Surface(
-                  shape = MaterialTheme.shapes.medium,
-                  color = colors.primary.copy(alpha = 0.09f),
-                  contentColor = iconContentColor,
-                ) {
-                  Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) { icon() }
-                }
+            if (icon != null) {
+              Surface(
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
+                color = colors.primaryContainer.copy(alpha = 0.72f),
+                border = BorderStroke(0.85.dp, colors.primary.copy(alpha = 0.32f)),
+                contentColor = colors.onPrimaryContainer,
+              ) {
+                Box(Modifier.size(42.dp), contentAlignment = Alignment.Center) { icon() }
               }
-              if (title != null) {
-                Box(Modifier.weight(1f).semantics { heading() }) {
-                  ProvideTextStyle(
-                    MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                  ) { title() }
-                }
+            }
+            if (title != null) {
+              Box(Modifier.weight(1f).semantics { heading() }) {
+                ProvideTextStyle(
+                  MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold, color = titleContentColor),
+                ) { title() }
               }
             }
           }
         }
         if (text != null) {
-          Surface(
-            modifier = Modifier.fillMaxWidth().weight(1f, fill = false),
-            shape = rememberConnectedShape(bodyIndex, sections, ConnectedLayout.Vertical),
-            color = surfaceColor,
-            contentColor = textContentColor,
+          Box(
+            Modifier
+              .fillMaxWidth()
+              .weight(1f, fill = false)
+              .padding(
+                start = if (compactHeight) 16.dp else 22.dp,
+                end = if (compactHeight) 16.dp else 22.dp,
+                top = if (hasHeader) 4.dp else sectionPadding,
+                bottom = if (compactHeight) 12.dp else 16.dp,
+              )
+              .then(if (scrollableBody) Modifier.verticalScroll(bodyScrollState) else Modifier),
           ) {
-            Box(
-              Modifier.padding(sectionPadding)
-                .then(if (scrollableBody) Modifier.verticalScroll(bodyScrollState) else Modifier),
-            ) {
-              ProvideTextStyle(MaterialTheme.typography.bodyLarge) { text() }
-            }
+            ProvideTextStyle(MaterialTheme.typography.bodyMedium.copy(color = textContentColor)) { text() }
           }
         }
-        Surface(
+        androidx.compose.material3.HorizontalDivider(color = colors.outlineVariant.copy(alpha = 0.25f))
+        Box(
           modifier = Modifier.fillMaxWidth(),
-          shape = rememberConnectedShape(sections - 1, sections, ConnectedLayout.Vertical),
-          color = surfaceColor,
         ) {
           if (singleRowActions) {
             // Keep Cancel beside split confirmations while their status label changes width.
             Row(
-              modifier = Modifier.fillMaxWidth().padding(12.dp),
+              modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
               horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
               verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -166,7 +175,7 @@ fun AppAlertDialog(
             }
           } else {
             FlowRow(
-              modifier = Modifier.fillMaxWidth().padding(12.dp),
+              modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
               horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
               verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {

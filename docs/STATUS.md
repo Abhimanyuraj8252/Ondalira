@@ -131,3 +131,18 @@ See features.csv for the remaining scope. An APK passing CI does not certify all
   - `Ondalira-universal-v3.5.0.apk`: `151e853403759bace592792dd67e6f274e9e05075fe31255ac01255763124feb`
   - `Ondalira-x86_64-v3.5.0.apk`: `a64dcb1a911866e504f126cd316f6fb68918ced9d8a55ecc70e207b7dc0dd87b`
   - `Ondalira-x86-v3.5.0.apk`: `7b537a329a0c276e2793ece31de1c517f37ff441b1dd00e52cfbc22d62fdf47e`
+
+
+## Global typography, unified dialogs, frosted-crystal sheen & Tools dedupe
+
+- **Removed `Network` & `Jellyfin` from `ToolsHubScreen`:** Keeps the bottom tab bar and Tools Hub completely free of duplicates.
+- **Global Typography Overhaul (`Type.kt`):** Removed oblique/wide variable font axes (`slant(-4f)`, `width(112f)`, `GRAD(100f)`) from `GoogleSansExpressiveDisplay`; replaced with crisp upright geometric axes (`slant(0f)`, `width(100f)`, `ROND(8f)`) and tuned line heights/sizes/letter spacing across all Material text roles.
+- **Unified Seamless Dialogs (`AppAlertDialog.kt`):** Replaced boxy stacked rectangle sections with a single sculpted `28.dp` dialog, gradient luminous rim border, framed squircle icon badge, hairline divider, and airy padding.
+- **Frosted-Crystal Sheen & Sculpted Rims (`LiquidGlassSurface.kt`, `NavigationGlassSurface.kt`, `CardPreferences.kt`, `ToolsHubScreen.kt`, `PreferencesScreen.kt`):** Added zero-blur diagonal specular sheen + white-to-accent gradient rim for premium glass depth with zero lag on low-end devices.
+- **Verification:** `121/121` unit tests passed (`0` failures, `0` errors, `0` skipped), `branding.sha256` 7/7 OK, `:app:assembleStandardRelease` succeeded (R8 minified, 16 KB aligned, 0 new warnings), Android 15 (`V2312`, `arm64-v8a`) upgraded in `2846 ms`, warm launch `382 ms` (PID `25649`), empty crash buffer.
+- **Signed APKs** (`/home/abhimanyu/.gemini/antigravity/scratch/ondalira-release-v3.5.0/`, cert SHA-256 `0c1bd6b744a168ce7da5f224d0ffbd2c37d13a1e17de25e87d7fc4c06c472a0f`):
+  - `Ondalira-arm64-v8a-v3.5.0.apk`: `4463f80b57f76d9c95e4a89b399e01c50518bd57b02bc1fae984ed4a4b138e9e`
+  - `Ondalira-armeabi-v7a-v3.5.0.apk`: `2321862518c0caa706eed11c38e2bc1ec5f007e9fef7a29ea51c53532499f28f`
+  - `Ondalira-universal-v3.5.0.apk`: `0abbee41ec31030984db60150c3fa6472bdef69ad86e84e1da7481702b568d1d`
+  - `Ondalira-x86_64-v3.5.0.apk`: `ce7313bd6b7cb5bd96bee2eef45a1851158f5c82a07087b960dc012cf23acb3d`
+  - `Ondalira-x86-v3.5.0.apk`: `691180e3caf34d390c4447b879789f0d20948488bd60a26ce3e720ffda3dbb84`

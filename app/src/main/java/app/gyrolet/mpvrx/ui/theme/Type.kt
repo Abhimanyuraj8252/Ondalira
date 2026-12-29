@@ -25,7 +25,7 @@ import java.util.Locale
 
 val SystemTypography = Typography().withExpressiveEmphasis()
 
-private const val GOOGLE_SANS_ROUNDED_AXIS = 16f
+private const val GOOGLE_SANS_ROUNDED_AXIS = 8f
 
 @OptIn(ExperimentalTextApi::class)
 val GoogleSansRounded =
@@ -129,9 +129,9 @@ val GoogleSansExpressiveDisplay =
       variationSettings =
         FontVariation.Settings(
           FontVariation.weight(FontWeight.Medium.weight),
-          FontVariation.width(110f),
-          FontVariation.slant(-4f),
-          FontVariation.Setting("GRAD", 60f),
+          FontVariation.width(100f),
+          FontVariation.slant(0f),
+          FontVariation.Setting("GRAD", 0f),
           FontVariation.Setting("ROND", GOOGLE_SANS_ROUNDED_AXIS),
         ),
     ),
@@ -141,9 +141,9 @@ val GoogleSansExpressiveDisplay =
       variationSettings =
         FontVariation.Settings(
           FontVariation.weight(FontWeight.SemiBold.weight),
-          FontVariation.width(111f),
-          FontVariation.slant(-4f),
-          FontVariation.Setting("GRAD", 70f),
+          FontVariation.width(100f),
+          FontVariation.slant(0f),
+          FontVariation.Setting("GRAD", 0f),
           FontVariation.Setting("ROND", GOOGLE_SANS_ROUNDED_AXIS),
         ),
     ),
@@ -153,9 +153,9 @@ val GoogleSansExpressiveDisplay =
       variationSettings =
         FontVariation.Settings(
           FontVariation.weight(FontWeight.Bold.weight),
-          FontVariation.width(112f),
-          FontVariation.slant(-4f),
-          FontVariation.Setting("GRAD", 80f),
+          FontVariation.width(100f),
+          FontVariation.slant(0f),
+          FontVariation.Setting("GRAD", 12f),
           FontVariation.Setting("ROND", GOOGLE_SANS_ROUNDED_AXIS),
         ),
     ),
@@ -165,9 +165,9 @@ val GoogleSansExpressiveDisplay =
       variationSettings =
         FontVariation.Settings(
           FontVariation.weight(FontWeight.ExtraBold.weight),
-          FontVariation.width(112f),
-          FontVariation.slant(-3f),
-          FontVariation.Setting("GRAD", 90f),
+          FontVariation.width(100f),
+          FontVariation.slant(0f),
+          FontVariation.Setting("GRAD", 18f),
           FontVariation.Setting("ROND", GOOGLE_SANS_ROUNDED_AXIS),
         ),
     ),
@@ -177,9 +177,9 @@ val GoogleSansExpressiveDisplay =
       variationSettings =
         FontVariation.Settings(
           FontVariation.weight(FontWeight.Black.weight),
-          FontVariation.width(112f),
-          FontVariation.slant(-2f),
-          FontVariation.Setting("GRAD", 100f),
+          FontVariation.width(100f),
+          FontVariation.slant(0f),
+          FontVariation.Setting("GRAD", 24f),
           FontVariation.Setting("ROND", GOOGLE_SANS_ROUNDED_AXIS),
         ),
     ),
@@ -231,63 +231,73 @@ fun typographyWithFontFamily(
         titleLarge.copy(
           fontFamily = fontFamily,
           fontWeight = FontWeight.Bold,
-          fontSize = 21.sp,
-          lineHeight = 27.sp,
-          letterSpacing = (-0.3).sp,
+          fontSize = 20.sp,
+          lineHeight = 26.sp,
+          letterSpacing = (-0.2).sp,
         ),
       titleMedium =
         titleMedium.copy(
           fontFamily = fontFamily,
           fontWeight = FontWeight.SemiBold,
-          fontSize = 16.sp,
-          lineHeight = 22.sp,
-          letterSpacing = (-0.15).sp,
+          fontSize = 15.5.sp,
+          lineHeight = 21.sp,
+          letterSpacing = (-0.1).sp,
         ),
       titleSmall =
         titleSmall.copy(
           fontFamily = fontFamily,
           fontWeight = FontWeight.SemiBold,
+          fontSize = 14.sp,
+          lineHeight = 19.sp,
           letterSpacing = 0.sp,
         ),
       bodyLarge =
         bodyLarge.copy(
           fontFamily = fontFamily,
           fontWeight = FontWeight.Normal,
-          fontSize = 15.5.sp,
+          fontSize = 15.sp,
           lineHeight = 22.sp,
-          letterSpacing = 0.sp,
+          letterSpacing = 0.05.sp,
         ),
       bodyMedium =
         bodyMedium.copy(
           fontFamily = fontFamily,
           fontWeight = FontWeight.Normal,
-          lineHeight = 20.sp,
-          letterSpacing = 0.08.sp,
+          fontSize = 13.5.sp,
+          lineHeight = 19.sp,
+          letterSpacing = 0.1.sp,
         ),
       bodySmall =
         bodySmall.copy(
           fontFamily = fontFamily,
           fontWeight = FontWeight.Normal,
-          lineHeight = 17.sp,
-          letterSpacing = 0.1.sp,
+          fontSize = 12.sp,
+          lineHeight = 16.5.sp,
+          letterSpacing = 0.15.sp,
         ),
       labelLarge =
         labelLarge.copy(
           fontFamily = fontFamily,
           fontWeight = FontWeight.SemiBold,
-          letterSpacing = 0.1.sp,
+          fontSize = 13.sp,
+          lineHeight = 18.sp,
+          letterSpacing = 0.15.sp,
         ),
       labelMedium =
         labelMedium.copy(
           fontFamily = fontFamily,
           fontWeight = FontWeight.SemiBold,
-          letterSpacing = 0.3.sp,
+          fontSize = 11.5.sp,
+          lineHeight = 15.sp,
+          letterSpacing = 0.35.sp,
         ),
       labelSmall =
         labelSmall.copy(
           fontFamily = fontFamily,
           fontWeight = FontWeight.Medium,
-          letterSpacing = 0.25.sp,
+          fontSize = 10.5.sp,
+          lineHeight = 14.sp,
+          letterSpacing = 0.3.sp,
         ),
     ).withExpressiveEmphasis()
   }

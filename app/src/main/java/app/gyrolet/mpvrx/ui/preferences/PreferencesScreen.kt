@@ -741,7 +741,18 @@ private fun SettingsDestinationRow(
     border =
       BorderStroke(
         width = if (isSelected) 1.4.dp else 1.dp,
-        color = if (isSelected) cs.primary.copy(alpha = 0.72f) else cs.outlineVariant.copy(alpha = 0.45f),
+        brush =
+          androidx.compose.ui.graphics.Brush.linearGradient(
+            if (isSelected) {
+              listOf(cs.primary.copy(alpha = 0.85f), cs.primary.copy(alpha = 0.45f))
+            } else {
+              listOf(
+                Color.White.copy(alpha = 0.14f),
+                cs.outlineVariant.copy(alpha = 0.35f),
+                cs.primary.copy(alpha = 0.16f),
+              )
+            },
+          ),
       ),
     tonalElevation = 0.dp,
   ) {

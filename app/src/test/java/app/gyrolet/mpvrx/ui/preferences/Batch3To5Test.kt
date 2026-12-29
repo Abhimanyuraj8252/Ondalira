@@ -64,8 +64,8 @@ class Batch3To5Test {
     assertTrue(aesHits.any { it.title == "Encrypted Backup & Rollback" })
     val reelsHits = CommandCatalog.filter("reels")
     assertTrue(reelsHits.any { it.title == "Short-Video Feed" })
-    assertTrue(ToolsHubCatalog.all.size >= 15)
-    assertTrue(ToolsHubCatalog.filter("jellyfin", "All").any { it.id == "jellyfin" })
-    assertTrue(ToolsHubCatalog.filter("", "Streaming").any { it.id == "network" })
+    assertTrue(ToolsHubCatalog.all.size >= 13)
+    assertFalse(ToolsHubCatalog.all.any { it.id == "network" || it.id == "jellyfin" })
+    assertTrue(ToolsHubCatalog.filter("short-video", "Media").any { it.id == "reels" })
   }
 }

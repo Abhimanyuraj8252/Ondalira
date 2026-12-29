@@ -43,18 +43,28 @@ internal fun NavigationGlassSurface(
   val reducedMotion = AppMotion.shouldReduceMotion()
   if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || lowEnd || reducedMotion) {
     val rim =
-      Brush.horizontalGradient(
+      Brush.linearGradient(
         listOf(
+          Color.White.copy(alpha = 0.24f),
           MaterialTheme.colorScheme.primary.copy(alpha = 0.36f),
-          MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.30f),
-          MaterialTheme.colorScheme.secondary.copy(alpha = 0.30f),
+          MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.22f),
+          MaterialTheme.colorScheme.secondary.copy(alpha = 0.28f),
+        ),
+      )
+    val sheen =
+      Brush.linearGradient(
+        listOf(
+          Color.White.copy(alpha = 0.08f),
+          Color.Transparent,
+          MaterialTheme.colorScheme.primary.copy(alpha = 0.04f),
         ),
       )
     Box(
       modifier
         .clip(shape)
-        .background(surfaceColor.copy(alpha = 0.92f))
-        .border(0.9.dp, rim, shape),
+        .background(surfaceColor.copy(alpha = 0.90f))
+        .background(sheen)
+        .border(1.dp, rim, shape),
     )
     return
   }

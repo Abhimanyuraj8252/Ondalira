@@ -152,6 +152,18 @@ fun PreferenceCard(
                 val isActive = frame?.selected == true || frame?.pressed == true
                 translate(top = top) {
                   drawOutline(outline, color = fill)
+                  // Subtle top-to-bottom depth glaze gives every floating card crisp tactile separation
+                  drawOutline(
+                    outline,
+                    brush =
+                      Brush.verticalGradient(
+                        listOf(
+                          Color.White.copy(alpha = if (isActive) 0.06f else 0.035f),
+                          Color.Transparent,
+                          Color.Black.copy(alpha = 0.04f),
+                        ),
+                      ),
+                  )
                   drawOutline(
                     outline,
                     color = if (isActive) activeRimColor else rimColor,

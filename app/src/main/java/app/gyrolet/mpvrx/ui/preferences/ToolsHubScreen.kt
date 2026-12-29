@@ -71,24 +71,6 @@ internal object ToolsHubCatalog {
   val all: List<HubToolItem> =
     listOf(
       HubToolItem(
-        id = "network",
-        title = "Network",
-        category = "Streaming",
-        summary = "SMB, FTP, SFTP, WebDAV, IPTV & remote streams",
-        howToUse = "Connect local NAS shares, IPTV M3U playlists, or stream URLs.",
-        icon = Icons.RoundedFilled.BringYourOwnIp,
-        target = NetworkStreamingScreen,
-      ),
-      HubToolItem(
-        id = "jellyfin",
-        title = "Jellyfin",
-        category = "Streaming",
-        summary = "Self-hosted movies, shows & Seerr discovery",
-        howToUse = "Sign in to your Jellyfin server to browse and stream your library.",
-        icon = Icons.RoundedFilled.Tv,
-        target = JellyfinHubScreen,
-      ),
-      HubToolItem(
         id = "reels",
         title = "Short-Video Feed",
         category = "Media",
@@ -277,7 +259,7 @@ object ToolsHubScreen : Screen {
             onValueChange = { query = it },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
-            placeholder = { Text("Search Network, Jellyfin, Reels, Backup…") },
+            placeholder = { Text("Search Reels, Podcasts, Backup, Templates…") },
           )
         }
 
@@ -341,12 +323,22 @@ private fun ToolGridCard(
 ) {
   val cs = MaterialTheme.colorScheme
   val shape = RoundedCornerShape(22.dp)
-  Surface(
-    modifier = modifier.clip(shape).clickable(onClick = onClick),
-    shape = shape,
-    color = cs.surfaceContainer,
-    border = BorderStroke(1.dp, cs.outlineVariant.copy(alpha = 0.45f)),
-  ) {
+    Surface(
+      modifier = modifier.clip(shape).clickable(onClick = onClick),
+      shape = shape,
+      color = cs.surfaceContainer,
+      border =
+        BorderStroke(
+          1.dp,
+          androidx.compose.ui.graphics.Brush.linearGradient(
+            listOf(
+              androidx.compose.ui.graphics.Color.White.copy(alpha = 0.14f),
+              cs.outlineVariant.copy(alpha = 0.35f),
+              cs.primary.copy(alpha = 0.18f),
+            ),
+          ),
+        ),
+    ) {
     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
       Row(
         modifier = Modifier.fillMaxWidth(),
@@ -389,7 +381,17 @@ private fun ToolListCard(
     modifier = Modifier.fillMaxWidth().clip(shape).clickable(onClick = onClick),
     shape = shape,
     color = cs.surfaceContainer,
-    border = BorderStroke(1.dp, cs.outlineVariant.copy(alpha = 0.45f)),
+    border =
+      BorderStroke(
+        1.dp,
+        androidx.compose.ui.graphics.Brush.linearGradient(
+          listOf(
+            androidx.compose.ui.graphics.Color.White.copy(alpha = 0.14f),
+            cs.outlineVariant.copy(alpha = 0.35f),
+            cs.primary.copy(alpha = 0.18f),
+          ),
+        ),
+      ),
   ) {
     Row(
       modifier = Modifier.fillMaxWidth().padding(14.dp),

@@ -193,21 +193,31 @@ fun LiquidGlassSurface(
         )
     } else {
       val rimBrush =
-        Brush.horizontalGradient(
+        Brush.linearGradient(
           listOf(
-            MaterialTheme.colorScheme.primary.copy(alpha = if (glassEnabled) 0.42f else 0.24f),
-            MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (glassEnabled) 0.34f else 0.22f),
-            MaterialTheme.colorScheme.secondary.copy(alpha = if (glassEnabled) 0.36f else 0.20f),
+            Color.White.copy(alpha = if (glassEnabled) 0.24f else 0.12f),
+            MaterialTheme.colorScheme.primary.copy(alpha = if (glassEnabled) 0.36f else 0.22f),
+            MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (glassEnabled) 0.22f else 0.16f),
+            MaterialTheme.colorScheme.secondary.copy(alpha = if (glassEnabled) 0.28f else 0.16f),
           ),
         )
-      // Zero-lag frosted-glass look for low-end devices and reduced motion:
-      // crisp translucent surface + luminous rim with zero offscreen blur passes.
-      val fill = if (glassEnabled) fallbackColor.copy(alpha = 0.90f) else fallbackColor
+      // Zero-lag frosted-crystal look for low-end devices and reduced motion:
+      // translucent surface + subtle diagonal specular glaze + sculpted luminous rim.
+      val fill = if (glassEnabled) fallbackColor.copy(alpha = 0.88f) else fallbackColor
+      val sheenBrush =
+        Brush.linearGradient(
+          listOf(
+            Color.White.copy(alpha = if (glassEnabled) 0.08f else 0.03f),
+            Color.Transparent,
+            MaterialTheme.colorScheme.primary.copy(alpha = if (glassEnabled) 0.05f else 0.015f),
+          ),
+        )
       modifier
         .outsideShadow(shape, radius = if (lowEnd) 0.dp else shadowElevation)
         .clip(shape)
         .background(fill)
-        .border(width = if (glassEnabled) 1.dp else 0.75.dp, brush = rimBrush, shape = shape)
+        .background(sheenBrush)
+        .border(width = if (glassEnabled) 1.dp else 0.8.dp, brush = rimBrush, shape = shape)
     }
 
   CompositionLocalProvider(LocalContentColor provides contentColor) {
