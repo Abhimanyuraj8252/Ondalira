@@ -8107,7 +8107,7 @@ class PlayerViewModel(
           retriever.setDataSource(
             localUrl,
             mapOf(
-              "User-Agent" to "Mozilla/5.0 (Android) mpvRx",
+              "User-Agent" to "Mozilla/5.0 (Android) Ondalira",
               "Accept" to "*/*",
             ),
           )

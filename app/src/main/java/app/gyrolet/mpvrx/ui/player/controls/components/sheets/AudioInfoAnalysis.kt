@@ -333,7 +333,7 @@ private fun AudioSpectrogramCard(result: AudioFileAnalysis) {
       Text(DateUtils.formatElapsedTime(result.durationSeconds.toLong()), style = MaterialTheme.typography.labelSmall)
     }
     TextButton(
-      onClick = { savePicture.launch("mpvRx-spectrogram.png") },
+      onClick = { savePicture.launch("Ondalira-spectrogram.png") },
       enabled = !saving,
       modifier = Modifier.tvFocusHighlight(TrackShape, enabled = !saving),
     ) {

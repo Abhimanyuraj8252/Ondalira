@@ -528,10 +528,10 @@ private fun SettingsSearchEntry(
     modifier =
       modifier
         .fillMaxWidth()
-        .tvFocusHighlight(MaterialTheme.shapes.extraExtraLarge, focusedScale = 1.02f)
-        .clip(MaterialTheme.shapes.extraExtraLarge)
+        .tvFocusHighlight(MaterialTheme.shapes.large, focusedScale = 1.02f)
+        .clip(MaterialTheme.shapes.large)
         .clickable(onClick = onClick),
-    shape = MaterialTheme.shapes.extraExtraLarge,
+    shape = MaterialTheme.shapes.large,
     color = MaterialTheme.colorScheme.secondaryContainer,
     tonalElevation = 1.dp,
     shadowElevation = 1.dp,
@@ -576,8 +576,6 @@ private fun SettingsSectionBlock(
   isFirst: Boolean,
   onItemClick: (SettingsDestination) -> Unit,
 ) {
-  val emphasizedTypography = LocalEmphasizedTypography.current
-
   Column(
     modifier =
       Modifier
@@ -587,28 +585,7 @@ private fun SettingsSectionBlock(
           bottom = SettingsLayout.cardVerticalPadding,
         ),
   ) {
-    // Same header treatment as PreferenceSectionHeader on category pages: the accent
-    // bar starts on the page margin, so headers and the cards below them line up.
-    Row(
-      modifier = Modifier.padding(horizontal = SettingsLayout.horizontalMargin),
-      verticalAlignment = Alignment.CenterVertically,
-    ) {
-      Surface(
-        modifier = Modifier.width(5.dp).height(20.dp),
-        color = MaterialTheme.colorScheme.primary,
-        shape = RoundedCornerShape(50.dp),
-        content = {},
-      )
-      Spacer(modifier = Modifier.width(10.dp))
-      Text(
-        text = section.title,
-        modifier = Modifier.semantics { heading() },
-        style = emphasizedTypography.titleMedium,
-        color = MaterialTheme.colorScheme.onSurface,
-      )
-    }
-
-    Spacer(modifier = Modifier.height(SettingsLayout.sectionHeaderBottom))
+    PreferenceSectionHeader(title = section.title, topPadding = 0.dp)
 
     SettingsDestinationGroup(
       section = section,
@@ -630,7 +607,7 @@ private fun SettingsDestinationGroup(
 ) {
   BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
     // Keep phones legible; spacious settings panes can show connected 2-column bento tiles.
-    val columns = if (maxWidth >= 560.dp && section.items.size >= 3) 2 else 1
+    val columns = if (maxWidth >= 560.dp && section.items.size >= 2) 2 else 1
     Column(verticalArrangement = Arrangement.spacedBy(AppConnectedShapeTokens.spacing)) {
       section.items.chunked(columns).forEachIndexed { rowIndex, rowItems ->
         if (columns == 1) {

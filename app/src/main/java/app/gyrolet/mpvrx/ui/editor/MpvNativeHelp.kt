@@ -60,7 +60,7 @@ internal val mpvNativeHelpEntries =
     option(
       "android-dolby-vision-output=<configured|direct>",
       "Keep the selected renderer (configured, default), or let MediaCodec draw only Dolby Vision tracks directly. " +
-        "Direct needs a Dolby Vision decoder, hwdec=mediacodec, a native SurfaceView and mpvRx's subtitle/OSD layer. " +
+        "Direct needs a Dolby Vision decoder, hwdec=mediacodec, a native SurfaceView and Ondalira's subtitle/OSD layer. " +
         "It bypasses GPU tone mapping and filters.",
     ),
     option(
@@ -92,13 +92,13 @@ internal val mpvNativeHelpEntries =
     option(
       "interpolation=<no|yes|motion>",
       "Frame interpolation mode. \"motion\" generates motion-compensated frames through libplacebo " +
-        "(needs PL_API_VER >= 418 and display sync); \"yes\" is the older frame mixing. mpvRx drives " +
+        "(needs PL_API_VER >= 418 and display sync); \"yes\" is the older frame mixing. Ondalira drives " +
         "\"motion\" for motion interpolation on Standard/No-Vulkan builds.",
     ),
     option(
       "demuxer-lavf-hls-hint=<yes|no>",
       "Help probe an HLS playlist at a nonstandard URL. Only supplies the MIME hint after an extended M3U header; " +
-        "does not force the demuxer. Native default: no. mpvRx enables it on FongMi builds.",
+        "does not force the demuxer. Native default: no. Ondalira enables it on FongMi builds.",
     ),
     option("proxy-url=<url>", "Base URL for explicit proxy:// inputs. It does not proxy ordinary HTTP URLs."),
     option("force-iso=<yes|no>", "Open a disc image without a recognizable .iso suffix. Prefer a per-file option."),

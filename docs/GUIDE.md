@@ -82,3 +82,15 @@ Copies checks readable local files in this folder only. It compares equal-size c
 Open Folder tools → Inbox. Snooze a video, select Later and restore it. Undo reverses the last mute, snooze or restore while the inbox remains open. The folder's ordinary playback list remains available. This view covers local library videos, while unfinished transfers remain in Downloads.
 
 Open Plugins → Discover. Enter a public GitHub raw catalog URL and the publisher fingerprint received through an independent trusted channel. Tap Verify and cache. Check the code and requested access before installing. Updates and rollbacks require a new grant. Remove cache to disconnect.
+
+## Choosing which settings control playback
+
+Open mpv.conf controls from Advanced. Leave all options unchecked to use the on-screen settings. If you maintain a custom mpv.conf, expand a group and check the options that should be controlled by the file. An option left out of the file may use the engine default. Select all transfers control of all available options. Deselect all returns control to the app without deleting your file.
+
+## Download a video
+
+Open Downloads → Download video. Paste one HTTP or HTTPS link and optionally enter a display title. Check the host and engine before tapping Download. A direct file goes to the transfer queue. Supported pages and manifests use the extractor in sideload builds. The display title does not rename a direct file. A submitted job may still fail if the server requires a login or refuses access. Use only videos you have permission to save.
+
+## Privacy and credit details
+
+The SHA-256 under Quick Scene → Package details identifies the expected sample archive. The app compares it locally when importing the sample. It contains no GitHub credential. About → Device info shows local diagnostics and offers an explicit copy action. About → Legal contains the trademark policy and source attribution. The Hall of Fame is a separate, locally curated list.

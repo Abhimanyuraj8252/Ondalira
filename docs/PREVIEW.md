@@ -69,3 +69,9 @@ Use the All plugins menu for status filters and the alphabet icon to sort. Disco
 ## Preview 16 · Downloads
 
 Open Downloads → Add links for a single URL, multiple URLs or a UTF-8 list. Review shows the host and download engine, with Select all and Clear. Storage plan and Save folder are beside each other. Pause, resume and retry controls apply to eligible transfers matching the current source, status and search. Queue submission is separate from successful transfer completion.
+
+## About, controls and video downloads
+
+Open Settings → About for Legal, device details and links. Hall of Fame starts empty. Use Select all or Deselect all under mpv.conf controls, or open a group to choose individual options. Downloads → Download video accepts a single video URL with an optional display title. Add links is still available for lists.
+
+New clips are saved under Movies/Ondalira/Clips. Existing clips stay in their original folders. Media services may list the client as Ondalira.

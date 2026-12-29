@@ -26,6 +26,8 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -374,52 +376,18 @@ fun PreferenceSectionHeader(
         ),
     verticalAlignment = Alignment.CenterVertically,
   ) {
-    Surface(
-      modifier = Modifier.width(5.dp).height(25.dp),
-      color = MaterialTheme.colorScheme.primary,
-      shape =
-        RoundedCornerShape(
-          topStart =
-            if (position == PreferenceSectionPosition.First ||
-              position == PreferenceSectionPosition.Single
-            ) {
-              7.dp
-            } else {
-              2.dp
-            },
-          topEnd =
-            if (position == PreferenceSectionPosition.First ||
-              position == PreferenceSectionPosition.Single
-            ) {
-              7.dp
-            } else {
-              2.dp
-            },
-          bottomStart =
-            if (position == PreferenceSectionPosition.Last ||
-              position == PreferenceSectionPosition.Single
-            ) {
-              7.dp
-            } else {
-              2.dp
-            },
-          bottomEnd =
-            if (position == PreferenceSectionPosition.Last ||
-              position == PreferenceSectionPosition.Single
-            ) {
-              7.dp
-            } else {
-              2.dp
-            },
-        ),
-      content = {},
-    )
-    Spacer(modifier = Modifier.width(10.dp))
     Text(
       text = title,
+      modifier = Modifier.weight(1f, fill = false).semantics { heading() },
       style = MaterialTheme.typography.titleMedium,
       fontWeight = FontWeight.Bold,
-      color = MaterialTheme.colorScheme.onSurface,
+      color = MaterialTheme.colorScheme.primary,
+    )
+    Spacer(modifier = Modifier.width(12.dp))
+    Surface(
+      modifier = Modifier.weight(0.35f).height(if (position == PreferenceSectionPosition.First) 2.dp else 1.dp),
+      color = MaterialTheme.colorScheme.outlineVariant,
+      content = {},
     )
   }
 }

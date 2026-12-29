@@ -10,7 +10,6 @@
 package app.gyrolet.mpvrx.network
 
 import android.content.Context
-import android.os.Build
 import android.os.Looper
 import android.webkit.WebSettings
 import app.gyrolet.mpvrx.BuildConfig
@@ -36,6 +35,6 @@ object NetworkUserAgent {
         }
     }
 
-    return "mpvRx/${BuildConfig.VERSION_NAME} (Android ${Build.VERSION.RELEASE}; ${Build.MANUFACTURER} ${Build.MODEL})"
+    return "Ondalira/${BuildConfig.VERSION_NAME} (Android)"
   }
 }

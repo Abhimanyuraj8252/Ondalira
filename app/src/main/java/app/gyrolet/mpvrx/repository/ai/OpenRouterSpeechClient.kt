@@ -75,7 +75,7 @@ class OpenRouterSpeechClient(
                 .url(URL)
                 .header("Authorization", "Bearer $apiKey")
                 .header("HTTP-Referer", "https://mpvrx.app")
-                .header("X-OpenRouter-Title", "mpvRx")
+                .header("X-OpenRouter-Title", "Ondalira")
                 .post(payload.toString().toRequestBody(JSON_MEDIA_TYPE))
                 .build(),
             )

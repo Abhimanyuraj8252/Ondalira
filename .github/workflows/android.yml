@@ -28,7 +28,19 @@ jobs:
       - run: python3 sdk/test_packages.py
       - run: python3 scripts/test-download-queue.py
       - run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;37.0.0"'
-      - run: ./gradlew '-Dorg.gradle.jvmargs=-Xmx4096m -Xms512m -XX:ReservedCodeCacheSize=256m -Dfile.encoding=UTF-8' :app:testStandardDebugUnitTest :app:assembleStandardDebug :app:assembleStandardDebugAndroidTest --max-workers=2 --stacktrace
+      - name: Build APKs and run unit tests
+        run: |
+          set -eo pipefail
+          for attempt in 1 2 3; do
+            if ./gradlew '-Dorg.gradle.jvmargs=-Xmx4096m -Xms512m -XX:ReservedCodeCacheSize=256m -Dfile.encoding=UTF-8' :app:testStandardDebugUnitTest :app:assembleStandardDebug :app:assembleStandardDebugAndroidTest --max-workers=2 --stacktrace 2>&1 | tee "$RUNNER_TEMP/ondalira-build.log"; then
+              break
+            fi
+            # Retry transient repository errors only. A compiler or test failure stays red.
+            if [ "$attempt" = 3 ] || ! grep -Eq 'Received status code (429|502|503|504) from server' "$RUNNER_TEMP/ondalira-build.log"; then
+              exit 1
+            fi
+            sleep "$((attempt * 15))"
+          done
       - name: Collect release runtime dependency graph
         run: |
           python3 scripts/release/test_sbom.py

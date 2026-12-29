@@ -144,7 +144,7 @@ class OpenRouterClient(
             .url("$BASE_URL/chat/completions")
             .header("Authorization", "Bearer $apiKey")
             .header("HTTP-Referer", "https://mpvrx.app")
-            .header("X-OpenRouter-Title", "mpvRx")
+            .header("X-OpenRouter-Title", "Ondalira")
             .post(requestBody.toRequestBody(JSON_MEDIA_TYPE))
             .build()
 
