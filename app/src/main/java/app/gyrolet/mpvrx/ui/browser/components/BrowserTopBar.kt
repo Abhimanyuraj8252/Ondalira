@@ -41,7 +41,6 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarColors
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -73,8 +72,6 @@ import androidx.compose.ui.unit.sp
 import app.gyrolet.mpvrx.R
 import app.gyrolet.mpvrx.preferences.AppearancePreferences
 import app.gyrolet.mpvrx.preferences.preference.collectAsState
-import app.gyrolet.mpvrx.ui.background.SeasonalEvent
-import app.gyrolet.mpvrx.ui.background.rememberSeasonalEvent
 import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.player.controls.components.tvFocusHighlight
@@ -89,7 +86,6 @@ import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 import app.gyrolet.mpvrx.presentation.components.AppDropdownMenu as DropdownMenu
 import app.gyrolet.mpvrx.presentation.components.AppDropdownMenuItem as DropdownMenuItem
-import app.gyrolet.mpvrx.ui.components.AppToast as Toast
 
 internal val BrowserHeaderCornerRadius = 14.dp
 internal val BrowserHeaderShape =
@@ -115,34 +111,6 @@ internal fun browserTopBarColors(containerColor: Color = browserHeaderColor()): 
 
 private fun Modifier.browserTopBarFocus(enabled: Boolean = true): Modifier =
   tvFocusHighlight(CircleShape, enabled = enabled, focusedScale = 1.06f)
-
-@Composable
-private fun SeasonalTitleIcon(
-  event: SeasonalEvent,
-  modifier: Modifier = Modifier,
-) {
-  val context = LocalContext.current
-  val greeting = stringResource(event.greetingRes)
-  val toast = remember(context) { Toast.makeText(context.applicationContext, "", Toast.LENGTH_SHORT) }
-  DisposableEffect(toast) {
-    onDispose { toast.cancel() }
-  }
-  IconButton(
-    onClick = {
-      toast.setText(greeting)
-      toast.withIcon(event.icon)
-      toast.show()
-    },
-    modifier = modifier.size(32.dp).browserTopBarFocus().semantics { contentDescription = greeting },
-  ) {
-    Text(
-      text = event.icon,
-      fontSize = 24.sp,
-      lineHeight = 28.sp,
-      modifier = Modifier.clearAndSetSemantics { },
-    )
-  }
-}
 
 @Composable
 private fun TopBarActionChip(
@@ -344,7 +312,6 @@ private fun NormalTopBar(
   val darkTheme = isSystemInDarkTheme()
   val themeTransition = LocalThemeTransitionState.current
   val coroutineScope = rememberCoroutineScope()
-  val seasonalEvent = rememberSeasonalEvent()
   val compactAppTitle = title == stringResource(R.string.app_name) &&
     androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 360
 
@@ -462,9 +429,6 @@ private fun NormalTopBar(
               maxLines = 1,
               overflow = TextOverflow.Ellipsis,
             )
-          }
-          if (seasonalEvent != null && onBackClick == null && !compactAppTitle) {
-            SeasonalTitleIcon(event = seasonalEvent, modifier = Modifier.padding(start = 4.dp))
           }
           if (titleTrailing != null) {
             Row(

@@ -296,10 +296,26 @@ private fun LiquidGlassPreview(
                 onDrawSurface = { drawShapeTint(shape, settings.surfaceColor(colors.surface.copy(alpha = 0.35f))) },
               )
             } else {
-              Modifier.background(
-                if (enabled) settings.surfaceColor(colors.surface.copy(alpha = 0.35f)) else colors.surfaceContainerHigh,
-                shape,
-              )
+              Modifier
+                .background(
+                  if (enabled) settings.surfaceColor(colors.surface.copy(alpha = 0.42f)) else colors.surfaceContainerHigh,
+                  shape,
+                ).then(
+                  if (enabled) {
+                    Modifier.background(
+                      androidx.compose.ui.graphics.Brush.linearGradient(
+                        listOf(
+                          androidx.compose.ui.graphics.Color.White.copy(alpha = 0.14f),
+                          androidx.compose.ui.graphics.Color.Transparent,
+                          colors.primary.copy(alpha = 0.08f),
+                        ),
+                      ),
+                      shape,
+                    )
+                  } else {
+                    Modifier
+                  },
+                )
             },
           ).padding(if (compact) 8.dp else 16.dp),
       verticalArrangement = Arrangement.spacedBy(12.dp),

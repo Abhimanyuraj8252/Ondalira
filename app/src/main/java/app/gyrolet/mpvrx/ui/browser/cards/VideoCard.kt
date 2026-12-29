@@ -521,25 +521,11 @@ fun VideoCard(
                     colorFilter = thumbnailColorFilter,
                   )
                 } ?: run {
-                  Icon(
-                    if (video.isAudio) Icons.RoundedFilled.Audiotrack else Icons.RoundedFilled.PlayArrow,
-                    contentDescription =
-                      androidx.compose.ui.res
-                        .stringResource(app.gyrolet.mpvrx.R.string.ui_play),
-                    modifier = Modifier.size(48.dp),
-                    tint = MaterialTheme.colorScheme.secondary,
-                  )
+                  MediaThumbnailPlaceholder(isAudio = video.isAudio)
                 }
               }
             } else {
-              Icon(
-                if (video.isAudio) Icons.RoundedFilled.Audiotrack else Icons.RoundedFilled.PlayArrow,
-                contentDescription =
-                  androidx.compose.ui.res
-                    .stringResource(app.gyrolet.mpvrx.R.string.ui_play),
-                modifier = Modifier.size(48.dp),
-                tint = MaterialTheme.colorScheme.secondary,
-              )
+              MediaThumbnailPlaceholder(isAudio = video.isAudio)
             }
 
             VideoTopStartBadges(
@@ -587,7 +573,7 @@ fun VideoCard(
               ) {
                 Text(
                   text = video.durationFormatted,
-                  style = MaterialTheme.typography.labelSmall,
+                  style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                   color = Color.White,
                 )
               }
@@ -691,7 +677,7 @@ fun VideoCard(
               if (hasSizeChip) {
                 Text(
                   video.sizeFormatted,
-                  style = MaterialTheme.typography.labelSmall,
+                  style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                   modifier =
                     Modifier
                       .background(
@@ -706,7 +692,7 @@ fun VideoCard(
                 if (hasResolution) {
                   Text(
                     resolutionText,
-                    style = MaterialTheme.typography.labelSmall,
+                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                     modifier =
                       Modifier
                         .background(
@@ -863,25 +849,11 @@ fun VideoCard(
                     colorFilter = thumbnailColorFilter,
                   )
                 } ?: run {
-                  Icon(
-                    if (video.isAudio) Icons.RoundedFilled.Audiotrack else Icons.RoundedFilled.PlayArrow,
-                    contentDescription =
-                      androidx.compose.ui.res
-                        .stringResource(app.gyrolet.mpvrx.R.string.ui_play),
-                    modifier = Modifier.size(48.dp),
-                    tint = MaterialTheme.colorScheme.secondary,
-                  )
+                  MediaThumbnailPlaceholder(isAudio = video.isAudio)
                 }
               }
             } else {
-              Icon(
-                if (video.isAudio) Icons.RoundedFilled.Audiotrack else Icons.RoundedFilled.PlayArrow,
-                contentDescription =
-                  androidx.compose.ui.res
-                    .stringResource(app.gyrolet.mpvrx.R.string.ui_play),
-                modifier = Modifier.size(48.dp),
-                tint = MaterialTheme.colorScheme.secondary,
-              )
+              MediaThumbnailPlaceholder(isAudio = video.isAudio)
             }
 
             VideoTopStartBadges(
@@ -915,7 +887,7 @@ fun VideoCard(
               ) {
                 Text(
                   text = video.durationFormatted,
-                  style = MaterialTheme.typography.labelSmall,
+                  style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                   color = Color.White,
                 )
               }
@@ -1079,6 +1051,30 @@ fun VideoCard(
         }
       }
     }
+  }
+}
+
+@Composable
+private fun MediaThumbnailPlaceholder(
+  isAudio: Boolean,
+  modifier: Modifier = Modifier,
+) {
+  Box(
+    modifier =
+      modifier
+        .size(40.dp)
+        .background(
+          MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.85f),
+          AppShapeScale.full,
+        ),
+    contentAlignment = Alignment.Center,
+  ) {
+    Icon(
+      imageVector = if (isAudio) Icons.RoundedFilled.Audiotrack else Icons.RoundedFilled.Movie,
+      contentDescription = stringResource(R.string.ui_play),
+      modifier = Modifier.size(20.dp),
+      tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
+    )
   }
 }
 

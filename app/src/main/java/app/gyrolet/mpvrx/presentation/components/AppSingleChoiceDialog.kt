@@ -64,41 +64,35 @@ fun <T> AppSingleChoiceDialog(
       LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxWidth().selectableGroup(),
-        verticalArrangement = Arrangement.spacedBy(AppConnectedShapeTokens.spacing),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
       ) {
         itemsIndexed(values) { index, itemValue ->
           val selected = itemValue == value
           val interactionSource = remember { MutableInteractionSource() }
           val pressed by interactionSource.collectIsPressedAsState()
-          val shape =
-            rememberConnectedShape(
-              index,
-              values.size,
-              ConnectedLayout.Vertical,
-              pressed = pressed,
-              selected = selected,
-            )
+          val cs = MaterialTheme.colorScheme
+          val shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp)
           Surface(
             modifier = Modifier.appPressFeedback(interactionSource, pressedScale = 0.985f),
             shape = shape,
             color =
-              animatedConnectedContainerColor(
-                selected = selected,
-                pressed = pressed,
-                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-              ),
-            contentColor =
               if (selected) {
-                MaterialTheme.colorScheme.onSecondaryContainer
+                cs.primary.copy(alpha = 0.14f)
               } else {
-                MaterialTheme.colorScheme.onSurface
+                cs.surfaceContainerLow
               },
+            border =
+              androidx.compose.foundation.BorderStroke(
+                width = if (selected) 1.dp else 0.75.dp,
+                color = if (selected) cs.primary.copy(alpha = 0.45f) else cs.outlineVariant.copy(alpha = 0.22f),
+              ),
+            contentColor = cs.onSurface,
           ) {
             Row(
               modifier =
                 Modifier
                   .fillMaxWidth()
-                  .heightIn(min = if (compactHeight) 48.dp else 56.dp)
+                  .heightIn(min = if (compactHeight) 48.dp else 54.dp)
                   .then(if (index == selectedIndex) Modifier.tvInitialFocus(initialFocus) else Modifier)
                   .tvFocusHighlight(shape, clipToShape = false)
                   .selectable(
@@ -111,11 +105,16 @@ fun <T> AppSingleChoiceDialog(
                       onValueChange(itemValue)
                     },
                   ).padding(horizontal = 16.dp, vertical = if (compactHeight) 8.dp else 12.dp),
-              horizontalArrangement = Arrangement.spacedBy(16.dp),
+              horizontalArrangement = Arrangement.spacedBy(14.dp),
               verticalAlignment = Alignment.CenterVertically,
             ) {
               RadioButton(selected = selected, onClick = null)
-              Text(text = valueToText(itemValue), modifier = Modifier.weight(1f))
+              Text(
+                text = valueToText(itemValue),
+                style = MaterialTheme.typography.bodyLarge,
+                color = if (selected) cs.primary else cs.onSurface,
+                modifier = Modifier.weight(1f),
+              )
             }
           }
         }

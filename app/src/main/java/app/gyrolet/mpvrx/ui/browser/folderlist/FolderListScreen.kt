@@ -1838,7 +1838,7 @@ private fun GridContent(
           start = focusGutter,
           end = focusGutter,
           top = 8.dp,
-          bottom = navigationBarHeight + 8.dp,
+          bottom = navigationBarHeight + 96.dp,
         ),
       horizontalArrangement = Arrangement.spacedBy(MediaSelectionGridGap),
       verticalArrangement = Arrangement.spacedBy(MediaSelectionGridGap),
@@ -1979,7 +1979,7 @@ private fun ListContent(
           start = focusGutter,
           end = focusGutter,
           top = 4.dp,
-          bottom = navigationBarHeight,
+          bottom = navigationBarHeight + 96.dp,
         ),
     ) {
       items(

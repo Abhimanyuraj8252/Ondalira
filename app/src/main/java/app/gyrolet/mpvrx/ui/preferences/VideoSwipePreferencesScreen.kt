@@ -128,8 +128,9 @@ object VideoSwipePreferencesScreen : ScrollableSettingsScreen {
       ) {
         item(key = "separate-audio") {
           Surface(
-            shape = rememberConnectedShape(0, 3, ConnectedLayout.Vertical),
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            shape = RoundedCornerShape(20.dp),
+            color = MaterialTheme.colorScheme.surfaceContainer,
+            border = androidx.compose.foundation.BorderStroke(0.85.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.22f)),
           ) {
             Column {
               SwitchPreference(
@@ -194,8 +195,9 @@ object VideoSwipePreferencesScreen : ScrollableSettingsScreen {
         }
         item(key = "right-swipe") {
           Surface(
-            shape = rememberConnectedShape(1, 3, ConnectedLayout.Vertical),
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            shape = RoundedCornerShape(20.dp),
+            color = MaterialTheme.colorScheme.surfaceContainer,
+            border = androidx.compose.foundation.BorderStroke(0.85.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.22f)),
           ) {
             SwipeDirectionPreference(
               right = true,
@@ -210,8 +212,9 @@ object VideoSwipePreferencesScreen : ScrollableSettingsScreen {
         }
         item(key = "left-swipe") {
           Surface(
-            shape = rememberConnectedShape(2, 3, ConnectedLayout.Vertical),
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            shape = RoundedCornerShape(20.dp),
+            color = MaterialTheme.colorScheme.surfaceContainer,
+            border = androidx.compose.foundation.BorderStroke(0.85.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.22f)),
           ) {
             SwipeDirectionPreference(
               right = false,
@@ -322,7 +325,18 @@ private fun SwipeDirectionPreference(
     Spacer(Modifier.height(16.dp))
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
       Text(zoneLabel, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-      Text(zoneValue, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
+      Surface(
+        shape = RoundedCornerShape(50),
+        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+      ) {
+        Text(
+          zoneValue,
+          style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+          color = MaterialTheme.colorScheme.primary,
+          maxLines = 1,
+          modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+        )
+      }
     }
     Slider(
       value = configuredZonePercent.toFloat(),

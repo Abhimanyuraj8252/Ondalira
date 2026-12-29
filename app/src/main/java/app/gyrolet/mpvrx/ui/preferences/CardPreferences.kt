@@ -100,12 +100,12 @@ fun PreferenceCard(
   val reduceMotion = AppMotion.shouldReduceMotion()
   val playerPanel = LocalPlayerSettingsPanel.current
   val lowEnd = rememberLowEndDevice()
-  val cardShape = remember { RoundedCornerShape(18.dp) }
+  val cardShape = remember { RoundedCornerShape(20.dp) }
   val frames = tileFrames
   val tileColors =
     frames.map { frame ->
       animatedConnectedContainerColorState(
-        selected = frame.selected,
+        selected = false,
         pressed = frame.pressed,
         containerColor = colors.surfaceContainer,
         reduceMotion = reduceMotion || lowEnd,
@@ -141,10 +141,10 @@ fun PreferenceCard(
                 val outline = tileShapes[index].createOutline(Size(size.width, bottom - top), layoutDirection, this)
                 Triple(outline, index, top)
               }
-            val rimStroke = Stroke(width = 1.dp.toPx())
-            val selectedRimStroke = Stroke(width = 1.4.dp.toPx())
-            val rimColor = colors.outlineVariant.copy(alpha = 0.45f)
-            val activeRimColor = colors.primary.copy(alpha = 0.72f)
+            val rimStroke = Stroke(width = 0.85.dp.toPx())
+            val selectedRimStroke = Stroke(width = 0.85.dp.toPx())
+            val rimColor = colors.outlineVariant.copy(alpha = 0.22f)
+            val activeRimColor = colors.outlineVariant.copy(alpha = 0.28f)
             onDrawBehind {
               connectedOutlines.forEach { (outline, index, top) ->
                 val frame = frames.getOrNull(index)
@@ -263,25 +263,21 @@ fun ExpressivePreferenceTile(
   val containerColor by animateColorAsState(
     targetValue =
       playerGlassContainerColor(
-        if (selected) {
-          androidx.compose.ui.graphics.lerp(colors.surfaceContainer, colors.primary, 0.09f)
-        } else {
-          colors.surfaceContainer
-        },
-        selected = selected,
+        colors.surfaceContainer,
+        selected = false,
       ),
     animationSpec = AppMotion.spatial(AppMotion.Effect.Color, snap()),
     label = "expressivePreferenceTileColor",
   )
-  val shape = remember { RoundedCornerShape(18.dp) }
+  val shape = remember { RoundedCornerShape(20.dp) }
   Surface(
     modifier = modifier.fillMaxWidth(),
     shape = shape,
     color = containerColor,
     border =
       BorderStroke(
-        width = if (selected) 1.4.dp else 1.dp,
-        color = if (selected) colors.primary.copy(alpha = 0.72f) else colors.outlineVariant.copy(alpha = 0.45f),
+        width = 0.85.dp,
+        color = if (selected) colors.outlineVariant.copy(alpha = 0.34f) else colors.outlineVariant.copy(alpha = 0.20f),
       ),
   ) {
     // The tile already owns the row surface and the 16dp group inset. Nested
@@ -350,8 +346,8 @@ fun ExpressivePreferenceItem(
         null
       } else {
         BorderStroke(
-          width = if (selected) 1.25.dp else 0.8.dp,
-          color = if (selected) colors.primary.copy(alpha = 0.6f) else colors.outlineVariant.copy(alpha = 0.34f),
+          width = 0.85.dp,
+          color = if (selected) colors.outlineVariant.copy(alpha = 0.34f) else colors.outlineVariant.copy(alpha = 0.20f),
         )
       },
   ) {

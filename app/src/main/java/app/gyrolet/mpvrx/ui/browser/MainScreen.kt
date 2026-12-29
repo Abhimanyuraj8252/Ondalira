@@ -1571,14 +1571,6 @@ internal fun MainTabIcon(
   contentDescription: String?,
   iconSize: androidx.compose.ui.unit.Dp = MainNavigationIconSize,
 ) {
-  if (tab == MainScreen.MainTab.PROFILE) {
-    app.gyrolet.mpvrx.ui.browser.profile.ProfileAvatar(
-      size = iconSize,
-      tint = tint,
-      contentDescription = contentDescription,
-    )
-    return
-  }
   val icon =
     when (tab) {
       MainScreen.MainTab.HOME -> Icons.RoundedFilled.Home

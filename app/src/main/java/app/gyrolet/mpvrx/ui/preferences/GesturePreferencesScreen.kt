@@ -9,11 +9,17 @@
 
 package app.gyrolet.mpvrx.ui.preferences
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -28,8 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -45,7 +50,6 @@ import app.gyrolet.mpvrx.ui.utils.LocalBackStack
 import app.gyrolet.mpvrx.ui.utils.popSafely
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.serialization.Serializable
-import me.zhanghai.compose.preference.FooterPreference
 import org.koin.compose.koinInject
 import app.gyrolet.mpvrx.presentation.components.AppAlertDialog as AlertDialog
 import app.gyrolet.mpvrx.presentation.components.AppDialogTextButton as TextButton
@@ -604,32 +608,9 @@ object GesturePreferencesScreen : ScrollableSettingsScreen {
               PreferenceDivider()
 
               ExpressivePreferenceItem {
-                FooterPreference(
-                  summary = {
-                    var annotatedString =
-                      buildAnnotatedString {
-                        append(stringResource(R.string.pref_gesture_double_tap_custom_info))
-                      }
-
-                    doubleTapKeyCodes.forEach { keyCode ->
-                      annotatedString =
-                        buildAnnotatedString {
-                          val startIndex = annotatedString.indexOf(keyCode)
-                          val endIndex = startIndex + keyCode.length
-                          append(annotatedString)
-                          addStyle(
-                            style = SpanStyle(fontWeight = FontWeight.Bold),
-                            start = startIndex,
-                            end = endIndex,
-                          )
-                        }
-                    }
-
-                    Text(
-                      text = annotatedString,
-                      color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                  },
+                InputConfKeysInfoBlock(
+                  infoText = stringResource(R.string.pref_gesture_double_tap_custom_info),
+                  keyCodes = doubleTapKeyCodes,
                 )
               }
             }
@@ -741,32 +722,9 @@ object GesturePreferencesScreen : ScrollableSettingsScreen {
               PreferenceDivider()
 
               ExpressivePreferenceItem {
-                FooterPreference(
-                  summary = {
-                    var annotatedString =
-                      buildAnnotatedString {
-                        append(stringResource(R.string.pref_gesture_media_custom_info))
-                      }
-
-                    mediaKeyCodes.forEach { keyCode ->
-                      annotatedString =
-                        buildAnnotatedString {
-                          val startIndex = annotatedString.indexOf(keyCode)
-                          val endIndex = startIndex + keyCode.length
-                          append(annotatedString)
-                          addStyle(
-                            style = SpanStyle(fontWeight = FontWeight.Bold),
-                            start = startIndex,
-                            end = endIndex,
-                          )
-                        }
-                    }
-
-                    Text(
-                      text = annotatedString,
-                      color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                  },
+                InputConfKeysInfoBlock(
+                  infoText = stringResource(R.string.pref_gesture_media_custom_info),
+                  keyCodes = mediaKeyCodes,
                 )
               }
             }
@@ -776,6 +734,58 @@ object GesturePreferencesScreen : ScrollableSettingsScreen {
         }
       }
     }
+  }
+}
+
+@Composable
+private fun InputConfKeysInfoBlock(
+  infoText: String,
+  keyCodes: List<String>,
+  modifier: Modifier = Modifier,
+) {
+  val cs = MaterialTheme.colorScheme
+  val blockShape = RoundedCornerShape(14.dp)
+  val chipShape = RoundedCornerShape(8.dp)
+  Column(
+    modifier =
+      modifier
+        .fillMaxWidth()
+        .padding(horizontal = 16.dp, vertical = 12.dp)
+        .background(cs.surfaceContainerHigh, blockShape)
+        .border(0.8.dp, cs.outlineVariant.copy(alpha = 0.28f), blockShape)
+        .padding(horizontal = 14.dp, vertical = 12.dp),
+    verticalArrangement = Arrangement.spacedBy(8.dp),
+  ) {
+    Text(
+      text = "input.conf keys",
+      style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+      color = cs.onSurface,
+    )
+    FlowRow(
+      horizontalArrangement = Arrangement.spacedBy(6.dp),
+      verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+      keyCodes.forEach { code ->
+        Box(
+          modifier =
+            Modifier
+              .background(cs.surfaceContainerHighest, chipShape)
+              .border(0.75.dp, cs.outlineVariant.copy(alpha = 0.3f), chipShape)
+              .padding(horizontal = 8.dp, vertical = 4.dp),
+        ) {
+          Text(
+            text = code,
+            style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
+            color = cs.primary,
+          )
+        }
+      }
+    }
+    Text(
+      text = infoText,
+      style = MaterialTheme.typography.bodySmall,
+      color = cs.onSurfaceVariant,
+    )
   }
 }
 

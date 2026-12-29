@@ -208,8 +208,10 @@ private fun LiquidGlassSlider(
     valueSteps = 19,
     title = { Text(stringResource(title)) },
     summary = {
+      val rangeNote = if (range.endInclusive > 1f) " (max ${NumberFormat.getPercentInstance(locale).format(range.endInclusive)})" else ""
       Text(
-        NumberFormat.getPercentInstance(locale).format(value),
+        NumberFormat.getPercentInstance(locale).format(value) + rangeNote,
+        style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
         color = MaterialTheme.colorScheme.onSurfaceVariant,
       )
     },

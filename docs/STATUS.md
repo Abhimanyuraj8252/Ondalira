@@ -146,3 +146,18 @@ See features.csv for the remaining scope. An APK passing CI does not certify all
   - `Ondalira-universal-v3.5.0.apk`: `0abbee41ec31030984db60150c3fa6472bdef69ad86e84e1da7481702b568d1d`
   - `Ondalira-x86_64-v3.5.0.apk`: `ce7313bd6b7cb5bd96bee2eef45a1851158f5c82a07087b960dc012cf23acb3d`
   - `Ondalira-x86-v3.5.0.apk`: `691180e3caf34d390c4447b879789f0d20948488bd60a26ce3e720ffda3dbb84`
+
+
+## App-wide UI/UX architecture overhaul
+
+- **Unified Design System & Contrast:** Removed harsh repetitive orange borders on enabled cards (`CardPreferences.kt`, `SwitchPreference.kt`, `PreferencesScreen.kt`, `ToolsHubScreen.kt`, `BuiltinPluginCatalog.kt`, `VideoSwipePreferencesScreen.kt`); reserved accent color for primary actions, switches, active indicators, and key badges. Unified Material 3 `IconSwitch` across all preference lists (removing expensive per-switch `LiquidToggle` backdrop passes inside scrolling lists).
+- **Typography, Copy & Cleanup:** Removed the off-theme seasonal snowflake icon next to `Ondalira` and `Tools` (`BrowserTopBar.kt`), unified all user-facing `"Liquid glass"` casing to `"Liquid Glass"` (`strings.xml`), shortened `pref_video_swipe_title` to `"Swipe Actions"`, fixed `"1 steps"` → `"1 step"` grammar (`BuiltinPluginCatalog.kt`), and added tabular numerals (`tnum`) to Liquid Glass slider summaries (`(max 200%)`), video metadata pills, and `Swipe zone` badge.
+- **Navigation, Layout & Overlays:** Replaced blurry raster `Profile` nav icon with crisp vector `AccountCircle` (`MainScreen.kt`); fixed `Plugins` top bar clipping (`PluginsScreen.kt`), equalized `AddCustomThemeCard` height (`ThemePicker.kt`) and starter macro card heights (`BuiltinPluginCatalog.kt`); added `+96.dp` bottom clearance for floating Play FAB in `FolderListScreen.kt` and `VideoListScreen.kt`; upgraded `AppSingleChoiceDialog` selected-row contrast (`AppSingleChoiceDialog.kt`); refined `input.conf keys` into styled monospace code chips (`GesturePreferencesScreen.kt`); added sleek rounded fallback placeholder for missing/loading video thumbnails (`VideoCard.kt`); enhanced live fallback `LiquidGlassPreview` specular highlight (`LiquidGlassPreferencesScreen.kt`).
+- **Verification:** `121/121` JVM unit tests passed (`0` failures, `0` errors, `0` skipped), `branding.sha256` 7/7 OK, `:app:assembleStandardRelease` succeeded (R8 minified, 16 KB page-size aligned). Installed `Ondalira-arm64-v8a-v3.5.0.apk` on Android 15 (`V2312`, `arm64-v8a`) in `2509 ms`, cold launch `3134 ms` (PID `20314`), empty crash buffer.
+- **Visually verified on device:** Home (top + scrolled bottom FAB clearance), Tools grid, Preferences hub, Appearance, Liquid Glass preview & `(max 200%)` sliders, Plugins & Starter macros (`1 step` grammar + equal heights), Gestures (`Swipe Actions` row + neutral card borders), Audio. Refreshed clean screenshots in `docs/screenshots/` (USB dropped to `unauthorized` before capturing `Swipe Actions`, `input.conf keys`, and `AppSingleChoiceDialog` screens live).
+- **Latest signed APKs** (`/home/abhimanyu/.gemini/antigravity/scratch/ondalira-release-v3.5.0/`, cert SHA-256 `0c1bd6b744a168ce7da5f224d0ffbd2c37d13a1e17de25e87d7fc4c06c472a0f`):
+  - `Ondalira-arm64-v8a-v3.5.0.apk`: `d6f1718b433762df80a6cfaff9cfd13ea788ec449c6ff437df09c394286e0d2c`
+  - `Ondalira-armeabi-v7a-v3.5.0.apk`: `ac18ed7224574c31b59b5e34339ba29d82e9c2e13b6dcb1c948e586f9efb385c`
+  - `Ondalira-universal-v3.5.0.apk`: `01d00624d701520bafcb2503a69d20a0b39c21274e8f7519c9b14dfb9ef59f1c`
+  - `Ondalira-x86_64-v3.5.0.apk`: `10aedbbd446bd4333bb35eaec2da275f17251caa2de75bb26d6b5289b3127fae`
+  - `Ondalira-x86-v3.5.0.apk`: `5c0be45530fc2f35509637824c02cbeaca10dcb13f75fb41de6f42424c5f8e2d`

@@ -248,7 +248,7 @@ object PreferencesScreen : ScrollableSettingsScreen {
             .fillMaxSize()
             .tvContentFocus()
             .settingsScaffoldPadding(padding),
-        contentPadding = settingsContentPadding(PaddingValues(bottom = 28.dp)),
+        contentPadding = settingsContentPadding(PaddingValues(top = 6.dp, bottom = 32.dp)),
       ) {
         item {
           SettingsSearchEntry(
@@ -273,8 +273,8 @@ object PreferencesScreen : ScrollableSettingsScreen {
                 .fillMaxWidth()
                 .padding(horizontal = SettingsLayout.horizontalMargin, vertical = 10.dp),
             color = colorScheme.surfaceContainer,
-            border = BorderStroke(1.dp, colorScheme.primary.copy(alpha = 0.42f)),
-            shape = bannerShape,
+            border = BorderStroke(0.85.dp, colorScheme.outlineVariant.copy(alpha = 0.22f)),
+            shape = RoundedCornerShape(20.dp),
           ) {
             Row(
               modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
@@ -719,11 +719,11 @@ private fun SettingsDestinationRow(
   layout: ConnectedLayout = ConnectedLayout.Vertical,
   columns: Int = 1,
 ) {
-  val shape = remember { RoundedCornerShape(22.dp) }
+  val shape = remember { RoundedCornerShape(20.dp) }
   val cs = MaterialTheme.colorScheme
   val containerColor =
     if (isSelected) {
-      cs.primaryContainer.copy(alpha = 0.58f)
+      cs.primary.copy(alpha = 0.12f)
     } else {
       cs.surfaceContainer
     }
@@ -740,19 +740,8 @@ private fun SettingsDestinationRow(
     color = containerColor,
     border =
       BorderStroke(
-        width = if (isSelected) 1.4.dp else 1.dp,
-        brush =
-          androidx.compose.ui.graphics.Brush.linearGradient(
-            if (isSelected) {
-              listOf(cs.primary.copy(alpha = 0.85f), cs.primary.copy(alpha = 0.45f))
-            } else {
-              listOf(
-                Color.White.copy(alpha = 0.14f),
-                cs.outlineVariant.copy(alpha = 0.35f),
-                cs.primary.copy(alpha = 0.16f),
-              )
-            },
-          ),
+        width = 0.85.dp,
+        color = if (isSelected) cs.primary.copy(alpha = 0.45f) else cs.outlineVariant.copy(alpha = 0.22f),
       ),
     tonalElevation = 0.dp,
   ) {

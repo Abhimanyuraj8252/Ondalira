@@ -188,6 +188,7 @@ private fun AddCustomThemeCard(onClick: () -> Unit) {
       color = MaterialTheme.colorScheme.onSurface,
       textAlign = TextAlign.Center,
       maxLines = 2,
+      minLines = 2,
       modifier = Modifier.fillMaxWidth(),
     )
   }

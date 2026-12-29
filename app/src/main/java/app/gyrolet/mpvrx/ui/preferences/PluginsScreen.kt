@@ -198,7 +198,7 @@ object PluginsScreen : ScrollableSettingsScreen {
       SettingsTopAppBar(title = stringResource(R.string.ond_plugins), onBack = { stack.popSafely() })
     }) { padding ->
       Column(
-        Modifier.padding(padding).verticalScroll(rememberScrollState()).padding(16.dp),
+        Modifier.fillMaxSize().settingsScaffoldPadding(padding).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
       ) {
         ActionStudio(query, { query = it }, paused, {

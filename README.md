@@ -55,25 +55,32 @@ Ondalira is an independently branded, deeply re-engineered Android media player 
 
 ## 📸 Screenshots
 
-Clean captures from the Android 15 release build (`tools_grid.png`, `tools_list.png`, `settings.png`, `ai_integration.png`, `plugins.png`, `about.png`) — zero setup screens, zero personal media:
+Clean captures from the Android 15 release build (`tools_grid.png`, `settings.png`, `plugins.png`, `liquid_glass.png`, `liquid_glass_sliders.png`, `gestures.png`, `ai_integration.png`, `about.png`) — zero setup screens, zero personal media:
 
 <p align="center">
   <img src="docs/screenshots/tools_grid.png" alt="Ondalira Tools Hub - Grid View" width="210" />
   &nbsp;&nbsp;
-  <img src="docs/screenshots/tools_list.png" alt="Ondalira Tools Hub - List View with Guides" width="210" />
-  &nbsp;&nbsp;
   <img src="docs/screenshots/settings.png" alt="Ondalira Clean Bento Preferences" width="210" />
+  &nbsp;&nbsp;
+  <img src="docs/screenshots/plugins.png" alt="Ondalira Custom Action & Macro Builder" width="210" />
+</p>
+<p align="center">
+  <img src="docs/screenshots/liquid_glass.png" alt="Ondalira Liquid Glass Live Preview" width="210" />
+  &nbsp;&nbsp;
+  <img src="docs/screenshots/liquid_glass_sliders.png" alt="Ondalira Liquid Glass Sliders" width="210" />
+  &nbsp;&nbsp;
+  <img src="docs/screenshots/gestures.png" alt="Ondalira Gestures & Neutral Cards" width="210" />
 </p>
 <p align="center">
   <img src="docs/screenshots/ai_integration.png" alt="Ondalira AI Integration - Calm ON Toggles & Live API Gating" width="210" />
   &nbsp;&nbsp;
-  <img src="docs/screenshots/plugins.png" alt="Ondalira Custom Action & Macro Builder" width="210" />
+  <img src="docs/screenshots/tools_list.png" alt="Ondalira Tools Hub - List View with Guides" width="210" />
   &nbsp;&nbsp;
   <img src="docs/screenshots/about.png" alt="Ondalira About & Built-in Auto-Updater" width="210" />
 </p>
 
 <p align="center">
-  <sub><em>Top:</em> Tools Hub (Grid) · Tools Hub (List &amp; Guides) · Clean Preferences &nbsp;|&nbsp; <em>Bottom:</em> Calm AI Integration · Custom Macro Builder · About &amp; Auto-Updater</sub>
+  <sub><em>Top:</em> Tools Hub (Grid) · Clean Preferences · Plugins &amp; Macro Builder &nbsp;|&nbsp; <em>Middle:</em> Liquid Glass Preview · Optical Sliders · Gestures &nbsp;|&nbsp; <em>Bottom:</em> AI Integration · Tools Hub (List) · About &amp; Auto-Updater</sub>
 </p>
 
 ---

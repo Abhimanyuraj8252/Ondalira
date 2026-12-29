@@ -304,9 +304,9 @@ internal fun BuiltinPluginsGallery(
   Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
     val cs = MaterialTheme.colorScheme
     Surface(
-      shape = RoundedCornerShape(22.dp),
+      shape = RoundedCornerShape(20.dp),
       color = cs.surfaceContainer,
-      border = BorderStroke(1.dp, cs.primary.copy(alpha = 0.42f)),
+      border = BorderStroke(0.85.dp, cs.outlineVariant.copy(alpha = 0.22f)),
       modifier = Modifier.fillMaxWidth(),
     ) {
       Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -347,7 +347,7 @@ internal fun BuiltinPluginsGallery(
             modifier = Modifier.weight(1f).clip(shape).clickable { selectedMacro = macro },
             shape = shape,
             color = cs.surfaceContainer,
-            border = BorderStroke(1.dp, if (!macro.starter) cs.primary.copy(alpha = 0.5f) else cs.outlineVariant.copy(alpha = 0.42f)),
+            border = BorderStroke(0.85.dp, cs.outlineVariant.copy(alpha = 0.22f)),
           ) {
             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
               Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -367,8 +367,9 @@ internal fun BuiltinPluginsGallery(
                 }
               }
               Text(macro.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-              Text("${macro.steps.size} steps · ${macro.targetSlot}", style = MaterialTheme.typography.labelSmall, color = cs.primary)
-              Text(macro.description, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant, maxLines = 2, minLines = 2, overflow = TextOverflow.Ellipsis)
+              val stepWord = if (macro.steps.size == 1) "step" else "steps"
+              Text("${macro.steps.size} $stepWord · ${macro.targetSlot}", style = MaterialTheme.typography.labelSmall, color = cs.primary)
+              Text(macro.description, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant, maxLines = 3, minLines = 3, overflow = TextOverflow.Ellipsis)
             }
           }
         }
@@ -381,7 +382,7 @@ internal fun BuiltinPluginsGallery(
     var showJson by remember(macro.id) { mutableStateOf(false) }
     PluginDetails(
       title = macro.name,
-      subtitle = "${if (macro.starter) "Starter Macro" else "Custom User Macro"}  ·  ${macro.targetSlot}  ·  ${macro.steps.size} steps",
+      subtitle = "${if (macro.starter) "Starter Macro" else "Custom User Macro"}  ·  ${macro.targetSlot}  ·  ${macro.steps.size} ${if (macro.steps.size == 1) "step" else "steps"}",
       dismiss = { selectedMacro = null },
     ) {
       PluginGroup("What it does") {

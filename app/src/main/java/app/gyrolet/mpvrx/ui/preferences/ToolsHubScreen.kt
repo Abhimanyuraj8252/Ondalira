@@ -275,6 +275,7 @@ object ToolsHubScreen : Screen {
                 label = { Text(cat) },
               )
             }
+            Spacer(modifier = Modifier.width(8.dp))
           }
         }
 
@@ -325,19 +326,9 @@ private fun ToolGridCard(
   val shape = RoundedCornerShape(22.dp)
     Surface(
       modifier = modifier.clip(shape).clickable(onClick = onClick),
-      shape = shape,
+      shape = RoundedCornerShape(20.dp),
       color = cs.surfaceContainer,
-      border =
-        BorderStroke(
-          1.dp,
-          androidx.compose.ui.graphics.Brush.linearGradient(
-            listOf(
-              androidx.compose.ui.graphics.Color.White.copy(alpha = 0.14f),
-              cs.outlineVariant.copy(alpha = 0.35f),
-              cs.primary.copy(alpha = 0.18f),
-            ),
-          ),
-        ),
+      border = BorderStroke(0.85.dp, cs.outlineVariant.copy(alpha = 0.22f)),
     ) {
     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
       Row(
@@ -379,19 +370,9 @@ private fun ToolListCard(
   val shape = RoundedCornerShape(20.dp)
   Surface(
     modifier = Modifier.fillMaxWidth().clip(shape).clickable(onClick = onClick),
-    shape = shape,
+    shape = RoundedCornerShape(20.dp),
     color = cs.surfaceContainer,
-    border =
-      BorderStroke(
-        1.dp,
-        androidx.compose.ui.graphics.Brush.linearGradient(
-          listOf(
-            androidx.compose.ui.graphics.Color.White.copy(alpha = 0.14f),
-            cs.outlineVariant.copy(alpha = 0.35f),
-            cs.primary.copy(alpha = 0.18f),
-          ),
-        ),
-      ),
+    border = BorderStroke(0.85.dp, cs.outlineVariant.copy(alpha = 0.22f)),
   ) {
     Row(
       modifier = Modifier.fillMaxWidth().padding(14.dp),
