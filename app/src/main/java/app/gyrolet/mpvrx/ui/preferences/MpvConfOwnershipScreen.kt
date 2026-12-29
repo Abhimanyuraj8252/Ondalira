@@ -112,6 +112,7 @@ object MpvConfOwnershipScreen : ScrollableSettingsScreen {
           OwnershipSummaryCard(
             selectedCount = selectedOptions.size,
             hasMpvConfig = hasMpvConfig,
+            onSelectAll = { apply(MpvConfigOverride.allOptionNames.toSet()) },
             onResetAll = { apply(emptySet()) },
           )
         }
@@ -141,6 +142,7 @@ object MpvConfOwnershipScreen : ScrollableSettingsScreen {
 private fun OwnershipSummaryCard(
   selectedCount: Int,
   hasMpvConfig: Boolean,
+  onSelectAll: () -> Unit,
   onResetAll: () -> Unit,
 ) {
   Card(
@@ -205,14 +207,18 @@ private fun OwnershipSummaryCard(
               MaterialTheme.colorScheme.error
             },
         )
-        if (selectedCount > 0) {
-          TextButton(
-            onClick = onResetAll,
-            contentPadding = PaddingValues(0.dp),
-          ) {
-            Text(stringResource(R.string.pref_mpv_conf_overrides_reset))
-          }
-        }
+      }
+    }
+    Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+      Text("Checked options use mpv.conf or mpv defaults. Unchecked options use the app settings. Expand a group to pick individual options.",
+        style = MaterialTheme.typography.bodyMedium)
+      val total = MpvConfigOverride.allOptionNames.size
+      Text("$selectedCount of $total selected", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+      Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        androidx.compose.material3.FilledTonalButton(onClick = onSelectAll, enabled = selectedCount < total,
+          modifier = Modifier.weight(1f), contentPadding = PaddingValues(8.dp)) { Text("Select all") }
+        androidx.compose.material3.OutlinedButton(onClick = onResetAll, enabled = selectedCount > 0,
+          modifier = Modifier.weight(1f), contentPadding = PaddingValues(8.dp)) { Text("Deselect all") }
       }
     }
   }

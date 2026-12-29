@@ -250,7 +250,7 @@ object PluginsScreen : ScrollableSettingsScreen {
             PluginGroup("About") {
               PluginRow(if (technical) "Hide package details" else "Package details", Icons.RoundedFilled.Info) { technical = !technical }
               if (technical) androidx.compose.foundation.text.selection.SelectionContainer {
-                Text("Native action · No scripts\ndev.ondalira.samples.quickscene\nSHA-256\n" + QuickScene.HASH,
+                Text("Native action · No scripts\ndev.ondalira.samples.quickscene\nLocal package checksum (SHA-256)\n" + QuickScene.HASH,
                   modifier = Modifier.padding(16.dp), style = MaterialTheme.typography.bodySmall)
               }
             }

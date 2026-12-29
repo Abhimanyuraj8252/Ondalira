@@ -85,23 +85,23 @@ internal fun SettingsTopAppBar(
 ) {
   if (LocalPlayerSettingsPanel.current) return
   TopAppBar(
-    colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface),
+    colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
     title = {
       Text(
         modifier = titleModifier,
         text = title,
-        maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+        maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
         style = LocalEmphasizedTypography.current.titleLarge,
         color = MaterialTheme.colorScheme.onSurface,
       )
     },
     navigationIcon = {
       if (onClose == null && LocalShowSettingsBackArrow.current) {
-        FilledTonalIconButton(onClick = onBack) {
+        IconButton(onClick = onBack) {
           Icon(
             Icons.RoundedFilled.ArrowBack,
             contentDescription = stringResource(R.string.back),
-            tint = MaterialTheme.colorScheme.onSecondaryContainer,
+            tint = MaterialTheme.colorScheme.primary,
           )
         }
       }

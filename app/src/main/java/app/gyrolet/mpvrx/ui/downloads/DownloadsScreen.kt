@@ -145,9 +145,11 @@ object DownloadsScreen : BottomOverlayAwareScreen {
     var showPlanner by rememberSaveable { mutableStateOf(false) }
     if (showPlanner) StoragePlanner(downloadManager, ytdlpEngine, downloadPreferences) { showPlanner = false }
 
+    var singleVideo by rememberSaveable { mutableStateOf(false) }
     var showBatchLinks by rememberSaveable { mutableStateOf(false) }
     if (showBatchLinks) {
       BatchLinksDialog(
+        singleVideo = singleVideo,
         onDismiss = { showBatchLinks = false },
         onQueued = { count ->
           Toast.makeText(context, context.getString(R.string.ond_batch_queued, count), Toast.LENGTH_SHORT).show()
@@ -345,7 +347,8 @@ object DownloadsScreen : BottomOverlayAwareScreen {
           item(key = "download-tools") {
             DownloadTools(
               location = locationPath,
-              onAdd = { showBatchLinks = true },
+              onVideo = { singleVideo = true; showBatchLinks = true },
+              onAdd = { singleVideo = false; showBatchLinks = true },
               onPlan = { showPlanner = true },
               onPick = { locationPicker.launch(null) },
               onReset = { downloadManager.locations.clearCustomLocation() },
@@ -848,20 +851,28 @@ private fun QueueButton(label: String, count: Int, icon: app.gyrolet.mpvrx.ui.ic
 }
 
 @Composable
-private fun DownloadTools(location: String, onAdd: () -> Unit, onPlan: () -> Unit, onPick: () -> Unit, onReset: () -> Unit) {
+private fun DownloadTools(location: String, onVideo: () -> Unit, onAdd: () -> Unit, onPlan: () -> Unit, onPick: () -> Unit, onReset: () -> Unit) {
   val colors = MaterialTheme.colorScheme
   var expanded by rememberSaveable { mutableStateOf(false) }
   Column(Modifier.fillMaxWidth().padding(bottom = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-    Surface(onClick = onAdd, shape = RoundedCornerShape(22.dp), color = colors.primaryContainer) {
+    Surface(onClick = onVideo, shape = RoundedCornerShape(22.dp), color = colors.primaryContainer) {
       Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         Surface(shape = RoundedCornerShape(15.dp), color = colors.primary) {
           Icon(Icons.RoundedFilled.Link, null, Modifier.padding(12.dp).size(24.dp))
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-          Text("Add links", style = MaterialTheme.typography.titleLarge)
-          Text("Paste URLs or import a list", style = MaterialTheme.typography.bodyMedium)
+          Text("Download video", style = MaterialTheme.typography.titleLarge)
+          Text("Direct link or supported video page", style = MaterialTheme.typography.bodyMedium)
         }
+        Icon(Icons.RoundedFilled.ArrowForward, null)
+      }
+    }
+    Surface(onClick = onAdd, shape = RoundedCornerShape(14.dp), color = colors.secondaryContainer) {
+      Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text("Add links", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+        Text("Bulk import", style = MaterialTheme.typography.labelLarge)
         Icon(Icons.RoundedFilled.ArrowForward, null)
       }
     }

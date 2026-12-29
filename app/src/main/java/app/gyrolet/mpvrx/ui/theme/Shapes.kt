@@ -37,11 +37,11 @@ object AppShapeScale {
   val none = RoundedCornerShape(0.dp)
   val extraSmall = RoundedCornerShape(8.dp)
   val small = RoundedCornerShape(12.dp)
-  val medium = RoundedCornerShape(18.dp)
+  val medium = RoundedCornerShape(14.dp)
   val large = RoundedCornerShape(20.dp)
   val largeIncreased = RoundedCornerShape(24.dp)
   val extraLarge = RoundedCornerShape(28.dp)
-  val extraLargeIncreased = RoundedCornerShape(32.dp)
+  val extraLargeIncreased = RoundedCornerShape(24.dp, 24.dp, 16.dp, 16.dp)
   val extraExtraLarge = RoundedCornerShape(48.dp)
   val full = RoundedCornerShape(50)
 }

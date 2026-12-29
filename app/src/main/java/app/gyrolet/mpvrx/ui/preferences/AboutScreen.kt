@@ -103,6 +103,42 @@ object AboutScreen : ScrollableSettingsScreen {
     val privacyPolicyUrl = stringResource(R.string.privacy_policy_url)
     val settingsScrollState = rememberScrollState()
 
+    var panel by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
+    if (panel.isNotEmpty()) {
+      androidx.activity.compose.BackHandler { panel = "" }
+      Scaffold(topBar = { SettingsTopAppBar(panel, { panel = "" }) }) { inset ->
+        Column(Modifier.settingsScaffoldPadding(inset).verticalScroll(rememberScrollState())
+          .padding(settingsContentPadding()).padding(horizontal = 16.dp),
+          verticalArrangement = Arrangement.spacedBy(12.dp)) {
+          if (panel == "Legal") {
+            val policy = remember { context.resources.openRawResource(R.raw.trademark).bufferedReader().use { it.readText() } }
+            Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer) {
+              com.mikepenz.markdown.m3.Markdown(content = policy, modifier = Modifier.fillMaxWidth().padding(18.dp))
+            }
+            Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.secondaryContainer) {
+              Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Open source", style = MaterialTheme.typography.titleLarge)
+                Text("AGPL-3.0-or-later · Based on mpvRx by Ritesh Pandit and contributors")
+                Button(onClick = { backstack.navigateTo(LibrariesScreen) }) { Text("Third-party licenses") }
+              }
+            }
+          } else {
+            val info = remember { collectDeviceInfo(includeFongMiFfmpegSuffix = !BuildConfig.IS_PLAY_STORE_BUILD) }
+            Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer) {
+              Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                info.lines().filter { it.isNotBlank() }.forEach { line ->
+                  Text(line.substringBefore(':'), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                  if (':' in line) Text(line.substringAfter(':').trim())
+                }
+                Button(onClick = { SafeClipboard.copyPlainText(context, "Device info", info) }) { Text("Copy device info") }
+              }
+            }
+          }
+        }
+      }
+      return
+    }
+
     // Conditionally initialize update feature based on build config
     val updateViewModel: UpdateViewModel? =
       if (BuildConfig.ENABLE_UPDATE_FEATURE) {
@@ -120,20 +156,6 @@ object AboutScreen : ScrollableSettingsScreen {
       },
     ) { paddingValues ->
       val cs = MaterialTheme.colorScheme
-      val colorPrimary = cs.primaryContainer
-      val colorTertiary = cs.tertiaryContainer
-      val transition = rememberInfiniteTransition()
-      val fraction by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec =
-          infiniteRepeatable(
-            animation = tween(durationMillis = 5000),
-            repeatMode = RepeatMode.Reverse,
-          ),
-      )
-      val cornerRadius = 28.dp
-
       Column(
         modifier =
           Modifier
@@ -141,242 +163,32 @@ object AboutScreen : ScrollableSettingsScreen {
             .verticalScroll(settingsScrollState)
             .padding(settingsContentPadding()),
       ) {
-        PreferenceCard {
-          Box(
-            modifier =
-              Modifier
-                .drawWithCache {
-                  onDrawBehind {
-                    // Read `fraction` here, in the draw phase: reading it in the cache block
-                    // invalidated the cache (and rebuilt this gradient) on every animation
-                    // frame of the infinite transition.
-                    val cx = size.width - size.width * fraction
-                    val cy = size.height * fraction
-                    val gradient =
-                      Brush.radialGradient(
-                        colors = listOf(colorPrimary, colorTertiary),
-                        center = Offset(cx, cy),
-                        radius = 800f,
-                      )
-                    drawRoundRect(
-                      brush = gradient,
-                      cornerRadius =
-                        CornerRadius(
-                          cornerRadius.toPx(),
-                          cornerRadius.toPx(),
-                        ),
-                    )
-                  }
-                }
-                .padding(16.dp),
-          ) {
-            Column {
-              Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(modifier = Modifier.size(64.dp)) {
-                  AndroidView(
-                    modifier = Modifier.matchParentSize(),
-                    factory = { ctx ->
-                      ImageView(ctx).apply {
-                        scaleType = ImageView.ScaleType.FIT_CENTER
-                        setImageResource(R.drawable.ondalira_dragon)
-                      }
-                    },
-                    update = { view ->
-                      val selectedPreview = R.drawable.ondalira_dragon
-                      view.setImageResource(selectedPreview)
-                    },
-                  )
-                }
-
-                Spacer(modifier = Modifier.width(16.dp))
-
-                Column(modifier = Modifier.weight(1f)) {
-                  Text(
-                    text =
-                      androidx.compose.ui.res
-                        .stringResource(app.gyrolet.mpvrx.R.string.app_name),
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = cs.onPrimaryContainer,
-                  )
-                  Spacer(Modifier.height(4.dp))
-                  Text(
-                    text = "v$versionName $buildType",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = cs.onPrimaryContainer.copy(alpha = 0.85f),
-                  )
-                  Spacer(Modifier.height(8.dp))
-                  Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = cs.primary.copy(alpha = 0.16f),
-                  ) {
-                    Text(
-                      text =
-                        androidx.compose.ui.res
-                          .stringResource(app.gyrolet.mpvrx.R.string.ond_author),
-                      modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
-                      style = MaterialTheme.typography.titleSmall,
-                      fontWeight = FontWeight.SemiBold,
-                      color = cs.onPrimaryContainer,
-                    )
-                  }
-                }
-              }
-
-              Spacer(modifier = Modifier.height(20.dp))
-
-              Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement =
-                  Arrangement.spacedBy(
-                    app.gyrolet.mpvrx.ui.theme.AppConnectedShapeTokens.spacing,
-                  ),
-              ) {
-                val btnContainer = cs.primary
-                val btnContent = cs.onPrimary
-                Button(
-                  onClick = { backstack.navigateTo(LibrariesScreen) },
-                  modifier =
-                    Modifier
-                      .weight(1f)
-                      .height(56.dp),
-                  contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
-                  shape = RoundedCornerShape(topStart = 24.dp, topEnd = 6.dp, bottomEnd = 6.dp, bottomStart = 6.dp),
-                  colors =
-                    ButtonDefaults.buttonColors(
-                      containerColor = btnContainer,
-                      contentColor = btnContent,
-                    ),
-                ) {
-                  Icon(
-                    painter = painterResource(id = R.drawable.ic_library_cube),
-                    contentDescription = null,
-                    modifier = Modifier.size(20.dp),
-                  )
-                  Spacer(modifier = Modifier.width(8.dp))
-                  Text(
-                    text = stringResource(id = R.string.pref_about_oss_libraries),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                  )
-                }
-
-                Button(
-                  onClick = {
-                    context.startActivity(
-                      Intent(
-                        Intent.ACTION_VIEW,
-                        githubRepoUrl.toUri(),
-                      ),
-                    )
-                  },
-                  modifier =
-                    Modifier
-                      .weight(1f)
-                      .height(56.dp),
-                  contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
-                  shape = RoundedCornerShape(topStart = 6.dp, topEnd = 24.dp, bottomEnd = 6.dp, bottomStart = 6.dp),
-                  colors =
-                    ButtonDefaults.buttonColors(
-                      containerColor = btnContainer,
-                      contentColor = btnContent,
-                    ),
-                ) {
-                  Icon(
-                    painter = painterResource(id = R.drawable.ic_github),
-                    contentDescription = null,
-                    modifier = Modifier.size(20.dp),
-                  )
-                  Spacer(modifier = Modifier.width(8.dp))
-                  Text(
-                    text =
-                      androidx.compose.ui.res
-                        .stringResource(app.gyrolet.mpvrx.R.string.ui_github),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                  )
-                }
-              }
-
-              Spacer(modifier = Modifier.height(app.gyrolet.mpvrx.ui.theme.AppConnectedShapeTokens.spacing))
-
-              Button(
-                onClick = {
-                  context.startActivity(Intent(Intent.ACTION_VIEW, privacyPolicyUrl.toUri()))
-                },
-                modifier = Modifier.fillMaxWidth().height(50.dp),
-                shape = RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp, bottomEnd = 24.dp, bottomStart = 24.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = cs.primary, contentColor = cs.onPrimary),
-              ) {
-                Icon(Icons.RoundedFilled.Security, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                  text = stringResource(R.string.ui_privacy_policy),
-                  style = MaterialTheme.typography.titleMedium,
-                  fontWeight = FontWeight.SemiBold,
-                )
-              }
-
-              Spacer(modifier = Modifier.height(20.dp))
-
-              Column(
-                modifier =
-                  Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .clickable {
-                      SafeClipboard.copyPlainText(context, "mpvrx_device_info", collectDeviceInfo())
-                    },
-              ) {
-                Row(
-                  verticalAlignment = Alignment.CenterVertically,
-                  modifier = Modifier.padding(bottom = 8.dp),
-                ) {
-                  Icon(
-                    imageVector = Icons.RoundedFilled.Info,
-                    contentDescription =
-                      androidx.compose.ui.res.stringResource(
-                        app.gyrolet.mpvrx.R.string.ui_device_info,
-                      ),
-                    modifier = Modifier.size(20.dp),
-                    tint = cs.onPrimaryContainer,
-                  )
-                  Spacer(modifier = Modifier.width(8.dp))
-                  Text(
-                    text =
-                      androidx.compose.ui.res
-                        .stringResource(app.gyrolet.mpvrx.R.string.ui_device_info),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = cs.onPrimaryContainer,
-                  )
-                }
-                Text(
-                  text = collectDeviceInfo(includeFongMiFfmpegSuffix = !BuildConfig.IS_PLAY_STORE_BUILD),
-                  modifier = Modifier.padding(bottom = 8.dp),
-                  style = MaterialTheme.typography.bodySmall,
-                  color = cs.onPrimaryContainer.copy(alpha = 0.85f),
-                )
+        Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+          Surface(shape = MaterialTheme.shapes.large, color = cs.secondaryContainer) {
+            Row(Modifier.fillMaxWidth().padding(18.dp), verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+              AndroidView(modifier = Modifier.size(68.dp), factory = { ctx ->
+                ImageView(ctx).apply { setImageResource(R.drawable.ondalira_dragon) }
+              })
+              Column(Modifier.weight(1f)) {
+                Text("Ondalira", style = MaterialTheme.typography.headlineMedium)
+                Text(stringResource(R.string.ond_author), style = MaterialTheme.typography.titleMedium)
+                Text("v$versionName · $buildType", style = MaterialTheme.typography.bodySmall)
               }
             }
           }
-        }
-
-        Spacer(Modifier.height(8.dp))
-
-        var legalOpen by remember { mutableStateOf(false) }
-        Button(onClick = { legalOpen = !legalOpen }) { Text(stringResource(R.string.ond_legal)) }
-        if (legalOpen) {
-          val policy = remember { context.resources.openRawResource(R.raw.trademark).bufferedReader().use { it.readText() } }
-          Text(policy)
-          Text("AGPL-3.0-or-later · Based on mpvRx by Ritesh Pandit and contributors")
-          Button(onClick = { backstack.navigateTo(LibrariesScreen) }) {
-            Text("Third-party licenses")
+          fun openLink(url: String) {
+            try {
+              context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
+            } catch (_: android.content.ActivityNotFoundException) {
+              android.widget.Toast.makeText(context, "No browser available", android.widget.Toast.LENGTH_SHORT).show()
+            }
           }
+          AboutLink("Legal", "Trademark policy and source license") { panel = "Legal" }
+          AboutLink("Libraries", "Components and licenses") { backstack.navigateTo(LibrariesScreen) }
+          AboutLink("Privacy policy", "Read on GitHub") { openLink(privacyPolicyUrl) }
+          AboutLink("GitHub", "Abhimanyuraj8252 / Ondalira") { openLink(githubRepoUrl) }
+          AboutLink("Device info", "Android and playback versions") { panel = "Device info" }
         }
         // Updates Section (only show if update feature is enabled)
         if (BuildConfig.ENABLE_UPDATE_FEATURE && updateViewModel != null) {
@@ -952,3 +764,16 @@ internal val OPEN_SOURCE_LIBRARIES =
       else -> true
     }
   }.sortedBy { library -> library.name.lowercase(Locale.ROOT) }
+
+@Composable
+private fun AboutLink(label: String, detail: String, action: () -> Unit) {
+  Surface(onClick = action, shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainer) {
+    Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+      Column(Modifier.weight(1f)) {
+        Text(label, style = MaterialTheme.typography.titleMedium)
+        Text(detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+      }
+      Icon(Icons.RoundedFilled.ArrowForward, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+    }
+  }
+}

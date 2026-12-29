@@ -39,10 +39,11 @@ import org.koin.compose.koinInject
 import java.net.URI
 
 @Composable
-internal fun BatchLinksDialog(onDismiss: () -> Unit, onQueued: (Int) -> Unit) {
+internal fun BatchLinksDialog(singleVideo: Boolean, onDismiss: () -> Unit, onQueued: (Int) -> Unit) {
   val context = LocalContext.current
   val scope = rememberCoroutineScope()
   val coordinator = koinInject<LinkDownloadCoordinator>()
+  var videoTitle by remember { mutableStateOf("") }
   var input by remember { mutableStateOf("") }
   var showPreview by remember { mutableStateOf(false) }
   var excluded by remember { mutableStateOf(emptySet<String>()) }
@@ -99,12 +100,29 @@ internal fun BatchLinksDialog(onDismiss: () -> Unit, onQueued: (Int) -> Unit) {
 
   AppAlertDialog(
     onDismissRequest = { if (!loading) onDismiss() },
-    title = { Text(stringResource(R.string.ond_batch_title)) },
+    title = { Text(if (singleVideo) "Download video" else stringResource(R.string.ond_batch_title)) },
     text = {
       Column(Modifier.heightIn(max = 400.dp).verticalScroll(rememberScrollState())) {
         if (loading || review == null) LinearProgressIndicator(Modifier.fillMaxWidth())
-        if (enqueueError) Text("Some transfers could not start. Only failed submissions are selected.", color = MaterialTheme.colorScheme.error)
-        if (showPreview) {
+        if (enqueueError) Text(if (singleVideo) "Could not submit this video. Check the link and try again." else "Some transfers could not start. Only failed submissions are selected.", color = MaterialTheme.colorScheme.error)
+        if (singleVideo) {
+          Text("Paste a video URL you have permission to download.", style = MaterialTheme.typography.bodyMedium)
+          AppTextField(value = input, enabled = !loading, maxLines = 3,
+            onValueChange = { input = it; enqueueError = false },
+            label = { Text("Video URL") })
+          AppTextField(value = videoTitle, enabled = !loading, maxLines = 1,
+            onValueChange = { videoTitle = it.replace("\n", " ").take(128) },
+            label = { Text("Display title (optional)") })
+          if (input.isNotBlank() && review != null) {
+            val link = supported.singleOrNull()
+            if (link == null || draft.invalidLines.isNotEmpty() || draft.duplicates > 0 || draft.tooMany) {
+              Text("Enter one supported HTTP or HTTPS link.", color = MaterialTheme.colorScheme.error)
+            } else {
+              val engine = if (routes[link] == LinkDownloadCoordinator.Route.DIRECT) "Direct file" else "Video extractor"
+              Text("$engine · ${URI(link).host}", color = MaterialTheme.colorScheme.primary)
+            }
+          }
+        } else if (showPreview) {
           Text(stringResource(R.string.ond_batch_review_count, selected.size, supported.size))
           Row {
             AppDialogTextButton(enabled = !loading, onClick = { excluded = emptySet() }) { Text("Select all") }
@@ -151,10 +169,11 @@ internal fun BatchLinksDialog(onDismiss: () -> Unit, onQueued: (Int) -> Unit) {
     },
     confirmButton = {
       AppDialogTextButton(
-        enabled = !loading && selected.isNotEmpty() && !draft.tooMany,
+        enabled = !loading && selected.isNotEmpty() && !draft.tooMany &&
+          (!singleVideo || (selected.size == 1 && draft.invalidLines.isEmpty() && draft.duplicates == 0)) ,
         onClick = {
           if (loading) return@AppDialogTextButton
-          if (!showPreview) {
+          if (!singleVideo && !showPreview) {
             showPreview = true
           } else {
             loading = true
@@ -162,7 +181,7 @@ internal fun BatchLinksDialog(onDismiss: () -> Unit, onQueued: (Int) -> Unit) {
               try {
                 val failed = withContext(Dispatchers.IO) {
                   selected.filter { url ->
-                    try { coordinator.enqueue(url, null) == LinkDownloadCoordinator.Route.UNSUPPORTED }
+                    try { coordinator.enqueue(url, videoTitle.trim().takeIf { singleVideo && it.isNotEmpty() }) == LinkDownloadCoordinator.Route.UNSUPPORTED }
                     catch (e: CancellationException) { throw e }
                     catch (_: Exception) { true }
                   }
@@ -177,7 +196,7 @@ internal fun BatchLinksDialog(onDismiss: () -> Unit, onQueued: (Int) -> Unit) {
             }
           }
         },
-      ) { Text(stringResource(if (showPreview) R.string.ond_batch_queue else R.string.ond_batch_review)) }
+      ) { Text(if (singleVideo) "Download" else stringResource(if (showPreview) R.string.ond_batch_queue else R.string.ond_batch_review)) }
     },
     dismissButton = {
       AppDialogTextButton(enabled = !loading, onClick = { if (showPreview) showPreview = false else onDismiss() }) {

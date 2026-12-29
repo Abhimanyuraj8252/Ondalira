@@ -67,7 +67,7 @@ class PluginLayoutTest {
       File(context.filesDir, "$name.png").outputStream().use { check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) }
       bitmap.recycle()
     }
-    val downloads = androidx.compose.runtime.mutableStateOf(false)
+    val page = androidx.compose.runtime.mutableStateOf("plugins")
     val dark = androidx.compose.runtime.mutableStateOf(false)
     try {
       test.runOnMainSync {
@@ -79,7 +79,13 @@ class PluginLayoutTest {
               else androidx.compose.material3.MaterialTheme.colorScheme
             CompositionLocalProvider(LocalBackStack provides stack) {
               androidx.compose.material3.MaterialTheme(colorScheme = palette) {
-                if (downloads.value) app.gyrolet.mpvrx.ui.downloads.DownloadsScreen.Content() else PluginsScreen.Content()
+                when (page.value) {
+                  "downloads" -> app.gyrolet.mpvrx.ui.downloads.DownloadsScreen.Content()
+                  "about" -> AboutScreen.Content()
+                  "credits" -> HallOfFameScreen.Content()
+                  "config" -> MpvConfOwnershipScreen.Content()
+                  else -> PluginsScreen.Content()
+                }
               }
             }
           }
@@ -97,9 +103,13 @@ class PluginLayoutTest {
       find("Cancel")
       click("Cancel")
       find("Permission granted")
-      test.runOnMainSync { downloads.value = true }
+      test.runOnMainSync { page.value = "downloads" }
       find("Storage plan")
       capture("downloads")
+      click("Download video")
+      find("Display title")
+      capture("video")
+      click("Cancel")
       click("Add links")
       find("Review links")
       capture("add-links")
@@ -107,6 +117,22 @@ class PluginLayoutTest {
       click("Storage plan")
       find("Save budget")
       capture("storage-plan")
+      test.runOnMainSync { page.value = "credits" }
+      find("Community credits")
+      capture("credits")
+      test.runOnMainSync { page.value = "config" }
+      find("Deselect all")
+      capture("config")
+      click("Select all")
+      test.waitForIdleSync()
+      click("Deselect all")
+      find("0 of ")
+      test.runOnMainSync { page.value = "about" }
+      find("Abhimanyu Raj")
+      capture("about")
+      click("Legal")
+      find("Ondalira Trademark Policy")
+      capture("legal")
     } finally {
       test.runOnMainSync { host.finish() }
       prefs.edit().putInt(QuickScene.HASH, original).commit()

@@ -73,7 +73,7 @@ fun AppAlertDialog(
   val compactHeight = configuration.screenHeightDp < 500
   val maximumHeight =
     (configuration.screenHeightDp.dp - if (compactHeight) 24.dp else 48.dp).coerceAtLeast(120.dp)
-  val sectionPadding = if (compactHeight) 12.dp else 20.dp
+  val sectionPadding = if (compactHeight) 10.dp else 16.dp
   val bodyScrollState = rememberScrollState()
   val hasHeader = title != null || icon != null
   val sections = (if (hasHeader) 1 else 0) + (if (text != null) 1 else 0) + 1
@@ -84,7 +84,7 @@ fun AppAlertDialog(
     Surface(
       modifier = Modifier.appDialogEnter().then(popupBlur?.modifier ?: Modifier),
       shape = shape,
-      color = surfaceColor,
+      color = MaterialTheme.colorScheme.secondaryContainer,
       border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.45f)),
       tonalElevation = if (popupBlur != null) 0.dp else tonalElevation,
     ) {
@@ -99,7 +99,7 @@ fun AppAlertDialog(
             modifier = Modifier.fillMaxWidth(),
             shape = rememberConnectedShape(0, sections, ConnectedLayout.Vertical),
             color = surfaceColor,
-            contentColor = titleContentColor,
+            contentColor = if (titleContentColor == MaterialTheme.colorScheme.onSurface) MaterialTheme.colorScheme.onSecondaryContainer else titleContentColor,
           ) {
             Row(
               modifier = Modifier.padding(sectionPadding),
@@ -118,7 +118,7 @@ fun AppAlertDialog(
               if (title != null) {
                 Box(Modifier.weight(1f).semantics { heading() }) {
                   ProvideTextStyle(
-                    MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
+                    MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                   ) { title() }
                 }
               }

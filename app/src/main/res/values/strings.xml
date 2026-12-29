@@ -484,7 +484,7 @@
   <string name="pref_advanced_mpv_conf_storage_location">Pick configuration storage location</string>
   <string name="pref_advanced_mpv_conf">Edit mpv.conf</string>
   <string name="pref_advanced_input_conf">Edit input.conf</string>
-  <string name="pref_mpv_conf_overrides_title">mpv.conf option ownership</string>
+  <string name="pref_mpv_conf_overrides_title">mpv.conf controls</string>
   <string name="pref_mpv_conf_overrides_summary_app_owned">App controls all supported playback options (recommended)</string>
   <string name="pref_mpv_conf_overrides_summary_config_owned">%1$d groups selected, %2$d app options ceded to mpv.conf</string>
   <string name="pref_mpv_conf_overrides_empty_config_warning">No active mpv.conf detected. Defaults will be used until configured.</string>
@@ -1379,7 +1379,7 @@
   <string name="pref_section_updates">Updates</string>
   <string name="pref_section_system">System</string>
   <string name="pref_hall_of_fame_title">Hall of Fame</string>
-  <string name="pref_hall_of_fame_summary">Creators, contributors and community</string>
+  <string name="pref_hall_of_fame_summary">Ondalira community credits</string>
   <string name="hall_of_fame_original_developer">mpvEx original developer</string>
   <string name="hall_of_fame_maintainer">Ondalira maintainer</string>
   <string name="hall_of_fame_featured_contributors">Featured contributors</string>
@@ -2109,7 +2109,7 @@
   <string name="ui_by_ritesh_pandit">By Ritesh Pandit</string>
   <string name="ui_github">GitHub</string>
   <string name="ui_privacy_policy">Privacy policy</string>
-  <string name="privacy_policy_url" translatable="false">https://github.com/Abhimanyuraj8252/Ondalira/blob/development/docs/PRIVACY.md</string>
+  <string name="privacy_policy_url" translatable="false">https://github.com/Abhimanyuraj8252/Ondalira/blob/main/docs/PRIVACY.md</string>
   <string name="ui_device_info">Device Info</string>
   <string name="ui_buy_me_a_coffee">Buy Me a Coffee</string>
   <string name="ui_if_you_enjoy_mpvrx_consider_supporting_its_development_every_bit">If you enjoy Ondalira, consider supporting its development. Every bit helps!</string>
