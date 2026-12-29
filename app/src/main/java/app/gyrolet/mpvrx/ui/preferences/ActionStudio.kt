@@ -16,6 +16,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import app.gyrolet.mpvrx.preferences.BackupInputStream
+import app.gyrolet.mpvrx.presentation.components.AppTextField as OutlinedTextField
+import app.gyrolet.mpvrx.ui.components.AppSlider
 import kotlinx.coroutines.*
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
@@ -376,7 +378,7 @@ internal fun ActionStudio(
       Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerLowest) {
         Column(Modifier.fillMaxWidth().padding(14.dp)) {
           Text("Test with sample time", style = MaterialTheme.typography.labelLarge)
-          Slider(value = sampleSeconds.toFloat(), onValueChange = { sampleSeconds = it.toInt() }, valueRange = 0f..600f)
+          AppSlider(value = sampleSeconds.toFloat(), onValueChange = { sampleSeconds = it.toInt() }, valueRange = 0f..600f)
           if (a.script) {
             var result by remember(a) { mutableStateOf("") }
             var running by remember(a) { mutableStateOf(false) }

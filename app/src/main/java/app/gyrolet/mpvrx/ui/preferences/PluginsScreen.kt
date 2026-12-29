@@ -27,6 +27,10 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import app.gyrolet.mpvrx.preferences.BackupInputStream
+import app.gyrolet.mpvrx.presentation.components.AppTextField as OutlinedTextField
+import app.gyrolet.mpvrx.ui.components.IconSwitch
+
+private val sceneRecipeJson = Json { encodeDefaults = true }
 
 // Only the reviewed sample has a native equivalent. Never evaluate imported source.
 internal object QuickScene {
@@ -95,7 +99,7 @@ object PluginsScreen : ScrollableSettingsScreen {
         scope.launch {
           try {
             withContext(Dispatchers.IO) {
-              val payload = Json { encodeDefaults = true }.encodeToString(SceneRecipe.serializer(), snapshot)
+              val payload = sceneRecipeJson.encodeToString(SceneRecipe.serializer(), snapshot)
               checkNotNull(context.contentResolver.openOutputStream(uri, "wt")).use {
                 it.write(payload.encodeToByteArray())
               }
@@ -209,7 +213,7 @@ object PluginsScreen : ScrollableSettingsScreen {
         BuiltinPluginsGallery(query = query, paused = paused)
         Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
           Text("Show shortcut in folder toolbar", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-          Switch(checked = shortcut, onCheckedChange = { appearance.showPluginsShortcut.set(it) })
+          IconSwitch(checked = shortcut, onCheckedChange = { appearance.showPluginsShortcut.set(it) })
         }
         if (busy) LinearProgressIndicator()
         if (failed) Text(stringResource(R.string.ond_rejected), color = MaterialTheme.colorScheme.error)

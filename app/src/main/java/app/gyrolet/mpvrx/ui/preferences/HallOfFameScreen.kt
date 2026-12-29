@@ -32,7 +32,7 @@ object HallOfFameScreen : ScrollableSettingsScreen {
         }
         items(honorees.size) { index ->
           val (name, contribution) = honorees[index]
-          ListItem(headlineContent = { Text(name) }, supportingContent = { Text(contribution) })
+          ListItem(supportingContent = { Text(contribution) }) { Text(name) }
         }
       }
     }

@@ -1653,9 +1653,10 @@ object PlaybackSession : MPVLib.EventObserver {
         desiredVideoOutput = vo
         activeCoreConfigurationKey = null
       } else {
-        runCatching {
+        try {
           original.forEach { (name, value) -> change(name, value) }
           MPVLib.setPropertyString("vo", previous)
+        } catch (_: Exception) {
         }
       }
       success

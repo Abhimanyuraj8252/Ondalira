@@ -31,7 +31,12 @@ internal object TimeScript {
       val sandbox = try {
         connection.get(4, TimeUnit.SECONDS)
       } catch (timeout: TimeoutException) {
-        if (!connection.cancel(true)) runCatching { connection.get().close() }
+        if (!connection.cancel(true)) {
+          try {
+            connection.get().close()
+          } catch (_: Exception) {
+          }
+        }
         throw timeout
       }
       sandbox.use { engine ->

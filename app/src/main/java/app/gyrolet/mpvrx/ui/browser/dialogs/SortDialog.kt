@@ -939,6 +939,6 @@ private fun FilterSwitch(label: Int, checked: Boolean, change: (Boolean) -> Unit
     verticalAlignment = Alignment.CenterVertically,
   ) {
     Text(androidx.compose.ui.res.stringResource(label), Modifier.weight(1f).padding(end = 8.dp))
-    Switch(checked = checked, onCheckedChange = null)
+    app.gyrolet.mpvrx.ui.components.IconSwitch(checked = checked, onCheckedChange = null)
   }
 }

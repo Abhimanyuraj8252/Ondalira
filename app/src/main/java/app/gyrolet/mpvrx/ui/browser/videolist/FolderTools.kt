@@ -113,9 +113,9 @@ internal fun FolderTools(
     var number by remember(edit) { mutableStateOf(edit.start.toString()) }
     AlertDialog(onDismissRequest = { editing = null }, title = { Text("Edit grouping") }, text = {
       Column(Modifier.verticalScroll(rememberScrollState())) {
-        OutlinedTextField(series, { series = it.take(128) }, label = { Text("Series") }, singleLine = true)
-        OutlinedTextField(season, { season = it.filter(Char::isDigit).take(3) }, label = { Text("Season · blank for absolute") }, singleLine = true)
-        OutlinedTextField(number, { number = it.filter(Char::isDigit).take(5) }, label = { Text("Episode") }, singleLine = true)
+        AppTextField(series, { series = it.take(128) }, label = { Text("Series") }, singleLine = true)
+        AppTextField(season, { season = it.filter(Char::isDigit).take(3) }, label = { Text("Season · blank for absolute") }, singleLine = true)
+        AppTextField(number, { number = it.filter(Char::isDigit).take(5) }, label = { Text("Episode") }, singleLine = true)
         Text("Changes apply to this preview only. Files stay in place.")
       }
     }, confirmButton = {

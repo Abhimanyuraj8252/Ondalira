@@ -50,7 +50,10 @@ internal object DownloadPublication {
       pending.delete()
     }
     // Once a complete target is published, a cleanup error must not trigger a duplicate retry.
-    runCatching { Files.deleteIfExists(sourceFile.toPath()) }
+    try {
+      Files.deleteIfExists(sourceFile.toPath())
+    } catch (_: Exception) {
+    }
     return target
   }
 }

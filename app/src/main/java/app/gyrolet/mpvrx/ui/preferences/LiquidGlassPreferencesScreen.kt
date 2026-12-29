@@ -375,7 +375,7 @@ private fun LiquidGlassPreview(
                 },
             )
           } else {
-            Switch(
+            app.gyrolet.mpvrx.ui.components.IconSwitch(
               checked = repeating,
               onCheckedChange = { repeating = it },
               modifier = Modifier.width(64.dp).height(48.dp).semantics { contentDescription = repeatLabel },

@@ -589,7 +589,7 @@ fun JellyfinIdentifySheet(
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.weight(1f),
               )
-              Switch(
+              app.gyrolet.mpvrx.ui.components.IconSwitch(
                 checked = replaceAllImages,
                 onCheckedChange = { replaceAllImages = it },
                 enabled = !isApplying,

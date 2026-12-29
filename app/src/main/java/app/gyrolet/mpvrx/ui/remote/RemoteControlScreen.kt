@@ -115,7 +115,7 @@ private fun TvRemoteSettings() {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
               )
             }
-            Switch(
+            app.gyrolet.mpvrx.ui.components.IconSwitch(
               checked = enabled,
               onCheckedChange = { checked ->
                 enabled = checked

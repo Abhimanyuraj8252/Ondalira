@@ -126,7 +126,7 @@ class RecentlyPlayedRepositoryImpl(
       addMutex.withLock {
         hidden.forEach { row ->
           val current = recentlyPlayedDao.getByFilePath(row.filePath)
-          if (current?.id == row.id && current?.fileName == row.fileName) recentlyPlayedDao.deleteByFilePath(row.filePath)
+          if (current?.id == row.id && current.fileName == row.fileName) recentlyPlayedDao.deleteByFilePath(row.filePath)
         }
       }
       val ids = hidden.mapTo(hashSetOf()) { it.id }

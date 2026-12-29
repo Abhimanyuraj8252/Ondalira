@@ -890,7 +890,7 @@ fun JellyfinEditMetadataSheet(
                   )
                 }
                 Spacer(Modifier.width(12.dp))
-                Switch(
+                app.gyrolet.mpvrx.ui.components.IconSwitch(
                   checked = current.lockData,
                   onCheckedChange = { edited = current.copy(lockData = it) },
                 )

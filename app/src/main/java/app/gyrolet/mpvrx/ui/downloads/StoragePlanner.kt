@@ -17,6 +17,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.gyrolet.mpvrx.domain.download.*
 import app.gyrolet.mpvrx.preferences.DownloadPreferences
+import app.gyrolet.mpvrx.presentation.components.AppTextField as OutlinedTextField
 import java.io.File
 import java.security.MessageDigest
 import kotlinx.coroutines.Dispatchers

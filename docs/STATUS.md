@@ -161,3 +161,21 @@ See features.csv for the remaining scope. An APK passing CI does not certify all
   - `Ondalira-universal-v3.5.0.apk`: `01d00624d701520bafcb2503a69d20a0b39c21274e8f7519c9b14dfb9ef59f1c`
   - `Ondalira-x86_64-v3.5.0.apk`: `10aedbbd446bd4333bb35eaec2da275f17251caa2de75bb26d6b5289b3127fae`
   - `Ondalira-x86-v3.5.0.apk`: `5c0be45530fc2f35509637824c02cbeaca10dcb13f75fb41de6f42424c5f8e2d`
+
+
+## Zero Kotlin compiler warnings & full switch unification
+
+- **Zero app-code compiler warnings** across both `:app:compileStandardDebugKotlin` and `:app:compileStandardReleaseKotlin`:
+  - Removed unnecessary safe call in `RecentlyPlayedRepositoryImpl.kt`.
+  - Replaced ignored `runCatching` results with explicit `try/catch` in `DownloadPublication.kt`, `PlaybackSession.kt`, and `TimeScript.kt`.
+  - Migrated deprecated `OutlinedTextField(value, onValueChange, ...)` calls to state-backed `AppTextField` in `FolderTools.kt`, `StoragePlanner.kt`, `ActionStudio.kt`, `CatalogPanel.kt`, and `PluginsScreen.kt`.
+  - Replaced deprecated `Slider` with `AppSlider` in `ActionStudio.kt`, hoisted `sceneRecipeJson` in `PluginsScreen.kt`, and updated `ListItem` overload in `HallOfFameScreen.kt`.
+- **100% Unified Switches:** Migrated all remaining 7 raw `Switch(...)` calls (`PluginsScreen.kt`, `PluginCards.kt`, `RemoteControlScreen.kt`, `SortDialog.kt`, `JellyfinIdentifySheet.kt`, `JellyfinEditMetadataSheet.kt`, `LiquidGlassPreferencesScreen.kt` fallback) onto `IconSwitch`. `grep` confirms **0** raw `Switch(` calls remain outside `IconSwitch.kt`.
+- **Third-party manifest warnings note:** The 6 `tools:node="merge" is ignored` warnings in `:app:processStandardDebugMainManifest` come from external AARs (`work-runtime`, `emoji2`, `lifecycle-process`, `vibrate-android`, `okhttp`, `startup-runtime`). Our own `AndroidManifest.xml` already declares `InitializationProvider` with `tools:node="merge"`.
+- **Verification:** `121/121` JVM unit tests passed (`0` failures, `0` errors, `0` skipped), `branding.sha256` 7/7 OK, `:app:assembleStandardRelease` succeeded (R8 minified, 16 KB aligned). Installed `Ondalira-arm64-v8a-v3.5.0.apk` on Android 15 (`V2312`, `arm64-v8a`) in `2437 ms`, cold launch `3550 ms` (PID `31242`), empty crash buffer. Visually verified `Plugins` bottom `IconSwitch`, `Swipe Actions` (`25%` pill badge + single-line header), and `Gestures` monospace `input.conf keys` blocks.
+- **Latest signed APKs** (`/home/abhimanyu/.gemini/antigravity/scratch/ondalira-release-v3.5.0/`, cert SHA-256 `0c1bd6b744a168ce7da5f224d0ffbd2c37d13a1e17de25e87d7fc4c06c472a0f`):
+  - `Ondalira-arm64-v8a-v3.5.0.apk`: `13a7d58b594fcdd44df30af9c3a1a2628608a1b3ddfe17eab7a7b1e20b1e69b1`
+  - `Ondalira-armeabi-v7a-v3.5.0.apk`: `7f43e08c016bbab7cc8ec43be0e09c96b17d2e43c741dfd63f6834ba4b8c6e24`
+  - `Ondalira-universal-v3.5.0.apk`: `fb914622603f3467540b65e7471773c4de30b24d24959d05629416819f3e4c40`
+  - `Ondalira-x86_64-v3.5.0.apk`: `6607a4075b4b913d43449be2aa58aedea74a7d2224f0516d4cd758722cc2bc04`
+  - `Ondalira-x86-v3.5.0.apk`: `5ea0d694058b92d8b94bacdb074a538e75a396957e27baf68b6a1a39228b4d3b`

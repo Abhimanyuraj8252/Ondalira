@@ -40,7 +40,7 @@ internal fun PluginBanner(count: Int, enabled: Int, paused: Boolean, toggle: (Bo
         Text(if (paused) "Plugins paused" else "Plugins enabled", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         Text("$count installed  ·  " + (if (paused) 0 else enabled) + " active", style = MaterialTheme.typography.bodySmall)
       }
-      Switch(checked = !paused, onCheckedChange = { toggle(!it) },
+      app.gyrolet.mpvrx.ui.components.IconSwitch(checked = !paused, onCheckedChange = { toggle(!it) },
         modifier = Modifier.semantics { contentDescription = "Enable all plugins with permission" })
     }
   }
@@ -134,7 +134,7 @@ internal fun PluginAccess(enabled: Boolean, paused: Boolean, change: () -> Unit)
         Text(if (paused) "All plugins are paused" else if (enabled) "Turn off to revoke access" else "Disabled",
           style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
       }
-      Switch(checked = enabled, onCheckedChange = { change() },
+      app.gyrolet.mpvrx.ui.components.IconSwitch(checked = enabled, onCheckedChange = { change() },
         modifier = Modifier.semantics { contentDescription = "Allow plugin" })
     }
   }
