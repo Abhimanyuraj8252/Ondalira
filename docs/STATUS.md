@@ -294,3 +294,27 @@ See features.csv for the remaining scope. An APK passing CI does not certify all
   - `Ondalira-x86_64-v3.5.0.apk`: `37124a59c7db47e4395addaf7e52f01ca5d7e70e92d479cca8a39bef67f0ea4b`
   - `Ondalira-x86-v3.5.0.apk`: `72c2b131f33c5fe880c45d376d6ce6b0d44857be1cf04ce8454f2d071752ab16`
 - **Still honestly open:** External-intent/widget/notification Kids & full multi-profile Room DB partitioning, WASM/isolated Lua/TypeScript/AIDL companion plugin runtimes, Room DB full-library cross-device migration (playlists/watch-state), scheduled yt-dlp channel subscriptions, multi-device Macrobenchmark/5h soak QA, `texlua` for `sdk/test_controls.py`, and GitHub Release publication via token/UI.
+
+
+## All 3 Sequential Rounds (9 Batches) Completed & Verified
+
+- **Round 1 (`45145fd9`):**
+  - **Batch 1 — Backup v2 Playlists & Watch State (`EncryptedBackupV2.kt`, `EncryptedBackupScreen.kt`):** Added selective `PLAYLISTS` (non-credential local playlists + items) and `WATCH_STATE` (`lastPosition`, `timeRemaining`, `hasBeenWatched`, `newLabelOverride`) export, preview counts, and deduplicated merge/replace restore.
+  - **Batch 2 — Scheduled Download Subscriptions (`DownloadSubscriptions.kt`, `DownloadTemplatesScreen.kt`):** Added opt-in `WorkManager` HTTPS subscription checks (`Off`/`6h`/`12h`/`Daily`, Wi-Fi-only + battery constraint), per-source format preset, strict HTTPS credential-free validation & JSON export.
+  - **Batch 3 — Kids/Guest External Intent Guard (`ProfileIntentGuard.kt`, `PlayerActivity.kt`):** Enforces Kids allow-list & blocks hidden local files on external `ACTION_VIEW` / `ACTION_SEND` intents.
+- **Round 2 (`988b5b12`):**
+  - **Batch 4 — Plugin Static Sandbox & Compat Matrix (`PluginRuntimeSandbox.kt`, `PluginPlatformV2.kt`):** Rejects dangerous JS/Lua host escapes (`eval`, `new Function`, `require('fs'/'child_process'/'ffi')`, `os.execute`, `io.popen`, `ProcessBuilder`, `Class.forName`) during import and exposes honest runtime compatibility statuses.
+  - **Batch 5 — Multilingual Sidecar & Scene Note Search (`LocalCommandSearch.kt`):** Matches `.en.srt`, `.hi.srt`, `.ja.vtt` language-suffixed sidecars (up to 6 per media item within existing 1 MiB / 8 MiB caps) plus `searchSceneNotes`.
+  - **Batch 6 — Episode Organizer & Scene Note Relinker (`EpisodeRelink.kt`, `SceneNotebookScreen.kt`):** Natural episode sort (`S01E10` after `S01E02`, specials isolated), missing-episode gap detection, and private-aware **`Relink Renamed Files`** button.
+- **Round 3 (final SHA below):**
+  - **Batch 7 — Plugin Invocation Broker (`PluginInvocationBroker.kt`):** Thread-safe single-use `invocationId` guard, stale-session check, 10 MiB per-profile storage quota check, and automatic quarantine after 3 consecutive failures.
+  - **Batch 8 — Syncplay & Short-Video Guards (`SyncplayAndFeedGuards.kt`):** Edition-mismatch warning, disconnect/timeout local fallback guard (no seek loops), and short-video filter through `HiddenHistory`, excluded folders, and Kids allow-list.
+  - **Batch 9 — Hindi Owner Walkthrough (`docs/GUIDE_HI.md`):** Step-by-step Hindi/Hinglish guide covering first launch, `A–Z` hidden filters, NEW bulk actions, Watch Inbox, Profiles, Backup v2, Podcasts/Subscriptions, Plugins, and Liquid Glass.
+- **Final Verification:** `branding.sha256` 7/7 OK, `test_packages.py`, `test_studio.mjs`, `test-download-queue.py`, `test_sbom.py` all PASS, **`RAW_SWITCH: 0`**, **`154/154` JVM unit tests passed** (`0` failures, `0` errors, `0` skipped), **0 Kotlin compiler warnings** (debug & release), `:app:assembleStandardRelease` succeeded (R8 minified, 16 KB aligned, no debug APKs published). Android 15 phone (`V2312`, `arm64-v8a`): install `2825 ms`, COLD launch `3473 ms` (`Status: ok`, PID `15148`), empty crash buffer.
+- **Final signed release APKs** (`/home/abhimanyu/.gemini/antigravity/scratch/ondalira-release-v3.5.0/`, cert SHA-256 `0c1bd6b744a168ce7da5f224d0ffbd2c37d13a1e17de25e87d7fc4c06c472a0f`):
+  - `Ondalira-arm64-v8a-v3.5.0.apk`: `5575c7fa5dd1f13c3ae9d26722a66ae37d0da872558127917e06144a5fce8d6f`
+  - `Ondalira-armeabi-v7a-v3.5.0.apk`: `3729c6b367ef964d8d98c94ab7c6a39ae288cdcb6bc545e0ab3ea11efe944b0c`
+  - `Ondalira-universal-v3.5.0.apk`: `efca00054d93414d48ada7c2055323f12699601c82c21dd65edde28294aefabb`
+  - `Ondalira-x86_64-v3.5.0.apk`: `300d454ebbcef90d546dad0c6bf69c6ddcbe2e54a22a3f9c251a68e974124d1f`
+  - `Ondalira-x86-v3.5.0.apk`: `f87ccba76353c8d80f67cca5f0e6969e5cd4a2648c30246db2ab014d7035e100`
+- **External / hardware gates still open (cannot be faked locally):** Multi-device physical matrix (2–3 GB low-end, TV, foldable, 5h thermal soak/Macrobenchmark), `texlua` binary for `sdk/test_controls.py`, live WASM/isolated Lua/AIDL companion APK runtimes & signing, and GitHub Release publication via owner token/UI.
