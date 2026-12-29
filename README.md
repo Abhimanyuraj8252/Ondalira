@@ -65,7 +65,7 @@ Clean captures from the Android 15 release build (`settings.png`, `settings_more
   <img src="docs/screenshots/ai_integration.png" alt="Ondalira AI Integration (Live API-key gated models)" width="210" />
 </p>
 <p align="center">
-  <img src="docs/screenshots/plugins.png" alt="Ondalira 12-Plugin Built-in Suite" width="210" />
+  <img src="docs/screenshots/plugins.png" alt="Ondalira 16-Plugin Built-in Suite" width="210" />
   &nbsp;&nbsp;
   <img src="docs/screenshots/plugin_detail.png" alt="Ondalira Plugin Details, Permissions & Manifest" width="210" />
   &nbsp;&nbsp;
@@ -73,7 +73,7 @@ Clean captures from the Android 15 release build (`settings.png`, `settings_more
 </p>
 
 <p align="center">
-  <sub><em>Top:</em> Bento Preferences · Profiles, Offline Planner &amp; Podcasts · AI Integration &nbsp;|&nbsp; <em>Bottom:</em> 12-Plugin Suite · Plugin Docs &amp; Permissions · About &amp; Auto-Updater</sub>
+  <sub><em>Top:</em> Bento Preferences · Profiles, Offline Planner &amp; Podcasts · AI Integration &nbsp;|&nbsp; <em>Bottom:</em> 16-Plugin Suite · Plugin Docs &amp; Permissions · About &amp; Auto-Updater</sub>
 </p>
 
 ---

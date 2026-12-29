@@ -365,6 +365,18 @@ object PreferencesScreen : ScrollableSettingsScreen {
               screen = LiquidGlassPreferencesScreen,
               experimental = true,
             ),
+            SettingsDestination(
+              title = "Personal Dashboard",
+              summary = "Show/hide tabs, Local-Only mode & toolbar shortcuts",
+              icon = Icons.RoundedFilled.GridView,
+              screen = DashboardCustomizationScreen,
+            ),
+            SettingsDestination(
+              title = "Command Search Hub",
+              summary = "Jump instantly to any tool, plugin or setting",
+              icon = Icons.RoundedFilled.Search,
+              screen = CommandHubScreen,
+            ),
           ),
       ),
       SettingsSection(
@@ -414,6 +426,12 @@ object PreferencesScreen : ScrollableSettingsScreen {
               summary = "High-contrast captions, dialogue boost & guides",
               icon = Icons.RoundedFilled.Visibility,
               screen = OfflineAccessibilityScreen,
+            ),
+            SettingsDestination(
+              title = "Short-Video Feed",
+              summary = "Vertical swipe local reels with single player",
+              icon = Icons.RoundedFilled.Slideshow,
+              screen = ShortVideoFeedScreen,
             ),
           ),
       ),
@@ -534,6 +552,12 @@ object PreferencesScreen : ScrollableSettingsScreen {
               icon = Icons.RoundedFilled.Download,
               screen = DownloadTemplatesScreen,
             ),
+            SettingsDestination(
+              title = "Safe Link Analyzer",
+              summary = "Clean tracking params, batch inspect & play links",
+              icon = Icons.RoundedFilled.Language,
+              screen = MediaLinkAnalyzerScreen,
+            ),
           ),
       ),
       SettingsSection(
@@ -572,6 +596,12 @@ object PreferencesScreen : ScrollableSettingsScreen {
               summary = stringResource(R.string.pref_codecs_summary),
               icon = Icons.RoundedFilled.Memory,
               screen = CodecCapabilitiesScreen,
+            ),
+            SettingsDestination(
+              title = "Encrypted Backup",
+              summary = "AES-256-GCM vault export, restore & rollback",
+              icon = Icons.RoundedFilled.Lock,
+              screen = EncryptedBackupScreen,
             ),
           ),
       ),

@@ -220,6 +220,50 @@ internal object BuiltinPluginCatalog {
         howItWorks = "Enforces HiddenPath and HiddenHistory checks before storing or returning any playback stat, with retroactive purge on read/write.",
         actionLabel = "Open Secure Folder",
       ),
+      BuiltinPluginSpec(
+        id = "dev.ondalira.builtin.reels_feed",
+        name = "Short-Video Reels Feed",
+        category = "Media",
+        version = "1.0.0",
+        apiLevel = 1,
+        permissions = listOf("documents.selected_only", "playback.exoplayer"),
+        whatItDoes = "Vertical swipe feed for selected local video clips with single reusable player, loop, mute, speed and shuffle controls.",
+        howItWorks = "Uses Compose VerticalPager with one ExoPlayer instance so only the visible clip plays and hidden/vault files stay excluded.",
+        actionLabel = "Open Reels Feed",
+      ),
+      BuiltinPluginSpec(
+        id = "dev.ondalira.builtin.encrypted_backup",
+        name = "Encrypted Backup Vault",
+        category = "Privacy",
+        version = "1.0.0",
+        apiLevel = 1,
+        permissions = listOf("crypto.aes_gcm", "preferences.snapshot"),
+        whatItDoes = "Exports and restores preferences inside an AES-256-GCM passphrase-encrypted .ondbak file with automatic pre-restore rollback.",
+        howItWorks = "Derives a 256-bit key with PBKDF2-HMAC-SHA256 (100k rounds), verifies the GCM tag before applying, and strips secrets by default.",
+        actionLabel = "Open Encrypted Backup",
+      ),
+      BuiltinPluginSpec(
+        id = "dev.ondalira.builtin.command_hub",
+        name = "Unified Command Hub",
+        category = "Productivity",
+        version = "1.0.0",
+        apiLevel = 1,
+        permissions = listOf("navigation.jump"),
+        whatItDoes = "Instant fuzzy command launcher to jump directly to any Ondalira tool, plugin, preset or setting in one tap.",
+        howItWorks = "Matches titles, categories and keywords locally in memory with zero network calls or indexing overhead.",
+        actionLabel = "Open Command Hub",
+      ),
+      BuiltinPluginSpec(
+        id = "dev.ondalira.builtin.link_analyzer",
+        name = "Safe Link Analyzer",
+        category = "Downloads",
+        version = "1.0.0",
+        apiLevel = 1,
+        permissions = listOf("url.sanitize", "ytdlp.options.write"),
+        whatItDoes = "Validates single or batch media links, strips tracking query parameters, classifies streams and launches playback safely.",
+        howItWorks = "Parses URLs locally, blocks unsafe schemes/shell characters, and pairs with Seal yt-dlp presets before handing off to Ondalira.",
+        actionLabel = "Open Link Analyzer",
+      ),
     )
 
   fun iconFor(id: String): AppIcon =
@@ -236,6 +280,10 @@ internal object BuiltinPluginCatalog {
       "dev.ondalira.builtin.podcasts" -> Icons.RoundedFilled.Mic
       "dev.ondalira.builtin.download_templates" -> Icons.RoundedFilled.Language
       "dev.ondalira.builtin.privacy_vault" -> Icons.RoundedFilled.Lock
+      "dev.ondalira.builtin.reels_feed" -> Icons.RoundedFilled.Slideshow
+      "dev.ondalira.builtin.encrypted_backup" -> Icons.RoundedFilled.Lock
+      "dev.ondalira.builtin.command_hub" -> Icons.RoundedFilled.Search
+      "dev.ondalira.builtin.link_analyzer" -> Icons.RoundedFilled.Language
       else -> Icons.RoundedFilled.Tune
     }
 }
@@ -328,6 +376,10 @@ internal fun BuiltinPluginsGallery(
       "dev.ondalira.builtin.podcasts" -> backstack.navigateTo(PodcastLibraryScreen)
       "dev.ondalira.builtin.download_templates" -> backstack.navigateTo(DownloadTemplatesScreen)
       "dev.ondalira.builtin.privacy_vault" -> backstack.navigateTo(SecureFolderSettingsScreen)
+      "dev.ondalira.builtin.reels_feed" -> backstack.navigateTo(ShortVideoFeedScreen)
+      "dev.ondalira.builtin.encrypted_backup" -> backstack.navigateTo(EncryptedBackupScreen)
+      "dev.ondalira.builtin.command_hub" -> backstack.navigateTo(CommandHubScreen)
+      "dev.ondalira.builtin.link_analyzer" -> backstack.navigateTo(MediaLinkAnalyzerScreen)
     }
   }
 

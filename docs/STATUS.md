@@ -99,3 +99,20 @@ See features.csv for the remaining scope. An APK passing CI does not certify all
   - `Ondalira-x86-v3.5.0.apk` (`65M`, code `30999993`): `27f9f9956fe876241dbcfb3610b3037c232da87d1e248d1ed3d1c2d67aa5bdb2`
 - **Physical device test:** Installed `Ondalira-arm64-v8a-v3.5.0.apk` on Android 15 (`V2312`, `arm64-v8a`). Install `2280 ms`, cold launch `3460 ms` (`Status: ok`), empty crash buffer. Captured live screenshots under `docs/screenshots/`.
 - **Blocked external step:** Deleting the 20 legacy `preview-*` GitHub prereleases and creating/uploading the `v3.5.0` GitHub Release requires GitHub REST/CLI access (`gh` CLI is not installed on this host, and no `GITHUB_TOKEN` is exposed to the shell). All 5 signed APKs + `SHA256SUMS` are ready at `/home/abhimanyu/.gemini/antigravity/scratch/ondalira-release-v3.5.0/`.
+
+
+## Batches 1–5 completion checkpoint (UI overhaul, AI gating, 16 built-in plugins & 15.1 suite)
+
+- **Structural UI overhaul (`59dd4b71`):** 2-column Bento Preferences dashboard on phones, floating `18.dp` individual cards across sub-pages, dot + gradient-rule section headers, squircle top-bar action chips, architectural top-indicator Command Dock bottom nav, pill-badge Onboarding header, and replaced 12 leftover `MPVRX` / `MpvRX` strings with `Ondalira`.
+- **AI live model gating (`59dd4b71`):** Removed hardcoded `fallbackSpeechModels()`, blocked unauthenticated OpenRouter calls, hid restored stale model caches when API key is blank, cleared caches on key change, fixed mojibake warning glyph, and updated `HTTP-Referer`. Verified by `AiModelGatingTest`.
+- **Batches 1–2 (`cb75c126`):** Added `PlaybackProfilesScreen`, `SmartOfflinePlannerScreen`, `OfflineAccessibilityScreen`, `LocalSharingScreen` (NanoHTTPD + 6-digit PIN + 128-bit token + expiry + instant revoke), `PodcastLibraryScreen` (RSS 2.0/Atom + OPML + offline cache), `DownloadTemplatesScreen` (Seal presets + custom templates + shell sanitizer), and `BuiltinPluginCatalog` (12 documented plugins).
+- **Batches 3–5:** Added `ShortVideoFeedScreen` (`VerticalPager` + single reusable `ExoPlayer` + hidden/vault exclusion), `EncryptedBackupScreen` (AES-256-GCM + PBKDF2-HMAC-SHA256 100k rounds + secret stripping + automatic pre-restore rollback snapshot), `CommandHubScreen`, `DashboardCustomizationScreen` (tab toggles + Local-Only mode), and `MediaLinkAnalyzerScreen` (URL tracking-param sanitizer + stream classifier). Expanded `BuiltinPluginCatalog` to **16 documented built-in plugins**.
+- **Verification:** `121/121` JVM unit tests passed (`0` failures, `0` errors, `0` skipped), `branding.sha256` 7/7 OK, `:app:assembleStandardRelease` succeeded (R8 minified, 16 KB page-size aligned, 0 new warnings across all added files).
+- **Device test (Android 15 `V2312`, `arm64-v8a`):** In-place upgrade `2517 ms`, COLD launch `3350 ms` (`Status: ok`, PID `7010`), empty crash buffer.
+- **Signed release APKs** (`/home/abhimanyu/.gemini/antigravity/scratch/ondalira-release-v3.5.0/`, cert SHA-256 `0c1bd6b744a168ce7da5f224d0ffbd2c37d13a1e17de25e87d7fc4c06c472a0f`):
+  - `Ondalira-arm64-v8a-v3.5.0.apk`: `40b9f468ffe24b9b8730cb0f90666c4911cfef528c481376e1a6f5d7a6d1a741`
+  - `Ondalira-armeabi-v7a-v3.5.0.apk`: `4e28bb4156521a36917863e3e1ff1ca280417170784459f0321ab3cafd7ef90f`
+  - `Ondalira-universal-v3.5.0.apk`: `5f88148a4c2fd9ff2e62b4a2e366d9f49cdaa20164200adb6fdf3c95a7dd3e4d`
+  - `Ondalira-x86_64-v3.5.0.apk`: `da2565011990aca27d952c1598994a45484791dba73762a87a3854cc1239ef39`
+  - `Ondalira-x86-v3.5.0.apk`: `3c844ec1f5d55fd50ad16f287a9d3faf5d250678a5146cacbc59889bb195ba38`
+- **Remaining honestly open items:** Multi-device Macrobenchmark/Perfetto & 5-hour soak QA matrix, arbitrary third-party WASM/JS plugin runtimes, built-in WebView media-sniffer browser, scheduled background channel subscriptions, and GitHub Release publication/prerelease cleanup (requires `gh` CLI / token outside this container).
