@@ -1,0 +1,397 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+package app.gyrolet.mpvrx.ui.preferences
+
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.util.Xml
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import app.gyrolet.mpvrx.network.awaitResponse
+import app.gyrolet.mpvrx.presentation.components.AppTextField
+import app.gyrolet.mpvrx.ui.components.AppToast
+import app.gyrolet.mpvrx.ui.icons.Icon
+import app.gyrolet.mpvrx.ui.icons.Icons
+import app.gyrolet.mpvrx.ui.utils.LocalBackStack
+import app.gyrolet.mpvrx.ui.utils.popSafely
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.json.Json
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import org.koin.compose.koinInject
+import org.xmlpull.v1.XmlPullParser
+import java.io.StringReader
+
+@Serializable
+data class PodcastEpisode(
+  val id: String,
+  val title: String,
+  val audioUrl: String,
+  val pubDate: String = "",
+  val duration: String = "",
+  val played: Boolean = false,
+)
+
+@Serializable
+data class PodcastFeed(
+  val url: String,
+  val title: String,
+  val episodes: List<PodcastEpisode> = emptyList(),
+)
+
+internal object FeedParsers {
+  fun parseOpmlUrls(xml: String): List<String> {
+    val urls = linkedSetOf<String>()
+    val regex = Regex("""xmlUrl\s*=\s*["'](https?://[^"']+)["']""", RegexOption.IGNORE_CASE)
+    regex.findAll(xml).forEach { match ->
+      urls += match.groupValues[1].replace("&amp;", "&").trim()
+    }
+    return urls.toList()
+  }
+
+  fun parseRssFeed(xml: String, fallbackUrl: String): PodcastFeed {
+    val parser = Xml.newPullParser()
+    parser.setFeature(XmlPullParser.FEATURE_PROCESS_NAMESPACES, false)
+    parser.setInput(StringReader(xml))
+    var feedTitle = fallbackUrl
+    var inItem = false
+    var tag = ""
+    var epTitle = ""
+    var epAudio = ""
+    var epDate = ""
+    var epDur = ""
+    var epGuid = ""
+    val episodes = mutableListOf<PodcastEpisode>()
+
+    var event = parser.eventType
+    while (event != XmlPullParser.END_DOCUMENT) {
+      when (event) {
+        XmlPullParser.START_TAG -> {
+          tag = parser.name.orEmpty().lowercase()
+          if (tag == "item" || tag == "entry") {
+            inItem = true
+            epTitle = ""
+            epAudio = ""
+            epDate = ""
+            epDur = ""
+            epGuid = ""
+          } else if (inItem && tag == "enclosure") {
+            val url = parser.getAttributeValue(null, "url").orEmpty()
+            if (url.startsWith("http")) epAudio = url
+          } else if (inItem && tag == "link") {
+            val href = parser.getAttributeValue(null, "href").orEmpty()
+            val rel = parser.getAttributeValue(null, "rel").orEmpty()
+            if (href.startsWith("http") && (rel == "enclosure" || epAudio.isBlank())) epAudio = href
+          }
+        }
+        XmlPullParser.TEXT -> {
+          val text = parser.text?.trim().orEmpty()
+          if (text.isNotEmpty()) {
+            if (!inItem && tag == "title" && feedTitle == fallbackUrl) {
+              feedTitle = text
+            } else if (inItem) {
+              when (tag) {
+                "title" -> if (epTitle.isBlank()) epTitle = text
+                "guid", "id" -> if (epGuid.isBlank()) epGuid = text
+                "pubdate", "published", "updated" -> if (epDate.isBlank()) epDate = text.take(16)
+                "itunes:duration", "duration" -> if (epDur.isBlank()) epDur = text
+              }
+            }
+          }
+        }
+        XmlPullParser.END_TAG -> {
+          val endName = parser.name.orEmpty().lowercase()
+          if (endName == "item" || endName == "entry") {
+            if (epAudio.isNotBlank() && epTitle.isNotBlank()) {
+              episodes +=
+                PodcastEpisode(
+                  id = epGuid.ifBlank { epAudio },
+                  title = epTitle,
+                  audioUrl = epAudio,
+                  pubDate = epDate,
+                  duration = epDur,
+                )
+            }
+            inItem = false
+          }
+          tag = ""
+        }
+      }
+      event = parser.next()
+    }
+    return PodcastFeed(url = fallbackUrl, title = feedTitle, episodes = episodes.take(100))
+  }
+}
+
+@Serializable
+object PodcastLibraryScreen : ScrollableSettingsScreen {
+  @OptIn(ExperimentalMaterial3Api::class)
+  @Composable
+  override fun Content() {
+    val context = LocalContext.current
+    val backstack = LocalBackStack.current
+    val httpClient = koinInject<OkHttpClient>()
+    val json = koinInject<Json>()
+    val scope = rememberCoroutineScope()
+    val prefs = remember { context.getSharedPreferences("ondalira_podcasts", Context.MODE_PRIVATE) }
+
+    var feeds by remember {
+      mutableStateOf(
+        runCatching {
+          val raw = prefs.getString("feeds_json", "[]") ?: "[]"
+          json.decodeFromString(ListSerializer(PodcastFeed.serializer()), raw)
+        }.getOrDefault(emptyList()),
+      )
+    }
+    var feedUrlInput by remember { mutableStateOf("") }
+    var isLoading by remember { mutableStateOf(false) }
+
+    fun saveFeeds(updated: List<PodcastFeed>) {
+      feeds = updated
+      prefs.edit().putString("feeds_json", json.encodeToString(ListSerializer(PodcastFeed.serializer()), updated)).apply()
+    }
+
+    suspend fun fetchFeed(url: String): Result<PodcastFeed> =
+      withContext(Dispatchers.IO) {
+        runCatching {
+          require(url.startsWith("http://") || url.startsWith("https://")) { "Enter an http or https RSS feed URL" }
+          val req = Request.Builder().url(url).header("User-Agent", "Ondalira Podcast/1.0").get().build()
+          httpClient.newCall(req).awaitResponse().use { res ->
+            if (!res.isSuccessful) error("HTTP ${res.code}")
+            val body = res.body.string()
+            FeedParsers.parseRssFeed(body, url)
+          }
+        }
+      }
+
+    fun addFeedUrl(url: String) {
+      val trimmed = url.trim()
+      if (trimmed.isBlank()) return
+      scope.launch {
+        isLoading = true
+        fetchFeed(trimmed)
+          .onSuccess { fetched ->
+            val existing = feeds.firstOrNull { it.url == fetched.url }
+            val playedIds = existing?.episodes?.filter { it.played }?.map { it.id }?.toSet().orEmpty()
+            val merged = fetched.copy(episodes = fetched.episodes.map { ep -> ep.copy(played = ep.id in playedIds) })
+            saveFeeds(feeds.filterNot { it.url == merged.url } + merged)
+            feedUrlInput = ""
+            AppToast.makeText(context, "Loaded ${merged.title} (${merged.episodes.size} episodes)", AppToast.LENGTH_SHORT).show()
+          }.onFailure { err ->
+            AppToast.makeText(context, "Feed error: ${err.message}", AppToast.LENGTH_LONG).show()
+          }
+        isLoading = false
+      }
+    }
+
+    val opmlLauncher =
+      rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+          isLoading = true
+          val urls =
+            withContext(Dispatchers.IO) {
+              runCatching {
+                context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+              }.getOrNull()?.let(FeedParsers::parseOpmlUrls).orEmpty()
+            }
+          if (urls.isEmpty()) {
+            AppToast.makeText(context, "No RSS URLs found in OPML file", AppToast.LENGTH_SHORT).show()
+          } else {
+            var added = 0
+            urls.take(15).forEach { u ->
+              fetchFeed(u).onSuccess { f ->
+                saveFeeds(feeds.filterNot { it.url == f.url } + f)
+                added++
+              }
+            }
+            AppToast.makeText(context, "Imported $added of ${urls.size} feeds", AppToast.LENGTH_SHORT).show()
+          }
+          isLoading = false
+        }
+      }
+
+    Scaffold(
+      topBar = {
+        SettingsTopAppBar(
+          title = "Podcasts & Lectures",
+          onBack = { backstack.popSafely() },
+        )
+      },
+    ) { padding ->
+      ProvideExpressivePreferenceLocals {
+        val cs = MaterialTheme.colorScheme
+        LazyColumn(
+          contentPadding = settingsContentPadding(),
+          modifier = Modifier.fillMaxSize().settingsScaffoldPadding(padding),
+        ) {
+          item {
+            Surface(
+              shape = RoundedCornerShape(22.dp),
+              color = cs.surfaceContainer,
+              border = BorderStroke(1.dp, cs.primary.copy(alpha = 0.42f)),
+              modifier = Modifier.fillMaxWidth().padding(horizontal = SettingsLayout.horizontalMargin, vertical = 10.dp),
+            ) {
+              Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("ADD RSS OR OPML FEED", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.ExtraBold, color = cs.primary)
+                AppTextField(
+                  value = feedUrlInput,
+                  onValueChange = { feedUrlInput = it },
+                  modifier = Modifier.fillMaxWidth(),
+                  singleLine = true,
+                  placeholder = { Text("https://example.com/feed.xml") },
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                  Button(
+                    onClick = { addFeedUrl(feedUrlInput) },
+                    enabled = !isLoading && feedUrlInput.isNotBlank(),
+                    shape = RoundedCornerShape(50),
+                    modifier = Modifier.weight(1f),
+                  ) {
+                    if (isLoading) {
+                      CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = cs.onPrimary)
+                      Spacer(Modifier.width(6.dp))
+                    }
+                    Text("Subscribe")
+                  }
+                  OutlinedButton(
+                    onClick = { opmlLauncher.launch(arrayOf("text/xml", "application/xml", "text/x-opml", "*/*")) },
+                    enabled = !isLoading,
+                    shape = RoundedCornerShape(50),
+                    modifier = Modifier.weight(1f),
+                  ) { Text("Import OPML") }
+                }
+              }
+            }
+          }
+
+          if (feeds.isEmpty()) {
+            item {
+              PreferenceCard {
+                Text(
+                  "No podcast or lecture feeds yet. Add an RSS URL or import an OPML file — cached episodes stay browsable offline in airplane mode.",
+                  style = MaterialTheme.typography.bodyMedium,
+                  color = cs.onSurfaceVariant,
+                  modifier = Modifier.padding(16.dp),
+                )
+              }
+            }
+          } else {
+            feeds.forEach { feed ->
+              item(key = "hdr_${feed.url}") {
+                PreferenceSectionHeader(title = feed.title)
+              }
+              item(key = "act_${feed.url}") {
+                PreferenceCard {
+                  Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                  ) {
+                    Text("${feed.episodes.size} episodes · ${feed.episodes.count { it.played }} played", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+                    Row {
+                      IconButton(onClick = { addFeedUrl(feed.url) }) { Icon(Icons.RoundedFilled.Refresh, "Refresh feed") }
+                      IconButton(onClick = { saveFeeds(feeds.filterNot { it.url == feed.url }) }) { Icon(Icons.RoundedFilled.Delete, "Remove feed") }
+                    }
+                  }
+                }
+              }
+              items(feed.episodes.take(25), key = { "${feed.url}_${it.id}" }) { ep ->
+                Surface(
+                  shape = RoundedCornerShape(16.dp),
+                  color = cs.surfaceContainer,
+                  border = BorderStroke(0.9.dp, cs.outlineVariant.copy(alpha = 0.4f)),
+                  modifier = Modifier.fillMaxWidth().padding(horizontal = SettingsLayout.horizontalMargin, vertical = 4.dp),
+                ) {
+                  Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                  ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                      Text(
+                        ep.title,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = if (ep.played) FontWeight.Normal else FontWeight.SemiBold,
+                        color = if (ep.played) cs.onSurfaceVariant else cs.onSurface,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                      )
+                      val meta = listOf(ep.pubDate, ep.duration, if (ep.played) "Played" else "").filter { it.isNotBlank() }.joinToString(" · ")
+                      if (meta.isNotBlank()) {
+                        Text(meta, style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
+                      }
+                    }
+                    IconButton(onClick = {
+                      val toggled =
+                        feeds.map { f ->
+                          if (f.url != feed.url) f
+                          else f.copy(episodes = f.episodes.map { if (it.id == ep.id) it.copy(played = !it.played) else it })
+                        }
+                      saveFeeds(toggled)
+                    }) {
+                      Icon(
+                        if (ep.played) Icons.RoundedFilled.CheckCircle else Icons.RoundedFilled.Check,
+                        if (ep.played) "Mark unplayed" else "Mark played",
+                        tint = if (ep.played) cs.primary else cs.onSurfaceVariant,
+                      )
+                    }
+                    IconButton(onClick = {
+                      runCatching {
+                        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(ep.audioUrl)).apply {
+                          setPackage(context.packageName)
+                        }
+                        context.startActivity(intent)
+                      }.onFailure {
+                        AppToast.makeText(context, "Unable to play episode stream", AppToast.LENGTH_SHORT).show()
+                      }
+                    }) {
+                      Icon(Icons.RoundedFilled.PlayArrow, "Play episode", tint = cs.primary)
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

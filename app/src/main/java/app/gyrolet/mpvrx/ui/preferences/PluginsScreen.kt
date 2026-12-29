@@ -206,6 +206,7 @@ object PluginsScreen : ScrollableSettingsScreen {
           if (it) ActionStore.clearTemporary()
           QuickScene.prefs(context).edit().putBoolean("paused", it).apply()
         }, state) { builtinDetails = true }
+        BuiltinPluginsGallery(query = query, paused = paused)
         Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
           Text("Show shortcut in folder toolbar", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
           Switch(checked = shortcut, onCheckedChange = { appearance.showPluginsShortcut.set(it) })

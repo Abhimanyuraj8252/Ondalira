@@ -1,0 +1,338 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+package app.gyrolet.mpvrx.ui.preferences
+
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import app.gyrolet.mpvrx.preferences.YtdlPreferences
+import app.gyrolet.mpvrx.presentation.components.AppAlertDialog
+import app.gyrolet.mpvrx.presentation.components.AppDialogTextButton
+import app.gyrolet.mpvrx.presentation.components.AppTextField
+import app.gyrolet.mpvrx.ui.components.AppToast
+import app.gyrolet.mpvrx.ui.icons.Icon
+import app.gyrolet.mpvrx.ui.icons.Icons
+import app.gyrolet.mpvrx.ui.player.ytdlp.YtdlPlaylistMode
+import app.gyrolet.mpvrx.ui.utils.LocalBackStack
+import app.gyrolet.mpvrx.ui.utils.popSafely
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.json.Json
+import org.koin.compose.koinInject
+
+@Serializable
+data class DownloadTemplate(
+  val id: String,
+  val name: String,
+  val description: String,
+  val rawOptions: String,
+  val writeSubs: Boolean = true,
+  val writeAutoSubs: Boolean = false,
+  val sponsorBlockRemove: String = "",
+  val playlistMode: String = YtdlPlaylistMode.DEFAULT.name,
+  val builtIn: Boolean = false,
+)
+
+internal object DownloadTemplatePresets {
+  val defaults: List<DownloadTemplate> =
+    listOf(
+      DownloadTemplate(
+        id = "best_video",
+        name = "Best Quality + Subs",
+        description = "Highest video+audio stream with embedded subtitles and SponsorBlock cut.",
+        rawOptions = "format-sort=res,fps,vcodec:av01:vp9,embed-subs=yes,embed-chapters=yes",
+        writeSubs = true,
+        writeAutoSubs = false,
+        sponsorBlockRemove = "sponsor",
+        playlistMode = YtdlPlaylistMode.SINGLE_VIDEO.name,
+        builtIn = true,
+      ),
+      DownloadTemplate(
+        id = "data_saver",
+        name = "Data Saver (480p)",
+        description = "Caps resolution to 480p for fast mobile downloads and small file sizes.",
+        rawOptions = "format-sort=res:480,vcodec:h264",
+        writeSubs = true,
+        writeAutoSubs = false,
+        sponsorBlockRemove = "",
+        playlistMode = YtdlPlaylistMode.SINGLE_VIDEO.name,
+        builtIn = true,
+      ),
+      DownloadTemplate(
+        id = "audio_only",
+        name = "Audio Only (M4A/Opus)",
+        description = "Best audio track with cover metadata for offline music & lectures.",
+        rawOptions = "extract-audio=yes,audio-format=m4a,embed-thumbnail=yes",
+        writeSubs = false,
+        writeAutoSubs = false,
+        sponsorBlockRemove = "sponsor,music_offtopic",
+        playlistMode = YtdlPlaylistMode.SINGLE_VIDEO.name,
+        builtIn = true,
+      ),
+      DownloadTemplate(
+        id = "compat_mp4",
+        name = "Compatible MP4 (H.264)",
+        description = "Plays cleanly on older phones, TVs and car head units (H.264 + AAC).",
+        rawOptions = "format-sort=ext:mp4:m4a,vcodec:h264,acodec:aac",
+        writeSubs = true,
+        writeAutoSubs = false,
+        sponsorBlockRemove = "",
+        playlistMode = YtdlPlaylistMode.SINGLE_VIDEO.name,
+        builtIn = true,
+      ),
+      DownloadTemplate(
+        id = "playlist_archive",
+        name = "Playlist / Course Archive",
+        description = "Downloads full playlist with auto-captions & chapter markers.",
+        rawOptions = "embed-subs=yes,embed-chapters=yes,write-info-json=yes",
+        writeSubs = true,
+        writeAutoSubs = true,
+        sponsorBlockRemove = "",
+        playlistMode = YtdlPlaylistMode.WHOLE_PLAYLIST.name,
+        builtIn = true,
+      ),
+    )
+
+  val safeNamingTokens = listOf("%(title)s", "%(uploader)s", "%(resolution)s", "%(upload_date)s", "%(id)s")
+
+  fun sanitizeRawOptions(input: String): String =
+    input
+      .replace(Regex("[\\r\\n;`$|&]"), "")
+      .trim()
+}
+
+@Serializable
+object DownloadTemplatesScreen : ScrollableSettingsScreen {
+  @OptIn(ExperimentalMaterial3Api::class)
+  @Composable
+  override fun Content() {
+    val context = LocalContext.current
+    val backstack = LocalBackStack.current
+    val ytdl = koinInject<YtdlPreferences>()
+    val json = koinInject<Json>()
+    val prefs = remember { context.getSharedPreferences("ondalira_download_templates", Context.MODE_PRIVATE) }
+
+    var customTemplates by remember {
+      mutableStateOf(
+        runCatching {
+          val raw = prefs.getString("custom_templates_json", "[]") ?: "[]"
+          json.decodeFromString(ListSerializer(DownloadTemplate.serializer()), raw)
+        }.getOrDefault(emptyList()),
+      )
+    }
+    var namingRule by remember { mutableStateOf(prefs.getString("naming_rule", "%(title)s [%(resolution)s]") ?: "%(title)s [%(resolution)s]") }
+    var editorOpen by remember { mutableStateOf(false) }
+    var editName by remember { mutableStateOf("") }
+    var editDesc by remember { mutableStateOf("") }
+    var editRaw by remember { mutableStateOf("") }
+
+    fun saveCustom(list: List<DownloadTemplate>) {
+      customTemplates = list
+      prefs.edit().putString("custom_templates_json", json.encodeToString(ListSerializer(DownloadTemplate.serializer()), list)).apply()
+    }
+
+    fun applyTemplate(t: DownloadTemplate) {
+      val safeRaw = DownloadTemplatePresets.sanitizeRawOptions(t.rawOptions)
+      ytdl.writeSubs.set(t.writeSubs)
+      ytdl.writeAutoSubs.set(t.writeAutoSubs)
+      ytdl.sponsorBlockRemove.set(t.sponsorBlockRemove)
+      runCatching { YtdlPlaylistMode.valueOf(t.playlistMode) }.getOrNull()?.let { ytdl.playlistMode.set(it) }
+      ytdl.customRawOptions.set(safeRaw)
+      AppToast.makeText(context, "Applied '${t.name}' template", AppToast.LENGTH_SHORT).show()
+    }
+
+    val allTemplates = remember(customTemplates) { DownloadTemplatePresets.defaults + customTemplates }
+
+    Scaffold(
+      topBar = {
+        SettingsTopAppBar(
+          title = "Download Templates (Seal)",
+          onBack = { backstack.popSafely() },
+        )
+      },
+    ) { padding ->
+      ProvideExpressivePreferenceLocals {
+        val cs = MaterialTheme.colorScheme
+        LazyColumn(
+          contentPadding = settingsContentPadding(),
+          modifier = Modifier.fillMaxSize().settingsScaffoldPadding(padding),
+        ) {
+          item {
+            Surface(
+              shape = RoundedCornerShape(22.dp),
+              color = cs.surfaceContainer,
+              border = BorderStroke(1.dp, cs.primary.copy(alpha = 0.42f)),
+              modifier = Modifier.fillMaxWidth().padding(horizontal = SettingsLayout.horizontalMargin, vertical = 10.dp),
+            ) {
+              Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("SAFE NAMING TEMPLATE", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.ExtraBold, color = cs.primary)
+                AppTextField(
+                  value = namingRule,
+                  onValueChange = {
+                    val clean = it.replace(Regex("[\\\\:*?\"<>|]"), "").take(120)
+                    namingRule = clean
+                    prefs.edit().putString("naming_rule", clean).apply()
+                  },
+                  modifier = Modifier.fillMaxWidth(),
+                  singleLine = true,
+                )
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                  DownloadTemplatePresets.safeNamingTokens.take(3).forEach { token ->
+                    FilterChip(
+                      selected = false,
+                      onClick = {
+                        namingRule = "$namingRule $token".trim().take(120)
+                        prefs.edit().putString("naming_rule", namingRule).apply()
+                      },
+                      label = { Text(token, style = MaterialTheme.typography.labelSmall) },
+                    )
+                  }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                  Button(
+                    onClick = {
+                      editName = ""
+                      editDesc = ""
+                      editRaw = ytdl.customRawOptions.get()
+                      editorOpen = true
+                    },
+                    shape = RoundedCornerShape(50),
+                    modifier = Modifier.weight(1f),
+                  ) {
+                    Icon(Icons.RoundedFilled.Add, null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("New Template")
+                  }
+                  OutlinedButton(
+                    onClick = {
+                      val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                      cm.setPrimaryClip(ClipData.newPlainText("Ondalira yt-dlp options", ytdl.customRawOptions.get()))
+                      AppToast.makeText(context, "Active options copied", AppToast.LENGTH_SHORT).show()
+                    },
+                    shape = RoundedCornerShape(50),
+                    modifier = Modifier.weight(1f),
+                  ) { Text("Copy Active") }
+                }
+              }
+            }
+          }
+
+          item { PreferenceSectionHeader(title = "Presets & Saved Templates", position = PreferenceSectionPosition.First) }
+
+          items(allTemplates, key = { it.id }) { tpl ->
+            val shape = RoundedCornerShape(18.dp)
+            Surface(
+              shape = shape,
+              color = cs.surfaceContainer,
+              border = BorderStroke(0.95.dp, cs.outlineVariant.copy(alpha = 0.45f)),
+              modifier = Modifier.fillMaxWidth().padding(horizontal = SettingsLayout.horizontalMargin, vertical = 4.dp),
+            ) {
+              Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                  Column(modifier = Modifier.weight(1f)) {
+                    Text(tpl.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    Text(tpl.description, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+                  }
+                  if (!tpl.builtIn) {
+                    IconButton(onClick = { saveCustom(customTemplates.filterNot { it.id == tpl.id }) }) {
+                      Icon(Icons.RoundedFilled.Delete, "Delete template")
+                    }
+                  }
+                }
+                Text(
+                  tpl.rawOptions.ifBlank { "(default options)" },
+                  style = MaterialTheme.typography.labelSmall,
+                  fontFamily = FontFamily.Monospace,
+                  color = cs.primary,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                  Button(onClick = { applyTemplate(tpl) }, shape = RoundedCornerShape(50)) { Text("Apply") }
+                  OutlinedButton(
+                    onClick = {
+                      val clone = tpl.copy(id = "custom_${System.currentTimeMillis()}", name = "${tpl.name} Copy", builtIn = false)
+                      saveCustom(customTemplates + clone)
+                      AppToast.makeText(context, "Template cloned", AppToast.LENGTH_SHORT).show()
+                    },
+                    shape = RoundedCornerShape(50),
+                  ) { Text("Clone") }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+
+    if (editorOpen) {
+      AppAlertDialog(
+        onDismissRequest = { editorOpen = false },
+        title = { Text("Create yt-dlp Template") },
+        text = {
+          Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            AppTextField(editName, { editName = it.take(48) }, label = { Text("Name") }, singleLine = true)
+            AppTextField(editDesc, { editDesc = it.take(120) }, label = { Text("Description") }, singleLine = true)
+            AppTextField(
+              editRaw,
+              { editRaw = it.take(400) },
+              label = { Text("Safe options (key=value,...)") },
+              maxLines = 4,
+            )
+            Text("Shell characters (` ; $ | &) are stripped automatically for safety.", style = MaterialTheme.typography.labelSmall)
+          }
+        },
+        confirmButton = {
+          AppDialogTextButton(
+            enabled = editName.isNotBlank(),
+            onClick = {
+              val item =
+                DownloadTemplate(
+                  id = "custom_${System.currentTimeMillis()}",
+                  name = editName.trim(),
+                  description = editDesc.trim().ifBlank { "Custom user template" },
+                  rawOptions = DownloadTemplatePresets.sanitizeRawOptions(editRaw),
+                  builtIn = false,
+                )
+              saveCustom(customTemplates + item)
+              editorOpen = false
+            },
+          ) { Text("Save") }
+        },
+        dismissButton = { AppDialogTextButton(onClick = { editorOpen = false }) { Text("Cancel") } },
+      )
+    }
+  }
+}

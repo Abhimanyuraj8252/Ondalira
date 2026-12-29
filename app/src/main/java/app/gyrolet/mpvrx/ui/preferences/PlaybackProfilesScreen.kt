@@ -1,0 +1,484 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+package app.gyrolet.mpvrx.ui.preferences
+
+import android.content.Context
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import app.gyrolet.mpvrx.preferences.AudioPreferences
+import app.gyrolet.mpvrx.ui.player.Debanding
+import app.gyrolet.mpvrx.preferences.DecoderPreferences
+import app.gyrolet.mpvrx.preferences.PlayerPreferences
+import app.gyrolet.mpvrx.preferences.SubtitlesPreferences
+import app.gyrolet.mpvrx.ui.components.AppToast
+import app.gyrolet.mpvrx.ui.icons.AppIcon
+import app.gyrolet.mpvrx.ui.icons.Icon
+import app.gyrolet.mpvrx.ui.icons.Icons
+import app.gyrolet.mpvrx.ui.utils.LocalBackStack
+import app.gyrolet.mpvrx.ui.utils.popSafely
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import org.koin.compose.koinInject
+
+@Serializable
+data class PlaybackProfileSnapshot(
+  val id: String,
+  val label: String,
+  val summary: String,
+  val mpvProfile: String,
+  val hwDecoding: Boolean,
+  val gpuNext: Boolean,
+  val debanding: String,
+  val anime4kEnabled: Boolean,
+  val anime4kMode: String,
+  val hdrScreenOutput: Boolean,
+  val pitchCorrection: Boolean,
+  val volumeNormalization: Boolean,
+  val drcEnabled: Boolean,
+  val skipSilence: Boolean,
+  val volumeBoostCap: Int,
+  val defaultSpeed: Float,
+  val preciseSeeking: Boolean,
+  val subScale: Float,
+  val subBold: Boolean,
+  val subBorderSize: Int,
+)
+
+internal object PlaybackProfilePresets {
+  const val PREFS_NAME = "ondalira_playback_profiles"
+  const val KEY_ACTIVE = "active_profile_id"
+  const val KEY_CUSTOM = "custom_profile_json"
+
+  val builtin: List<PlaybackProfileSnapshot> =
+    listOf(
+      PlaybackProfileSnapshot(
+        id = "balanced",
+        label = "Balanced",
+        summary = "Smooth hardware decoding with clean audio & default subtitles.",
+        mpvProfile = "fast",
+        hwDecoding = true,
+        gpuNext = false,
+        debanding = Debanding.None.name,
+        anime4kEnabled = false,
+        anime4kMode = "OFF",
+        hdrScreenOutput = false,
+        pitchCorrection = true,
+        volumeNormalization = false,
+        drcEnabled = false,
+        skipSilence = false,
+        volumeBoostCap = 30,
+        defaultSpeed = 1f,
+        preciseSeeking = false,
+        subScale = 1f,
+        subBold = false,
+        subBorderSize = 3,
+      ),
+      PlaybackProfileSnapshot(
+        id = "cinema",
+        label = "Cinema",
+        summary = "High-quality rendering, debanding, HDR output & normalized audio.",
+        mpvProfile = "high-quality",
+        hwDecoding = true,
+        gpuNext = true,
+        debanding = Debanding.CPU.name,
+        anime4kEnabled = false,
+        anime4kMode = "OFF",
+        hdrScreenOutput = true,
+        pitchCorrection = true,
+        volumeNormalization = true,
+        drcEnabled = true,
+        skipSilence = false,
+        volumeBoostCap = 30,
+        defaultSpeed = 1f,
+        preciseSeeking = true,
+        subScale = 0.95f,
+        subBold = false,
+        subBorderSize = 2,
+      ),
+      PlaybackProfileSnapshot(
+        id = "anime",
+        label = "Anime",
+        summary = "Anime4K Mode A upscaling, debanding & crisp bold subtitles.",
+        mpvProfile = "high-quality",
+        hwDecoding = true,
+        gpuNext = true,
+        debanding = Debanding.CPU.name,
+        anime4kEnabled = true,
+        anime4kMode = "A",
+        hdrScreenOutput = false,
+        pitchCorrection = true,
+        volumeNormalization = false,
+        drcEnabled = false,
+        skipSilence = false,
+        volumeBoostCap = 30,
+        defaultSpeed = 1f,
+        preciseSeeking = false,
+        subScale = 1.05f,
+        subBold = true,
+        subBorderSize = 3,
+      ),
+      PlaybackProfileSnapshot(
+        id = "speech",
+        label = "Speech / Lectures",
+        summary = "Skip silence, louder normalized voice, 1.25× speed & larger subs.",
+        mpvProfile = "fast",
+        hwDecoding = true,
+        gpuNext = false,
+        debanding = Debanding.None.name,
+        anime4kEnabled = false,
+        anime4kMode = "OFF",
+        hdrScreenOutput = false,
+        pitchCorrection = true,
+        volumeNormalization = true,
+        drcEnabled = true,
+        skipSilence = true,
+        volumeBoostCap = 60,
+        defaultSpeed = 1.25f,
+        preciseSeeking = true,
+        subScale = 1.15f,
+        subBold = true,
+        subBorderSize = 4,
+      ),
+      PlaybackProfileSnapshot(
+        id = "battery",
+        label = "Battery Saver",
+        summary = "Fastest decode path, no shaders, no debanding, low GPU load.",
+        mpvProfile = "fast",
+        hwDecoding = true,
+        gpuNext = false,
+        debanding = Debanding.None.name,
+        anime4kEnabled = false,
+        anime4kMode = "OFF",
+        hdrScreenOutput = false,
+        pitchCorrection = true,
+        volumeNormalization = false,
+        drcEnabled = false,
+        skipSilence = false,
+        volumeBoostCap = 20,
+        defaultSpeed = 1f,
+        preciseSeeking = false,
+        subScale = 1f,
+        subBold = false,
+        subBorderSize = 2,
+      ),
+    )
+
+  fun snapshotFrom(
+    decoder: DecoderPreferences,
+    audio: AudioPreferences,
+    player: PlayerPreferences,
+    subtitles: SubtitlesPreferences,
+  ): PlaybackProfileSnapshot =
+    PlaybackProfileSnapshot(
+      id = "custom",
+      label = "Custom",
+      summary = "Saved snapshot of your current playback preferences.",
+      mpvProfile = decoder.profile.get(),
+      hwDecoding = decoder.tryHWDecoding.get(),
+      gpuNext = decoder.gpuNext.get(),
+      debanding = decoder.debanding.get().name,
+      anime4kEnabled = decoder.enableAnime4K.get(),
+      anime4kMode = decoder.anime4kMode.get(),
+      hdrScreenOutput = decoder.hdrScreenOutput.get(),
+      pitchCorrection = audio.audioPitchCorrection.get(),
+      volumeNormalization = audio.volumeNormalization.get(),
+      drcEnabled = audio.drcEnabled.get(),
+      skipSilence = audio.skipSilence.get(),
+      volumeBoostCap = audio.volumeBoostCap.get(),
+      defaultSpeed = player.defaultSpeed.get(),
+      preciseSeeking = player.usePreciseSeeking.get(),
+      subScale = subtitles.subScale.get(),
+      subBold = subtitles.bold.get(),
+      subBorderSize = subtitles.borderSize.get(),
+    )
+
+  fun apply(
+    profile: PlaybackProfileSnapshot,
+    decoder: DecoderPreferences,
+    audio: AudioPreferences,
+    player: PlayerPreferences,
+    subtitles: SubtitlesPreferences,
+  ) {
+    decoder.profile.set(profile.mpvProfile)
+    decoder.tryHWDecoding.set(profile.hwDecoding)
+    decoder.gpuNext.set(profile.gpuNext)
+    runCatching { Debanding.valueOf(profile.debanding) }.getOrNull()?.let { decoder.debanding.set(it) }
+    decoder.enableAnime4K.set(profile.anime4kEnabled)
+    decoder.anime4kMode.set(profile.anime4kMode)
+    decoder.hdrScreenOutput.set(profile.hdrScreenOutput)
+    audio.audioPitchCorrection.set(profile.pitchCorrection)
+    audio.volumeNormalization.set(profile.volumeNormalization)
+    audio.drcEnabled.set(profile.drcEnabled)
+    audio.skipSilence.set(profile.skipSilence)
+    audio.volumeBoostCap.set(profile.volumeBoostCap)
+    player.defaultSpeed.set(profile.defaultSpeed)
+    player.usePreciseSeeking.set(profile.preciseSeeking)
+    subtitles.subScale.set(profile.subScale)
+    subtitles.bold.set(profile.subBold)
+    subtitles.borderSize.set(profile.subBorderSize)
+  }
+}
+
+@Serializable
+object PlaybackProfilesScreen : ScrollableSettingsScreen {
+  @OptIn(ExperimentalMaterial3Api::class)
+  @Composable
+  override fun Content() {
+    val context = LocalContext.current
+    val backstack = LocalBackStack.current
+    val decoder = koinInject<DecoderPreferences>()
+    val audio = koinInject<AudioPreferences>()
+    val player = koinInject<PlayerPreferences>()
+    val subtitles = koinInject<SubtitlesPreferences>()
+    val json = koinInject<Json>()
+    val prefs = remember { context.getSharedPreferences(PlaybackProfilePresets.PREFS_NAME, Context.MODE_PRIVATE) }
+
+    var revision by remember { mutableIntStateOf(0) }
+    var activeId by remember { mutableStateOf(prefs.getString(PlaybackProfilePresets.KEY_ACTIVE, "balanced") ?: "balanced") }
+    val customProfile =
+      remember(revision) {
+        prefs.getString(PlaybackProfilePresets.KEY_CUSTOM, null)?.let { raw ->
+          runCatching { json.decodeFromString(PlaybackProfileSnapshot.serializer(), raw) }.getOrNull()
+        }
+      }
+    val allProfiles =
+      remember(customProfile) {
+        buildList {
+          addAll(PlaybackProfilePresets.builtin)
+          if (customProfile != null) add(customProfile)
+        }
+      }
+    val liveSnapshot =
+      remember(revision) {
+        PlaybackProfilePresets.snapshotFrom(decoder, audio, player, subtitles)
+      }
+    val activeLabel = allProfiles.firstOrNull { it.id == activeId }?.label ?: "Balanced"
+
+    fun applyProfile(profile: PlaybackProfileSnapshot) {
+      PlaybackProfilePresets.apply(profile, decoder, audio, player, subtitles)
+      prefs.edit().putString(PlaybackProfilePresets.KEY_ACTIVE, profile.id).apply()
+      activeId = profile.id
+      revision++
+      AppToast.makeText(context, "Applied ${profile.label} profile", AppToast.LENGTH_SHORT).show()
+    }
+
+    Scaffold(
+      topBar = {
+        SettingsTopAppBar(
+          title = "Playback Profiles",
+          onBack = { backstack.popSafely() },
+        )
+      },
+    ) { padding ->
+      ProvideExpressivePreferenceLocals {
+        val cs = MaterialTheme.colorScheme
+        LazyColumn(
+          contentPadding = settingsContentPadding(),
+          modifier = Modifier.fillMaxSize().settingsScaffoldPadding(padding),
+        ) {
+          item {
+            Surface(
+              shape = RoundedCornerShape(22.dp),
+              color = cs.surfaceContainer,
+              border = BorderStroke(1.dp, cs.primary.copy(alpha = 0.45f)),
+              modifier = Modifier.fillMaxWidth().padding(horizontal = SettingsLayout.horizontalMargin, vertical = 10.dp),
+            ) {
+              Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                  text = "ACTIVE PROFILE",
+                  style = MaterialTheme.typography.labelMedium,
+                  fontWeight = FontWeight.ExtraBold,
+                  color = cs.primary,
+                )
+                Text(
+                  text = activeLabel,
+                  style = MaterialTheme.typography.headlineSmall,
+                  fontWeight = FontWeight.Bold,
+                  color = cs.onSurface,
+                )
+                Text(
+                  text = "Applies decoder, shader, audio, subtitle and speed presets in one tap without touching your media files.",
+                  style = MaterialTheme.typography.bodySmall,
+                  color = cs.onSurfaceVariant,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 4.dp)) {
+                  Button(
+                    onClick = {
+                      val saved = PlaybackProfilePresets.snapshotFrom(decoder, audio, player, subtitles)
+                      prefs
+                        .edit()
+                        .putString(PlaybackProfilePresets.KEY_CUSTOM, json.encodeToString(PlaybackProfileSnapshot.serializer(), saved))
+                        .putString(PlaybackProfilePresets.KEY_ACTIVE, "custom")
+                        .apply()
+                      activeId = "custom"
+                      revision++
+                      AppToast.makeText(context, "Saved current settings as Custom profile", AppToast.LENGTH_SHORT).show()
+                    },
+                    shape = RoundedCornerShape(50),
+                    modifier = Modifier.weight(1f),
+                  ) {
+                    Text("Save Custom")
+                  }
+                  OutlinedButton(
+                    onClick = { applyProfile(PlaybackProfilePresets.builtin.first()) },
+                    shape = RoundedCornerShape(50),
+                    modifier = Modifier.weight(1f),
+                  ) {
+                    Text("Reset")
+                  }
+                }
+              }
+            }
+          }
+
+          item { PreferenceSectionHeader(title = "Presets", position = PreferenceSectionPosition.First) }
+
+          item {
+            Column(
+              modifier = Modifier.fillMaxWidth().padding(horizontal = SettingsLayout.horizontalMargin),
+              verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+              allProfiles.chunked(2).forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                  row.forEach { profile ->
+                    val selected = profile.id == activeId
+                    ProfilePresetCard(
+                      profile = profile,
+                      icon = presetIconFor(profile.id),
+                      selected = selected,
+                      onClick = { applyProfile(profile) },
+                      modifier = Modifier.weight(1f),
+                    )
+                  }
+                  if (row.size == 1) Spacer(modifier = Modifier.weight(1f))
+                }
+              }
+            }
+          }
+
+          item { PreferenceSectionHeader(title = "Effective Live Values", position = PreferenceSectionPosition.Last) }
+
+          item {
+            PreferenceCard {
+              EffectiveValueRow("mpv Profile", liveSnapshot.mpvProfile)
+              EffectiveValueRow("Hardware Decoding", if (liveSnapshot.hwDecoding) "Enabled" else "Software")
+              EffectiveValueRow("gpu-next / HDR", "${if (liveSnapshot.gpuNext) "On" else "Off"} · HDR ${if (liveSnapshot.hdrScreenOutput) "On" else "Off"}")
+              EffectiveValueRow("Debanding / Anime4K", "${liveSnapshot.debanding} · ${if (liveSnapshot.anime4kEnabled) liveSnapshot.anime4kMode else "Off"}")
+              EffectiveValueRow("Audio Voice", "Normalize ${if (liveSnapshot.volumeNormalization) "On" else "Off"} · Skip silence ${if (liveSnapshot.skipSilence) "On" else "Off"}")
+              EffectiveValueRow("Default Speed", "${liveSnapshot.defaultSpeed}× · Boost cap ${liveSnapshot.volumeBoostCap}%")
+              EffectiveValueRow("Subtitles", "Scale ${liveSnapshot.subScale}× · ${if (liveSnapshot.subBold) "Bold" else "Regular"} · Border ${liveSnapshot.subBorderSize}")
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+private fun presetIconFor(id: String): AppIcon =
+  when (id) {
+    "cinema" -> Icons.RoundedFilled.Slideshow
+    "anime" -> Icons.RoundedFilled.AutoAwesome
+    "speech" -> Icons.RoundedFilled.Audiotrack
+    "battery" -> Icons.RoundedFilled.Memory
+    "custom" -> Icons.RoundedFilled.Star
+    else -> Icons.RoundedFilled.Tune
+  }
+
+@Composable
+private fun ProfilePresetCard(
+  profile: PlaybackProfileSnapshot,
+  icon: AppIcon,
+  selected: Boolean,
+  onClick: () -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  val cs = MaterialTheme.colorScheme
+  val shape = RoundedCornerShape(20.dp)
+  Surface(
+    modifier = modifier.clip(shape).clickable(onClick = onClick),
+    shape = shape,
+    color = if (selected) cs.primaryContainer.copy(alpha = 0.6f) else cs.surfaceContainer,
+    border = BorderStroke(if (selected) 1.5.dp else 1.dp, if (selected) cs.primary else cs.outlineVariant.copy(alpha = 0.45f)),
+  ) {
+    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+      Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        Surface(shape = RoundedCornerShape(12.dp), color = if (selected) cs.primary else cs.secondaryContainer) {
+          Box(modifier = Modifier.size(36.dp), contentAlignment = Alignment.Center) {
+            Icon(icon, null, Modifier.size(20.dp), tint = if (selected) cs.onPrimary else cs.onSecondaryContainer)
+          }
+        }
+        if (selected) {
+          Surface(shape = CircleShape, color = cs.primary) {
+            Box(modifier = Modifier.size(22.dp), contentAlignment = Alignment.Center) {
+              Icon(Icons.RoundedFilled.Check, null, Modifier.size(14.dp), tint = cs.onPrimary)
+            }
+          }
+        }
+      }
+      Text(profile.label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+      Text(
+        profile.summary,
+        style = MaterialTheme.typography.bodySmall,
+        color = if (selected) cs.onPrimaryContainer.copy(alpha = 0.85f) else cs.onSurfaceVariant,
+        maxLines = 2,
+        minLines = 2,
+        overflow = TextOverflow.Ellipsis,
+      )
+    }
+  }
+}
+
+@Composable
+private fun EffectiveValueRow(label: String, value: String) {
+  Row(
+    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+    horizontalArrangement = Arrangement.SpaceBetween,
+    verticalAlignment = Alignment.CenterVertically,
+  ) {
+    Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Spacer(Modifier.width(12.dp))
+    Text(
+      value,
+      style = MaterialTheme.typography.bodyMedium,
+      fontWeight = FontWeight.SemiBold,
+      color = MaterialTheme.colorScheme.onSurface,
+      maxLines = 1,
+      overflow = TextOverflow.Ellipsis,
+    )
+  }
+}

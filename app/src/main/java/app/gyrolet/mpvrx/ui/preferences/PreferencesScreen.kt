@@ -403,6 +403,18 @@ object PreferencesScreen : ScrollableSettingsScreen {
               icon = Icons.RoundedFilled.DeveloperBoard,
               screen = DecoderPreferencesScreen,
             ),
+            SettingsDestination(
+              title = "Playback Profiles",
+              summary = "Balanced, Cinema, Anime, Speech & Battery presets",
+              icon = Icons.RoundedFilled.Tune,
+              screen = PlaybackProfilesScreen,
+            ),
+            SettingsDestination(
+              title = "Accessibility",
+              summary = "High-contrast captions, dialogue boost & guides",
+              icon = Icons.RoundedFilled.Visibility,
+              screen = OfflineAccessibilityScreen,
+            ),
           ),
       ),
       SettingsSection(
@@ -456,6 +468,18 @@ object PreferencesScreen : ScrollableSettingsScreen {
             } else {
               null
             },
+            SettingsDestination(
+              title = "Offline Planner",
+              summary = "Storage budget, keep next episodes & cleanup",
+              icon = Icons.RoundedFilled.Download,
+              screen = SmartOfflinePlannerScreen,
+            ),
+            SettingsDestination(
+              title = "Podcasts & Lectures",
+              summary = "RSS/OPML feeds, offline episodes & progress",
+              icon = Icons.RoundedFilled.Mic,
+              screen = PodcastLibraryScreen,
+            ),
           ),
       ),
       SettingsSection(
@@ -497,6 +521,18 @@ object PreferencesScreen : ScrollableSettingsScreen {
               summary = stringResource(R.string.sync_settings_summary),
               icon = Icons.RoundedFilled.Sync,
               screen = DeviceSyncScreen,
+            ),
+            SettingsDestination(
+              title = "Local Sharing",
+              summary = "Consent-based LAN file share with one-time PIN",
+              icon = Icons.RoundedFilled.Share,
+              screen = LocalSharingScreen,
+            ),
+            SettingsDestination(
+              title = "Download Templates",
+              summary = "Seal presets, safe yt-dlp options & naming rules",
+              icon = Icons.RoundedFilled.Download,
+              screen = DownloadTemplatesScreen,
             ),
           ),
       ),
