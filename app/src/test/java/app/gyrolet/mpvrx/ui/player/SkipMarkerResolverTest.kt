@@ -38,4 +38,15 @@ class SkipMarkerResolverTest {
     assertTrue(safeTarget < 1440.0 && safeTarget > 1380.0)
     assertEquals(120.0, SkipMarkerResolver.seekTarget(intro, 1440.0), 0.001)
   }
+
+  @Test fun resolvesProviderOutroEndingAndRejectsNullType() {
+    val ending = SkipMarkerResolver.resolveProviderSegment("ending", 1320.0, 1410.0, 1440.0, "aniskip")
+    assertEquals(SkipSegmentType.OUTRO, ending?.type)
+    val mixedEd = SkipMarkerResolver.resolveProviderSegment("mixed-ed", 1350.0, 1442.0, 1440.0, "aniskip")
+    assertEquals(SkipSegmentType.OUTRO, mixedEd?.type)
+    assertEquals(1440.0, mixedEd?.endSeconds ?: 0.0, 0.001)
+    val opening = SkipMarkerResolver.resolveProviderSegment("opening", 90.0, 180.0, 1440.0, "aniskip")
+    assertEquals(SkipSegmentType.INTRO, opening?.type)
+    assertNull(SkipMarkerResolver.resolveProviderSegment(null, 1320.0, 1410.0, 1440.0, "unknown"))
+  }
 }

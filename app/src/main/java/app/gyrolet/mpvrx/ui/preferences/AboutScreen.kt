@@ -18,7 +18,13 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.widget.ImageView
 import androidx.annotation.StringRes
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -157,17 +163,66 @@ object AboutScreen : ScrollableSettingsScreen {
             .verticalScroll(settingsScrollState)
             .padding(settingsContentPadding()),
       ) {
-        Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-          Surface(shape = MaterialTheme.shapes.large, color = cs.secondaryContainer) {
-            Row(Modifier.fillMaxWidth().padding(18.dp), verticalAlignment = Alignment.CenterVertically,
-              horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-              AndroidView(modifier = Modifier.size(68.dp), factory = { ctx ->
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+          Surface(
+            shape = RoundedCornerShape(20.dp),
+            color = cs.surfaceContainerLow,
+            border =
+              BorderStroke(
+                1.dp,
+                Brush.horizontalGradient(
+                  listOf(
+                    cs.primary.copy(alpha = 0.6f),
+                    cs.secondary.copy(alpha = 0.45f),
+                    cs.tertiary.copy(alpha = 0.25f),
+                  ),
+                ),
+              ),
+          ) {
+            Row(
+              Modifier
+                .fillMaxWidth()
+                .background(
+                  Brush.horizontalGradient(
+                    listOf(
+                      cs.primary.copy(alpha = 0.14f),
+                      cs.secondary.copy(alpha = 0.08f),
+                      Color.Transparent,
+                    ),
+                  ),
+                )
+                .padding(20.dp),
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+              AndroidView(modifier = Modifier.size(72.dp), factory = { ctx ->
                 ImageView(ctx).apply { setImageResource(R.drawable.ondalira_dragon) }
               })
-              Column(Modifier.weight(1f)) {
-                Text("Ondalira", style = MaterialTheme.typography.headlineMedium)
-                Text(stringResource(R.string.ond_author), style = MaterialTheme.typography.titleMedium)
-                Text("v$versionName · $buildType", style = MaterialTheme.typography.bodySmall)
+              Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                  "Ondalira",
+                  style = MaterialTheme.typography.headlineMedium,
+                  fontWeight = FontWeight.Bold,
+                  color = cs.onSurface,
+                )
+                Text(
+                  stringResource(R.string.ond_author),
+                  style = MaterialTheme.typography.titleSmall,
+                  color = cs.onSurfaceVariant,
+                )
+                Surface(
+                  shape = RoundedCornerShape(8.dp),
+                  color = cs.primary.copy(alpha = 0.14f),
+                  border = androidx.compose.foundation.BorderStroke(0.75.dp, cs.primary.copy(alpha = 0.4f)),
+                ) {
+                  Text(
+                    "v$versionName · $buildType",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = cs.primary,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                  )
+                }
               }
             }
           }
@@ -761,13 +816,27 @@ internal val OPEN_SOURCE_LIBRARIES =
 
 @Composable
 private fun AboutLink(label: String, detail: String, action: () -> Unit) {
-  Surface(onClick = action, shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainer) {
-    Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-      Column(Modifier.weight(1f)) {
-        Text(label, style = MaterialTheme.typography.titleMedium)
-        Text(detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+  val cs = MaterialTheme.colorScheme
+  Surface(
+    onClick = action,
+    shape = RoundedCornerShape(14.dp),
+    color = cs.surfaceContainerLow,
+      border = BorderStroke(0.75.dp, cs.outlineVariant.copy(alpha = 0.34f)),
+    ) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+      Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(label, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        Text(detail, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
       }
-      Icon(Icons.RoundedFilled.ArrowForward, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+      Surface(
+        shape = CircleShape,
+        color = cs.primary.copy(alpha = 0.12f),
+        modifier = Modifier.size(34.dp),
+      ) {
+        Box(contentAlignment = Alignment.Center) {
+          Icon(Icons.RoundedFilled.ArrowForward, contentDescription = null, tint = cs.primary, modifier = Modifier.size(18.dp))
+        }
+      }
     }
   }
 }

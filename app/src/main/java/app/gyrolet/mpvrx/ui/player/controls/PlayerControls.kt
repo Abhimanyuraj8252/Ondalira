@@ -1039,8 +1039,22 @@ fun PlayerControls(
               showQualityButton = showVideoQualitySelector,
               playbackSpeed = playbackSpeed ?: 1f,
               decoder = decoder,
-              onSkipButton = { viewModel.handleSkipButton(skipUndo) },
-              skipSegmentLabel = if (skipUndo != null) stringResource(R.string.ond_undo_skip) else currentSkippableSegment?.type?.labelRes?.let { stringResource(it) },
+              onSkipButton = {
+                viewModel.handleSkipButton(
+                  skipUndo?.takeIf { undo ->
+                    currentSkippableSegment == null || currentSkippableSegment == undo.segment
+                  },
+                )
+              },
+              skipSegmentLabel =
+                if (skipUndo?.takeIf { undo ->
+                    currentSkippableSegment == null || currentSkippableSegment == undo.segment
+                  } != null
+                ) {
+                  stringResource(R.string.ond_undo_skip)
+                } else {
+                  currentSkippableSegment?.type?.labelRes?.let { stringResource(it) }
+                },
               showBuffering = showBufferingIndicator,
               autoHideMillis = playerTimeToDisappear.toLong(),
               onOpenSheet = onOpenSheet,
@@ -1588,10 +1602,14 @@ fun PlayerControls(
                     spacing.smaller
                   }
 
+              val activeUndo =
+                skipUndo?.takeIf { undo ->
+                  currentSkippableSegment == null || currentSkippableSegment == undo.segment
+                }
               val skipChipVisible =
-                (skipUndo != null || currentSkippableSegment != null) &&
+                (activeUndo != null || currentSkippableSegment != null) &&
                   !areSlidersShown && !areControlsLocked &&
-                  (controlsShown || showSkipChipAuto || skipUndo != null)
+                  (controlsShown || showSkipChipAuto || activeUndo != null)
 
               var updateInteracting by remember(currentPlayerUpdate) { mutableStateOf(false) }
               LaunchedEffect(currentPlayerUpdate, aspectRatio, videoZoom, updateInteracting) {
@@ -1950,7 +1968,11 @@ fun PlayerControls(
                     // ConstraintLayout can miss state reads in constrainAs, so the animated lift is placement-only.
                     .offset { IntOffset(0, -skipChipBottomOffset.roundToPx()) },
               ) {
-                val segment = skipUndo?.segment ?: currentSkippableSegment ?: return@AnimatedVisibility
+                val activeUndo =
+                  skipUndo?.takeIf { undo ->
+                    currentSkippableSegment == null || currentSkippableSegment == undo.segment
+                  }
+                val segment = activeUndo?.segment ?: currentSkippableSegment ?: return@AnimatedVisibility
                 val segmentColor = segment.type.accentColor
                 val segmentSurfaceColor =
                   Color(
@@ -1966,13 +1988,13 @@ fun PlayerControls(
                     blue = segmentColor.blue * 0.85f + 0.15f,
                     alpha = 0.95f,
                   ).asPlayerButtonBackground()
-                val skipChipIcon = if (skipUndo != null) Icons.RoundedFilled.Restore else Icons.RoundedFilled.SkipNext
-                val skipChipText = stringResource(if (skipUndo != null) R.string.ond_undo_skip else segment.type.labelRes)
+                val skipChipIcon = if (activeUndo != null) Icons.RoundedFilled.Restore else Icons.RoundedFilled.SkipNext
+                val skipChipText = stringResource(if (activeUndo != null) R.string.ond_undo_skip else segment.type.labelRes)
                 if (enableLiquidGlass) {
                   LiquidPillButton(
                     onClick = {
                       resetControlsTimestamp.value = System.currentTimeMillis()
-                      viewModel.handleSkipButton(skipUndo)
+                      viewModel.handleSkipButton(activeUndo)
                     },
                     surfaceColor = segmentSurfaceColor,
                     horizontalPadding = 16.dp,
@@ -2005,7 +2027,7 @@ fun PlayerControls(
                         .clip(RoundedCornerShape(999.dp))
                         .clickable {
                           resetControlsTimestamp.value = System.currentTimeMillis()
-                          viewModel.handleSkipButton(skipUndo)
+                          viewModel.handleSkipButton(activeUndo)
                         },
                   ) {
                     Row(

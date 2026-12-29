@@ -131,10 +131,10 @@ data class IntroDbSegment(
   internal fun validatedForDuration(durationSeconds: Double?): IntroDbSegment? {
     val type =
       when (segmentType?.trim()?.lowercase()) {
-        null, "intro", "opening", "op" -> "intro"
+        "intro", "opening", "op", "mixed-op", "new intro", "opening theme" -> "intro"
         "recap", "summary" -> "recap"
-        "outro", "ending", "ed" -> "outro"
-        "credit", "credits" -> "credits"
+        "outro", "ending", "ed", "mixed-ed", "end", "closing", "ending theme", "outro theme" -> "outro"
+        "credit", "credits", "end credits", "new credits", "credits roll", "final credits" -> "credits"
         "preview", "next", "next episode preview" -> "preview"
         else -> return null
       }
@@ -145,7 +145,7 @@ data class IntroDbSegment(
     val start = startSecondsOrNull ?: 0.0
     val end = endSecondsOrNull ?: duration ?: return null
     if (!start.isFinite() || !end.isFinite() || start < 0.0 || end <= start) return null
-    if (duration != null && (start >= duration || end > duration + 2.0)) return null
+    if (duration != null && (start >= duration || end > duration + 5.0)) return null
     return IntroDbSegment(
       segmentType = type,
       start = start,
@@ -754,8 +754,14 @@ class IntroDbRepository(
   private fun JsonObject.toLegacyIntroDbSegments(): List<IntroDbSegment> {
     val start = this["start"]?.jsonPrimitive?.doubleOrNull
     val end = this["end"]?.jsonPrimitive?.doubleOrNull
+    val explicitType =
+      (this["segment_type"] as? JsonPrimitive)?.content
+        ?: (this["type"] as? JsonPrimitive)?.content
+        ?: (this["category"] as? JsonPrimitive)?.content
+        ?: (this["skip_type"] as? JsonPrimitive)?.content
+        ?: "intro"
     return if (start != null || end != null) {
-      listOf(IntroDbSegment(segmentType = "intro", start = start, end = end))
+      listOf(IntroDbSegment(segmentType = explicitType, start = start, end = end))
     } else {
       emptyList()
     }
@@ -1512,9 +1518,13 @@ class IntroDbRepository(
       ordered.forEach { outcome ->
         outcome.segments
           .groupBy { segment ->
-            when (segment.segmentType) {
-              "intro", "recap", "preview" -> segment.segmentType
-              "outro", "credits" -> "ending"
+            when (segment.segmentType?.trim()?.lowercase()) {
+              "intro", "opening", "op", "mixed-op", "new intro", "opening theme" -> "intro"
+              "recap", "summary" -> "recap"
+              "preview", "next", "next episode preview" -> "preview"
+              "outro", "ending", "ed", "mixed-ed", "end", "closing", "ending theme", "outro theme",
+              "credit", "credits", "end credits", "new credits", "credits roll", "final credits",
+              -> "ending"
               else -> null
             }
           }.forEach { (category, segments) ->

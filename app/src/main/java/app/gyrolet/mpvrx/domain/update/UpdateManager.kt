@@ -51,7 +51,7 @@ class UpdateManager(
     }
 
     val ci = usesCiUpdates(context)
-    val release = getLatestRelease(if (ci) CI_RELEASE_URL else STABLE_RELEASE_URL, allowMissing = ci) ?: return null
+    val release = getLatestRelease(if (ci) CI_RELEASE_URL else STABLE_RELEASE_URL, allowMissing = true) ?: return null
     if (ci && !release.isCiBuild) throw IOException("Unrecognized CI build tag: ${release.tagName}")
     val asset = selectUpdateAsset(release)
     if (asset == null) {
@@ -119,11 +119,13 @@ class UpdateManager(
         Request
           .Builder()
           .url(url)
+          .header("Accept", "application/vnd.github+json")
+          .header("User-Agent", "Ondalira/${BuildConfig.VERSION_NAME} (Android)")
           .header("Cache-Control", "no-cache")
           .build()
       client.newCall(request).awaitResponse().use { response ->
         if (allowMissing && response.code == 404) return@withContext null
-        if (!response.isSuccessful) throw IOException("Unexpected code $response")
+        if (!response.isSuccessful) throw IOException("GitHub API HTTP ${response.code}")
         val responseBody = response.body.string()
         json.decodeFromString<Release>(responseBody)
       }

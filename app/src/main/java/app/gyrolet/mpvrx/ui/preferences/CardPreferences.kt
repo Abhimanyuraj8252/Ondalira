@@ -12,7 +12,12 @@ package app.gyrolet.mpvrx.ui.preferences
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.snap
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -364,6 +369,7 @@ fun PreferenceSectionHeader(
 ) {
   val horizontalMargin =
     if (LocalPlayerSettingsPanel.current) SettingsLayout.panelHorizontalMargin else SettingsLayout.horizontalMargin
+  val cs = MaterialTheme.colorScheme
   Row(
     modifier =
       modifier
@@ -377,17 +383,28 @@ fun PreferenceSectionHeader(
     verticalAlignment = Alignment.CenterVertically,
   ) {
     Text(
-      text = title,
+      text = title.uppercase(java.util.Locale.getDefault()),
       modifier = Modifier.weight(1f, fill = false).semantics { heading() },
-      style = MaterialTheme.typography.titleMedium,
+      style = MaterialTheme.typography.labelLarge,
       fontWeight = FontWeight.Bold,
-      color = MaterialTheme.colorScheme.primary,
+      color = cs.primary,
+      letterSpacing = 1.1.sp,
     )
     Spacer(modifier = Modifier.width(12.dp))
-    Surface(
-      modifier = Modifier.weight(0.35f).height(if (position == PreferenceSectionPosition.First) 2.dp else 1.dp),
-      color = MaterialTheme.colorScheme.outlineVariant,
-      content = {},
+    Box(
+      modifier =
+        Modifier
+          .weight(1f)
+          .height(if (position == PreferenceSectionPosition.First) 1.5.dp else 1.dp)
+          .background(
+            Brush.horizontalGradient(
+              listOf(
+                cs.primary.copy(alpha = 0.58f),
+                cs.secondary.copy(alpha = 0.25f),
+                Color.Transparent,
+              ),
+            ),
+          ),
     )
   }
 }
