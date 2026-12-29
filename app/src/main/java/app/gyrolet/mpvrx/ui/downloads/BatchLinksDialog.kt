@@ -5,6 +5,10 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -44,10 +48,19 @@ internal fun BatchLinksDialog(onDismiss: () -> Unit, onQueued: (Int) -> Unit) {
   var excluded by remember { mutableStateOf(emptySet<String>()) }
   var loading by remember { mutableStateOf(false) }
   var fileError by remember { mutableStateOf(false) }
-  val draft = remember(input) { DownloadLinkList.parse(input) }
-  val supported = remember(draft) {
-    draft.links.filter { coordinator.routeFor(it) != LinkDownloadCoordinator.Route.UNSUPPORTED }
+  var review by remember(input) { mutableStateOf<Pair<DownloadLinkList.Draft, Map<String, LinkDownloadCoordinator.Route>>?>(null) }
+  var enqueueError by remember { mutableStateOf(false) }
+  LaunchedEffect(input) {
+    val source = input
+    if (source.isNotBlank()) kotlinx.coroutines.delay(150)
+    review = withContext(Dispatchers.Default) {
+      val parsed = DownloadLinkList.parse(source)
+      parsed to parsed.links.associateWith { coordinator.routeFor(it) }.filterValues { it != LinkDownloadCoordinator.Route.UNSUPPORTED }
+    }
   }
+  val draft = review?.first ?: DownloadLinkList.Draft(emptyList(), emptyList(), 0, false)
+  val routes = review?.second.orEmpty()
+  val supported = routes.keys.toList()
   val selected = supported.filterNot { it in excluded }
 
   val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -85,26 +98,38 @@ internal fun BatchLinksDialog(onDismiss: () -> Unit, onQueued: (Int) -> Unit) {
   }
 
   AppAlertDialog(
-    onDismissRequest = onDismiss,
+    onDismissRequest = { if (!loading) onDismiss() },
     title = { Text(stringResource(R.string.ond_batch_title)) },
     text = {
       Column(Modifier.heightIn(max = 400.dp).verticalScroll(rememberScrollState())) {
+        if (loading || review == null) LinearProgressIndicator(Modifier.fillMaxWidth())
+        if (enqueueError) Text("Some transfers could not start. Only failed submissions are selected.", color = MaterialTheme.colorScheme.error)
         if (showPreview) {
           Text(stringResource(R.string.ond_batch_review_count, selected.size, supported.size))
+          Row {
+            AppDialogTextButton(enabled = !loading, onClick = { excluded = emptySet() }) { Text("Select all") }
+            AppDialogTextButton(enabled = !loading, onClick = { excluded = supported.toSet() }) { Text("Clear") }
+          }
           supported.forEachIndexed { index, link ->
             Row(verticalAlignment = Alignment.CenterVertically) {
               Checkbox(
+                enabled = !loading,
                 checked = link !in excluded,
                 onCheckedChange = { checked -> excluded = if (checked) excluded - link else excluded + link },
               )
               // Omit query strings, fragments and paths that may contain access tokens.
-              Text(stringResource(R.string.ond_batch_link, index + 1, URI(link).host))
+              Column {
+                Text(stringResource(R.string.ond_batch_link, index + 1, URI(link).host))
+                Text(if (routes[link] == LinkDownloadCoordinator.Route.DIRECT) "Direct" else "yt-dlp",
+                  style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+              }
             }
           }
         } else {
+          Text("Up to 100 links · 64 KiB UTF-8", style = MaterialTheme.typography.bodySmall)
           AppTextField(
             value = input,
-            onValueChange = { if (it.length <= DownloadLinkList.MAX_BYTES) input = it },
+            onValueChange = { if (it.length <= DownloadLinkList.MAX_BYTES) { input = it; enqueueError = false } },
             label = { Text(stringResource(R.string.ond_batch_paste)) },
             maxLines = 6,
             enabled = !loading,
@@ -128,19 +153,34 @@ internal fun BatchLinksDialog(onDismiss: () -> Unit, onQueued: (Int) -> Unit) {
       AppDialogTextButton(
         enabled = !loading && selected.isNotEmpty() && !draft.tooMany,
         onClick = {
+          if (loading) return@AppDialogTextButton
           if (!showPreview) {
             showPreview = true
           } else {
-            // The coordinator chooses the existing direct-transfer or extractor queue.
-            val count = selected.count { coordinator.enqueue(it, null) != LinkDownloadCoordinator.Route.UNSUPPORTED }
-            onQueued(count)
-            onDismiss()
+            loading = true
+            scope.launch {
+              try {
+                val failed = withContext(Dispatchers.IO) {
+                  selected.filter { url ->
+                    try { coordinator.enqueue(url, null) == LinkDownloadCoordinator.Route.UNSUPPORTED }
+                    catch (e: CancellationException) { throw e }
+                    catch (_: Exception) { true }
+                  }
+                }
+                val submitted = selected.size - failed.size
+                if (submitted > 0) onQueued(submitted)
+                if (failed.isEmpty()) onDismiss() else {
+                  excluded = supported.toSet() - failed.toSet()
+                  enqueueError = true
+                }
+              } finally { loading = false }
+            }
           }
         },
       ) { Text(stringResource(if (showPreview) R.string.ond_batch_queue else R.string.ond_batch_review)) }
     },
     dismissButton = {
-      AppDialogTextButton(onClick = { if (showPreview) showPreview = false else onDismiss() }) {
+      AppDialogTextButton(enabled = !loading, onClick = { if (showPreview) showPreview = false else onDismiss() }) {
         Text(stringResource(if (showPreview) R.string.ond_batch_edit else R.string.generic_cancel))
       }
     },

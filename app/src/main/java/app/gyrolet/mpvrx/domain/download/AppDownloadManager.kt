@@ -169,7 +169,7 @@ class AppDownloadManager(
         DirectDownloadService.start(context)
       }.onFailure { error ->
         if (error is CancellationException) throw error
-        Log.e(TAG, "Failed to enqueue download for $url", error)
+        Log.e(TAG, "Failed to enqueue download: " + error.javaClass.simpleName)
         mainHandler.post {
           Toast
             .makeText(
@@ -660,6 +660,14 @@ class AppDownloadManager(
   fun retry(id: Long) {
     scope.launch {
       if (dao.retry(id) > 0) DirectDownloadService.start(context)
+    }
+  }
+
+  fun retryVisibleFailures(ids: List<Long>) {
+    scope.launch {
+      queueRecovery.await()
+      val changed = ids.chunked(500).sumOf { dao.retryVisibleFailures(it) }
+      if (changed > 0) DirectDownloadService.start(context)
     }
   }
 

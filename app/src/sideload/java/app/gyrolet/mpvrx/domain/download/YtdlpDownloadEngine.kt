@@ -159,6 +159,8 @@ class YtdlpDownloadEngine(
   fun retry(id: Int) =
     retryMatching { it.id == id && (it.state == JobState.FAILED || it.state == JobState.CANCELLED) }
 
+  fun retryVisibleFailures(ids: Set<Int>) = retryMatching { it.state == JobState.FAILED && it.id in ids }
+
   fun retryFailed() = retryMatching { it.state == JobState.FAILED }
 
   private fun retryMatching(matches: (Job) -> Boolean) {

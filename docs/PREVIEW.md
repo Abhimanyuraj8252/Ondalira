@@ -65,3 +65,7 @@ Also updated navigation, library cards, settings, download categories, scene not
 ## Preview 15 · Compact screens
 
 Use the All plugins menu for status filters and the alphabet icon to sort. Discover stays visible beside these controls. Downloads uses a source menu beside Completed A–Z. Player sheets allow more room for long headings. Compare quick-scene.png and quick-scene-dark.png for the default and Coral AMOLED palettes.
+
+## Preview 16 · Downloads
+
+Open Downloads → Add links for a single URL, multiple URLs or a UTF-8 list. Review shows the host and download engine, with Select all and Clear. Storage plan and Save folder are beside each other. Pause, resume and retry controls apply to eligible transfers matching the current source, status and search. Queue submission is separate from successful transfer completion.

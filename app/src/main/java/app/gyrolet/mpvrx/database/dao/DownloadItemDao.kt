@@ -58,6 +58,9 @@ interface DownloadItemDao {
   @Query("UPDATE download_items SET status = 'QUEUED', failureReason = NULL WHERE status = 'FAILED'")
   suspend fun retryFailed(): Int
 
+  @Query("UPDATE download_items SET status = 'QUEUED', failureReason = NULL WHERE status = 'FAILED' AND id IN (:ids)")
+  suspend fun retryVisibleFailures(ids: List<Long>): Int
+
   @Insert(onConflict = OnConflictStrategy.REPLACE)
   suspend fun insert(entity: DownloadItemEntity): Long
 

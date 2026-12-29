@@ -21,6 +21,7 @@ class DownloadLinkListTest {
     val links = (1..101).joinToString("\n") { "https://example.org/$it" }
     check(DownloadLinkList.parse(links).tooMany)
     check(DownloadLinkList.parse("a".repeat(65537)).links.isEmpty())
+    check(DownloadLinkList.parse("é".repeat(32769)).tooMany)
     check(DownloadLinkList.parse("https:///movie.mp4\nhttp://\nhttps://one two.org/clip").invalidLines == listOf(1, 2, 3))
   }
 }

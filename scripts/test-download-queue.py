@@ -32,3 +32,8 @@ assert run('nextQueued').fetchone()[0]==1
 assert run('claimQueued',id=1).rowcount==1
 assert run('claimQueued',id=1).rowcount==0
 print('PASS pause, concurrent progress, restart recovery, retry, resume, claim')
+db.execute("UPDATE download_items SET status='FAILED' WHERE id IN (1, 5)")
+assert run('retryVisibleFailures',ids=1).rowcount==1
+assert state(1)=='QUEUED' and state(5)=='FAILED'
+assert run('retryVisibleFailures',ids=4).rowcount==0 and state(4)=='CANCELLED'
+print('PASS retry stays inside selected IDs and skips cancelled jobs')

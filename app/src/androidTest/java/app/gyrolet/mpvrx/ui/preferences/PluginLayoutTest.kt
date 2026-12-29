@@ -22,6 +22,7 @@ class PluginLayoutTest {
     val context = test.targetContext
     val automation = test.uiAutomation
     val prefs = QuickScene.prefs(context)
+    check(ActionStore.all(context).isEmpty()) { "Sandbox test left actions installed" }
     val original = prefs.getInt(QuickScene.HASH, 0)
     prefs.edit().putInt(QuickScene.HASH, 2).commit()
     val host = test.startActivitySync(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as MainActivity
@@ -66,6 +67,7 @@ class PluginLayoutTest {
       File(context.filesDir, "$name.png").outputStream().use { check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) }
       bitmap.recycle()
     }
+    val downloads = androidx.compose.runtime.mutableStateOf(false)
     val dark = androidx.compose.runtime.mutableStateOf(false)
     try {
       test.runOnMainSync {
@@ -76,7 +78,9 @@ class PluginLayoutTest {
             val palette = if (dark.value) app.gyrolet.mpvrx.ui.theme.AppTheme.Coral.getAmoledColorScheme()
               else androidx.compose.material3.MaterialTheme.colorScheme
             CompositionLocalProvider(LocalBackStack provides stack) {
-              androidx.compose.material3.MaterialTheme(colorScheme = palette) { PluginsScreen.Content() }
+              androidx.compose.material3.MaterialTheme(colorScheme = palette) {
+                if (downloads.value) app.gyrolet.mpvrx.ui.downloads.DownloadsScreen.Content() else PluginsScreen.Content()
+              }
             }
           }
         }
@@ -93,6 +97,16 @@ class PluginLayoutTest {
       find("Cancel")
       click("Cancel")
       find("Permission granted")
+      test.runOnMainSync { downloads.value = true }
+      find("Storage plan")
+      capture("downloads")
+      click("Add links")
+      find("Review links")
+      capture("add-links")
+      click("Cancel")
+      click("Storage plan")
+      find("Save budget")
+      capture("storage-plan")
     } finally {
       test.runOnMainSync { host.finish() }
       prefs.edit().putInt(QuickScene.HASH, original).commit()

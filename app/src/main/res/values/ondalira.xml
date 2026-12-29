@@ -52,7 +52,7 @@
   <string name="ond_batch_review">Review links</string>
   <string name="ond_batch_queue">Add to queue</string>
   <string name="ond_batch_edit">Edit list</string>
-  <string name="ond_batch_queued">Links added to the queue: %1$d</string>
+  <string name="ond_batch_queued">Links submitted: %1$d</string>
   <string name="ond_pause_extensions">Pause Ondalira extensions</string>
   <string name="ond_recipe_edit">Edit bookmark preset</string>
   <string name="ond_recipe_label">Bookmark label</string>

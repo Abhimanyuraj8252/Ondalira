@@ -74,7 +74,7 @@ adb shell pm grant "$package" android.permission.READ_MEDIA_AUDIO
 timeout 90 adb shell am instrument -w -r -e class app.gyrolet.mpvrx.ui.preferences.PluginLayoutTest \
   "$package.test/androidx.test.runner.AndroidJUnitRunner" | tee evidence/plugin-layout.txt
 grep -Fq 'OK (1 test)' evidence/plugin-layout.txt
-for name in plugins quick-scene quick-scene-dark; do
+for name in plugins quick-scene quick-scene-dark downloads add-links storage-plan; do
   adb exec-out run-as "$package" cat "files/$name.png" >"evidence/$name.png"
   test -s "evidence/$name.png"
 done

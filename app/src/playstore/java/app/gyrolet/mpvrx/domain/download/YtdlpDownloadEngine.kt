@@ -53,6 +53,8 @@ class YtdlpDownloadEngine(
 
   fun retry(id: Int) = Unit
 
+  fun retryVisibleFailures(ids: Set<Int>) = Unit
+
   fun retryFailed() = Unit
 
   fun remove(

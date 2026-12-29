@@ -7,8 +7,8 @@ Use a disposable Android device or emulator and media you have permission to use
 | Library visibility | Extract the filter fixture with dot-prefixed paths intact. Open Library → A–Z → Filters. Try both switches off, hidden only, .nomedia only, and both on. | The fixture shows 1, 3, 2, and 5 clips respectively in modes with access to the files. Audio Files is independent. The marker itself is never displayed. |
 | NEW and resume | Play the 20-minute clip for two seconds. Return to Library, then reopen the clip. | NEW clears with the default policy. The clip retains its resume position and stays unwatched. |
 | Batch edit | Import the 50-item fixture separately. Select the clips, open Watch status, choose Clear NEW, and then Undo. | Undo restores the previous NEW state. Clearing the badge keeps the saved playback position. |
-| Download links | Open Downloads → Download links in bulk. Paste one URL per line or choose a UTF-8 text file. Review supported links and deselect any you wish to skip. | Invalid lines are identified by number. Duplicate lines are skipped. Selected links join the existing queue. |
-| Failed jobs | Open Downloads → Needs attention → Retry all failed. | Failed jobs return to the queue. Completed and cancelled jobs stay as they were. |
+| Download links | Open Downloads → Add links. Paste one URL per line or choose a UTF-8 text file. Review supported links and deselect any you wish to skip. | Invalid lines are identified by number. Duplicate lines are skipped. Selected links join the existing queue. |
+| Failed jobs | Open Downloads → Needs attention → Retry failed. | Failed jobs return to the queue. Completed and cancelled jobs stay as they were. |
 | Quick Scene | Open Settings → Plugins, install Quick Scene, read its permissions, and enable it. Open a local video → Bookmarks → Save current scene. | A timestamped bookmark appears. Pause or disable the extension to remove its action. Existing bookmarks remain. |
 | Bookmark preset | With Quick Scene installed, edit its label and export the JSON. Import the preset and review the sample bookmark before saving. | The selected label appears on the next saved bookmark. The recipe describes a single host action and contains no executable code. |
 | Settings restore | Open Settings → Advanced → Backup & Restore. Export selected categories and then open the XML through Import Settings. | Review shows the version and eligible setting count before applying a merge. Server entries are optional and credentials must be entered again. |
@@ -23,7 +23,7 @@ Export writes one unsigned API 1 JSON file without grants. Install file accepts 
 
 ## Download sources
 
-Filter by direct and server transfers or yt-dlp. Retry failed applies to the selected source, including failed jobs outside a text search. Completed A–Z sorts titles within each source while series retain their episode order.
+Filter by direct and server transfers or yt-dlp. Retry failed applies to the selected source and current search. Cancelled and paused jobs are excluded. Completed A–Z sorts titles within each source while series retain their episode order.
 
 ## Skip recovery
 
@@ -65,9 +65,9 @@ Tap Pause next to a queued or running direct or Jellyfin download. Once the stre
 
 Select a disabled local action and move the sample-time slider to preview its result. Allow once permits one tap in Chapters. It expires on the first attempt even if playback is unavailable. It also expires when plugins are paused, the definition changes, the action is removed or the app process ends. No persistent grant is exported.
 
-## Offline storage planner
+## Storage plan
 
-Open Downloads → Offline storage planner. Enter the desired budget and expected file size in MB. Use Refresh after changing storage. This is a planning estimate for tracked completed files under the active folder. It excludes temporary files, other folders and untracked originals. Merging can require extra space. Pins take effect immediately and exclude files from the cleanup estimate. They do not prevent a manual deletion. No cleanup runs automatically.
+Open Downloads → Storage plan. Enter the desired budget and expected file size in MB. Use Refresh after changing storage. This is a planning estimate for tracked completed files under the active folder. It excludes temporary files, other folders and untracked originals. Merging can require extra space. Pins take effect immediately and exclude files from the cleanup estimate. They do not prevent a manual deletion. No cleanup runs automatically.
 
 ## Folder tools
 

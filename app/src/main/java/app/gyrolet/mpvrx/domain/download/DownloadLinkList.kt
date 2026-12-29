@@ -11,7 +11,7 @@ internal object DownloadLinkList {
   data class Draft(val links: List<String>, val invalidLines: List<Int>, val duplicates: Int, val tooMany: Boolean)
 
   fun parse(text: String): Draft {
-    if (text.length > MAX_BYTES) return Draft(emptyList(), emptyList(), 0, tooMany = true)
+    if (text.length > MAX_BYTES || text.encodeToByteArray().size > MAX_BYTES) return Draft(emptyList(), emptyList(), 0, tooMany = true)
     val accepted = linkedSetOf<String>()
     val invalid = mutableListOf<Int>()
     var duplicates = 0

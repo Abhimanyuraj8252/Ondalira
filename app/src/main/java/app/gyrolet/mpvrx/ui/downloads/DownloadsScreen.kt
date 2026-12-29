@@ -214,9 +214,6 @@ object DownloadsScreen : BottomOverlayAwareScreen {
         downloads.count { category.matches(it) } + ytdlpJobs.count { category.matches(it) }
       }
     }
-    val failedCount = remember(downloads, ytdlpJobs) { downloads.count { it.status == AppDownloadStatus.FAILED } +
-      ytdlpJobs.count { it.state == YtdlpDownloadEngine.JobState.FAILED }
-    }
     val search = query.trim()
     val matchingDownloads = remember(downloads, filter, search) {
       downloads.filter {
@@ -236,6 +233,14 @@ object DownloadsScreen : BottomOverlayAwareScreen {
       }
 
     }
+    val failedDirect = remember(matchingDownloads) { matchingDownloads.filter { it.status == AppDownloadStatus.FAILED } }
+    val failedWeb = remember(matchingYtdlp) { matchingYtdlp.filter { it.state == YtdlpDownloadEngine.JobState.FAILED } }
+    val failedCount = failedDirect.size + failedWeb.size
+    val pausable = remember(matchingDownloads) {
+      matchingDownloads.filter { it.isActive && it.status != AppDownloadStatus.PAUSING &&
+        it.entity.source != app.gyrolet.mpvrx.domain.download.DownloadSources.TORRENT }
+    }
+    val resumable = remember(matchingDownloads) { matchingDownloads.filter { it.status == AppDownloadStatus.PAUSED } }
     val completedDownloads = remember(matchingDownloads, alphabetical) {
       val items = matchingDownloads.filter { it.isCompleted }
       if (alphabetical) items.sortedBy { it.displayTitle.lowercase() } else items
@@ -337,6 +342,15 @@ object DownloadsScreen : BottomOverlayAwareScreen {
           }
         }
         if (!selectionManager.isInSelectionMode) {
+          item(key = "download-tools") {
+            DownloadTools(
+              location = locationPath,
+              onAdd = { showBatchLinks = true },
+              onPlan = { showPlanner = true },
+              onPick = { locationPicker.launch(null) },
+              onReset = { downloadManager.locations.clearCustomLocation() },
+            )
+          }
           item(key = "sources") {
             var expanded by remember { mutableStateOf(false) }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -360,31 +374,6 @@ object DownloadsScreen : BottomOverlayAwareScreen {
         item(key = "overview") {
           DownloadOverview(filter = filter, counts = counts, onSelect = { filter = it })
         }
-        if (failedCount > 0 && filter == DownloadFilter.ATTENTION && !selectionManager.isInSelectionMode) {
-          item(key = "retry-failed") {
-            TextButton(onClick = {
-              if (source != TransferSource.WEB) downloadManager.retryFailed()
-              if (source != TransferSource.DIRECT) ytdlpEngine.retryFailed()
-            }) {
-              Text(stringResource(R.string.ond_retry_failed, failedCount))
-            }
-          }
-        }
-        if (!selectionManager.isInSelectionMode) {
-          item(key = "batch-links") {
-            Column {
-              androidx.compose.material3.OutlinedButton(onClick = { showPlanner = true }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) { Text("Offline storage planner") }
-            androidx.compose.material3.FilledTonalButton(
-              onClick = { showBatchLinks = true },
-              modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
-              shape = RoundedCornerShape(16.dp),
-            ) {
-              Icon(Icons.RoundedFilled.Link, null, modifier = Modifier.size(20.dp))
-              Text(stringResource(R.string.ond_batch_title), modifier = Modifier.padding(start = 10.dp))
-              }
-            }
-          }
-        }
         item(key = "search") {
           OutlinedTextField(
             value = query,
@@ -400,18 +389,27 @@ object DownloadsScreen : BottomOverlayAwareScreen {
               }
             },
             singleLine = true,
-            shape = RoundedCornerShape(28.dp),
+            shape = RoundedCornerShape(16.dp),
           )
         }
-        item(key = "location") {
-          DownloadLocationCard(
-            path = locationPath,
-            isCustom = locationPath.isNotBlank(),
-            onPick = { locationPicker.launch(null) },
-            onReset = { downloadManager.locations.clearCustomLocation() },
-          )
+        if (!selectionManager.isInSelectionMode && (pausable.isNotEmpty() || resumable.isNotEmpty() || failedCount > 0)) {
+          item(key = "queue-actions") {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+              Text(if (search.isBlank()) "Queue controls" else "Matching transfers",
+                style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(vertical = 6.dp))
+              if (pausable.isNotEmpty()) QueueButton("Pause direct & server", pausable.size, Icons.RoundedFilled.Pause) {
+                pausable.forEach { downloadManager.pause(it.id) }
+              }
+              if (resumable.isNotEmpty()) QueueButton("Resume paused", resumable.size, Icons.RoundedFilled.PlayArrow) {
+                resumable.forEach { downloadManager.resume(it.id) }
+              }
+              if (failedCount > 0) QueueButton("Retry failed", failedCount, Icons.RoundedFilled.Refresh) {
+                if (failedDirect.isNotEmpty()) downloadManager.retryVisibleFailures(failedDirect.map { it.id })
+                if (failedWeb.isNotEmpty()) ytdlpEngine.retryVisibleFailures(failedWeb.map { it.id }.toSet())
+              }
+            }
+          }
         }
-
         if (matchingDownloads.isEmpty() && matchingYtdlp.isEmpty()) {
           item(key = "empty") {
             EmptyState(
@@ -834,6 +832,55 @@ private fun SectionHeader(
         style = MaterialTheme.typography.labelLarge,
       )
     }
+  }
+}
+
+@Composable
+private fun QueueButton(label: String, count: Int, icon: app.gyrolet.mpvrx.ui.icons.AppIcon, run: () -> Unit) {
+  Surface(onClick = run, shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.secondaryContainer) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+      verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+      Icon(icon, null, modifier = Modifier.size(22.dp))
+      Text(label, Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
+      Text(count.toString(), style = MaterialTheme.typography.titleMedium)
+    }
+  }
+}
+
+@Composable
+private fun DownloadTools(location: String, onAdd: () -> Unit, onPlan: () -> Unit, onPick: () -> Unit, onReset: () -> Unit) {
+  val colors = MaterialTheme.colorScheme
+  var expanded by rememberSaveable { mutableStateOf(false) }
+  Column(Modifier.fillMaxWidth().padding(bottom = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Surface(onClick = onAdd, shape = RoundedCornerShape(22.dp), color = colors.primaryContainer) {
+      Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        Surface(shape = RoundedCornerShape(15.dp), color = colors.primary) {
+          Icon(Icons.RoundedFilled.Link, null, Modifier.padding(12.dp).size(24.dp))
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+          Text("Add links", style = MaterialTheme.typography.titleLarge)
+          Text("Paste URLs or import a list", style = MaterialTheme.typography.bodyMedium)
+        }
+        Icon(Icons.RoundedFilled.ArrowForward, null)
+      }
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+      Surface(onClick = onPlan, modifier = Modifier.weight(1f).fillMaxHeight(), color = colors.surfaceContainer, shape = RoundedCornerShape(14.dp)) {
+        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+          Icon(Icons.RoundedFilled.Tune, null, Modifier.size(22.dp), tint = colors.primary)
+          Text("Storage plan", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
+        }
+      }
+      Surface(onClick = { expanded = !expanded }, modifier = Modifier.weight(1f).fillMaxHeight(),
+        color = if (expanded) colors.secondaryContainer else colors.surfaceContainer, shape = RoundedCornerShape(14.dp)) {
+        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+          Icon(Icons.RoundedFilled.Folder, null, Modifier.size(22.dp), tint = colors.primary)
+          Text("Save folder", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
+        }
+      }
+    }
+    if (expanded) DownloadLocationCard(location, location.isNotBlank(), onPick, onReset)
   }
 }
 

@@ -10,6 +10,8 @@ class TimeScriptDeviceTest {
   @Test fun sandboxAndRevocation() {
     val context = InstrumentationRegistry.getInstrumentation().targetContext
     val clock = PlayerAction(1, "clock", "Clock", "Elapsed", "javascript", TimeScript.SAMPLE)
+    val prefs = QuickScene.prefs(context)
+    val snapshot = prefs.getString("actions_v1", null)
     val original = ActionStore.all(context)
     check(original.isEmpty()) { "Requires a clean test install" }
     try {
@@ -35,7 +37,10 @@ class TimeScriptDeviceTest {
         check(TimeScript.run(context, clock, 42000) == "Elapsed · 0 min 42 sec")
       }
     } finally {
-      ActionStore.save(context, original)
+      ActionStore.clearTemporary()
+      // Instrumentation exits immediately. Wait for prior asynchronous writes, then restore disk state.
+      check(prefs.edit().putString("actions_v1", snapshot).commit())
+      check(ActionStore.all(context) == original)
     }
   }
 }
