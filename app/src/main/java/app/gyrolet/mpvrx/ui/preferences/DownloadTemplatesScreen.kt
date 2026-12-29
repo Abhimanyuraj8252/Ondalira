@@ -161,6 +161,12 @@ object DownloadTemplatesScreen : ScrollableSettingsScreen {
     var editName by remember { mutableStateOf("") }
     var editDesc by remember { mutableStateOf("") }
     var editRaw by remember { mutableStateOf("") }
+    var subscriptions by remember { mutableStateOf(DownloadSubscriptionStore.load(context)) }
+    var subSchedule by remember { mutableStateOf(DownloadSubscriptionStore.getSchedule(context)) }
+    var subWifiOnly by remember { mutableStateOf(DownloadSubscriptionStore.isWifiOnly(context)) }
+    var subUrl by remember { mutableStateOf("") }
+    var subLabel by remember { mutableStateOf("") }
+    var subPreset by remember { mutableStateOf("best_video") }
 
     fun saveCustom(list: List<DownloadTemplate>) {
       customTemplates = list
@@ -252,6 +258,136 @@ object DownloadTemplatesScreen : ScrollableSettingsScreen {
                     shape = RoundedCornerShape(50),
                     modifier = Modifier.weight(1f),
                   ) { Text("Copy Active") }
+                }
+              }
+            }
+          }
+
+          item { PreferenceSectionHeader(title = "Scheduled Subscriptions (HTTPS)") }
+          item {
+            Surface(
+              shape = RoundedCornerShape(20.dp),
+              color = cs.surfaceContainer,
+              border = BorderStroke(0.85.dp, cs.outlineVariant.copy(alpha = 0.28f)),
+              modifier = Modifier.fillMaxWidth().padding(horizontal = SettingsLayout.horizontalMargin, vertical = 6.dp),
+            ) {
+              Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(
+                  modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                  horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                  SubscriptionSchedule.entries.forEach { sched ->
+                    FilterChip(
+                      selected = subSchedule == sched,
+                      onClick = {
+                        subSchedule = sched
+                        DownloadSubscriptionStore.applySchedule(context, sched, subWifiOnly)
+                      },
+                      label = { Text(sched.label, maxLines = 1, softWrap = false) },
+                    )
+                  }
+                  Spacer(Modifier.width(8.dp))
+                }
+                Row(
+                  modifier = Modifier.fillMaxWidth(),
+                  verticalAlignment = Alignment.CenterVertically,
+                  horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                  Text("Wi-Fi / unmetered only", style = MaterialTheme.typography.bodySmall)
+                  app.gyrolet.mpvrx.ui.components.IconSwitch(
+                    checked = subWifiOnly,
+                    onCheckedChange = {
+                      subWifiOnly = it
+                      DownloadSubscriptionStore.applySchedule(context, subSchedule, it)
+                    },
+                  )
+                }
+                AppTextField(
+                  value = subLabel,
+                  onValueChange = { subLabel = it.take(60) },
+                  label = { Text("Source label") },
+                  singleLine = true,
+                  modifier = Modifier.fillMaxWidth(),
+                )
+                AppTextField(
+                  value = subUrl,
+                  onValueChange = { subUrl = it.trim().take(256) },
+                  label = { Text("HTTPS feed / channel URL") },
+                  singleLine = true,
+                  modifier = Modifier.fillMaxWidth(),
+                )
+                Row(
+                  modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                  horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                  listOf("best_video" to "Best", "data_saver" to "480p", "audio_only" to "Audio", "compat_mp4" to "MP4").forEach { (id, label) ->
+                    FilterChip(
+                      selected = subPreset == id,
+                      onClick = { subPreset = id },
+                      label = { Text(label, maxLines = 1, softWrap = false) },
+                    )
+                  }
+                  Spacer(Modifier.width(8.dp))
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                  Button(
+                    onClick = {
+                      val safeUrl = DownloadSubscriptionStore.validateUrl(subUrl)
+                      if (safeUrl == null) {
+                        AppToast.makeText(context, "Enter a clean https:// URL without credentials", AppToast.LENGTH_SHORT).show()
+                        return@Button
+                      }
+                      val next =
+                        subscriptions +
+                          DownloadSubscription(
+                            id = "sub_${System.currentTimeMillis()}",
+                            url = safeUrl,
+                            label = subLabel.trim().ifBlank { safeUrl.substringAfter("://").substringBefore('/') },
+                            formatPresetId = subPreset,
+                            wifiOnly = subWifiOnly,
+                          )
+                      subscriptions = next
+                      DownloadSubscriptionStore.save(context, next)
+                      subUrl = ""
+                      subLabel = ""
+                    },
+                    enabled = subUrl.isNotBlank(),
+                    shape = RoundedCornerShape(50),
+                    modifier = Modifier.weight(1f),
+                  ) { Text("Add Source") }
+                  OutlinedButton(
+                    onClick = {
+                      val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                      cm.setPrimaryClip(ClipData.newPlainText("Ondalira subscriptions", DownloadSubscriptionStore.exportCredentialFreeJson(subscriptions)))
+                      AppToast.makeText(context, "Copied credential-free JSON", AppToast.LENGTH_SHORT).show()
+                    },
+                    enabled = subscriptions.isNotEmpty(),
+                    shape = RoundedCornerShape(50),
+                    modifier = Modifier.weight(1f),
+                  ) { Text("Export JSON") }
+                }
+                subscriptions.forEach { sub ->
+                  Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = cs.surfaceContainerHigh,
+                    border = BorderStroke(0.75.dp, cs.outlineVariant.copy(alpha = 0.24f)),
+                    modifier = Modifier.fillMaxWidth(),
+                  ) {
+                    Row(
+                      modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+                      verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                      Column(modifier = Modifier.weight(1f)) {
+                        Text(sub.label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                        Text("${sub.formatPresetId} · ${sub.lastStatus}", style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
+                      }
+                      IconButton(onClick = {
+                        val next = subscriptions.filterNot { it.id == sub.id }
+                        subscriptions = next
+                        DownloadSubscriptionStore.save(context, next)
+                      }) { Icon(Icons.RoundedFilled.Delete, "Remove subscription", Modifier.size(18.dp)) }
+                    }
+                  }
                 }
               }
             }

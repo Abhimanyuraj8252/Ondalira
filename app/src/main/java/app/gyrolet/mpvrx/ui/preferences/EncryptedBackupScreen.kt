@@ -44,6 +44,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.gyrolet.mpvrx.database.MpvRxDatabase
 import app.gyrolet.mpvrx.database.entities.PlaybackBookmarkEntity
+import app.gyrolet.mpvrx.database.entities.PlaybackStateEntity
+import app.gyrolet.mpvrx.database.entities.PlaylistEntity
+import app.gyrolet.mpvrx.database.entities.PlaylistItemEntity
 import app.gyrolet.mpvrx.domain.download.formatBytes
 import app.gyrolet.mpvrx.presentation.components.AppSecureTextField
 import app.gyrolet.mpvrx.ui.components.AppToast
@@ -205,11 +208,40 @@ object EncryptedBackupScreen : ScrollableSettingsScreen {
           } else {
             emptyList()
           }
+        val playlists =
+          if (BackupCategory.PLAYLISTS in selectedCategories) {
+            runCatching {
+              val dao = db.playlistDao()
+              dao.getAllPlaylists()
+                .filterNot { it.isXtreamPlaylist || it.isM3uPlaylist }
+                .map { pl ->
+                  val items =
+                    dao.getPlaylistItems(pl.id).map { item ->
+                      BackupPlaylistItemRecord(item.filePath, item.fileName, item.position, item.addedAt, item.isFavorite)
+                    }
+                  BackupPlaylistRecord(pl.name, pl.isAudio, pl.createdAt, pl.updatedAt, items)
+                }
+            }.getOrDefault(emptyList())
+          } else {
+            emptyList()
+          }
+        val watchStates =
+          if (BackupCategory.WATCH_STATE in selectedCategories) {
+            runCatching {
+              db.videoDataDao().getAllPlaybackStates().map { st ->
+                BackupWatchStateRecord(st.mediaTitle, st.lastPosition, st.timeRemaining, st.hasBeenWatched, st.newLabelOverride)
+              }
+            }.getOrDefault(emptyList())
+          } else {
+            emptyList()
+          }
         BackupPayloadV2(
           schemaVersion = BackupPayloadV2.CURRENT_SCHEMA_VERSION,
           createdAtMs = System.currentTimeMillis(),
           preferences = safePrefs,
           bookmarks = bookmarks,
+          playlists = playlists,
+          watchStates = watchStates,
           redactedCount = redacted,
           categories = selectedCategories.map { it.id },
         )
@@ -305,7 +337,71 @@ object EncryptedBackupScreen : ScrollableSettingsScreen {
             }
           }
         }
-        safeIncoming.size to restoredBookmarks
+        var restoredPlaylists = 0
+        if (payload.playlists.isNotEmpty()) {
+          val pDao = db.playlistDao()
+          val existingNames = pDao.getAllPlaylists().map { it.name.lowercase() to it.isAudio }.toSet()
+          for (pl in payload.playlists.take(200)) {
+            if ((pl.name.lowercase() to pl.isAudio) in existingNames) continue
+            val items =
+              pl.items.take(500).map { item ->
+                PlaylistItemEntity(
+                  playlistId = 0,
+                  filePath = item.filePath,
+                  fileName = item.fileName,
+                  position = item.position,
+                  addedAt = item.addedAt,
+                  isFavorite = item.isFavorite,
+                )
+              }
+            pDao.insertPlaylistWithItems(
+              PlaylistEntity(
+                name = pl.name,
+                createdAt = pl.createdAt,
+                updatedAt = pl.updatedAt,
+                isAudio = pl.isAudio,
+              ),
+              items,
+            )
+            restoredPlaylists++
+          }
+        }
+        var restoredWatchStates = 0
+        if (payload.watchStates.isNotEmpty()) {
+          val wDao = db.videoDataDao()
+          for (ws in payload.watchStates.take(5_000)) {
+            val existing = wDao.getVideoDataByTitle(ws.mediaTitle)
+            if (existing == null) {
+              wDao.upsert(
+                PlaybackStateEntity(
+                  mediaTitle = ws.mediaTitle,
+                  lastPosition = ws.lastPosition,
+                  playbackSpeed = 1.0,
+                  sid = -1,
+                  subDelay = 0,
+                  subSpeed = 1.0,
+                  aid = -1,
+                  audioDelay = 0,
+                  timeRemaining = ws.timeRemaining,
+                  hasBeenWatched = ws.hasBeenWatched,
+                  newLabelOverride = ws.newLabelOverride,
+                ),
+              )
+              restoredWatchStates++
+            } else if (mode == BackupRestoreMode.REPLACE) {
+              wDao.upsert(
+                existing.copy(
+                  lastPosition = ws.lastPosition,
+                  timeRemaining = ws.timeRemaining,
+                  hasBeenWatched = ws.hasBeenWatched,
+                  newLabelOverride = ws.newLabelOverride,
+                ),
+              )
+              restoredWatchStates++
+            }
+          }
+        }
+        safeIncoming.size to (restoredBookmarks + restoredPlaylists + restoredWatchStates)
       }
 
     fun applyRollback(password: String): Int {
@@ -442,7 +538,7 @@ object EncryptedBackupScreen : ScrollableSettingsScreen {
                     color = cs.primary,
                   )
                   Text(
-                    "${s.totalEntries} settings · ${s.bookmarkCount} bookmarks · ${formatBytes(s.estimatedBytes.toLong())} · ${s.conflictCount} conflicts · ${s.redactedCount} secrets stripped",
+                    "${s.totalEntries} settings · ${s.bookmarkCount} bookmarks · ${s.playlistCount} playlists · ${s.watchStateCount} watch states · ${formatBytes(s.estimatedBytes.toLong())} · ${s.conflictCount} conflicts · ${s.redactedCount} secrets stripped",
                     style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
                     color = cs.onSurface,
                   )

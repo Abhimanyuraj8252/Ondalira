@@ -23,6 +23,8 @@ enum class BackupCategory(
   WATCH_INBOX("watch_inbox", "Watch Inbox Pins & Mutes", "ondalira_watch_inbox"),
   USER_PROFILES("user_profiles", "Profiles & Kids Allow-List", "ondalira_user_profiles"),
   BOOKMARKS("bookmarks", "Playback Bookmarks", null),
+  PLAYLISTS("playlists", "Playlists (No Credentials)", null),
+  WATCH_STATE("watch_state", "Watch State & NEW Flags", null),
 }
 
 enum class BackupRestoreMode(val label: String) {
@@ -39,11 +41,40 @@ data class BackupBookmarkRecord(
 )
 
 @Serializable
+data class BackupPlaylistItemRecord(
+  val filePath: String,
+  val fileName: String,
+  val position: Int,
+  val addedAt: Long,
+  val isFavorite: Boolean = false,
+)
+
+@Serializable
+data class BackupPlaylistRecord(
+  val name: String,
+  val isAudio: Boolean = false,
+  val createdAt: Long,
+  val updatedAt: Long,
+  val items: List<BackupPlaylistItemRecord> = emptyList(),
+)
+
+@Serializable
+data class BackupWatchStateRecord(
+  val mediaTitle: String,
+  val lastPosition: Int,
+  val timeRemaining: Int = 0,
+  val hasBeenWatched: Boolean = false,
+  val newLabelOverride: Boolean? = null,
+)
+
+@Serializable
 data class BackupPayloadV2(
   val schemaVersion: Int = CURRENT_SCHEMA_VERSION,
   val createdAtMs: Long = 0L,
   val preferences: Map<String, String> = emptyMap(),
   val bookmarks: List<BackupBookmarkRecord> = emptyList(),
+  val playlists: List<BackupPlaylistRecord> = emptyList(),
+  val watchStates: List<BackupWatchStateRecord> = emptyList(),
   val redactedCount: Int = 0,
   val categories: List<String> = emptyList(),
 ) {
@@ -56,6 +87,8 @@ data class BackupPreviewSummary(
   val schemaVersion: Int,
   val totalEntries: Int,
   val bookmarkCount: Int,
+  val playlistCount: Int,
+  val watchStateCount: Int,
   val redactedCount: Int,
   val estimatedBytes: Int,
   val conflictCount: Int,
@@ -114,13 +147,15 @@ object EncryptedBackupV2Codec {
       val existing = currentPreferences[fullKey]
       if (existing != null && existing != incomingValue) conflicts++
     }
-    if (payload.bookmarks.isNotEmpty()) {
-      counts[BackupCategory.BOOKMARKS] = payload.bookmarks.size
-    }
+    if (payload.bookmarks.isNotEmpty()) counts[BackupCategory.BOOKMARKS] = payload.bookmarks.size
+    if (payload.playlists.isNotEmpty()) counts[BackupCategory.PLAYLISTS] = payload.playlists.size
+    if (payload.watchStates.isNotEmpty()) counts[BackupCategory.WATCH_STATE] = payload.watchStates.size
     return BackupPreviewSummary(
       schemaVersion = payload.schemaVersion,
       totalEntries = payload.preferences.size,
       bookmarkCount = payload.bookmarks.size,
+      playlistCount = payload.playlists.size,
+      watchStateCount = payload.watchStates.size,
       redactedCount = payload.redactedCount,
       estimatedBytes = encodedSizeBytes,
       conflictCount = conflicts,

@@ -4884,18 +4884,24 @@ class PlayerActivity :
    * @param intent The intent containing the file URI
    * @return The resolved file path, or null if not found
    */
-  private fun parsePathFromIntent(intent: Intent, deferContentOpen: Boolean = false): String? =
-    intent
-      .getStringExtra("local_media_path")
-      ?.takeIf { path -> File(path).canRead() }
-      ?: when (intent.action) {
-        // A value returned here is retained in PlaybackItem. Never detach an fd at this stage:
-        // fd:// handles are consumed by their first mpv load and cannot survive replay/reopen.
-        // PlaybackSession opens one fresh descriptor immediately before every actual load.
-        Intent.ACTION_VIEW -> intent.data?.resolvePlaybackIntentUri(deferContentOpen)
-        Intent.ACTION_SEND -> parsePathFromSendIntent(intent, deferContentOpen)
-        else -> intent.getStringExtra("uri")
-      }
+  private fun parsePathFromIntent(intent: Intent, deferContentOpen: Boolean = false): String? {
+    val resolved =
+      intent
+        .getStringExtra("local_media_path")
+        ?.takeIf { path -> File(path).canRead() }
+        ?: when (intent.action) {
+          // A value returned here is retained in PlaybackItem. Never detach an fd at this stage:
+          // fd:// handles are consumed by their first mpv load and cannot survive replay/reopen.
+          // PlaybackSession opens one fresh descriptor immediately before every actual load.
+          Intent.ACTION_VIEW -> intent.data?.resolvePlaybackIntentUri(deferContentOpen)
+          Intent.ACTION_SEND -> parsePathFromSendIntent(intent, deferContentOpen)
+          else -> intent.getStringExtra("uri")
+        }
+    if (resolved != null && !app.gyrolet.mpvrx.ui.preferences.ProfileIntentGuard.isExternalPathAllowed(this, resolved)) {
+      return null
+    }
+    return resolved
+  }
 
   /**
    * Parses the file path from a SEND intent.
