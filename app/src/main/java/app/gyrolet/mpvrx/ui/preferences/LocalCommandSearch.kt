@@ -49,7 +49,8 @@ internal object LocalCommandSearch {
         currentCoroutineContext().ensureActive()
         val file = File(path)
         val byPath = path.contains(query, ignoreCase = true)
-        val subtitles = file.parent in folders && remaining > 0
+        val parentPath = file.parent
+        val subtitles = parentPath != null && parentPath in folders && remaining > 0
         val matches = if (bookmarks.isEmpty()) null else bookmarks[PlaybackIdentity.forLocalPath(path)]
         if ((!byPath && !subtitles && matches == null) || !visible(path, markers)) continue
         if (byPath) hits += CommandHit(path, file.name)

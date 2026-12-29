@@ -255,3 +255,20 @@ See features.csv for the remaining scope. An APK passing CI does not certify all
   - `Ondalira-universal-v3.5.0.apk`: `136b5a0847956b0bbb968319064f6462479e88e5b0d3aecdcf884f416b4243cc`
   - `Ondalira-x86_64-v3.5.0.apk`: `fc271316b7066e2aade761353aa8ce9b22c34f42ce92f404457f9508682fc3be`
   - `Ondalira-x86-v3.5.0.apk`: `20772e408424f768177e79eb5ffe2925b2095ff146e5d95942ab520acf1f49f1`
+
+
+## Continuation baseline `0fbe0f94` merged — Watch Inbox controls, Liquid Glass modes & UI matrix
+
+- **Baseline reconciled (no force push):** Fetched `origin/main` and fast-forwarded cleanly over `fab10f9e`, `457e6af5`, `77f56be8`, and `0fbe0f94` (`ANCESTOR_OK`), preserving all privacy allow-list, scoped playback, Chapters bundle runtime, encrypted rollback, LAN pairing, dialogue search, Quick Settings tile, and podcast batch changes.
+- **Watch Inbox full interaction controls (`WatchInboxStateStore.kt`, `WatchInboxScreen.kt`, `WatchInboxStateTest.kt`):** Preserved `0fbe0f94`'s public-history allow-list projection (never enumerating private resume keys or cached paths) and added **Pin / Unpin** (pinned items bubble first with `PushPin` badge), **Timed Snooze** (`1 hour`, `24 hours`, `Until restored` with auto-expiry), **Mute by folder source**, unified **Undo** banner, and **`Restore N snoozed` / `Unmute M`** recovery controls. Legacy `snoozed_keys` migrates cleanly.
+- **Liquid Glass mode & presets (`LiquidGlassPreferencesScreen.kt`):** Added live **Effective mode** status pill (explaining Android < 12 fallback, low-end safeguard, and Android < 13 AGSL lens unavailability) plus one-tap **Auto / Full / Balanced / Solid** preset chips driving existing keys without duplicating blur systems.
+- **Zero-warning cleanup (`LocalCommandSearch.kt`, `LocalSharingScreen.kt`):** Resolved the 2 new Kotlin compiler warnings introduced in `77f56be8` (`file.parent` nullability & ignored `runCatching`). Confirmed **0 Kotlin compiler warnings** (debug & release) and **0 raw `Switch(` calls outside `IconSwitch.kt`**.
+- **UI Route Matrix (`docs/UI_MATRIX.csv`):** Programmatically scanned `app/src/main/java/app/gyrolet/mpvrx/` and generated **174 rows** covering reachable `Screen`, `Activity`, `Service`, `Dialog`, and `Sheet` sources with glass/switch/overflow/evidence/status metadata.
+- **Verification:** `branding.sha256` 7/7 OK, `sdk/test_packages.py` PASS, `sdk/test_studio.mjs` PASS, `scripts/test-download-queue.py` PASS, `scripts/release/test_sbom.py` PASS, **`141/141` JVM unit tests passed** (`0` failures, `0` errors, `0` skipped), `:app:assembleStandardRelease` succeeded (R8 minified, 16 KB aligned, no debug APKs published/uploaded). Installed `Ondalira-arm64-v8a-v3.5.0.apk` on Android 15 (`V2312`, `arm64-v8a`) in `2348 ms`, launch `WaitTime: 3111 ms` (`Status: ok`, PID `27419`), empty crash buffer. Note: `sdk/test_controls.py` requires `texlua` which is not installed in this container.
+- **Signed release APKs** (`/home/abhimanyu/.gemini/antigravity/scratch/ondalira-release-v3.5.0/`, cert SHA-256 `0c1bd6b744a168ce7da5f224d0ffbd2c37d13a1e17de25e87d7fc4c06c472a0f`):
+  - `Ondalira-arm64-v8a-v3.5.0.apk`: `d9a9fed486206fcd9ce8b0767c28cb249c9d67cd26c1d25280aad3aec3031b7a`
+  - `Ondalira-armeabi-v7a-v3.5.0.apk`: `aee3f3c13399fdcafe210cb335c3eaa93984ea8363ba6e9245e8a9f5c7d1a87b`
+  - `Ondalira-universal-v3.5.0.apk`: `b7e5abb52f3451943cd4ae0a0c0818aec31930f1f94e7d52e65cfdbb303416ab`
+  - `Ondalira-x86_64-v3.5.0.apk`: `bd3d5df8de1895e51c870cf9cbc312002f1a7d9d419ce81e328babc8e9ce52ce`
+  - `Ondalira-x86-v3.5.0.apk`: `59c166f667da7d981a3f0a86bb105b773ff6470075042674fdad63d2a9b32f2c`
+- **Honestly open items (not claimed complete):** Full per-profile Room DB partitioning & Kids allow-list enforcement across external intents, full WASM/isolated Lua/TypeScript/AIDL companion plugin runtimes, full Room DB encrypted cross-device backup migration, scheduled background podcast/download subscriptions, 200-swipe Reels & 5h soak/Macrobenchmark matrix across low/mid/high/TV/foldable hardware, `texlua` execution of `sdk/test_controls.py`, and GitHub Release publication/API cleanup (requires owner token/UI).

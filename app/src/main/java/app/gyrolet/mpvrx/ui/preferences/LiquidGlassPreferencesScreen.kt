@@ -1,14 +1,17 @@
 package app.gyrolet.mpvrx.ui.preferences
 
 import android.os.Build
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -16,10 +19,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -151,6 +158,111 @@ object LiquidGlassPreferencesScreen : ScrollableSettingsScreen {
                 }
               }
               if (!playerPanel) {
+                item {
+                  val lowEnd = rememberLowEndDevice()
+                  val currentBlur by preferences.liquidGlassBlur.collectAsState()
+                  val currentRefraction by preferences.liquidGlassRefractionAmount.collectAsState()
+                  val effectiveMode =
+                    when {
+                      !supported -> "Solid (Fallback)"
+                      !enabled -> "Solid (Off)"
+                      lowEnd -> "Balanced (Low-end safeguard)"
+                      Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU -> "Balanced (No AGSL lens < Android 13)"
+                      currentBlur >= 0.9f && currentRefraction >= 0.8f -> "Full"
+                      else -> "Balanced"
+                    }
+                  val activePreset =
+                    when {
+                      !enabled -> "Solid"
+                      lowEnd && currentBlur <= 0.7f -> "Auto"
+                      currentBlur >= 0.95f && currentRefraction >= 0.95f -> "Full"
+                      else -> "Balanced"
+                    }
+                  PreferenceSectionHeader(title = "Mode & Presets")
+                  PreferenceCard {
+                    Column(
+                      modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+                      verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                      Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                      ) {
+                        Text("Effective mode", style = MaterialTheme.typography.titleSmall)
+                        Surface(
+                          shape = RoundedCornerShape(50),
+                          color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+                          border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
+                        ) {
+                          Text(
+                            effectiveMode,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                            maxLines = 1,
+                          )
+                        }
+                      }
+                      Row(
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                      ) {
+                        listOf("Auto", "Full", "Balanced", "Solid").forEach { mode ->
+                          FilterChip(
+                            selected = activePreset == mode,
+                            enabled = supported || mode == "Solid",
+                            onClick = {
+                              when (mode) {
+                                "Solid" -> preferences.liquidGlassEnabled.set(false)
+                                "Balanced" -> {
+                                  preferences.liquidGlassEnabled.set(true)
+                                  preferences.liquidGlassBlur.set(0.65f)
+                                  preferences.liquidGlassOpacity.set(0.82f)
+                                  preferences.liquidGlassRefractionHeight.set(0.35f)
+                                  preferences.liquidGlassRefractionAmount.set(0.35f)
+                                  preferences.liquidGlassDepthEffect.set(false)
+                                  preferences.liquidGlassVibrancy.set(true)
+                                }
+                                "Full" -> {
+                                  preferences.liquidGlassEnabled.set(true)
+                                  preferences.liquidGlassBlur.set(1f)
+                                  preferences.liquidGlassOpacity.set(1f)
+                                  preferences.liquidGlassRefractionHeight.set(1f)
+                                  preferences.liquidGlassRefractionAmount.set(1f)
+                                  preferences.liquidGlassDepthEffect.set(true)
+                                  preferences.liquidGlassVibrancy.set(true)
+                                }
+                                "Auto" -> {
+                                  if (lowEnd) {
+                                    preferences.liquidGlassEnabled.set(true)
+                                    preferences.liquidGlassBlur.set(0.5f)
+                                    preferences.liquidGlassOpacity.set(0.9f)
+                                    preferences.liquidGlassRefractionHeight.set(0f)
+                                    preferences.liquidGlassRefractionAmount.set(0f)
+                                    preferences.liquidGlassDepthEffect.set(false)
+                                  } else {
+                                    preferences.liquidGlassEnabled.set(true)
+                                    preferences.resetLiquidGlassOptions()
+                                  }
+                                }
+                              }
+                            },
+                            label = { Text(mode, maxLines = 1, softWrap = false) },
+                          )
+                        }
+                        Spacer(Modifier.width(8.dp))
+                      }
+                      if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU && supported) {
+                        Text(
+                          "Refraction lens requires Android 13+; frosted translucent fallback stays active.",
+                          style = MaterialTheme.typography.bodySmall,
+                          color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                      }
+                    }
+                  }
+                }
                 item {
                   PreferenceSectionHeader(title = stringResource(R.string.pref_section_general))
                 }

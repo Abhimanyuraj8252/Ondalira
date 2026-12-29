@@ -24,6 +24,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -34,6 +35,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -44,12 +46,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.gyrolet.mpvrx.database.MpvRxDatabase
 import app.gyrolet.mpvrx.database.entities.PlaybackStateEntity
+import app.gyrolet.mpvrx.presentation.components.AppSingleChoiceDialog
 import app.gyrolet.mpvrx.ui.icons.AppIcon
 import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
@@ -65,18 +69,15 @@ import kotlinx.serialization.Serializable
 import org.koin.compose.koinInject
 
 private const val INBOX_PREFS = "ondalira_watch_inbox"
-private const val KEY_SNOOZED = "snoozed_keys"
+private const val KEY_SNOOZED_LEGACY = "snoozed_keys"
+private const val KEY_INBOX_STATE = "inbox_state_v2"
 
 private fun formatInboxClock(totalSeconds: Int): String {
   val safe = totalSeconds.coerceAtLeast(0)
   val h = safe / 3600
   val m = (safe % 3600) / 60
   val s = safe % 60
-  return if (h > 0) {
-    "%d:%02d:%02d".format(h, m, s)
-  } else {
-    "%d:%02d".format(m, s)
-  }
+  return if (h > 0) "%d:%02d:%02d".format(h, m, s) else "%d:%02d".format(m, s)
 }
 
 private fun cleanDisplayTitle(raw: String): String {
@@ -116,60 +117,130 @@ object WatchInboxScreen : ScrollableSettingsScreen {
         }
       }.flowOn(Dispatchers.IO)
     }.collectAsState(initial = emptyList())
-    // Resume is a projection of public history. Never enumerate private resume keys or cached paths.
+
+    // Resume is strictly a projection of public history. Never enumerate private resume keys or cached paths.
     var playbackStates by remember(recents) { mutableStateOf<List<PlaybackStateEntity>>(emptyList()) }
     var titleLookup by remember(recents) { mutableStateOf<Map<String, String>>(emptyMap()) }
+    var sourceLookup by remember(recents) { mutableStateOf<Map<String, String>>(emptyMap()) }
     LaunchedEffect(recents) {
       if (recents.isEmpty()) return@LaunchedEffect
-      val (titles, states) = withContext(Dispatchers.IO) {
+      val (titles, sources, states) = withContext(Dispatchers.IO) {
         val titles = linkedMapOf<String, String>()
+        val sources = linkedMapOf<String, String>()
         val candidates = recents.map { item ->
           val path = item.filePath
           val keys = listOf(PlaybackIdentity.forLocalPath(path), PlaybackIdentity.forUri(path), path)
-          keys to item.fileName.ifBlank { File(path).name }
+          val sourceName = File(path).parentFile?.name?.takeIf { it.isNotBlank() }.orEmpty()
+          Triple(keys, item.fileName.ifBlank { File(path).name }, sourceName)
         }
         val indexed = playbackStateDao.statesForInbox(candidates.flatMap { it.first }).associateBy { it.mediaTitle }
-        val states = candidates.mapNotNull { (keys, label) ->
+        val states = candidates.mapNotNull { (keys, label, sourceName) ->
           val state = keys.firstNotNullOfOrNull { indexed[it] } ?: return@mapNotNull null
           if (label.isBlank() || state.mediaTitle in titles) return@mapNotNull null
           titles[state.mediaTitle] = label
+          if (sourceName.isNotBlank()) sources[state.mediaTitle] = sourceName
           state
         }
-        titles to states
+        Triple(titles, sources, states)
       }
       titleLookup = titles
+      sourceLookup = sources
       playbackStates = states
     }
 
     val prefs = remember { context.getSharedPreferences(INBOX_PREFS, Context.MODE_PRIVATE) }
-    var snoozed by remember { mutableStateOf(prefs.getStringSet(KEY_SNOOZED, emptySet()).orEmpty()) }
-    var lastRemoved by remember { mutableStateOf<String?>(null) }
+    var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    var inboxState by remember {
+      val loaded =
+        WatchInboxStateCodec.decode(
+          raw = prefs.getString(KEY_INBOX_STATE, null),
+          legacySnoozed = prefs.getStringSet(KEY_SNOOZED_LEGACY, emptySet()).orEmpty(),
+        ).pruneExpired(System.currentTimeMillis())
+      mutableStateOf(loaded)
+    }
+    var lastUndo by remember { mutableStateOf<Pair<String, WatchInboxUndo>?>(null) }
+    var snoozeTargetKey by remember { mutableStateOf<String?>(null) }
     var tab by rememberSaveable { mutableStateOf("All") }
 
-    val activeRecents = recents.filterNot { it.filePath in snoozed }
-    val inProgress =
-      playbackStates
-        .filter { it.lastPosition > 0 && !it.hasBeenWatched && it.mediaTitle !in snoozed }
-
-    val attentionDownloads =
-      downloads.filter {
-        it.status.uppercase() in setOf("FAILED", "PAUSED", "QUEUED") && "dl_${it.id}" !in snoozed
-      }
-    val totalPending = inProgress.size + activeRecents.size + attentionDownloads.size
-
-    fun snooze(key: String) {
-      val next = snoozed + key
-      snoozed = next
-      lastRemoved = key
-      prefs.edit().putStringSet(KEY_SNOOZED, next).apply()
+    fun persist(next: WatchInboxState) {
+      nowMs = System.currentTimeMillis()
+      val pruned = next.pruneExpired(nowMs)
+      inboxState = pruned
+      prefs.edit()
+        .putString(KEY_INBOX_STATE, WatchInboxStateCodec.encode(pruned))
+        .remove(KEY_SNOOZED_LEGACY)
+        .apply()
     }
 
-    fun undoSnooze() {
-      val key = lastRemoved ?: return
-      val next = snoozed - key
-      snoozed = next
-      lastRemoved = null
-      prefs.edit().putStringSet(KEY_SNOOZED, next).apply()
+    fun applySnooze(key: String, duration: SnoozeDuration) {
+      val t = System.currentTimeMillis()
+      val wasPinned = key in inboxState.pinnedKeys
+      val prevExpiry = inboxState.snoozedUntil[key]
+      persist(inboxState.snooze(key, duration, t))
+      lastUndo = "Snoozed (${duration.label})" to WatchInboxUndo.Snoozed(key, wasPinned, prevExpiry)
+    }
+
+    fun muteFolder(source: String) {
+      if (source.isBlank()) return
+      persist(inboxState.muteSource(source))
+      lastUndo = "Muted source: $source" to WatchInboxUndo.Muted(source)
+    }
+
+    fun runUndo() {
+      val entry = lastUndo ?: return
+      persist(WatchInboxStateCodec.applyUndo(inboxState, entry.second))
+      lastUndo = null
+    }
+
+    val activeRecents =
+      remember(recents, inboxState, nowMs) {
+        val visible = recents.filterNot { item ->
+          val src = File(item.filePath).parentFile?.name
+          inboxState.isSnoozed(item.filePath, nowMs) || inboxState.isSourceMuted(src)
+        }
+        WatchInboxStateCodec.sortPinnedFirst(visible, { it.filePath }, inboxState.pinnedKeys)
+      }
+    val inProgress =
+      remember(playbackStates, sourceLookup, inboxState, nowMs) {
+        val visible = playbackStates.filter { state ->
+          state.lastPosition > 0 &&
+            !state.hasBeenWatched &&
+            !inboxState.isSnoozed(state.mediaTitle, nowMs) &&
+            !inboxState.isSourceMuted(sourceLookup[state.mediaTitle])
+        }
+        WatchInboxStateCodec.sortPinnedFirst(visible, { it.mediaTitle }, inboxState.pinnedKeys)
+      }
+    val attentionDownloads =
+      remember(downloads, inboxState, nowMs) {
+        val visible = downloads.filter { dl ->
+          val key = "dl_${dl.id}"
+          dl.status.uppercase() in setOf("FAILED", "PAUSED", "QUEUED") &&
+            !inboxState.isSnoozed(key, nowMs) &&
+            !inboxState.isSourceMuted(File(dl.dirPath).name)
+        }
+        WatchInboxStateCodec.sortPinnedFirst(visible, { "dl_${it.id}" }, inboxState.pinnedKeys)
+      }
+
+    val totalPending = inProgress.size + activeRecents.size + attentionDownloads.size
+    val pinnedCount =
+      inProgress.count { it.mediaTitle in inboxState.pinnedKeys } +
+        activeRecents.count { it.filePath in inboxState.pinnedKeys } +
+        attentionDownloads.count { "dl_${it.id}" in inboxState.pinnedKeys }
+    val activeSnoozedCount = inboxState.activeSnoozedCount(nowMs)
+
+    if (snoozeTargetKey != null) {
+      val key = snoozeTargetKey!!
+      AppSingleChoiceDialog(
+        value = SnoozeDuration.ONE_HOUR,
+        values = SnoozeDuration.entries,
+        onValueChange = { choice ->
+          snoozeTargetKey = null
+          applySnooze(key, choice)
+        },
+        onDismissRequest = { snoozeTargetKey = null },
+        title = { Text("Snooze item") },
+        valueToText = { AnnotatedString(it.label) },
+      )
     }
 
     Scaffold(
@@ -232,7 +303,12 @@ object WatchInboxScreen : ScrollableSettingsScreen {
                   letterSpacing = 1.4.sp,
                 )
                 Text(
-                  if (totalPending == 0) "You're all caught up" else "$totalPending ${if (totalPending == 1) "item" else "items"} waiting",
+                  if (totalPending == 0) {
+                    "You're all caught up"
+                  } else {
+                    "$totalPending ${if (totalPending == 1) "item" else "items"} waiting" +
+                      if (pinnedCount > 0) " · $pinnedCount pinned" else ""
+                  },
                   style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
                   fontWeight = FontWeight.Bold,
                   color = cs.onSurface,
@@ -277,7 +353,8 @@ object WatchInboxScreen : ScrollableSettingsScreen {
           Spacer(modifier = Modifier.width(8.dp))
         }
 
-        AnimatedVisibility(visible = lastRemoved != null) {
+        AnimatedVisibility(visible = lastUndo != null) {
+          val message = lastUndo?.first.orEmpty()
           Surface(
             shape = RoundedCornerShape(16.dp),
             color = cs.surfaceContainerHigh,
@@ -295,12 +372,12 @@ object WatchInboxScreen : ScrollableSettingsScreen {
                 modifier = Modifier.weight(1f),
               ) {
                 Icon(Icons.RoundedFilled.CheckCircle, null, Modifier.size(18.dp), tint = cs.primary)
-                Text("Snoozed from Watch Inbox", style = MaterialTheme.typography.bodySmall, color = cs.onSurface)
+                Text(message, style = MaterialTheme.typography.bodySmall, color = cs.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
               }
               Surface(
                 shape = CircleShape,
                 color = cs.primary.copy(alpha = 0.16f),
-                modifier = Modifier.clip(CircleShape).clickable(onClick = ::undoSnooze),
+                modifier = Modifier.clip(CircleShape).clickable(onClick = ::runUndo),
               ) {
                 Text(
                   "Undo",
@@ -329,11 +406,15 @@ object WatchInboxScreen : ScrollableSettingsScreen {
               val duration = (state.lastPosition + state.timeRemaining).coerceAtLeast(0)
               val progress =
                 if (duration > 0) (state.lastPosition.toFloat() / duration.toFloat()).coerceIn(0.02f, 1f) else null
+              val sourceName = sourceLookup[state.mediaTitle]
               val subtitle =
-                if (state.timeRemaining > 0) {
-                  "At ${formatInboxClock(state.lastPosition)} · ${formatInboxClock(state.timeRemaining)} left"
-                } else {
-                  "Resume at ${formatInboxClock(state.lastPosition)}"
+                buildString {
+                  if (state.timeRemaining > 0) {
+                    append("At ${formatInboxClock(state.lastPosition)} · ${formatInboxClock(state.timeRemaining)} left")
+                  } else {
+                    append("Resume at ${formatInboxClock(state.lastPosition)}")
+                  }
+                  if (!sourceName.isNullOrBlank()) append(" · $sourceName")
                 }
               InboxItemCard(
                 icon = Icons.RoundedFilled.PlayArrow,
@@ -341,8 +422,11 @@ object WatchInboxScreen : ScrollableSettingsScreen {
                 title = title,
                 subtitle = subtitle,
                 progress = progress,
+                pinned = state.mediaTitle in inboxState.pinnedKeys,
+                onTogglePin = { persist(inboxState.togglePin(state.mediaTitle)) },
+                onMuteSource = sourceName?.takeIf { it.isNotBlank() }?.let { src -> { muteFolder(src) } },
                 actionLabel = "Snooze",
-                onAction = { snooze(state.mediaTitle) },
+                onAction = { snoozeTargetKey = state.mediaTitle },
               )
             }
           }
@@ -359,14 +443,18 @@ object WatchInboxScreen : ScrollableSettingsScreen {
           ) {
             activeRecents.forEach { item ->
               val title = cleanDisplayTitle(item.fileName.ifBlank { File(item.filePath).name })
+              val sourceName = File(item.filePath).parentFile?.name?.takeIf { it.isNotBlank() }
               InboxItemCard(
                 icon = Icons.RoundedFilled.History,
                 accent = cs.secondary,
                 title = title,
-                subtitle = File(item.filePath).parentFile?.name?.takeIf { it.isNotBlank() } ?: "Recent playback",
+                subtitle = sourceName ?: "Recent playback",
                 progress = null,
+                pinned = item.filePath in inboxState.pinnedKeys,
+                onTogglePin = { persist(inboxState.togglePin(item.filePath)) },
+                onMuteSource = sourceName?.let { src -> { muteFolder(src) } },
                 actionLabel = "Snooze",
-                onAction = { snooze(item.filePath) },
+                onAction = { snoozeTargetKey = item.filePath },
               )
             }
           }
@@ -382,29 +470,58 @@ object WatchInboxScreen : ScrollableSettingsScreen {
             isEmpty = attentionDownloads.isEmpty(),
           ) {
             attentionDownloads.forEach { dl ->
+              val key = "dl_${dl.id}"
+              val sourceName = File(dl.dirPath).name.takeIf { it.isNotBlank() }
               InboxItemCard(
                 icon = Icons.RoundedFilled.Download,
                 accent = cs.tertiary,
                 title = dl.title.ifBlank { dl.fileName },
                 subtitle = dl.status.lowercase().replaceFirstChar { it.uppercase() },
                 progress = null,
+                pinned = key in inboxState.pinnedKeys,
+                onTogglePin = { persist(inboxState.togglePin(key)) },
+                onMuteSource = sourceName?.let { src -> { muteFolder(src) } },
                 actionLabel = "Dismiss",
-                onAction = { snooze("dl_${dl.id}") },
+                onAction = { snoozeTargetKey = key },
               )
             }
           }
         }
 
-        if (snoozed.isNotEmpty()) {
-          Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            TextButton(onClick = {
-              snoozed = emptySet()
-              lastRemoved = null
-              prefs.edit().remove(KEY_SNOOZED).apply()
-            }) {
-              Icon(Icons.RoundedFilled.Refresh, null, Modifier.size(16.dp))
-              Spacer(Modifier.width(6.dp))
-              Text("Restore ${snoozed.size} snoozed")
+        if (activeSnoozedCount > 0 || inboxState.mutedSources.isNotEmpty()) {
+          Surface(
+            shape = RoundedCornerShape(18.dp),
+            color = cs.surfaceContainer,
+            border = BorderStroke(0.8.dp, cs.outlineVariant.copy(alpha = 0.22f)),
+            modifier = Modifier.fillMaxWidth(),
+          ) {
+            Row(
+              modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+              horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+              verticalAlignment = Alignment.CenterVertically,
+            ) {
+              if (activeSnoozedCount > 0) {
+                TextButton(onClick = {
+                  val previous = inboxState
+                  persist(inboxState.clearAllSnoozed())
+                  lastUndo = "Restored $activeSnoozedCount snoozed" to WatchInboxUndo.Snapshot(previous)
+                }) {
+                  Icon(Icons.RoundedFilled.Refresh, null, Modifier.size(16.dp))
+                  Spacer(Modifier.width(6.dp))
+                  Text("Restore $activeSnoozedCount snoozed")
+                }
+              }
+              if (inboxState.mutedSources.isNotEmpty()) {
+                TextButton(onClick = {
+                  val previous = inboxState
+                  persist(inboxState.clearAllMuted())
+                  lastUndo = "Unmuted ${previous.mutedSources.size} sources" to WatchInboxUndo.Snapshot(previous)
+                }) {
+                  Icon(Icons.RoundedFilled.Visibility, null, Modifier.size(16.dp))
+                  Spacer(Modifier.width(6.dp))
+                  Text("Unmute ${inboxState.mutedSources.size}")
+                }
+              }
             }
           }
         }
@@ -528,6 +645,9 @@ private fun InboxItemCard(
   title: String,
   subtitle: String,
   progress: Float?,
+  pinned: Boolean,
+  onTogglePin: () -> Unit,
+  onMuteSource: (() -> Unit)?,
   actionLabel: String,
   onAction: () -> Unit,
 ) {
@@ -535,14 +655,18 @@ private fun InboxItemCard(
   Surface(
     shape = RoundedCornerShape(18.dp),
     color = cs.surfaceContainer,
-    border = BorderStroke(0.85.dp, cs.outlineVariant.copy(alpha = 0.24f)),
+    border =
+      BorderStroke(
+        if (pinned) 1.dp else 0.85.dp,
+        if (pinned) accent.copy(alpha = 0.5f) else cs.outlineVariant.copy(alpha = 0.24f),
+      ),
     modifier = Modifier.fillMaxWidth(),
   ) {
     Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
       Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
       ) {
         Surface(
           shape = RoundedCornerShape(13.dp),
@@ -564,12 +688,30 @@ private fun InboxItemCard(
             overflow = TextOverflow.Ellipsis,
           )
           Text(
-            subtitle,
+            if (pinned) "Pinned · $subtitle" else subtitle,
             style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-            color = cs.onSurfaceVariant,
+            color = if (pinned) accent else cs.onSurfaceVariant,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
           )
+        }
+        IconButton(onClick = onTogglePin, modifier = Modifier.size(32.dp)) {
+          Icon(
+            Icons.RoundedFilled.PushPin,
+            contentDescription = if (pinned) "Unpin item" else "Pin item",
+            modifier = Modifier.size(16.dp),
+            tint = if (pinned) accent else cs.onSurfaceVariant.copy(alpha = 0.65f),
+          )
+        }
+        if (onMuteSource != null) {
+          IconButton(onClick = onMuteSource, modifier = Modifier.size(32.dp)) {
+            Icon(
+              Icons.RoundedFilled.VisibilityOff,
+              contentDescription = "Mute folder source",
+              modifier = Modifier.size(16.dp),
+              tint = cs.onSurfaceVariant.copy(alpha = 0.65f),
+            )
+          }
         }
         Surface(
           shape = CircleShape,
@@ -582,7 +724,7 @@ private fun InboxItemCard(
             style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.SemiBold,
             color = cs.primary,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+            modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
           )
         }
       }

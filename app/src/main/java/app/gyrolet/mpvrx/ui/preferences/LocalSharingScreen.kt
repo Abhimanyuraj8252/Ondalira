@@ -155,7 +155,10 @@ internal object LocalShareManager {
   fun stop() {
     val previous = server
     server = null
-    runCatching { previous?.stop() }
+    try {
+      previous?.stop()
+    } catch (_: Exception) {
+    }
     activeToken = ""
     pairingCode = ""
     expiresAtMs = 0L
