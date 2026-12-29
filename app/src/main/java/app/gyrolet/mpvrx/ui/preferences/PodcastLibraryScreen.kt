@@ -157,7 +157,7 @@ internal object FeedParsers {
       }
       event = parser.next()
     }
-    return PodcastFeed(url = fallbackUrl, title = feedTitle, episodes = episodes.take(100))
+    return PodcastFeed(url = fallbackUrl, title = feedTitle, episodes = episodes.distinctBy { it.id }.take(100))
   }
 }
 
@@ -172,6 +172,15 @@ object PodcastLibraryScreen : ScrollableSettingsScreen {
     val json = koinInject<Json>()
     val scope = rememberCoroutineScope()
     val prefs = remember { context.getSharedPreferences("ondalira_podcasts", Context.MODE_PRIVATE) }
+
+    var episodeLinks by remember { mutableStateOf("") }
+    if (episodeLinks.isNotEmpty()) {
+      app.gyrolet.mpvrx.ui.downloads.BatchLinksDialog(
+        singleVideo = false, initialInput = episodeLinks,
+        onDismiss = { episodeLinks = "" },
+        onQueued = { count -> AppToast.makeText(context, "Queued $count episodes", AppToast.LENGTH_SHORT).show() },
+      )
+    }
 
     var feeds by remember {
       mutableStateOf(
@@ -196,6 +205,8 @@ object PodcastLibraryScreen : ScrollableSettingsScreen {
           val req = Request.Builder().url(url).header("User-Agent", "Ondalira Podcast/1.0").get().build()
           httpClient.newCall(req).awaitResponse().use { res ->
             if (!res.isSuccessful) error("HTTP ${res.code}")
+            val source = res.body.source()
+            require(!source.request(4L * 1024 * 1024 + 1)) { "Feed exceeds 4 MiB" }
             val body = res.body.string()
             FeedParsers.parseRssFeed(body, url)
           }
@@ -230,7 +241,17 @@ object PodcastLibraryScreen : ScrollableSettingsScreen {
           val urls =
             withContext(Dispatchers.IO) {
               runCatching {
-                context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { reader ->
+                  val buffer = CharArray(8192)
+                  buildString {
+                    while (true) {
+                      val size = reader.read(buffer)
+                      if (size < 0) break
+                      require(length + size <= 1024 * 1024)
+                      append(buffer, 0, size)
+                    }
+                  }
+                }
               }.getOrNull()?.let(FeedParsers::parseOpmlUrls).orEmpty()
             }
           if (urls.isEmpty()) {
@@ -239,7 +260,9 @@ object PodcastLibraryScreen : ScrollableSettingsScreen {
             var added = 0
             urls.take(15).forEach { u ->
               fetchFeed(u).onSuccess { f ->
-                saveFeeds(feeds.filterNot { it.url == f.url } + f)
+                val played = feeds.firstOrNull { it.url == f.url }?.episodes.orEmpty().filter { it.played }.map { it.id }.toSet()
+                val refreshed = f.copy(episodes = f.episodes.map { it.copy(played = it.id in played) })
+                saveFeeds(feeds.filterNot { it.url == f.url } + refreshed)
                 added++
               }
             }
@@ -334,7 +357,19 @@ object PodcastLibraryScreen : ScrollableSettingsScreen {
                   }
                 }
               }
-              items(feed.episodes.take(25), key = { "${feed.url}_${it.id}" }) { ep ->
+              item(key = "queue_${feed.url}") {
+                val pending = feed.episodes.filterNot { it.played }.map { it.audioUrl }.distinct()
+                if (pending.isNotEmpty()) {
+                  Row(Modifier.fillMaxWidth().padding(horizontal = SettingsLayout.horizontalMargin)) {
+                    for (count in listOf(1, 3, 5).filter { it <= pending.size }) {
+                      androidx.compose.material3.TextButton(onClick = {
+                        episodeLinks = pending.take(count).joinToString("\n")
+                      }) { Text("Save next $count") }
+                    }
+                  }
+                }
+              }
+              items(feed.episodes.distinctBy { it.id }, key = { "${feed.url}_${it.id}" }) { ep ->
                 Surface(
                   shape = RoundedCornerShape(16.dp),
                   color = cs.surfaceContainer,
@@ -358,6 +393,9 @@ object PodcastLibraryScreen : ScrollableSettingsScreen {
                       if (meta.isNotBlank()) {
                         Text(meta, style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
                       }
+                    }
+                    IconButton(onClick = { episodeLinks = ep.audioUrl }) {
+                      Icon(Icons.RoundedFilled.Download, "Download episode")
                     }
                     IconButton(onClick = {
                       val toggled =

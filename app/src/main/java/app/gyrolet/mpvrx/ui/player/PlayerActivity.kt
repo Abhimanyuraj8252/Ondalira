@@ -5900,6 +5900,7 @@ class PlayerActivity :
       if (!PlaybackSession.isCurrentGeneration(loadGeneration)) return@launch
       withContext(Dispatchers.Main) {
         if (!PlaybackSession.isCurrentGeneration(loadGeneration)) return@withContext
+        app.gyrolet.mpvrx.ui.preferences.ScopedPlayback.apply(this@PlayerActivity, loadedPlaybackItem, loadGeneration)
         if (!restored.hasState) viewModel.setVideoZoom(playerPreferences.defaultVideoZoom.get())
         applyVideoTransform()
       }

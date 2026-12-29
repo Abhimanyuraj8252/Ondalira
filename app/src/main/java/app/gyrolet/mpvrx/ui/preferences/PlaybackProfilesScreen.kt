@@ -25,6 +25,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -286,6 +287,8 @@ object PlaybackProfilesScreen : ScrollableSettingsScreen {
       remember(revision) {
         PlaybackProfilePresets.snapshotFrom(decoder, audio, player, subtitles)
       }
+    val session by app.gyrolet.mpvrx.ui.player.PlaybackSession.state.collectAsState()
+    val scopePrefs = remember { context.getSharedPreferences("ondalira_scoped_playback", android.content.Context.MODE_PRIVATE) }
     val activeLabel = allProfiles.firstOrNull { it.id == activeId }?.label ?: "Balanced"
 
     fun applyProfile(profile: PlaybackProfileSnapshot) {
@@ -359,6 +362,39 @@ object PlaybackProfilesScreen : ScrollableSettingsScreen {
                     modifier = Modifier.weight(1f),
                   ) {
                     Text("Reset")
+                  }
+                }
+              }
+            }
+          }
+
+          session.currentItem?.takeUnless { UserProfileStore.getActive(context).historyFree }?.let { media ->
+            val keys = ScopedPlayback.keys(media)
+            if (keys.isNotEmpty()) item {
+              val resolved = remember(media, revision) { ScopedPlayback.resolve(context, media) }
+              Column(Modifier.fillMaxWidth().padding(horizontal = SettingsLayout.horizontalMargin)) {
+                Text("On next open · " + (resolved?.let { it.first + " · " + it.second.label } ?: "Global · $activeLabel"),
+                  style = MaterialTheme.typography.titleMedium)
+                Text("Override speed, pitch correction and caption styling for the active media. File wins over folder. mpv.conf keeps its selected options.",
+                  style = MaterialTheme.typography.bodySmall)
+                keys.forEach { (scope, key) ->
+                  var expanded by remember(media, key) { mutableStateOf(false) }
+                  androidx.compose.foundation.layout.Box {
+                    OutlinedButton(onClick = { expanded = true }) { Text("Choose $scope preset") }
+                    androidx.compose.material3.DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                      allProfiles.forEach { preset ->
+                        androidx.compose.material3.DropdownMenuItem(text = { Text(preset.label) }, onClick = {
+                          scopePrefs.edit().putString(key, json.encodeToString(PlaybackProfileSnapshot.serializer(), preset)).apply()
+                          revision++
+                          expanded = false
+                        })
+                      }
+                      androidx.compose.material3.DropdownMenuItem(text = { Text("Reset $scope") }, onClick = {
+                        scopePrefs.edit().remove(key).apply()
+                        revision++
+                        expanded = false
+                      })
+                    }
                   }
                 }
               }
