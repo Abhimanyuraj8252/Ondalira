@@ -313,15 +313,6 @@ object ProfileScreen : Screen {
         listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 160
       }
     }
-    val heroCollapseProgress by remember {
-      derivedStateOf {
-        if (listState.firstVisibleItemIndex > 0) {
-          1f
-        } else {
-          (listState.firstVisibleItemScrollOffset / 180f).coerceIn(0f, 1f)
-        }
-      }
-    }
     val reduceMotion = AppMotion.shouldReduceMotion()
     val headerAlphaSpec = if (reduceMotion) AppMotion.ReducedAlpha else AppMotion.Effect.Alpha
     val headerOffsetSpec = if (reduceMotion) AppMotion.ReducedOffset else AppMotion.Spatial.ExpressiveOffset
@@ -433,7 +424,8 @@ object ProfileScreen : Screen {
               recentCount = recentItems.size,
               playlistCount = playlists.size,
               snapshotCount = snapshots.size,
-              collapseProgress = heroCollapseProgress,
+              onDownloads = { backStack.navigateTo(app.gyrolet.mpvrx.ui.downloads.DownloadsScreen) },
+              onPlugins = { backStack.navigateTo(app.gyrolet.mpvrx.ui.preferences.PluginsScreen) },
               onEditProfile = {
                 haptics.tick()
                 showProfileDialog = true
@@ -443,22 +435,6 @@ object ProfileScreen : Screen {
               onSnapshots = { backStack.navigateTo(SnapshotScreen) },
               onNetwork = { backStack.navigateTo(NetworkStreamingScreen) },
             )
-          }
-
-          item(key = "ondalira-tools") {
-            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
-              Text("Tools", style = MaterialTheme.typography.titleMedium)
-              Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                androidx.compose.material3.FilledTonalButton(
-                  onClick = { backStack.navigateTo(app.gyrolet.mpvrx.ui.downloads.DownloadsScreen) },
-                  modifier = Modifier.weight(1f),
-                ) { Text(stringResource(R.string.downloads_title)) }
-                androidx.compose.material3.FilledTonalButton(
-                  onClick = { backStack.navigateTo(app.gyrolet.mpvrx.ui.preferences.PluginsScreen) },
-                  modifier = Modifier.weight(1f),
-                ) { Text(stringResource(R.string.ond_plugins)) }
-              }
-            }
           }
 
           visibleSections.forEach { section ->
@@ -802,12 +778,13 @@ private fun rememberProfileAvatar(path: String): ImageBitmap? {
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun ProfileOverviewCard(
+internal fun ProfileOverviewCard(
   name: String,
   recentCount: Int,
   playlistCount: Int,
   snapshotCount: Int,
-  collapseProgress: Float,
+  onDownloads: () -> Unit,
+  onPlugins: () -> Unit,
   onEditProfile: () -> Unit,
   onRecents: () -> Unit,
   onPlaylists: () -> Unit,
@@ -816,102 +793,41 @@ private fun ProfileOverviewCard(
 ) {
   val configuration = LocalConfiguration.current
   val isTablet = configuration.smallestScreenWidthDp >= 600
-  val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
-  val editLabel = stringResource(R.string.profile_edit)
-  val totalItems = recentCount + playlistCount + snapshotCount
-  val avatarScale = 1f - 0.25f * collapseProgress
-  val avatarAlpha = (1f - collapseProgress * 1.5f).coerceIn(0f, 1f)
-
+  val colors = MaterialTheme.colorScheme
   val horizontalPadding = if (isTablet) 24.dp else 16.dp
-
   Column(
-    modifier =
-      Modifier.fillMaxWidth().padding(
-        start = horizontalPadding,
-        end = horizontalPadding,
-        top = 2.dp,
-        bottom = 0.dp,
-      ),
-    verticalArrangement = Arrangement.spacedBy(10.dp),
+    modifier = Modifier.fillMaxWidth().padding(horizontal = horizontalPadding, vertical = 8.dp),
+    verticalArrangement = Arrangement.spacedBy(12.dp),
   ) {
-    Column(
-      modifier = Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 0.dp),
-      horizontalAlignment = Alignment.CenterHorizontally,
-      verticalArrangement = Arrangement.spacedBy(6.dp),
+    Surface(
+      modifier = Modifier.fillMaxWidth().tvFocusHighlight(MaterialTheme.shapes.large),
+      onClick = onEditProfile,
+      color = colors.secondaryContainer,
+      shape = MaterialTheme.shapes.large,
     ) {
-      Box(
-        contentAlignment = Alignment.BottomEnd,
-        modifier =
-          Modifier.graphicsLayer {
-            scaleX = avatarScale
-            scaleY = avatarScale
-            alpha = avatarAlpha
-          },
-      ) {
+      Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp),
+        verticalAlignment = Alignment.CenterVertically) {
         ProfileAvatar(
-          size = if (isTablet) 116.dp else 96.dp,
-          tint = MaterialTheme.colorScheme.onPrimaryContainer,
-          containerColor = MaterialTheme.colorScheme.primaryContainer,
+          size = if (isTablet) 80.dp else 58.dp,
+          tint = colors.onPrimaryContainer,
+          containerColor = colors.primaryContainer,
           contentDescription = null,
         )
-        // A small visual badge at the lower-right edge, with an independent 48dp
-        // touch target so the edit action remains easy to reach on small devices.
-        Box(
-          modifier =
-            Modifier
-              .size(48.dp)
-              .offset(x = 6.dp, y = 6.dp)
-              .tvFocusHighlight(CircleShape)
-              .clickable(onClick = onEditProfile),
-          contentAlignment = Alignment.Center,
-        ) {
-          Surface(
-            shape = CircleShape,
-            color = MaterialTheme.colorScheme.primary,
-            contentColor = MaterialTheme.colorScheme.onPrimary,
-            modifier = Modifier.size(28.dp),
-            shadowElevation = 2.dp,
-          ) {
-            Box(contentAlignment = Alignment.Center) {
-              Icon(
-                Icons.RoundedFilled.Edit,
-                contentDescription = editLabel,
-                modifier = Modifier.size(13.dp),
-              )
-            }
-          }
-        }
-      }
-
-      Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(3.dp),
-      ) {
-        Text(
-          text = name.ifBlank { stringResource(R.string.ui_profile) },
-          modifier = Modifier.semantics { heading() },
-          style = MaterialTheme.typography.titleLargeEmphasized,
-          color = MaterialTheme.colorScheme.onSurface,
-          maxLines = 2,
-          overflow = TextOverflow.Ellipsis,
-        )
-        LiquidGlassSurface(
-          shape = CircleShape,
-          glassColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.34f),
-          fallbackColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-        ) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+          Text("ONDALIRA", style = MaterialTheme.typography.labelMedium)
           Text(
-            text = if (totalItems > 0) "$totalItems items in hub" else stringResource(R.string.ui_profile),
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp),
+            text = name.ifBlank { stringResource(R.string.ui_profile) },
+            modifier = Modifier.semantics { heading() },
+            style = MaterialTheme.typography.titleLarge,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
           )
         }
+        Icon(Icons.RoundedFilled.Edit, contentDescription = stringResource(R.string.profile_edit), modifier = Modifier.size(22.dp))
       }
     }
-
-    // Intentional Material 3 Expressive connected bento group; no large tinted backdrop.
-    // The logical corner radii adapt automatically to 1, 2 or 4 columns and RTL direction.
+    Text("Library shortcuts", style = MaterialTheme.typography.titleMedium, color = colors.primary,
+      modifier = Modifier.semantics { heading() })
     val shortcuts =
       listOf(
         ProfileShortcutDestination(
@@ -942,12 +858,16 @@ private fun ProfileOverviewCard(
           MaterialTheme.colorScheme.primary,
           onNetwork,
         ),
+        ProfileShortcutDestination(Icons.RoundedFilled.Download, stringResource(R.string.downloads_title),
+          null, colors.primary, onDownloads),
+        ProfileShortcutDestination(Icons.RoundedFilled.Tune, stringResource(R.string.ond_plugins),
+          null, colors.tertiary, onPlugins),
       )
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
       val columns =
         when {
           maxWidth < 300.dp -> 1
-          maxWidth >= 680.dp -> 4
+          maxWidth >= 540.dp -> 3
           else -> 2
         }
       Column(verticalArrangement = Arrangement.spacedBy(AppConnectedShapeTokens.spacing)) {
@@ -1059,12 +979,7 @@ private fun ProfileShortcutTile(
           overflow = TextOverflow.Ellipsis,
         )
       }
-      Icon(
-        Icons.RoundedFilled.ChevronRight,
-        contentDescription = null,
-        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.size(16.dp),
-      )
+
     }
   }
 }

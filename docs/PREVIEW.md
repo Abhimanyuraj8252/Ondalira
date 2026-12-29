@@ -75,3 +75,7 @@ Open Downloads → Add links for a single URL, multiple URLs or a UTF-8 list. Re
 Open Settings → About for Legal, device details and links. Hall of Fame starts empty. Use Select all or Deselect all under mpv.conf controls, or open a group to choose individual options. Downloads → Download video accepts a single video URL with an optional display title. Add links is still available for lists.
 
 New clips are saved under Movies/Ondalira/Clips. Existing clips stay in their original folders. Media services may list the client as Ondalira.
+
+## Preview 20 · Library and playback
+
+Tap the profile card to edit your name or photo. The shortcut grid includes Downloads and Plugins. In Bookmarks or audiobook chapters, tap Search and type part of a title or displayed time. The original numbering stays visible. Close search to return to the previous scroll position and plugin actions. The profile and positions images show sample data in an isolated UI test.

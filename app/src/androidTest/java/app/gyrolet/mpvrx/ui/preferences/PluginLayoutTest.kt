@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.gyrolet.mpvrx.ui.preferences
 
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.unit.dp
 import android.content.Intent
 import android.graphics.Bitmap
 import android.view.accessibility.AccessibilityNodeInfo
@@ -67,6 +69,12 @@ class PluginLayoutTest {
       File(context.filesDir, "$name.png").outputStream().use { check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) }
       bitmap.recycle()
     }
+    val sample = listOf(
+      dev.vivvvek.seeker.Segment("Opening", 0f),
+      dev.vivvvek.seeker.Segment("Mountain trail", 95f),
+      dev.vivvvek.seeker.Segment("Sunset", 205f),
+    )
+    val chosen = java.util.concurrent.atomic.AtomicReference<dev.vivvvek.seeker.Segment>()
     val page = androidx.compose.runtime.mutableStateOf("plugins")
     val dark = androidx.compose.runtime.mutableStateOf(false)
     try {
@@ -80,6 +88,23 @@ class PluginLayoutTest {
             CompositionLocalProvider(LocalBackStack provides stack) {
               androidx.compose.material3.MaterialTheme(colorScheme = palette) {
                 when (page.value) {
+                  "profile", "positions" -> androidx.compose.material3.Surface {
+                    androidx.compose.foundation.layout.Column(
+                      androidx.compose.ui.Modifier.padding(top = 36.dp, bottom = 28.dp),
+                    ) {
+                      if (page.value == "profile") {
+                        app.gyrolet.mpvrx.ui.browser.profile.ProfileOverviewCard(
+                          name = "Alex", recentCount = 6, playlistCount = 3, snapshotCount = 12,
+                          onDownloads = {}, onPlugins = {}, onEditProfile = {},
+                          onRecents = {}, onPlaylists = {}, onSnapshots = {}, onNetwork = {},
+                        )
+                      } else {
+                        app.gyrolet.mpvrx.ui.player.controls.components.sheets.PositionList(
+                          sample, sample[1], { chosen.set(it) }, searching = true,
+                        )
+                      }
+                    }
+                  }
                   "downloads" -> app.gyrolet.mpvrx.ui.downloads.DownloadsScreen.Content()
                   "about" -> AboutScreen.Content()
                   "credits" -> HallOfFameScreen.Content()
@@ -134,6 +159,29 @@ class PluginLayoutTest {
       click("Legal")
       find("Ondalira Trademark Policy")
       capture("legal")
+      test.runOnMainSync { page.value = "profile" }
+      find("Library shortcuts")
+      capture("profile")
+      test.runOnMainSync { page.value = "positions" }
+      find("Mountain trail")
+      capture("positions")
+      fun editor(node: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+        if (node.isEditable) return node
+        for (index in 0 until node.childCount) {
+          val child = node.getChild(index) ?: continue
+          editor(child)?.let { return it }
+        }
+        return null
+      }
+      val field = checkNotNull(editor(automation.rootInActiveWindow))
+      check(field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, android.os.Bundle().apply {
+        putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, "SUNSET")
+      }))
+      find("1 of 3 positions")
+      test.waitForIdleSync()
+      click("Sunset")
+      test.waitForIdleSync()
+      check(chosen.get() === sample.last())
     } finally {
       test.runOnMainSync { host.finish() }
       prefs.edit().putInt(QuickScene.HASH, original).commit()

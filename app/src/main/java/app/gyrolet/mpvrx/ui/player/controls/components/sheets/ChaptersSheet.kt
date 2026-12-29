@@ -12,6 +12,8 @@ package app.gyrolet.mpvrx.ui.player.controls.components.sheets
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.foundation.clickable
+import app.gyrolet.mpvrx.ui.icons.Icon
+import app.gyrolet.mpvrx.ui.icons.Icons
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -69,10 +71,7 @@ fun ChaptersSheet(
   quickScene: (@Composable () -> Unit)? = null,
   itemActions: @Composable (Segment) -> Unit = {},
 ) {
-  // Playback updates the highlight, not the scroll position of an open sheet.
-  val initialChapterIndex = remember { currentChapter?.let(chapters::indexOf)?.coerceAtLeast(0) ?: 0 }
-  val listState = rememberLazyListState(initialFirstVisibleItemIndex = initialChapterIndex)
-
+  var searching by rememberSaveable { mutableStateOf(false) }
   val isAudiobook =
     app.gyrolet.mpvrx.ui.player.PlaybackSession.state
       .collectAsStateWithLifecycle()
@@ -81,14 +80,65 @@ fun ChaptersSheet(
   PlayerSheet(
     onDismissRequest,
     title = stringResource(if (isAudiobook) R.string.audiobook_chapters else R.string.btn_label_bookmarks),
+    subtitle = if (chapters.isEmpty()) null else "${chapters.size} saved positions",
+    actions = {
+      if (chapters.isNotEmpty()) {
+        androidx.compose.material3.IconButton(onClick = { searching = !searching }) {
+          Icon(if (searching) Icons.RoundedFilled.Close else Icons.RoundedFilled.Search,
+            if (searching) "Close search" else "Search positions")
+        }
+      }
+    },
   ) {
-    LazyColumn(
+    PositionList(chapters, currentChapter, onClick, searching && chapters.isNotEmpty(), modifier, quickScene, itemActions)
+  }
+}
+
+@Composable
+internal fun PositionList(
+  chapters: List<Segment>,
+  currentChapter: Segment?,
+  onClick: (Segment) -> Unit,
+  searching: Boolean,
+  modifier: Modifier = Modifier,
+  quickScene: (@Composable () -> Unit)? = null,
+  itemActions: @Composable (Segment) -> Unit = {},
+) {
+  // Keep the original index and segment for seeking, editing and deletion after filtering.
+  val query = if (searching) remember { mutableStateOf("") } else null
+  val term = query?.value.orEmpty().trim()
+  val visible = remember(chapters, term) {
+    if (term.isEmpty()) chapters.indices.toList() else chapters.indices.filter { i ->
+      chapters[i].name.orEmpty().contains(term, ignoreCase = true) ||
+        Utils.prettyTime(chapters[i].start.toInt()).contains(term)
+    }
+  }
+  val initial = remember {
+    val index = currentChapter?.let(chapters::indexOf) ?: -1
+    if (index > 0 && quickScene != null) index + 1 else index.coerceAtLeast(0)
+  }
+  val normalState = rememberLazyListState(initialFirstVisibleItemIndex = initial)
+  val searchState = rememberLazyListState()
+  LaunchedEffect(searching, term) { if (searching) searchState.scrollToItem(0) }
+  LazyColumn(
       modifier = modifier.fillMaxWidth(),
-      state = listState,
+      state = if (searching) searchState else normalState,
       contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
       verticalArrangement = Arrangement.spacedBy(AppConnectedShapeTokens.spacing),
     ) {
-      if (quickScene != null) item { quickScene() }
+      if (query != null) {
+        item(key = "position-search") {
+          Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(
+              value = query.value, onValueChange = { query.value = it.take(128) },
+              modifier = Modifier.fillMaxWidth(), singleLine = true,
+              label = { Text("Search by name or time") },
+            )
+            Text(if (visible.isEmpty()) "No matching positions" else "${visible.size} of ${chapters.size} positions",
+              style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+          }
+        }
+      } else if (quickScene != null) item(key = "actions") { quickScene() }
       if (chapters.isEmpty()) {
         item {
           Text(
@@ -100,20 +150,21 @@ fun ChaptersSheet(
         }
       }
       itemsIndexed(
-        chapters,
-        key = { index, chapter -> "${chapter.start}_${chapter.name}_$index" },
-      ) { index, chapter ->
+        visible,
+        key = { _, original -> "${chapters[original].start}_$original" },
+      ) { index, original ->
+        val chapter = chapters[original]
         ChapterTrack(
           chapter = chapter,
           index = index,
-          chapterCount = chapters.size,
+          chapterCount = visible.size,
+          number = original + 1,
           selected = currentChapter == chapter,
           onClick = { onClick(chapter) },
           trailingContent = { itemActions(chapter) },
         )
       }
     }
-  }
 }
 
 @Composable
@@ -124,6 +175,7 @@ fun ChapterTrack(
   selected: Boolean,
   onClick: () -> Unit,
   modifier: Modifier = Modifier,
+  number: Int = index + 1,
   trailingContent: @Composable () -> Unit = {},
 ) {
   val shape =
@@ -159,18 +211,20 @@ fun ChapterTrack(
     ) {
       Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(
-          stringResource(R.string.player_sheets_track_title_wo_lang, index + 1, chapter.name),
+          stringResource(R.string.player_sheets_track_title_wo_lang, number, chapter.name),
           style = MaterialTheme.typography.bodyLarge,
           fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
           color = MaterialTheme.colorScheme.onSurface,
           maxLines = 2,
           overflow = TextOverflow.Ellipsis,
         )
-        Text(
-          Utils.prettyTime(chapter.start.toInt()),
-          style = MaterialTheme.typography.labelMedium,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        Surface(shape = MaterialTheme.shapes.small, color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh) {
+          Text(
+            (if (selected) "Current · " else "") + Utils.prettyTime(chapter.start.toInt()),
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+            style = MaterialTheme.typography.labelMedium,
+          )
+        }
       }
       trailingContent()
     }
