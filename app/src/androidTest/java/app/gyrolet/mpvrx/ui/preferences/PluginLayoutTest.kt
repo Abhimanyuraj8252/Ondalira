@@ -124,7 +124,8 @@ class PluginLayoutTest {
       find("Deselect all")
       capture("config")
       click("Select all")
-      test.waitForIdleSync()
+      val count = app.gyrolet.mpvrx.preferences.MpvConfigOverride.allOptionNames.size
+      find("$count of $count selected")
       click("Deselect all")
       find("0 of ")
       test.runOnMainSync { page.value = "about" }

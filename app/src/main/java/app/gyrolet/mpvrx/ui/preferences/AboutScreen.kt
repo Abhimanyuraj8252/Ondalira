@@ -92,12 +92,22 @@ object AboutScreen : ScrollableSettingsScreen {
       androidx.activity.compose.BackHandler { panel = "" }
       Scaffold(topBar = { SettingsTopAppBar(panel, { panel = "" }) }) { inset ->
         Column(Modifier.settingsScaffoldPadding(inset).verticalScroll(rememberScrollState())
-          .padding(settingsContentPadding()).padding(horizontal = 16.dp),
+          .padding(settingsContentPadding()).padding(horizontal = 16.dp, vertical = 12.dp),
           verticalArrangement = Arrangement.spacedBy(12.dp)) {
           if (panel == "Legal") {
             val policy = remember { context.resources.openRawResource(R.raw.trademark).bufferedReader().use { it.readText() } }
-            Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer) {
-              com.mikepenz.markdown.m3.Markdown(content = policy, modifier = Modifier.fillMaxWidth().padding(18.dp))
+            val sections = remember(policy) { policy.trim().split(Regex("(?m)^#{1,2} ")).filter { it.isNotBlank() } }
+            sections.forEachIndexed { index, section ->
+              Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer) {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                  Text(
+                    section.substringBefore('\n').trim(),
+                    style = if (index == 0) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                  )
+                  com.mikepenz.markdown.m3.Markdown(content = section.substringAfter('\n', "").trim(), modifier = Modifier.fillMaxWidth())
+                }
+              }
             }
             Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.secondaryContainer) {
               Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -147,7 +157,7 @@ object AboutScreen : ScrollableSettingsScreen {
             .verticalScroll(settingsScrollState)
             .padding(settingsContentPadding()),
       ) {
-        Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
           Surface(shape = MaterialTheme.shapes.large, color = cs.secondaryContainer) {
             Row(Modifier.fillMaxWidth().padding(18.dp), verticalAlignment = Alignment.CenterVertically,
               horizontalArrangement = Arrangement.spacedBy(16.dp)) {

@@ -84,7 +84,7 @@ fun AppAlertDialog(
     Surface(
       modifier = Modifier.appDialogEnter().then(popupBlur?.modifier ?: Modifier),
       shape = shape,
-      color = MaterialTheme.colorScheme.secondaryContainer,
+      color = surfaceColor,
       border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.45f)),
       tonalElevation = if (popupBlur != null) 0.dp else tonalElevation,
     ) {
@@ -98,8 +98,8 @@ fun AppAlertDialog(
           Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = rememberConnectedShape(0, sections, ConnectedLayout.Vertical),
-            color = surfaceColor,
-            contentColor = if (titleContentColor == MaterialTheme.colorScheme.onSurface) MaterialTheme.colorScheme.onSecondaryContainer else titleContentColor,
+            color = colors.surfaceContainerHigh,
+            contentColor = titleContentColor,
           ) {
             Row(
               modifier = Modifier.padding(sectionPadding),
