@@ -421,6 +421,7 @@ object ProfileScreen : Screen {
               recentCount = recentItems.size,
               playlistCount = playlists.size,
               snapshotCount = snapshots.size,
+              onWatchInbox = { backStack.navigateTo(app.gyrolet.mpvrx.ui.preferences.WatchInboxScreen) },
               onDownloads = { backStack.navigateTo(app.gyrolet.mpvrx.ui.downloads.DownloadsScreen) },
               onPlugins = { backStack.navigateTo(app.gyrolet.mpvrx.ui.preferences.PluginsScreen) },
               onEditProfile = {
@@ -780,6 +781,7 @@ internal fun ProfileOverviewCard(
   recentCount: Int,
   playlistCount: Int,
   snapshotCount: Int,
+  onWatchInbox: () -> Unit = {},
   onDownloads: () -> Unit,
   onPlugins: () -> Unit,
   onEditProfile: () -> Unit,
@@ -793,140 +795,198 @@ internal fun ProfileOverviewCard(
   val colors = MaterialTheme.colorScheme
   val horizontalPadding = if (isTablet) 24.dp else 16.dp
   Column(
-    modifier = Modifier.fillMaxWidth().padding(horizontal = horizontalPadding, vertical = 8.dp),
-    verticalArrangement = Arrangement.spacedBy(12.dp),
+    modifier = Modifier.fillMaxWidth().padding(horizontal = horizontalPadding, vertical = 10.dp),
+    verticalArrangement = Arrangement.spacedBy(14.dp),
   ) {
+    // Editorial Hero Profile Card with integrated 3-metric bar
     Surface(
-      modifier = Modifier.fillMaxWidth().tvFocusHighlight(RoundedCornerShape(24.dp)),
-      onClick = onEditProfile,
+      modifier = Modifier.fillMaxWidth().tvFocusHighlight(RoundedCornerShape(26.dp)),
       color = colors.surfaceContainer,
-      shape = RoundedCornerShape(24.dp),
-      border = BorderStroke(0.9.dp, colors.outlineVariant.copy(alpha = 0.28f)),
+      shape = RoundedCornerShape(26.dp),
+      border = BorderStroke(0.9.dp, colors.outlineVariant.copy(alpha = 0.26f)),
     ) {
-      Row(
-        Modifier
-          .background(
-            androidx.compose.ui.graphics.Brush.linearGradient(
-              listOf(
-                colors.primary.copy(alpha = 0.12f),
-                colors.surfaceContainer,
+      Column(
+        modifier =
+          Modifier
+            .fillMaxWidth()
+            .background(
+              androidx.compose.ui.graphics.Brush.linearGradient(
+                listOf(
+                  colors.primary.copy(alpha = 0.14f),
+                  colors.surfaceContainer,
+                ),
               ),
             ),
-          )
-          .padding(18.dp),
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-        verticalAlignment = Alignment.CenterVertically,
       ) {
+        Row(
+          modifier =
+            Modifier
+              .fillMaxWidth()
+              .clickable(onClick = onEditProfile)
+              .padding(horizontal = 18.dp, vertical = 18.dp),
+          horizontalArrangement = Arrangement.spacedBy(14.dp),
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          Box(
+            modifier =
+              Modifier
+                .background(
+                  androidx.compose.ui.graphics.Brush.linearGradient(
+                    listOf(colors.primary.copy(alpha = 0.5f), colors.tertiary.copy(alpha = 0.35f)),
+                  ),
+                  CircleShape,
+                )
+                .padding(2.dp),
+          ) {
+            ProfileAvatar(
+              size = if (isTablet) 76.dp else 62.dp,
+              tint = colors.primary,
+              containerColor = colors.surfaceContainerHigh,
+              contentDescription = null,
+            )
+          }
+          Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+              "ONDALIRA",
+              style = MaterialTheme.typography.labelSmall,
+              fontWeight = FontWeight.Bold,
+              color = colors.primary,
+              letterSpacing = 1.6.sp,
+            )
+            Text(
+              text = name.ifBlank { stringResource(R.string.ui_profile) },
+              modifier = Modifier.semantics { heading() },
+              style = MaterialTheme.typography.headlineSmall,
+              fontWeight = FontWeight.ExtraBold,
+              color = colors.onSurface,
+              maxLines = 1,
+              overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+              "Personal Media Hub",
+              style = MaterialTheme.typography.bodySmall,
+              color = colors.onSurfaceVariant,
+              maxLines = 1,
+            )
+          }
+          Surface(
+            shape = CircleShape,
+            color = colors.primary.copy(alpha = 0.15f),
+            contentColor = colors.primary,
+            modifier = Modifier.size(40.dp),
+          ) {
+            Box(contentAlignment = Alignment.Center) {
+              Icon(Icons.RoundedFilled.Edit, contentDescription = stringResource(R.string.profile_edit), modifier = Modifier.size(18.dp))
+            }
+          }
+        }
+
+        // Hairline divider
         Box(
           modifier =
             Modifier
-              .background(colors.primary.copy(alpha = 0.22f), CircleShape)
-              .padding(2.dp),
+              .fillMaxWidth()
+              .padding(horizontal = 18.dp)
+              .height(0.75.dp)
+              .background(colors.outlineVariant.copy(alpha = 0.25f)),
+        )
+
+        // Integrated 3-Stat Library Strip
+        Row(
+          modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
+          verticalAlignment = Alignment.CenterVertically,
         ) {
-          ProfileAvatar(
-            size = if (isTablet) 76.dp else 56.dp,
-            tint = colors.primary,
-            containerColor = colors.surfaceContainerHigh,
-            contentDescription = null,
+          ProfileHeroStat(
+            value = recentCount,
+            label = stringResource(R.string.ui_recents),
+            accent = colors.primary,
+            onClick = onRecents,
+            modifier = Modifier.weight(1f),
           )
-        }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-          Text(
-            "ONDALIRA",
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.Bold,
-            color = colors.primary,
-            letterSpacing = 1.6.sp,
+          Box(Modifier.width(0.75.dp).height(30.dp).background(colors.outlineVariant.copy(alpha = 0.22f)))
+          ProfileHeroStat(
+            value = playlistCount,
+            label = stringResource(R.string.ui_playlists),
+            accent = colors.secondary,
+            onClick = onPlaylists,
+            modifier = Modifier.weight(1f),
           )
-          Text(
-            text = name.ifBlank { stringResource(R.string.ui_profile) },
-            modifier = Modifier.semantics { heading() },
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold,
-            color = colors.onSurface,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
+          Box(Modifier.width(0.75.dp).height(30.dp).background(colors.outlineVariant.copy(alpha = 0.22f)))
+          ProfileHeroStat(
+            value = snapshotCount,
+            label = stringResource(R.string.ui_snapshots),
+            accent = colors.tertiary,
+            onClick = onSnapshots,
+            modifier = Modifier.weight(1f),
           )
-        }
-        Surface(
-          shape = CircleShape,
-          color = colors.primary.copy(alpha = 0.14f),
-          contentColor = colors.primary,
-          modifier = Modifier.size(38.dp),
-        ) {
-          Box(contentAlignment = Alignment.Center) {
-            Icon(Icons.RoundedFilled.Edit, contentDescription = stringResource(R.string.profile_edit), modifier = Modifier.size(18.dp))
-          }
         }
       }
     }
-    Text("Library shortcuts", style = MaterialTheme.typography.titleMedium, color = colors.primary,
-      modifier = Modifier.semantics { heading() })
+
+    Row(
+      modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+      Box(Modifier.size(7.dp).clip(CircleShape).background(colors.primary))
+      Text(
+        "Quick Access",
+        style = MaterialTheme.typography.titleSmall,
+        fontWeight = FontWeight.Bold,
+        color = colors.onSurface,
+        modifier = Modifier.semantics { heading() },
+      )
+    }
+
     val shortcuts =
       listOf(
         ProfileShortcutDestination(
-          Icons.RoundedFilled.History,
-          stringResource(R.string.ui_recents),
-          recentCount,
-          MaterialTheme.colorScheme.primary,
-          onRecents,
+          Icons.RoundedFilled.VideoLibrary,
+          "Watch Inbox",
+          null,
+          colors.primary,
+          onWatchInbox,
         ),
         ProfileShortcutDestination(
-          Icons.RoundedFilled.Subscriptions,
-          stringResource(R.string.ui_playlists),
-          playlistCount,
-          MaterialTheme.colorScheme.secondary,
-          onPlaylists,
+          Icons.RoundedFilled.Download,
+          stringResource(R.string.downloads_title),
+          null,
+          colors.secondary,
+          onDownloads,
         ),
         ProfileShortcutDestination(
-          Icons.RoundedFilled.Image,
-          stringResource(R.string.ui_snapshots),
-          snapshotCount,
-          MaterialTheme.colorScheme.tertiary,
-          onSnapshots,
+          Icons.RoundedFilled.AutoAwesome,
+          stringResource(R.string.ond_plugins),
+          null,
+          colors.tertiary,
+          onPlugins,
         ),
         ProfileShortcutDestination(
           Icons.RoundedFilled.BringYourOwnIp,
           stringResource(R.string.ui_network),
           null,
-          MaterialTheme.colorScheme.primary,
+          colors.primary,
           onNetwork,
         ),
-        ProfileShortcutDestination(Icons.RoundedFilled.Download, stringResource(R.string.downloads_title),
-          null, colors.primary, onDownloads),
-        ProfileShortcutDestination(Icons.RoundedFilled.Tune, stringResource(R.string.ond_plugins),
-          null, colors.tertiary, onPlugins),
       )
+
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-      val columns =
-        when {
-          maxWidth < 300.dp -> 1
-          maxWidth >= 540.dp -> 3
-          else -> 2
-        }
-      Column(verticalArrangement = Arrangement.spacedBy(AppConnectedShapeTokens.spacing)) {
-        shortcuts.chunked(columns).forEachIndexed { rowIndex, rowShortcuts ->
+      val columns = if (maxWidth >= 540.dp) 4 else 2
+      Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        shortcuts.chunked(columns).forEach { rowShortcuts ->
           Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(AppConnectedShapeTokens.spacing),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
           ) {
-            rowShortcuts.forEachIndexed { columnIndex, shortcut ->
-              val index = rowIndex * columns + columnIndex
-              val shape =
-                rememberConnectedShape(
-                  index = index,
-                  itemCount = shortcuts.size,
-                  layout = ConnectedLayout.Grid,
-                  columns = columns,
-                )
+            rowShortcuts.forEach { shortcut ->
               ProfileShortcutTile(
                 icon = shortcut.icon,
                 label = shortcut.label,
                 count = shortcut.count,
-                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                containerColor = colors.surfaceContainer,
                 contentColor = shortcut.accent,
                 onClick = shortcut.onClick,
-                shape = shape,
+                shape = RoundedCornerShape(18.dp),
                 modifier = Modifier.weight(1f),
               )
             }
@@ -937,6 +997,40 @@ internal fun ProfileOverviewCard(
         }
       }
     }
+  }
+}
+
+@Composable
+private fun ProfileHeroStat(
+  value: Int,
+  label: String,
+  accent: Color,
+  onClick: () -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  Column(
+    modifier =
+      modifier
+        .clip(RoundedCornerShape(14.dp))
+        .clickable(onClick = onClick)
+        .padding(vertical = 10.dp, horizontal = 4.dp),
+    horizontalAlignment = Alignment.CenterHorizontally,
+    verticalArrangement = Arrangement.spacedBy(2.dp),
+  ) {
+    Text(
+      text = value.toString(),
+      style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"),
+      fontWeight = FontWeight.ExtraBold,
+      color = accent,
+      maxLines = 1,
+    )
+    Text(
+      text = label,
+      style = MaterialTheme.typography.labelSmall,
+      color = MaterialTheme.colorScheme.onSurfaceVariant,
+      maxLines = 1,
+      overflow = TextOverflow.Ellipsis,
+    )
   }
 }
 

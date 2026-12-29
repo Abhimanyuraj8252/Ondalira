@@ -341,13 +341,23 @@ fun FolderCard(
     shape = cardShape,
     border =
       if (isSelected) {
-        androidx.compose.foundation.BorderStroke(1.25.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.8f))
+        androidx.compose.foundation.BorderStroke(1.25.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.85f))
+      } else if (isActive) {
+        androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f))
       } else if (!app.gyrolet.mpvrx.ui.theme.LocalAppWallpaperActive.current) {
-        androidx.compose.foundation.BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.28f))
+        androidx.compose.foundation.BorderStroke(0.85.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.24f))
       } else {
         null
       },
-    colors = CardDefaults.cardColors(containerColor = if (app.gyrolet.mpvrx.ui.theme.LocalAppWallpaperActive.current) Color.Transparent else MaterialTheme.colorScheme.surfaceContainerLow),
+    colors =
+      CardDefaults.cardColors(
+        containerColor =
+          if (app.gyrolet.mpvrx.ui.theme.LocalAppWallpaperActive.current) {
+            Color.Transparent
+          } else {
+            MaterialTheme.colorScheme.surfaceContainer
+          },
+      ),
   ) {
     // Size the actual Card content, not just the swipe wrapper's outer box; otherwise
     // the selected tonal background stops above a taller neighbor in the same row.
@@ -370,7 +380,7 @@ fun FolderCard(
           modifier =
             Modifier
               .fillMaxWidth()
-              .padding(horizontal = 8.dp, vertical = 8.dp)
+              .padding(horizontal = 10.dp, vertical = 10.dp)
               .onSizeChanged { size -> onGridContentHeightChanged?.invoke(size.height) },
           horizontalAlignment = horizontalAlignment,
         ) {
@@ -439,16 +449,17 @@ fun FolderCard(
                   Modifier
                     .align(Alignment.TopEnd)
                     .padding(6.dp)
-                    .cardOverlay(containerColor = MaterialTheme.colorScheme.tertiaryContainer)
-                    .padding(horizontal = 6.dp, vertical = 2.dp),
+                    .cardOverlay(containerColor = MaterialTheme.colorScheme.primary)
+                    .padding(horizontal = 7.dp, vertical = 2.dp),
               ) {
                 Text(
                   text = newVideoCount.toString(),
                   style =
                     MaterialTheme.typography.labelSmall.copy(
                       fontWeight = FontWeight.Bold,
+                      fontFeatureSettings = "tnum",
                     ),
-                  color = MaterialTheme.colorScheme.onTertiaryContainer,
+                  color = MaterialTheme.colorScheme.onPrimary,
                 )
               }
             }
@@ -523,19 +534,19 @@ fun FolderCard(
           )
 
           if (showTotalVideosChip && folder.videoCount > 0) {
-            Text(
-              androidx.compose.ui.res.pluralStringResource(
-                when {
-                  isAudioOnly -> R.plurals.folder_song_count
-                  includeAudio -> R.plurals.folder_media_item_count
-                  else -> R.plurals.folder_video_count
-                },
-                folder.videoCount,
-                folder.videoCount,
-              ),
-              style = MaterialTheme.typography.labelSmall,
-              color = MaterialTheme.colorScheme.onSurfaceVariant.onWallpaper(),
-            )
+              Text(
+                androidx.compose.ui.res.pluralStringResource(
+                  when {
+                    isAudioOnly -> R.plurals.folder_song_count
+                    includeAudio -> R.plurals.folder_media_item_count
+                    else -> R.plurals.folder_video_count
+                  },
+                  folder.videoCount,
+                  folder.videoCount,
+                ),
+                style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                color = MaterialTheme.colorScheme.onSurfaceVariant.onWallpaper(),
+              )
           }
           if (customChipContent != null) {
             FlowRow(
@@ -552,7 +563,7 @@ fun FolderCard(
           modifier =
             Modifier
               .fillMaxWidth()
-              .padding(horizontal = 8.dp, vertical = 2.dp),
+              .padding(horizontal = 12.dp, vertical = 10.dp),
           verticalAlignment = Alignment.CenterVertically,
         ) {
           Box(
@@ -593,7 +604,7 @@ fun FolderCard(
                   Modifier
                     .align(Alignment.TopEnd)
                     .padding(4.dp)
-                    .cardOverlay(containerColor = MaterialTheme.colorScheme.tertiaryContainer)
+                    .cardOverlay(containerColor = MaterialTheme.colorScheme.primary)
                     .padding(horizontal = 6.dp, vertical = 2.dp),
               ) {
                 Text(
@@ -601,8 +612,9 @@ fun FolderCard(
                   style =
                     MaterialTheme.typography.labelSmall.copy(
                       fontWeight = FontWeight.Bold,
+                      fontFeatureSettings = "tnum",
                     ),
-                  color = MaterialTheme.colorScheme.onTertiaryContainer,
+                  color = MaterialTheme.colorScheme.onPrimary,
                 )
               }
             }
@@ -739,7 +751,7 @@ fun FolderCard(
               if (showDateChip && folder.lastModified > 0) {
                 Text(
                   formatDate(folder.lastModified),
-                  style = MaterialTheme.typography.labelSmall,
+                  style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                   modifier =
                     Modifier
                       .background(
@@ -751,6 +763,13 @@ fun FolderCard(
               }
             }
           }
+          Spacer(modifier = Modifier.width(6.dp))
+          Icon(
+            imageVector = Icons.RoundedFilled.ChevronRight,
+            contentDescription = null,
+            modifier = Modifier.size(18.dp),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+          )
         }
       }
     }

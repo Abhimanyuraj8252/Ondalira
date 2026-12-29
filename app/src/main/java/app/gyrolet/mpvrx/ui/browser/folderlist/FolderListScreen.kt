@@ -19,18 +19,24 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -39,7 +45,10 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Surface
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -1843,6 +1852,19 @@ private fun GridContent(
       horizontalArrangement = Arrangement.spacedBy(MediaSelectionGridGap),
       verticalArrangement = Arrangement.spacedBy(MediaSelectionGridGap),
     ) {
+      if (!selectionManager.isInSelectionMode && folders.isNotEmpty()) {
+        item(
+          key = "home_library_hero",
+          contentType = "library_hero",
+          span = { GridItemSpan(maxLineSpan) },
+        ) {
+          HomeLibraryHeroCard(
+            folders = folders,
+            newCount = newCountByBucketId.values.sum(),
+            audioOnly = audioOnly,
+          )
+        }
+      }
       items(
         count = folders.size,
         key = { index -> folders[index].bucketId },
@@ -1978,10 +2000,20 @@ private fun ListContent(
         PaddingValues(
           start = focusGutter,
           end = focusGutter,
-          top = 4.dp,
+          top = 6.dp,
           bottom = navigationBarHeight + 96.dp,
         ),
     ) {
+      if (!selectionManager.isInSelectionMode && folders.isNotEmpty()) {
+        item(key = "home_library_hero", contentType = "library_hero") {
+          HomeLibraryHeroCard(
+            folders = folders,
+            newCount = newCountByBucketId.values.sum(),
+            audioOnly = audioOnly,
+            modifier = Modifier.padding(bottom = 4.dp),
+          )
+        }
+      }
       items(
         count = folders.size,
         key = { index -> folders[index].bucketId },
@@ -2376,4 +2408,159 @@ private suspend fun searchFoldersAndVideos(
     Log.e("FolderListScreen", "Error searching folders and videos", e)
   }
   return results
+}
+
+@Composable
+private fun HomeLibraryHeroCard(
+  folders: List<VideoFolder>,
+  newCount: Int,
+  audioOnly: Boolean,
+  modifier: Modifier = Modifier,
+) {
+  val cs = MaterialTheme.colorScheme
+  val backstack = LocalBackStack.current
+  val totalItems = remember(folders) { folders.sumOf { it.videoCount } }
+  val totalSizeBytes = remember(folders) { folders.sumOf { it.totalSize } }
+  val sizeText =
+    remember(totalSizeBytes) {
+      if (totalSizeBytes > 0L) {
+        app.gyrolet.mpvrx.utils.storage.VideoScanUtils.formatFileSize(totalSizeBytes)
+      } else {
+        ""
+      }
+    }
+
+  Surface(
+    modifier = modifier.fillMaxWidth().padding(horizontal = 4.dp),
+    shape = RoundedCornerShape(22.dp),
+    color =
+      if (app.gyrolet.mpvrx.ui.theme.LocalAppWallpaperActive.current) {
+        cs.surfaceContainer.copy(alpha = 0.72f)
+      } else {
+        cs.surfaceContainer
+      },
+    border = BorderStroke(0.85.dp, cs.outlineVariant.copy(alpha = 0.25f)),
+  ) {
+    Column(
+      modifier =
+        Modifier
+          .fillMaxWidth()
+          .background(
+            androidx.compose.ui.graphics.Brush.linearGradient(
+              listOf(
+                cs.primary.copy(alpha = 0.13f),
+                cs.surfaceContainer.copy(alpha = 0f),
+              ),
+            ),
+          )
+          .padding(horizontal = 16.dp, vertical = 14.dp),
+      verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp), modifier = Modifier.weight(1f)) {
+          Text(
+            text = if (audioOnly) "MUSIC LIBRARY" else "VIDEO LIBRARY",
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+            color = cs.primary,
+            letterSpacing = androidx.compose.ui.unit.TextUnit(1.4f, androidx.compose.ui.unit.TextUnitType.Sp),
+          )
+          Text(
+            text =
+              buildString {
+                append("${folders.size} ${if (folders.size == 1) "folder" else "folders"}")
+                if (totalItems > 0) {
+                  append(" · $totalItems ${if (audioOnly) if (totalItems == 1) "track" else "tracks" else if (totalItems == 1) "video" else "videos"}")
+                }
+                if (sizeText.isNotBlank()) append(" · $sizeText")
+              },
+            style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
+            fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+            color = cs.onSurface,
+            maxLines = 1,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+          )
+        }
+        if (newCount > 0) {
+          Surface(
+            shape = CircleShape,
+            color = cs.primary,
+            contentColor = cs.onPrimary,
+          ) {
+            Text(
+              text = "$newCount new",
+              style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+              fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+              modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+              maxLines = 1,
+            )
+          }
+        }
+      }
+
+      if (!audioOnly) {
+        Row(
+          modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+          horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+          HomeQuickPill(
+            icon = Icons.RoundedFilled.VideoLibrary,
+            label = "Watch Inbox",
+            onClick = { backstack.navigateTo(app.gyrolet.mpvrx.ui.preferences.WatchInboxScreen) },
+          )
+          HomeQuickPill(
+            icon = Icons.RoundedFilled.Movie,
+            label = "Studio",
+            onClick = { backstack.navigateTo(app.gyrolet.mpvrx.ui.preferences.LocalMediaStudioScreen) },
+          )
+          HomeQuickPill(
+            icon = Icons.RoundedFilled.AutoAwesome,
+            label = "Plugins",
+            onClick = { backstack.navigateTo(app.gyrolet.mpvrx.ui.preferences.PluginsScreen) },
+          )
+          HomeQuickPill(
+            icon = Icons.RoundedFilled.GridView,
+            label = "Tools",
+            onClick = { backstack.navigateTo(app.gyrolet.mpvrx.ui.preferences.ToolsHubScreen) },
+          )
+          Spacer(modifier = Modifier.width(6.dp))
+        }
+      }
+    }
+  }
+}
+
+@Composable
+private fun HomeQuickPill(
+  icon: app.gyrolet.mpvrx.ui.icons.AppIcon,
+  label: String,
+  onClick: () -> Unit,
+) {
+  val cs = MaterialTheme.colorScheme
+  Surface(
+    shape = CircleShape,
+    color = cs.surfaceContainerHigh.copy(alpha = 0.9f),
+    border = BorderStroke(0.8.dp, cs.outlineVariant.copy(alpha = 0.28f)),
+    modifier = Modifier.clickable(onClick = onClick),
+  ) {
+    Row(
+      modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+      Icon(icon, contentDescription = null, modifier = Modifier.size(15.dp), tint = cs.primary)
+      Text(
+        text = label,
+        style = MaterialTheme.typography.labelMedium,
+        fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+        color = cs.onSurface,
+        maxLines = 1,
+        softWrap = false,
+      )
+    }
+  }
 }

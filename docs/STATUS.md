@@ -238,3 +238,20 @@ See features.csv for the remaining scope. An APK passing CI does not certify all
   - `Ondalira-universal-v3.5.0.apk`: `f0813aae356f8e65389b54d676d783519f466141788ac1d0f51ee76c5f61834c`
   - `Ondalira-x86_64-v3.5.0.apk`: `2dea0a0c4962018706acbbcbcf3f60645b991aafa184e9f147bd5797ea1592e5`
   - `Ondalira-x86-v3.5.0.apk`: `7ca407830c59713661b4680508f9d042861d883e30e4422a88a7170caa7b7527`
+
+
+## Premium Home, Profile, Media Breakdown & Watch Inbox redesign
+
+- **Watch Inbox (`WatchInboxScreen.kt`):** Complete overhaul with sculpted `UP NEXT QUEUE` hero card, 3 interactive metric pills (`Resume`, `Recent`, `Transfers`), `PlaybackIdentity` resolution turning `media:v2:...` hash IDs into real video filenames (with clean `"Saved playback session"` fallback), `MM:SS` / `H:MM:SS` timestamps, progress bars, tonal `Snooze`/`Dismiss` pills, Undo banner, and `Restore N snoozed` control.
+- **Profile & Media Breakdown (`ProfileScreen.kt`, `WatchStatsScreen.kt`):**
+  - Redesigned `ProfileOverviewCard` with editorial `26.dp` hero card, gradient-ringed avatar, `ONDALIRA` / `Personal Media Hub` metadata, integrated clickable 3-stat strip (`Recents`, `Playlists`, `Snapshots`), and clean 2×2 **Quick Access** bento grid (`Watch Inbox`, `Downloads`, `Plugins`, `Network`).
+  - Completely rebuilt **Media Breakdown** (`WatchSplitBentoCard`): replaced cramped half-width rings with a full-width dual-segment proportional bar and spacious Video/Audio horizontal rows with tabular numerals (`tnum`), crisp percentage pill badges, and individual progress bars (flawless even at 320 dp).
+  - Upgraded `WatchTimeBentoCard` with `Avg / session` and `Active days (7d)` summary chips and cleaner typography.
+- **Home & Folder Cards (`FolderListScreen.kt`, `FolderCard.kt`):** Added compact `HomeLibraryHeroCard` at the top of List and Grid views (`X folders · Y videos/tracks · size`, `N new` badge, horizontally scrollable `Watch Inbox` / `Studio` / `Plugins` / `Tools` quick pills on Video root). Upgraded `FolderCard` list & grid surfaces with `surfaceContainer`, crisp hairline borders, tabular badges, `primary` new-count pills, and trailing chevron.
+- **Verification:** `branding.sha256` 7/7 OK, `python3 sdk/test_packages.py` passed, **`130/130` JVM unit tests passed** (`0` failures, `0` errors, `0` skipped), **0 Kotlin compiler warnings** (debug & release), `:app:assembleStandardRelease` succeeded (R8 minified, 16 KB page-size aligned). Installed `Ondalira-arm64-v8a-v3.5.0.apk` on Android 15 (`V2312`, `arm64-v8a`) in `3447 ms`, cold launch `3868 ms` (PID `18694`), empty crash buffer. Visually verified `Home`, `Profile`, `Total Watch Time` + `Media Breakdown` + `Last 7 days`, and `Watch Inbox`. Saved clean screenshots: `docs/screenshots/watch_inbox.png` and `docs/screenshots/media_breakdown.png`.
+- **Latest signed APKs** (`/home/abhimanyu/.gemini/antigravity/scratch/ondalira-release-v3.5.0/`, cert SHA-256 `0c1bd6b744a168ce7da5f224d0ffbd2c37d13a1e17de25e87d7fc4c06c472a0f`):
+  - `Ondalira-arm64-v8a-v3.5.0.apk`: `a8eb56ec1038746570c8146756c39969be92cf68b398960622f9bb1903feb1a3`
+  - `Ondalira-armeabi-v7a-v3.5.0.apk`: `999b11ffe3b66a58952a115e62ed5b431755bafb0d68432bf050501f0fee8d77`
+  - `Ondalira-universal-v3.5.0.apk`: `136b5a0847956b0bbb968319064f6462479e88e5b0d3aecdcf884f416b4243cc`
+  - `Ondalira-x86_64-v3.5.0.apk`: `fc271316b7066e2aade761353aa8ce9b22c34f42ce92f404457f9508682fc3be`
+  - `Ondalira-x86-v3.5.0.apk`: `20772e408424f768177e79eb5ffe2925b2095ff146e5d95942ab520acf1f49f1`

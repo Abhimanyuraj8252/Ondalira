@@ -181,9 +181,9 @@ internal fun ProfileWatchStatistics() {
 @Composable
 private fun BentoCard(
   modifier: Modifier = Modifier,
-  shape: RoundedCornerShape = AppShapeScale.large,
-  containerColor: Color = MaterialTheme.colorScheme.surfaceContainerLow,
-  border: BorderStroke? = BorderStroke(0.9.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.34f)),
+  shape: RoundedCornerShape = RoundedCornerShape(22.dp),
+  containerColor: Color = MaterialTheme.colorScheme.surfaceContainer,
+  border: BorderStroke? = BorderStroke(0.85.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.24f)),
   content: @Composable () -> Unit,
 ) {
   Surface(
@@ -197,6 +197,163 @@ private fun BentoCard(
 
 @Composable
 private fun WatchTimeBentoCard(stats: WatchStatsSnapshot) {
+  val cs = MaterialTheme.colorScheme
+  val avgSessionSeconds = if (stats.sessions > 0L) stats.totalSeconds / stats.sessions else 0L
+  val activeDaysCount =
+    remember(stats.days) {
+      val today = LocalDate.now()
+      (0..6).count { (stats.days[today.minusDays(it.toLong()).toString()] ?: 0L) > 0L }
+    }
+  BentoCard(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp)) {
+    Column(
+      modifier =
+        Modifier
+          .background(
+            Brush.linearGradient(
+              listOf(
+                cs.primary.copy(alpha = 0.14f),
+                cs.surfaceContainer,
+              ),
+            ),
+          )
+          .padding(20.dp),
+      verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        Row(
+          horizontalArrangement = Arrangement.spacedBy(10.dp),
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          Surface(
+            shape = RoundedCornerShape(13.dp),
+            color = cs.primaryContainer,
+            contentColor = cs.onPrimaryContainer,
+            modifier = Modifier.size(38.dp),
+          ) {
+            Box(contentAlignment = Alignment.Center) {
+              Icon(
+                imageVector = Icons.RoundedFilled.AutoAwesome,
+                contentDescription = null,
+                modifier = Modifier.size(19.dp),
+              )
+            }
+          }
+          Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+            Text(
+              text = stringResource(R.string.watch_stats_total_time).uppercase(Locale.getDefault()),
+              style = MaterialTheme.typography.labelSmall,
+              fontWeight = FontWeight.Bold,
+              color = cs.primary,
+              letterSpacing = 1.2.sp,
+            )
+            Text(
+              text = stringResource(R.string.watch_stats_overall_playback),
+              style = MaterialTheme.typography.bodySmall,
+              color = cs.onSurfaceVariant,
+            )
+          }
+        }
+
+        Surface(
+          shape = CircleShape,
+          color = cs.surfaceContainerHigh,
+          contentColor = cs.onSurface,
+          border = BorderStroke(0.75.dp, cs.outlineVariant.copy(alpha = 0.25f)),
+        ) {
+          Text(
+            text = stringResource(R.string.watch_stats_sessions, stats.sessions),
+            style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+          )
+        }
+      }
+
+      Text(
+        text = formatHumanDuration(stats.totalSeconds),
+        style = MaterialTheme.typography.displaySmall.copy(fontFeatureSettings = "tnum"),
+        fontWeight = FontWeight.ExtraBold,
+        color = cs.onSurface,
+      )
+
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+      ) {
+        StatSummaryChip(
+          label = "Avg / session",
+          value = formatHumanDuration(avgSessionSeconds),
+          modifier = Modifier.weight(1f),
+        )
+        StatSummaryChip(
+          label = "Active days (7d)",
+          value = "$activeDaysCount / 7",
+          modifier = Modifier.weight(1f),
+        )
+      }
+    }
+  }
+}
+
+@Composable
+private fun StatSummaryChip(
+  label: String,
+  value: String,
+  modifier: Modifier = Modifier,
+) {
+  val cs = MaterialTheme.colorScheme
+  Surface(
+    modifier = modifier,
+    shape = RoundedCornerShape(14.dp),
+    color = cs.surfaceContainerHigh.copy(alpha = 0.72f),
+    border = BorderStroke(0.75.dp, cs.outlineVariant.copy(alpha = 0.18f)),
+  ) {
+    Column(
+      modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+      verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+      Text(
+        text = label,
+        style = MaterialTheme.typography.labelSmall,
+        color = cs.onSurfaceVariant,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+      )
+      Text(
+        text = value,
+        style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
+        fontWeight = FontWeight.Bold,
+        color = cs.onSurface,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+      )
+    }
+  }
+}
+
+@Composable
+private fun WatchSplitBentoCard(stats: WatchStatsSnapshot) {
+  val cs = MaterialTheme.colorScheme
+  val total = stats.videoSeconds + stats.audioSeconds
+  val videoFraction = if (total > 0) stats.videoSeconds.toFloat() / total.toFloat() else 0f
+  val audioFraction = if (total > 0) stats.audioSeconds.toFloat() / total.toFloat() else 0f
+  val videoPercent = if (total > 0) (videoFraction * 100f).toInt() else 0
+  val audioPercent = if (total > 0) 100 - videoPercent else 0
+  val animVideo by animateFloatAsState(
+    targetValue = videoFraction.coerceIn(0f, 1f),
+    animationSpec = if (AppMotion.shouldReduceMotion()) snap() else AppMotion.Effect.Alpha,
+    label = "videoShareBar",
+  )
+  val animAudio by animateFloatAsState(
+    targetValue = audioFraction.coerceIn(0f, 1f),
+    animationSpec = if (AppMotion.shouldReduceMotion()) snap() else AppMotion.Effect.Alpha,
+    label = "audioShareBar",
+  )
+
   BentoCard(modifier = Modifier.fillMaxWidth()) {
     Column(
       modifier = Modifier.padding(20.dp),
@@ -212,113 +369,93 @@ private fun WatchTimeBentoCard(stats: WatchStatsSnapshot) {
           verticalAlignment = Alignment.CenterVertically,
         ) {
           Surface(
-            shape = CircleShape,
-            color = MaterialTheme.colorScheme.primaryContainer,
-            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            shape = RoundedCornerShape(12.dp),
+            color = cs.secondaryContainer,
+            contentColor = cs.onSecondaryContainer,
             modifier = Modifier.size(36.dp),
           ) {
             Box(contentAlignment = Alignment.Center) {
-              Icon(
-                imageVector = Icons.RoundedFilled.AutoAwesome,
-                contentDescription = null,
-                modifier = Modifier.size(18.dp),
-              )
+              Icon(Icons.RoundedFilled.SmartDisplay, null, modifier = Modifier.size(18.dp))
             }
           }
-          Column {
-            Text(
-              text = stringResource(R.string.watch_stats_total_time).uppercase(Locale.getDefault()),
-              style = MaterialTheme.typography.labelSmall,
-              fontWeight = FontWeight.Bold,
-              color = MaterialTheme.colorScheme.primary,
-              letterSpacing = 1.sp,
-            )
-            Text(
-              text = stringResource(R.string.watch_stats_overall_playback),
-              style = MaterialTheme.typography.bodySmall,
-              color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-          }
+          Text(
+            text = stringResource(R.string.watch_stats_media_breakdown),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            color = cs.onSurface,
+          )
         }
-
         Surface(
           shape = CircleShape,
-          color = MaterialTheme.colorScheme.surfaceContainerHighest,
-          contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+          color = cs.surfaceContainerHigh,
         ) {
           Text(
-            text = stringResource(R.string.watch_stats_sessions, stats.sessions),
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.Medium,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+            text = formatHumanDuration(total),
+            style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+            fontWeight = FontWeight.SemiBold,
+            color = cs.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
           )
         }
       }
 
-      Text(
-        text = formatHumanDuration(stats.totalSeconds),
-        style = MaterialTheme.typography.displaySmallEmphasized,
-        fontFamily = expressiveDisplayFontForText(formatHumanDuration(stats.totalSeconds)),
-        color = MaterialTheme.colorScheme.onSurface,
-      )
-    }
-  }
-}
-
-@Composable
-private fun WatchSplitBentoCard(stats: WatchStatsSnapshot) {
-  val total = stats.videoSeconds + stats.audioSeconds
-  val videoFraction = if (total > 0) stats.videoSeconds.toFloat() / total.toFloat() else 0f
-  val audioFraction = if (total > 0) stats.audioSeconds.toFloat() / total.toFloat() else 0f
-  val videoPercent = (videoFraction * 100f).toInt()
-  val audioPercent = if (total > 0) 100 - videoPercent else 0
-
-  BentoCard(modifier = Modifier.fillMaxWidth()) {
-    Column(
-      modifier = Modifier.padding(20.dp),
-      verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
+      // Full-width proportional segmented ratio bar
       Row(
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        verticalAlignment = Alignment.CenterVertically,
+        modifier =
+          Modifier
+            .fillMaxWidth()
+            .height(12.dp)
+            .clip(CircleShape)
+            .background(cs.surfaceContainerHighest),
+        horizontalArrangement = Arrangement.spacedBy(if (animVideo > 0.01f && animAudio > 0.01f) 3.dp else 0.dp),
       ) {
-        Surface(
-          shape = CircleShape,
-          color = MaterialTheme.colorScheme.secondaryContainer,
-          contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-          modifier = Modifier.size(36.dp),
-        ) {
-          Box(contentAlignment = Alignment.Center) {
-            Icon(Icons.RoundedFilled.SmartDisplay, null, modifier = Modifier.size(18.dp))
-          }
+        if (animVideo > 0.005f) {
+          Box(
+            modifier =
+              Modifier
+                .fillMaxHeight()
+                .weight(animVideo.coerceAtLeast(0.02f))
+                .clip(CircleShape)
+                .background(
+                  Brush.horizontalGradient(
+                    listOf(cs.primary, cs.primary.copy(alpha = 0.78f)),
+                  ),
+                ),
+          )
         }
-        Text(
-          text = stringResource(R.string.watch_stats_media_breakdown),
-          style = MaterialTheme.typography.titleMediumEmphasized,
-        )
+        if (animAudio > 0.005f) {
+          Box(
+            modifier =
+              Modifier
+                .fillMaxHeight()
+                .weight(animAudio.coerceAtLeast(0.02f))
+                .clip(CircleShape)
+                .background(
+                  Brush.horizontalGradient(
+                    listOf(cs.tertiary, cs.tertiary.copy(alpha = 0.78f)),
+                  ),
+                ),
+          )
+        }
       }
 
-      Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(AppConnectedShapeTokens.spacing),
-      ) {
-        MediaShareTile(
+      // Spacious, zero-crowding horizontal rows (flawless even at 320 dp)
+      Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        MediaShareRow(
+          icon = Icons.RoundedFilled.SmartDisplay,
           title = stringResource(R.string.watch_stats_video),
           duration = stats.videoSeconds,
           percentage = videoPercent,
-          fraction = videoFraction,
-          color = MaterialTheme.colorScheme.primary,
-          shape = rememberConnectedShape(0, 2, ConnectedLayout.Horizontal),
-          modifier = Modifier.weight(1f),
+          fraction = animVideo,
+          accent = cs.primary,
         )
-        MediaShareTile(
+        MediaShareRow(
+          icon = Icons.RoundedFilled.Audiotrack,
           title = stringResource(R.string.watch_stats_audio),
           duration = stats.audioSeconds,
           percentage = audioPercent,
-          fraction = audioFraction,
-          color = MaterialTheme.colorScheme.tertiary,
-          shape = rememberConnectedShape(1, 2, ConnectedLayout.Horizontal),
-          modifier = Modifier.weight(1f),
+          fraction = animAudio,
+          accent = cs.tertiary,
         )
       }
     }
@@ -326,60 +463,83 @@ private fun WatchSplitBentoCard(stats: WatchStatsSnapshot) {
 }
 
 @Composable
-private fun MediaShareTile(
+private fun MediaShareRow(
+  icon: app.gyrolet.mpvrx.ui.icons.AppIcon,
   title: String,
   duration: Long,
   percentage: Int,
   fraction: Float,
-  color: Color,
-  shape: androidx.compose.ui.graphics.Shape,
-  modifier: Modifier = Modifier,
+  accent: Color,
 ) {
-  val animatedFraction by animateFloatAsState(
-    targetValue = fraction.coerceIn(0f, 1f),
-    animationSpec = if (AppMotion.shouldReduceMotion()) snap() else AppMotion.Effect.Alpha,
-    label = "mediaShareProgress",
-  )
+  val cs = MaterialTheme.colorScheme
   Surface(
-    modifier = modifier,
-    shape = shape,
-    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.72f),
+    shape = RoundedCornerShape(16.dp),
+    color = cs.surfaceContainerHigh.copy(alpha = 0.65f),
+    border = BorderStroke(0.75.dp, cs.outlineVariant.copy(alpha = 0.18f)),
+    modifier = Modifier.fillMaxWidth(),
   ) {
-    Column(
-      modifier = Modifier.padding(14.dp),
-      verticalArrangement = Arrangement.spacedBy(12.dp),
+    Row(
+      modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-      Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
+      Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = accent.copy(alpha = 0.16f),
+        contentColor = accent,
+        modifier = Modifier.size(40.dp),
       ) {
-        Text(
-          text = title,
-          style = MaterialTheme.typography.titleSmallEmphasized,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Box(contentAlignment = Alignment.Center, modifier = Modifier.size(44.dp)) {
-          CircularProgressIndicator(
-            progress = { animatedFraction },
-            modifier = Modifier.fillMaxSize(),
-            color = color,
-            trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-            strokeWidth = 5.dp,
-          )
-          Text(
-            text = "$percentage%",
-            style = MaterialTheme.typography.labelMediumEmphasized,
-            fontFamily = expressiveDisplayFontForText(percentage.toString()),
-          )
+        Box(contentAlignment = Alignment.Center) {
+          Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp))
         }
       }
-      Text(
-        text = formatHumanDuration(duration),
-        style = MaterialTheme.typography.headlineSmallEmphasized,
-        fontFamily = expressiveDisplayFontForText(formatHumanDuration(duration)),
-        color = color,
-      )
+      Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.SpaceBetween,
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          Text(
+            text = title,
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.SemiBold,
+            color = cs.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+          )
+          Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+          ) {
+            Text(
+              text = formatHumanDuration(duration),
+              style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
+              fontWeight = FontWeight.Bold,
+              color = cs.onSurface,
+              maxLines = 1,
+            )
+            Surface(
+              shape = CircleShape,
+              color = accent.copy(alpha = 0.16f),
+            ) {
+              Text(
+                text = "$percentage%",
+                style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                fontWeight = FontWeight.Bold,
+                color = accent,
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                maxLines = 1,
+              )
+            }
+          }
+        }
+        LinearProgressIndicator(
+          progress = { fraction.coerceIn(0f, 1f) },
+          modifier = Modifier.fillMaxWidth().height(5.dp).clip(CircleShape),
+          color = accent,
+          trackColor = cs.surfaceContainerHighest,
+        )
+      }
     }
   }
 }
