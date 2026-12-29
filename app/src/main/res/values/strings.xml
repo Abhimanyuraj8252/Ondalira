@@ -1704,6 +1704,7 @@
   <string name="media_widget_audio">Audio</string>
   <string name="media_widget_video">Video</string>
   <string name="ui_home">Home</string>
+  <string name="ui_tools">Tools</string>
   <string name="ui_music">Music</string>
   <string name="ui_recents">Recents</string>
   <string name="ui_playlists">Playlists</string>

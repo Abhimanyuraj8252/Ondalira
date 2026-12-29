@@ -6,6 +6,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,17 +16,20 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -43,248 +47,131 @@ import app.gyrolet.mpvrx.preferences.AudioPreferences
 import app.gyrolet.mpvrx.preferences.DecoderPreferences
 import app.gyrolet.mpvrx.preferences.PlayerPreferences
 import app.gyrolet.mpvrx.preferences.SubtitlesPreferences
-import app.gyrolet.mpvrx.presentation.Screen
+import app.gyrolet.mpvrx.presentation.components.AppAlertDialog
+import app.gyrolet.mpvrx.presentation.components.AppDialogTextButton
+import app.gyrolet.mpvrx.presentation.components.AppTextField
 import app.gyrolet.mpvrx.ui.components.AppToast
 import app.gyrolet.mpvrx.ui.icons.AppIcon
 import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.player.Debanding
 import app.gyrolet.mpvrx.ui.player.controls.components.panels.SubtitlesBorderStyle
-import app.gyrolet.mpvrx.ui.securefolder.SecureFolderSettingsScreen
 import app.gyrolet.mpvrx.ui.utils.LocalBackStack
 import app.gyrolet.mpvrx.ui.utils.navigateTo
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.json.Json
 import org.koin.compose.koinInject
 
 @Serializable
-data class BuiltinPluginSpec(
+data class AutomationMacro(
   val id: String,
   val name: String,
-  val category: String,
-  val version: String,
-  val apiLevel: Int,
-  val permissions: List<String>,
-  val whatItDoes: String,
-  val howItWorks: String,
-  val actionLabel: String,
+  val targetSlot: String,
+  val description: String,
+  val steps: List<String>,
+  val enabled: Boolean = true,
+  val starter: Boolean = false,
 ) {
-  fun manifestJson(): String =
+  fun toJsonString(): String =
     """
     {
       "id": "$id",
-      "name": "$name",
-      "category": "$category",
-      "version": "$version",
-      "hostApi": $apiLevel,
-      "runtime": "native-sandboxed",
-      "permissions": [${permissions.joinToString { "\"$it\"" }}],
-      "description": "${whatItDoes.replace("\"", "\\\"")}"
+      "name": "${name.replace("\"", "\\\"")}",
+      "targetSlot": "$targetSlot",
+      "description": "${description.replace("\"", "\\\"")}",
+      "runtime": "ondalira-action-macro-v1",
+      "steps": [${steps.joinToString { "\"$it\"" }}]
     }
     """.trimIndent()
 }
 
-internal object BuiltinPluginCatalog {
-  const val PREFS_KEY_PREFIX = "builtin_enabled_"
+internal object AutomationStepCatalog {
+  val labels: Map<String, String> =
+    linkedMapOf(
+      "cinema_hdr" to "Enable Cinema HDR + Debanding",
+      "anime4k_on" to "Enable Anime4K Mode A",
+      "anime4k_off" to "Disable Anime4K (Battery Save)",
+      "dialogue_boost" to "Enable Dialogue Boost & DRC",
+      "skip_silence_on" to "Turn On Silence Trimmer",
+      "speed_1_0" to "Set Speed → 1.0×",
+      "speed_1_25" to "Set Speed → 1.25×",
+      "speed_1_5" to "Set Speed → 1.5×",
+      "speed_2_0" to "Set Speed → 2.0×",
+      "high_contrast_subs" to "Apply High-Contrast Captions",
+      "normal_subs" to "Reset Captions to Standard",
+      "precise_seek" to "Enable Precise Frame Seeking",
+      "open_reels" to "Open Short-Video Feed",
+      "open_link_analyzer" to "Open Safe Link Analyzer",
+      "open_lan_share" to "Open Local Sharing (LAN)",
+      "open_offline_planner" to "Open Offline Planner",
+      "open_tools_hub" to "Open Tools Hub",
+    )
 
-  val all: List<BuiltinPluginSpec> =
+  val targets = listOf("Player Action", "Workflow Macro", "Study Shortcut", "Quick Launch")
+}
+
+internal object BuiltinPluginCatalog {
+  const val PREFS_KEY_USER_MACROS = "user_automation_macros_json"
+
+  val starterMacros: List<AutomationMacro> =
     listOf(
-      BuiltinPluginSpec(
-        id = "dev.ondalira.builtin.op_ed_skip",
-        name = "Anime OP/ED Smart Skip",
-        category = "Anime",
-        version = "2.1.0",
-        apiLevel = 1,
-        permissions = listOf("playback.position.read", "playback.seek", "markers.read"),
-        whatItDoes = "Detects anime openings, endings, recaps and previews using IntroDB/AniSkip markers with exact Skip Intro / Skip Outro labels.",
-        howItWorks = "Evaluates active segment boundaries with lag tolerance, triggers auto-skip when enabled, and keeps the Skip pill visible while inside any active OP/ED segment with 6-second Undo.",
-        actionLabel = "Open Player Settings",
+      AutomationMacro(
+        id = "macro.anime_binge",
+        name = "Anime Night Combo",
+        targetSlot = "Workflow Macro",
+        description = "Turns on Anime4K Mode A, sharp bold subtitles, and normal 1.0× speed for crisp late-night episodes.",
+        steps = listOf("anime4k_on", "high_contrast_subs", "speed_1_0"),
+        starter = true,
       ),
-      BuiltinPluginSpec(
-        id = "dev.ondalira.builtin.cinema_hdr",
-        name = "Cinema HDR & Debanding",
-        category = "Video",
-        version = "1.4.0",
-        apiLevel = 1,
-        permissions = listOf("decoder.profile.write", "renderer.hdr.toggle"),
-        whatItDoes = "Applies high-quality rendering with gpu-next, HDR screen output and CPU debanding for films and dark-scene gradients.",
-        howItWorks = "Writes DecoderPreferences (profile=high-quality, gpuNext=true, hdrScreenOutput=true, debanding=CPU) without altering your source video files.",
-        actionLabel = "Apply Cinema Pipeline",
+      AutomationMacro(
+        id = "macro.cinema_night",
+        name = "Late-Night Cinema",
+        targetSlot = "Workflow Macro",
+        description = "Enables HDR + Debanding with Dialogue Boost so quiet voices stay clear without waking others.",
+        steps = listOf("cinema_hdr", "dialogue_boost", "precise_seek"),
+        starter = true,
       ),
-      BuiltinPluginSpec(
-        id = "dev.ondalira.builtin.anime4k",
-        name = "Anime4K Super Resolution",
-        category = "Anime",
-        version = "1.3.0",
-        apiLevel = 1,
-        permissions = listOf("decoder.shader.toggle", "renderer.gpu_next"),
-        whatItDoes = "Enables real-time Anime4K Mode A upscaling shaders to sharpen cel-shaded animation lines and reduce compression blur.",
-        howItWorks = "Activates bundled Anime4K shaders in libmpv's gpu-next pipeline; toggle off anytime on low-end GPUs for maximum battery life.",
-        actionLabel = "Toggle Anime4K Mode A",
+      AutomationMacro(
+        id = "macro.lecture_sprint",
+        name = "Lecture Speed-Study",
+        targetSlot = "Study Shortcut",
+        description = "Cuts dead pauses, boosts speech clarity, jumps to 1.5× speed, and applies high-contrast captions.",
+        steps = listOf("skip_silence_on", "dialogue_boost", "speed_1_5", "high_contrast_subs"),
+        starter = true,
       ),
-      BuiltinPluginSpec(
-        id = "dev.ondalira.builtin.dialogue_boost",
-        name = "Dialogue Boost & Night Mode",
-        category = "Audio",
-        version = "1.2.0",
-        apiLevel = 1,
-        permissions = listOf("audio.normalize", "audio.drc"),
-        whatItDoes = "Balances quiet spoken dialogue against loud explosions or music peaks for late-night headphone and phone speaker viewing.",
-        howItWorks = "Enables real-time volume normalization and Dynamic Range Compression (DRC) inside libmpv's audio filter chain.",
-        actionLabel = "Enable Dialogue Boost",
+      AutomationMacro(
+        id = "macro.battery_commute",
+        name = "Battery Saver Watch",
+        targetSlot = "Player Action",
+        description = "Disables heavy shaders and resets speed & captions for cool, low-drain playback on budget phones.",
+        steps = listOf("anime4k_off", "normal_subs", "speed_1_0"),
+        starter = true,
       ),
-      BuiltinPluginSpec(
-        id = "dev.ondalira.builtin.silence_trimmer",
-        name = "Lecture Silence Trimmer",
-        category = "Study",
-        version = "1.1.0",
-        apiLevel = 1,
-        permissions = listOf("audio.filter.skip_silence", "playback.speed.write"),
-        whatItDoes = "Automatically skips silent pauses during lectures, tutorials and podcasts while keeping natural voice pitch at 1.25× speed.",
-        howItWorks = "Turns on skipSilence, pitch correction, and a speech-friendly playback speed preset without modifying media files.",
-        actionLabel = "Apply Lecture Mode",
+      AutomationMacro(
+        id = "macro.outdoor_clarity",
+        name = "Outdoor Clarity Toggle",
+        targetSlot = "Player Action",
+        description = "Makes captions bold with an opaque dark box and raises spoken dialogue volume outdoors.",
+        steps = listOf("high_contrast_subs", "dialogue_boost"),
+        starter = true,
       ),
-      BuiltinPluginSpec(
-        id = "dev.ondalira.builtin.high_contrast_subs",
-        name = "High-Contrast Captions",
-        category = "Accessibility",
-        version = "1.5.0",
-        apiLevel = 1,
-        permissions = listOf("subtitles.style.write"),
-        whatItDoes = "Switches captions to bold white text inside an opaque dark box with heavy outlines for outdoor glare and low-vision readability.",
-        howItWorks = "Updates SubtitlesPreferences (bold, opaque-box border style, 1.2× scale, high-contrast colors) immediately across local and online streams.",
-        actionLabel = "Apply Caption Preset",
-      ),
-      BuiltinPluginSpec(
-        id = "dev.ondalira.builtin.playback_profiles",
-        name = "Adaptive Playback Profiles",
-        category = "Automation",
-        version = "1.0.0",
-        apiLevel = 1,
-        permissions = listOf("preferences.read", "preferences.write"),
-        whatItDoes = "Switch between Balanced, Cinema, Anime, Speech, Battery Saver and your saved Custom playback snapshot in one tap.",
-        howItWorks = "Reads and writes live decoder, audio, subtitle and speed preferences while displaying the exact effective values on screen.",
-        actionLabel = "Open Playback Profiles",
-      ),
-      BuiltinPluginSpec(
-        id = "dev.ondalira.builtin.offline_planner",
-        name = "Smart Offline Planner",
-        category = "Storage",
-        version = "1.2.0",
-        apiLevel = 1,
-        permissions = listOf("storage.stats.read", "cache.cleanup"),
-        whatItDoes = "Tracks real free device space, manages your offline storage budget, keeps next N unwatched episodes, and cleans temp/cache safely.",
-        howItWorks = "Uses Android StatFs and cacheDir scanning to compute exact byte savings before any deletion — never touches pinned or personal originals.",
-        actionLabel = "Open Offline Planner",
-      ),
-      BuiltinPluginSpec(
-        id = "dev.ondalira.builtin.lan_share",
-        name = "LAN Consent Share",
-        category = "Network",
-        version = "1.0.0",
-        apiLevel = 1,
-        permissions = listOf("network.lan_server", "documents.selected_only"),
-        whatItDoes = "Shares explicitly picked media files over local Wi-Fi using a 6-digit pairing PIN, random 128-bit token, expiry timer and instant Revoke.",
-        howItWorks = "Starts a scoped NanoHTTPD server bound only to user-chosen Document URIs; revoking rotates the token and blocks every old link immediately.",
-        actionLabel = "Open Local Sharing",
-      ),
-      BuiltinPluginSpec(
-        id = "dev.ondalira.builtin.podcasts",
-        name = "Podcast RSS / OPML Hub",
-        category = "Audio",
-        version = "1.0.0",
-        apiLevel = 1,
-        permissions = listOf("network.https", "storage.feed_cache"),
-        whatItDoes = "Subscribes to RSS 2.0/Atom feeds and imports OPML lists with offline-cached episode metadata, played tracking and direct playback.",
-        howItWorks = "Parses XML using Android's native XmlPullParser off the UI thread, caches episodes locally for airplane mode, and launches playback via Ondalira.",
-        actionLabel = "Open Podcasts",
-      ),
-      BuiltinPluginSpec(
-        id = "dev.ondalira.builtin.download_templates",
-        name = "Seal yt-dlp Templates",
-        category = "Downloads",
-        version = "1.6.0",
-        apiLevel = 1,
-        permissions = listOf("ytdlp.options.write"),
-        whatItDoes = "Provides quick download presets (Best, Data Saver, Audio Only, Compatible MP4, SponsorBlock) plus named custom yt-dlp templates and export.",
-        howItWorks = "Writes validated, non-shell key=value options directly into YtdlPreferences with readable preview and clone/reset support.",
-        actionLabel = "Open Templates",
-      ),
-      BuiltinPluginSpec(
-        id = "dev.ondalira.builtin.privacy_vault",
-        name = "Privacy Vault Shield",
-        category = "Privacy",
-        version = "1.4.0",
-        apiLevel = 1,
-        permissions = listOf("history.filter", "vault.settings.open"),
-        whatItDoes = "Protects hidden/dot/.nomedia and Secure Folder videos from appearing in History, Recents, Most Played and Watch Stats.",
-        howItWorks = "Enforces HiddenPath and HiddenHistory checks before storing or returning any playback stat, with retroactive purge on read/write.",
-        actionLabel = "Open Secure Folder",
-      ),
-      BuiltinPluginSpec(
-        id = "dev.ondalira.builtin.reels_feed",
-        name = "Short-Video Reels Feed",
-        category = "Media",
-        version = "1.0.0",
-        apiLevel = 1,
-        permissions = listOf("documents.selected_only", "playback.exoplayer"),
-        whatItDoes = "Vertical swipe feed for selected local video clips with single reusable player, loop, mute, speed and shuffle controls.",
-        howItWorks = "Uses Compose VerticalPager with one ExoPlayer instance so only the visible clip plays and hidden/vault files stay excluded.",
-        actionLabel = "Open Reels Feed",
-      ),
-      BuiltinPluginSpec(
-        id = "dev.ondalira.builtin.encrypted_backup",
-        name = "Encrypted Backup Vault",
-        category = "Privacy",
-        version = "1.0.0",
-        apiLevel = 1,
-        permissions = listOf("crypto.aes_gcm", "preferences.snapshot"),
-        whatItDoes = "Exports and restores preferences inside an AES-256-GCM passphrase-encrypted .ondbak file with automatic pre-restore rollback.",
-        howItWorks = "Derives a 256-bit key with PBKDF2-HMAC-SHA256 (100k rounds), verifies the GCM tag before applying, and strips secrets by default.",
-        actionLabel = "Open Encrypted Backup",
-      ),
-      BuiltinPluginSpec(
-        id = "dev.ondalira.builtin.command_hub",
-        name = "Unified Command Hub",
-        category = "Productivity",
-        version = "1.0.0",
-        apiLevel = 1,
-        permissions = listOf("navigation.jump"),
-        whatItDoes = "Instant fuzzy command launcher to jump directly to any Ondalira tool, plugin, preset or setting in one tap.",
-        howItWorks = "Matches titles, categories and keywords locally in memory with zero network calls or indexing overhead.",
-        actionLabel = "Open Command Hub",
-      ),
-      BuiltinPluginSpec(
-        id = "dev.ondalira.builtin.link_analyzer",
-        name = "Safe Link Analyzer",
-        category = "Downloads",
-        version = "1.0.0",
-        apiLevel = 1,
-        permissions = listOf("url.sanitize", "ytdlp.options.write"),
-        whatItDoes = "Validates single or batch media links, strips tracking query parameters, classifies streams and launches playback safely.",
-        howItWorks = "Parses URLs locally, blocks unsafe schemes/shell characters, and pairs with Seal yt-dlp presets before handing off to Ondalira.",
-        actionLabel = "Open Link Analyzer",
+      AutomationMacro(
+        id = "macro.quick_link_flow",
+        name = "Download & Share Prep",
+        targetSlot = "Quick Launch",
+        description = "Opens the Safe Link Analyzer so you can strip trackers, pick quality and launch immediately.",
+        steps = listOf("open_link_analyzer"),
+        starter = true,
       ),
     )
 
-  fun iconFor(id: String): AppIcon =
-    when (id) {
-      "dev.ondalira.builtin.op_ed_skip" -> Icons.RoundedFilled.SkipNext
-      "dev.ondalira.builtin.cinema_hdr" -> Icons.RoundedFilled.Slideshow
-      "dev.ondalira.builtin.anime4k" -> Icons.RoundedFilled.AutoAwesome
-      "dev.ondalira.builtin.dialogue_boost" -> Icons.RoundedFilled.Audiotrack
-      "dev.ondalira.builtin.silence_trimmer" -> Icons.RoundedFilled.Speed
-      "dev.ondalira.builtin.high_contrast_subs" -> Icons.RoundedFilled.Subtitles
-      "dev.ondalira.builtin.playback_profiles" -> Icons.RoundedFilled.Tune
-      "dev.ondalira.builtin.offline_planner" -> Icons.RoundedFilled.Download
-      "dev.ondalira.builtin.lan_share" -> Icons.RoundedFilled.Share
-      "dev.ondalira.builtin.podcasts" -> Icons.RoundedFilled.Mic
-      "dev.ondalira.builtin.download_templates" -> Icons.RoundedFilled.Language
-      "dev.ondalira.builtin.privacy_vault" -> Icons.RoundedFilled.Lock
-      "dev.ondalira.builtin.reels_feed" -> Icons.RoundedFilled.Slideshow
-      "dev.ondalira.builtin.encrypted_backup" -> Icons.RoundedFilled.Lock
-      "dev.ondalira.builtin.command_hub" -> Icons.RoundedFilled.Search
-      "dev.ondalira.builtin.link_analyzer" -> Icons.RoundedFilled.Language
-      else -> Icons.RoundedFilled.Tune
+  fun iconFor(slot: String): AppIcon =
+    when (slot) {
+      "Player Action" -> Icons.RoundedFilled.PlayArrow
+      "Study Shortcut" -> Icons.RoundedFilled.Speed
+      "Quick Launch" -> Icons.RoundedFilled.Language
+      else -> Icons.RoundedFilled.AutoAwesome
     }
 }
 
@@ -299,142 +186,189 @@ internal fun BuiltinPluginsGallery(
   val audio = koinInject<AudioPreferences>()
   val player = koinInject<PlayerPreferences>()
   val subtitles = koinInject<SubtitlesPreferences>()
+  val json = remember { Json { ignoreUnknownKeys = true; encodeDefaults = true } }
   val prefs = remember { QuickScene.prefs(context) }
 
-  var selectedSpec by remember { mutableStateOf<BuiltinPluginSpec?>(null) }
-  var revision by remember { mutableStateOf(0) }
+  var userMacros by remember {
+    mutableStateOf(
+      runCatching {
+        val raw = prefs.getString(BuiltinPluginCatalog.PREFS_KEY_USER_MACROS, "[]") ?: "[]"
+        json.decodeFromString(ListSerializer(AutomationMacro.serializer()), raw)
+      }.getOrDefault(emptyList()),
+    )
+  }
+  var selectedMacro by remember { mutableStateOf<AutomationMacro?>(null) }
+  var builderOpen by remember { mutableStateOf(false) }
+  var draftName by remember { mutableStateOf("") }
+  var draftDesc by remember { mutableStateOf("") }
+  var draftSlot by remember { mutableStateOf(AutomationStepCatalog.targets.first()) }
+  val draftSteps = remember { mutableStateListOf<String>() }
 
-  val filtered =
-    remember(query) {
-      val term = query.trim()
-      BuiltinPluginCatalog.all.filter {
-        term.isBlank() ||
-          it.name.contains(term, ignoreCase = true) ||
-          it.category.contains(term, ignoreCase = true) ||
-          it.whatItDoes.contains(term, ignoreCase = true)
-      }
-    }
-
-  fun isEnabled(spec: BuiltinPluginSpec): Boolean =
-    prefs.getBoolean(BuiltinPluginCatalog.PREFS_KEY_PREFIX + spec.id, true)
-
-  fun setEnabled(spec: BuiltinPluginSpec, enabled: Boolean) {
-    prefs.edit().putBoolean(BuiltinPluginCatalog.PREFS_KEY_PREFIX + spec.id, enabled).apply()
-    revision++
+  fun saveUserMacros(next: List<AutomationMacro>) {
+    userMacros = next
+    prefs
+      .edit()
+      .putString(
+        BuiltinPluginCatalog.PREFS_KEY_USER_MACROS,
+        json.encodeToString(ListSerializer(AutomationMacro.serializer()), next),
+      ).apply()
   }
 
-  fun runAction(spec: BuiltinPluginSpec) {
+  fun executeMacro(macro: AutomationMacro) {
     if (paused) {
       AppToast.makeText(context, "Resume plugins first using the top switch.", AppToast.LENGTH_SHORT).show()
       return
     }
-    if (!isEnabled(spec)) {
-      AppToast.makeText(context, "Enable ${spec.name} first.", AppToast.LENGTH_SHORT).show()
-      return
-    }
-    when (spec.id) {
-      "dev.ondalira.builtin.op_ed_skip" -> backstack.navigateTo(PlayerPreferencesScreen)
-      "dev.ondalira.builtin.cinema_hdr" -> {
-        decoder.profile.set("high-quality")
-        decoder.gpuNext.set(true)
-        decoder.hdrScreenOutput.set(true)
-        decoder.debanding.set(Debanding.CPU)
-        AppToast.makeText(context, "Cinema HDR & Debanding applied", AppToast.LENGTH_SHORT).show()
-      }
-      "dev.ondalira.builtin.anime4k" -> {
-        val next = !decoder.enableAnime4K.get()
-        decoder.enableAnime4K.set(next)
-        if (next) {
+    var navigated = false
+    macro.steps.forEach { step ->
+      when (step) {
+        "cinema_hdr" -> {
+          decoder.profile.set("high-quality")
+          decoder.gpuNext.set(true)
+          decoder.hdrScreenOutput.set(true)
+          decoder.debanding.set(Debanding.CPU)
+        }
+        "anime4k_on" -> {
+          decoder.enableAnime4K.set(true)
           decoder.gpuNext.set(true)
           decoder.anime4kMode.set("A")
         }
-        AppToast.makeText(context, if (next) "Anime4K Mode A enabled" else "Anime4K disabled", AppToast.LENGTH_SHORT).show()
+        "anime4k_off" -> decoder.enableAnime4K.set(false)
+        "dialogue_boost" -> {
+          audio.volumeNormalization.set(true)
+          audio.drcEnabled.set(true)
+        }
+        "skip_silence_on" -> {
+          audio.skipSilence.set(true)
+          audio.audioPitchCorrection.set(true)
+        }
+        "speed_1_0" -> player.defaultSpeed.set(1f)
+        "speed_1_25" -> player.defaultSpeed.set(1.25f)
+        "speed_1_5" -> player.defaultSpeed.set(1.5f)
+        "speed_2_0" -> player.defaultSpeed.set(2f)
+        "high_contrast_subs" -> {
+          subtitles.bold.set(true)
+          subtitles.textColor.set(Color.White.toArgb())
+          subtitles.backgroundColor.set(Color(0xE6000000).toArgb())
+          subtitles.borderSize.set(4)
+          subtitles.borderStyle.set(SubtitlesBorderStyle.OpaqueBox)
+          subtitles.subScale.set(1.2f)
+        }
+        "normal_subs" -> {
+          subtitles.bold.set(false)
+          subtitles.backgroundColor.set(Color.Transparent.toArgb())
+          subtitles.borderSize.set(3)
+          subtitles.borderStyle.set(SubtitlesBorderStyle.OutlineAndShadow)
+          subtitles.subScale.set(1f)
+        }
+        "precise_seek" -> player.usePreciseSeeking.set(true)
+        "open_reels" -> {
+          backstack.navigateTo(ShortVideoFeedScreen)
+          navigated = true
+        }
+        "open_link_analyzer" -> {
+          backstack.navigateTo(MediaLinkAnalyzerScreen)
+          navigated = true
+        }
+        "open_lan_share" -> {
+          backstack.navigateTo(LocalSharingScreen)
+          navigated = true
+        }
+        "open_offline_planner" -> {
+          backstack.navigateTo(SmartOfflinePlannerScreen)
+          navigated = true
+        }
+        "open_tools_hub" -> {
+          backstack.navigateTo(ToolsHubScreen)
+          navigated = true
+        }
       }
-      "dev.ondalira.builtin.dialogue_boost" -> {
-        audio.volumeNormalization.set(true)
-        audio.drcEnabled.set(true)
-        AppToast.makeText(context, "Dialogue Boost & Night Mode enabled", AppToast.LENGTH_SHORT).show()
-      }
-      "dev.ondalira.builtin.silence_trimmer" -> {
-        audio.skipSilence.set(true)
-        audio.audioPitchCorrection.set(true)
-        player.defaultSpeed.set(1.25f)
-        AppToast.makeText(context, "Lecture Silence Trimmer enabled (1.25×)", AppToast.LENGTH_SHORT).show()
-      }
-      "dev.ondalira.builtin.high_contrast_subs" -> {
-        subtitles.bold.set(true)
-        subtitles.textColor.set(Color.White.toArgb())
-        subtitles.backgroundColor.set(Color(0xE6000000).toArgb())
-        subtitles.borderSize.set(4)
-        subtitles.borderStyle.set(SubtitlesBorderStyle.OpaqueBox)
-        subtitles.subScale.set(1.2f)
-        AppToast.makeText(context, "High-contrast captions applied", AppToast.LENGTH_SHORT).show()
-      }
-      "dev.ondalira.builtin.playback_profiles" -> backstack.navigateTo(PlaybackProfilesScreen)
-      "dev.ondalira.builtin.offline_planner" -> backstack.navigateTo(SmartOfflinePlannerScreen)
-      "dev.ondalira.builtin.lan_share" -> backstack.navigateTo(LocalSharingScreen)
-      "dev.ondalira.builtin.podcasts" -> backstack.navigateTo(PodcastLibraryScreen)
-      "dev.ondalira.builtin.download_templates" -> backstack.navigateTo(DownloadTemplatesScreen)
-      "dev.ondalira.builtin.privacy_vault" -> backstack.navigateTo(SecureFolderSettingsScreen)
-      "dev.ondalira.builtin.reels_feed" -> backstack.navigateTo(ShortVideoFeedScreen)
-      "dev.ondalira.builtin.encrypted_backup" -> backstack.navigateTo(EncryptedBackupScreen)
-      "dev.ondalira.builtin.command_hub" -> backstack.navigateTo(CommandHubScreen)
-      "dev.ondalira.builtin.link_analyzer" -> backstack.navigateTo(MediaLinkAnalyzerScreen)
+    }
+    if (!navigated) {
+      AppToast.makeText(context, "Ran '${macro.name}' (${macro.steps.size} steps)", AppToast.LENGTH_SHORT).show()
     }
   }
 
-  Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-    val activeCount = remember(revision, paused) {
-      if (paused) 0 else BuiltinPluginCatalog.all.count { isEnabled(it) }
+  val allMacros = remember(userMacros) { userMacros + BuiltinPluginCatalog.starterMacros }
+  val filtered =
+    remember(query, allMacros) {
+      val q = query.trim().lowercase()
+      allMacros.filter {
+        q.isBlank() ||
+          it.name.lowercase().contains(q) ||
+          it.description.lowercase().contains(q) ||
+          it.targetSlot.lowercase().contains(q)
+      }
     }
+
+  Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    val cs = MaterialTheme.colorScheme
+    Surface(
+      shape = RoundedCornerShape(22.dp),
+      color = cs.surfaceContainer,
+      border = BorderStroke(1.dp, cs.primary.copy(alpha = 0.42f)),
+      modifier = Modifier.fillMaxWidth(),
+    ) {
+      Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("CUSTOM ACTION & MACRO BUILDER", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.ExtraBold, color = cs.primary)
+        Text(
+          "Build your own custom Ondalira features by chaining real player, audio, subtitle, shader and tool actions — then run, clone or export them as JSON.",
+          style = MaterialTheme.typography.bodySmall,
+          color = cs.onSurfaceVariant,
+        )
+        Button(
+          onClick = {
+            draftName = ""
+            draftDesc = ""
+            draftSlot = AutomationStepCatalog.targets.first()
+            draftSteps.clear()
+            builderOpen = true
+          },
+          shape = RoundedCornerShape(50),
+          modifier = Modifier.fillMaxWidth(),
+        ) {
+          Icon(Icons.RoundedFilled.Add, null, Modifier.size(18.dp))
+          Spacer(Modifier.width(6.dp))
+          Text("Create Custom Macro")
+        }
+      }
+    }
+
     PreferenceSectionHeader(
-      title = "Built-in Suite (${filtered.size} · $activeCount active)",
-      topPadding = 8.dp,
+      title = "Your Macros (${userMacros.size}) & Starters (${BuiltinPluginCatalog.starterMacros.size})",
+      topPadding = 4.dp,
     )
+
     filtered.chunked(2).forEach { pair ->
       Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-        pair.forEach { spec ->
-          val enabled = revision >= 0 && isEnabled(spec) && !paused
-          val cs = MaterialTheme.colorScheme
+        pair.forEach { macro ->
           val shape = RoundedCornerShape(20.dp)
           Surface(
-            modifier = Modifier.weight(1f).clip(shape).clickable { selectedSpec = spec },
+            modifier = Modifier.weight(1f).clip(shape).clickable { selectedMacro = macro },
             shape = shape,
             color = cs.surfaceContainer,
-            border = BorderStroke(if (enabled) 1.dp else 0.8.dp, if (enabled) cs.primary.copy(alpha = 0.42f) else cs.outlineVariant.copy(alpha = 0.35f)),
+            border = BorderStroke(1.dp, if (!macro.starter) cs.primary.copy(alpha = 0.5f) else cs.outlineVariant.copy(alpha = 0.42f)),
           ) {
             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
               Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Surface(shape = RoundedCornerShape(12.dp), color = if (enabled) cs.primaryContainer else cs.surfaceContainerHigh) {
+                Surface(shape = RoundedCornerShape(12.dp), color = cs.primaryContainer.copy(alpha = 0.85f)) {
                   Box(modifier = Modifier.size(36.dp), contentAlignment = Alignment.Center) {
-                    Icon(
-                      BuiltinPluginCatalog.iconFor(spec.id),
-                      null,
-                      Modifier.size(20.dp),
-                      tint = if (enabled) cs.onPrimaryContainer else cs.onSurfaceVariant,
-                    )
+                    Icon(BuiltinPluginCatalog.iconFor(macro.targetSlot), null, Modifier.size(19.dp), tint = cs.onPrimaryContainer)
                   }
                 }
-                Surface(shape = RoundedCornerShape(50), color = if (enabled) cs.primary.copy(alpha = 0.16f) else cs.surfaceContainerHigh) {
+                Surface(shape = RoundedCornerShape(50), color = cs.surfaceContainerHigh) {
                   Text(
-                    if (enabled) "ON" else "OFF",
+                    if (macro.starter) "STARTER" else "CUSTOM",
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.Bold,
-                    color = if (enabled) cs.primary else cs.onSurfaceVariant,
+                    color = if (macro.starter) cs.onSurfaceVariant else cs.primary,
                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
                   )
                 }
               }
-              Text(spec.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-              Text(spec.category + " · v" + spec.version, style = MaterialTheme.typography.labelSmall, color = cs.primary)
-              Text(
-                spec.whatItDoes,
-                style = MaterialTheme.typography.bodySmall,
-                color = cs.onSurfaceVariant,
-                maxLines = 2,
-                minLines = 2,
-                overflow = TextOverflow.Ellipsis,
-              )
+              Text(macro.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+              Text("${macro.steps.size} steps · ${macro.targetSlot}", style = MaterialTheme.typography.labelSmall, color = cs.primary)
+              Text(macro.description, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant, maxLines = 2, minLines = 2, overflow = TextOverflow.Ellipsis)
             }
           }
         }
@@ -443,76 +377,129 @@ internal fun BuiltinPluginsGallery(
     }
   }
 
-  selectedSpec?.let { spec ->
-    val enabled = revision >= 0 && isEnabled(spec)
-    var showManifest by remember(spec.id) { mutableStateOf(false) }
+  selectedMacro?.let { macro ->
+    var showJson by remember(macro.id) { mutableStateOf(false) }
     PluginDetails(
-      title = spec.name,
-      subtitle = "${spec.category}  ·  v${spec.version}  ·  API ${spec.apiLevel}",
-      dismiss = { selectedSpec = null },
+      title = macro.name,
+      subtitle = "${if (macro.starter) "Starter Macro" else "Custom User Macro"}  ·  ${macro.targetSlot}  ·  ${macro.steps.size} steps",
+      dismiss = { selectedMacro = null },
     ) {
       PluginGroup("What it does") {
-        Text(spec.whatItDoes, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(16.dp))
+        Text(macro.description, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(16.dp))
       }
-      PluginGroup("How it works") {
-        Text(
-          spec.howItWorks,
-          style = MaterialTheme.typography.bodySmall,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
-          modifier = Modifier.padding(16.dp),
-        )
-      }
-      PluginGroup("Sandbox Permissions") {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-          spec.permissions.forEach { perm ->
-            Text("• $perm", style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
+      PluginGroup("Action Steps (runs in order)") {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+          macro.steps.forEachIndexed { idx, step ->
+            Text("${idx + 1}. ${AutomationStepCatalog.labels[step] ?: step}", style = MaterialTheme.typography.bodySmall)
           }
         }
       }
-      PluginAccess(enabled = enabled, paused = paused) { setEnabled(spec, !enabled) }
       Button(
         onClick = {
-          runAction(spec)
-          selectedSpec = null
+          executeMacro(macro)
+          selectedMacro = null
         },
-        enabled = enabled && !paused,
+        enabled = !paused,
         shape = RoundedCornerShape(50),
         modifier = Modifier.fillMaxWidth(),
-      ) {
-        Text(spec.actionLabel)
+      ) { Text("Run Macro Now") }
+      Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+        OutlinedButton(
+          onClick = {
+            val clone = macro.copy(id = "user_${System.currentTimeMillis()}", name = "${macro.name} (Custom)", starter = false)
+            saveUserMacros(listOf(clone) + userMacros)
+            AppToast.makeText(context, "Cloned to Your Macros", AppToast.LENGTH_SHORT).show()
+            selectedMacro = null
+          },
+          shape = RoundedCornerShape(50),
+          modifier = Modifier.weight(1f),
+        ) { Text("Clone") }
+        OutlinedButton(
+          onClick = {
+            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            cm.setPrimaryClip(ClipData.newPlainText("${macro.id}.json", macro.toJsonString()))
+            AppToast.makeText(context, "Macro JSON copied", AppToast.LENGTH_SHORT).show()
+          },
+          shape = RoundedCornerShape(50),
+          modifier = Modifier.weight(1f),
+        ) { Text("Copy JSON") }
       }
-      PluginGroup("Developer Manifest") {
-        Row(
-          modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
-          horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-          OutlinedButton(onClick = { showManifest = !showManifest }, shape = RoundedCornerShape(50), modifier = Modifier.weight(1f)) {
-            Text(if (showManifest) "Hide JSON" else "View JSON")
-          }
-          OutlinedButton(
-            onClick = {
-              val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-              cm.setPrimaryClip(ClipData.newPlainText("${spec.id}.manifest.json", spec.manifestJson()))
-              AppToast.makeText(context, "Manifest JSON copied", AppToast.LENGTH_SHORT).show()
-            },
-            shape = RoundedCornerShape(50),
-            modifier = Modifier.weight(1f),
-          ) {
-            Text("Copy JSON")
+      PluginGroup("Manifest JSON") {
+        Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+          OutlinedButton(onClick = { showJson = !showJson }, shape = RoundedCornerShape(50), modifier = Modifier.fillMaxWidth()) {
+            Text(if (showJson) "Hide JSON" else "Preview JSON")
           }
         }
-        if (showManifest) {
+        if (showJson) {
           HorizontalDivider(Modifier.padding(horizontal = 16.dp))
           SelectionContainer {
-            Text(
-              spec.manifestJson(),
-              style = MaterialTheme.typography.bodySmall,
-              fontFamily = FontFamily.Monospace,
-              modifier = Modifier.padding(16.dp),
-            )
+            Text(macro.toJsonString(), style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace, modifier = Modifier.padding(16.dp))
           }
+        }
+      }
+      if (!macro.starter) {
+        PluginRow("Delete macro", Icons.RoundedFilled.Delete, destructive = true) {
+          saveUserMacros(userMacros.filterNot { it.id == macro.id })
+          selectedMacro = null
         }
       }
     }
+  }
+
+  if (builderOpen) {
+    AppAlertDialog(
+      onDismissRequest = { builderOpen = false },
+      title = { Text("Create Custom Macro") },
+      text = {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+          AppTextField(draftName, { draftName = it.take(40) }, label = { Text("Feature / Macro Name") }, singleLine = true)
+          AppTextField(draftDesc, { draftDesc = it.take(140) }, label = { Text("What does it do?") }, maxLines = 2)
+          Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            AutomationStepCatalog.targets.forEach { t ->
+              FilterChip(selected = draftSlot == t, onClick = { draftSlot = t }, label = { Text(t) })
+            }
+          }
+          Text("Tap actions to chain (${draftSteps.size} selected):", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+          Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            AutomationStepCatalog.labels.entries.take(10).forEach { (key, label) ->
+              val picked = key in draftSteps
+              Row(
+                modifier =
+                  Modifier
+                    .fillMaxWidth()
+                    .clickable {
+                      if (picked) draftSteps.remove(key) else draftSteps.add(key)
+                    }.padding(vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+              ) {
+                Text(label, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                Text(if (picked) "✓ Added" else "+ Add", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+              }
+            }
+          }
+        }
+      },
+      confirmButton = {
+        AppDialogTextButton(
+          enabled = draftName.isNotBlank() && draftSteps.isNotEmpty(),
+          onClick = {
+            val created =
+              AutomationMacro(
+                id = "user_${System.currentTimeMillis()}",
+                name = draftName.trim(),
+                targetSlot = draftSlot,
+                description = draftDesc.trim().ifBlank { "Custom user automation workflow" },
+                steps = draftSteps.toList(),
+                starter = false,
+              )
+            saveUserMacros(listOf(created) + userMacros)
+            builderOpen = false
+            AppToast.makeText(context, "Saved '${created.name}'", AppToast.LENGTH_SHORT).show()
+          },
+        ) { Text("Save Macro") }
+      },
+      dismissButton = { AppDialogTextButton(onClick = { builderOpen = false }) { Text("Cancel") } },
+    )
   }
 }

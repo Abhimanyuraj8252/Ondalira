@@ -365,18 +365,6 @@ object PreferencesScreen : ScrollableSettingsScreen {
               screen = LiquidGlassPreferencesScreen,
               experimental = true,
             ),
-            SettingsDestination(
-              title = "Personal Dashboard",
-              summary = "Show/hide tabs, Local-Only mode & toolbar shortcuts",
-              icon = Icons.RoundedFilled.GridView,
-              screen = DashboardCustomizationScreen,
-            ),
-            SettingsDestination(
-              title = "Command Search Hub",
-              summary = "Jump instantly to any tool, plugin or setting",
-              icon = Icons.RoundedFilled.Search,
-              screen = CommandHubScreen,
-            ),
           ),
       ),
       SettingsSection(
@@ -414,24 +402,6 @@ object PreferencesScreen : ScrollableSettingsScreen {
               summary = stringResource(R.string.pref_decoder_summary),
               icon = Icons.RoundedFilled.DeveloperBoard,
               screen = DecoderPreferencesScreen,
-            ),
-            SettingsDestination(
-              title = "Playback Profiles",
-              summary = "Balanced, Cinema, Anime, Speech & Battery presets",
-              icon = Icons.RoundedFilled.Tune,
-              screen = PlaybackProfilesScreen,
-            ),
-            SettingsDestination(
-              title = "Accessibility",
-              summary = "High-contrast captions, dialogue boost & guides",
-              icon = Icons.RoundedFilled.Visibility,
-              screen = OfflineAccessibilityScreen,
-            ),
-            SettingsDestination(
-              title = "Short-Video Feed",
-              summary = "Vertical swipe local reels with single player",
-              icon = Icons.RoundedFilled.Slideshow,
-              screen = ShortVideoFeedScreen,
             ),
           ),
       ),
@@ -486,18 +456,6 @@ object PreferencesScreen : ScrollableSettingsScreen {
             } else {
               null
             },
-            SettingsDestination(
-              title = "Offline Planner",
-              summary = "Storage budget, keep next episodes & cleanup",
-              icon = Icons.RoundedFilled.Download,
-              screen = SmartOfflinePlannerScreen,
-            ),
-            SettingsDestination(
-              title = "Podcasts & Lectures",
-              summary = "RSS/OPML feeds, offline episodes & progress",
-              icon = Icons.RoundedFilled.Mic,
-              screen = PodcastLibraryScreen,
-            ),
           ),
       ),
       SettingsSection(
@@ -540,24 +498,6 @@ object PreferencesScreen : ScrollableSettingsScreen {
               icon = Icons.RoundedFilled.Sync,
               screen = DeviceSyncScreen,
             ),
-            SettingsDestination(
-              title = "Local Sharing",
-              summary = "Consent-based LAN file share with one-time PIN",
-              icon = Icons.RoundedFilled.Share,
-              screen = LocalSharingScreen,
-            ),
-            SettingsDestination(
-              title = "Download Templates",
-              summary = "Seal presets, safe yt-dlp options & naming rules",
-              icon = Icons.RoundedFilled.Download,
-              screen = DownloadTemplatesScreen,
-            ),
-            SettingsDestination(
-              title = "Safe Link Analyzer",
-              summary = "Clean tracking params, batch inspect & play links",
-              icon = Icons.RoundedFilled.Language,
-              screen = MediaLinkAnalyzerScreen,
-            ),
           ),
       ),
       SettingsSection(
@@ -596,12 +536,6 @@ object PreferencesScreen : ScrollableSettingsScreen {
               summary = stringResource(R.string.pref_codecs_summary),
               icon = Icons.RoundedFilled.Memory,
               screen = CodecCapabilitiesScreen,
-            ),
-            SettingsDestination(
-              title = "Encrypted Backup",
-              summary = "AES-256-GCM vault export, restore & rollback",
-              icon = Icons.RoundedFilled.Lock,
-              screen = EncryptedBackupScreen,
             ),
           ),
       ),

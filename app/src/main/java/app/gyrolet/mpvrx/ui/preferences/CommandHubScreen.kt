@@ -51,6 +51,7 @@ internal data class CommandAction(
 internal object CommandCatalog {
   val all: List<CommandAction> =
     listOf(
+      CommandAction("Tools Hub", "Power", "network jellyfin reels podcasts backup hub all tools", Icons.RoundedFilled.GridView, ToolsHubScreen),
       CommandAction("Playback Profiles", "Playback", "anime cinema battery speech speed preset", Icons.RoundedFilled.Tune, PlaybackProfilesScreen),
       CommandAction("Short-Video Feed", "Media", "reels vertical swipe clips shorts", Icons.RoundedFilled.Slideshow, ShortVideoFeedScreen),
       CommandAction("Offline Planner & Cleanup", "Storage", "cache temp budget free space delete", Icons.RoundedFilled.Download, SmartOfflinePlannerScreen),

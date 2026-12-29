@@ -59,11 +59,13 @@ class Batch3To5Test {
   }
 
   @Test
-  fun commandCatalogMatchesKeywordsAndPluginsCountIsSixteen() {
+  fun commandCatalogAndToolsHubCoverAllMajorTools() {
     val aesHits = CommandCatalog.filter("aes")
     assertTrue(aesHits.any { it.title == "Encrypted Backup & Rollback" })
     val reelsHits = CommandCatalog.filter("reels")
     assertTrue(reelsHits.any { it.title == "Short-Video Feed" })
-    assertEquals(16, BuiltinPluginCatalog.all.size)
+    assertTrue(ToolsHubCatalog.all.size >= 15)
+    assertTrue(ToolsHubCatalog.filter("jellyfin", "All").any { it.id == "jellyfin" })
+    assertTrue(ToolsHubCatalog.filter("", "Streaming").any { it.id == "network" })
   }
 }

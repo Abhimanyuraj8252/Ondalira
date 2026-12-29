@@ -198,6 +198,7 @@ object MainScreen : Screen, TvEdgeToEdgeScreen {
   internal enum class MainTab {
     HOME,
     MUSIC,
+    TOOLS,
     NETWORK,
     JELLYFIN,
     PROFILE,
@@ -951,6 +952,9 @@ object MainScreen : Screen, TvEdgeToEdgeScreen {
                     )
                   }
                 }
+                MainTab.TOOLS ->
+                  app.gyrolet.mpvrx.ui.preferences.ToolsHubScreen
+                    .Content()
                 MainTab.NETWORK -> NetworkStreamingScreen.Content()
                 MainTab.JELLYFIN ->
                   app.gyrolet.mpvrx.ui.browser.jellyfin
@@ -1506,6 +1510,7 @@ internal fun mainNavigationLabel(tab: MainScreen.MainTab): String =
     when (tab) {
       MainScreen.MainTab.HOME -> R.string.ui_home
       MainScreen.MainTab.MUSIC -> R.string.ui_music
+      MainScreen.MainTab.TOOLS -> R.string.ui_tools
       MainScreen.MainTab.NETWORK -> R.string.ui_network
       MainScreen.MainTab.JELLYFIN -> R.string.ui_jellyfin
       MainScreen.MainTab.PROFILE -> R.string.ui_profile
@@ -1578,6 +1583,7 @@ internal fun MainTabIcon(
     when (tab) {
       MainScreen.MainTab.HOME -> Icons.RoundedFilled.Home
       MainScreen.MainTab.MUSIC -> Icons.RoundedFilled.Audiotrack
+      MainScreen.MainTab.TOOLS -> Icons.RoundedFilled.GridView
       MainScreen.MainTab.NETWORK -> Icons.RoundedFilled.BringYourOwnIp
       MainScreen.MainTab.JELLYFIN -> null
       MainScreen.MainTab.PROFILE -> Icons.RoundedFilled.AccountCircle
@@ -1625,6 +1631,7 @@ internal fun mainNavigationTabs(
     buildList {
       add(MainScreen.MainTab.HOME)
       if (showMusic) add(MainScreen.MainTab.MUSIC)
+      add(MainScreen.MainTab.TOOLS)
       if (showNetwork) add(MainScreen.MainTab.NETWORK)
       if (showJellyfin) add(MainScreen.MainTab.JELLYFIN)
       if (showProfile) add(MainScreen.MainTab.PROFILE)

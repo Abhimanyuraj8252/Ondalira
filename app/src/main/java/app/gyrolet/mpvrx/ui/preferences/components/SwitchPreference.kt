@@ -123,9 +123,19 @@ fun SwitchPreference(
       selectedContainerColor =
         when {
           insideConnectedCard -> Color.Transparent
-          frostedGlass -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.15f)
-          groupIndex != null -> MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.90f)
-          else -> MaterialTheme.colorScheme.secondaryContainer
+          frostedGlass -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.13f)
+          groupIndex != null ->
+            androidx.compose.ui.graphics.lerp(
+              MaterialTheme.colorScheme.surfaceContainer,
+              MaterialTheme.colorScheme.primary,
+              0.09f,
+            )
+          else ->
+            androidx.compose.ui.graphics.lerp(
+              MaterialTheme.colorScheme.surfaceContainer,
+              MaterialTheme.colorScheme.primary,
+              0.09f,
+            )
         },
       reduceMotion = lowEnd || AppMotion.shouldReduceMotion(),
     )

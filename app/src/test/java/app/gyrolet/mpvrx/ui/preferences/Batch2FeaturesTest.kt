@@ -7,17 +7,16 @@ import org.junit.Test
 
 class Batch2FeaturesTest {
   @Test
-  fun builtinPluginCatalogShipsTwelveUniqueDocumentedPlugins() {
-    val plugins = BuiltinPluginCatalog.all
-    assertTrue("Expected at least 12 built-in plugins, got ${plugins.size}", plugins.size >= 12)
-    assertEquals(plugins.size, plugins.map { it.id }.toSet().size)
-    plugins.forEach { spec ->
-      assertTrue("${spec.id} missing whatItDoes", spec.whatItDoes.isNotBlank())
-      assertTrue("${spec.id} missing howItWorks", spec.howItWorks.isNotBlank())
-      assertTrue("${spec.id} missing permissions", spec.permissions.isNotEmpty())
-      val manifest = spec.manifestJson()
-      assertTrue(manifest.contains(spec.id))
-      assertTrue(manifest.contains("\"native-sandboxed\""))
+  fun starterMacrosAreUniqueAndExportValidJson() {
+    val macros = BuiltinPluginCatalog.starterMacros
+    assertTrue("Expected at least 6 starter macros, got ${macros.size}", macros.size >= 6)
+    assertEquals(macros.size, macros.map { it.id }.toSet().size)
+    macros.forEach { macro ->
+      assertTrue("${macro.id} missing description", macro.description.isNotBlank())
+      assertTrue("${macro.id} missing steps", macro.steps.isNotEmpty())
+      val json = macro.toJsonString()
+      assertTrue(json.contains(macro.id))
+      assertTrue(json.contains("ondalira-action-macro-v1"))
     }
   }
 

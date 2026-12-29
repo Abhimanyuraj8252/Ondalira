@@ -55,25 +55,25 @@ Ondalira is an independently branded, deeply re-engineered Android media player 
 
 ## 📸 Screenshots
 
-Clean captures from the Android 15 release build (`settings.png`, `settings_more.png`, `ai_integration.png`, `plugins.png`, `plugin_detail.png`, `about.png`) — zero setup screens, zero personal media:
+Clean captures from the Android 15 release build (`tools_grid.png`, `tools_list.png`, `settings.png`, `ai_integration.png`, `plugins.png`, `about.png`) — zero setup screens, zero personal media:
 
 <p align="center">
-  <img src="docs/screenshots/settings.png" alt="Ondalira Bento Preferences Dashboard" width="210" />
+  <img src="docs/screenshots/tools_grid.png" alt="Ondalira Tools Hub - Grid View" width="210" />
   &nbsp;&nbsp;
-  <img src="docs/screenshots/settings_more.png" alt="Ondalira Playback Profiles, Offline Planner, Podcasts & Accessibility" width="210" />
+  <img src="docs/screenshots/tools_list.png" alt="Ondalira Tools Hub - List View with Guides" width="210" />
   &nbsp;&nbsp;
-  <img src="docs/screenshots/ai_integration.png" alt="Ondalira AI Integration (Live API-key gated models)" width="210" />
+  <img src="docs/screenshots/settings.png" alt="Ondalira Clean Bento Preferences" width="210" />
 </p>
 <p align="center">
-  <img src="docs/screenshots/plugins.png" alt="Ondalira 16-Plugin Built-in Suite" width="210" />
+  <img src="docs/screenshots/ai_integration.png" alt="Ondalira AI Integration - Calm ON Toggles & Live API Gating" width="210" />
   &nbsp;&nbsp;
-  <img src="docs/screenshots/plugin_detail.png" alt="Ondalira Plugin Details, Permissions & Manifest" width="210" />
+  <img src="docs/screenshots/plugins.png" alt="Ondalira Custom Action & Macro Builder" width="210" />
   &nbsp;&nbsp;
   <img src="docs/screenshots/about.png" alt="Ondalira About & Built-in Auto-Updater" width="210" />
 </p>
 
 <p align="center">
-  <sub><em>Top:</em> Bento Preferences · Profiles, Offline Planner &amp; Podcasts · AI Integration &nbsp;|&nbsp; <em>Bottom:</em> 16-Plugin Suite · Plugin Docs &amp; Permissions · About &amp; Auto-Updater</sub>
+  <sub><em>Top:</em> Tools Hub (Grid) · Tools Hub (List &amp; Guides) · Clean Preferences &nbsp;|&nbsp; <em>Bottom:</em> Calm AI Integration · Custom Macro Builder · About &amp; Auto-Updater</sub>
 </p>
 
 ---

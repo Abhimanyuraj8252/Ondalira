@@ -198,8 +198,8 @@ fun animatedConnectedContainerColorState(
   selected: Boolean,
   pressed: Boolean = false,
   enabled: Boolean = true,
-  containerColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
-  selectedContainerColor: Color = MaterialTheme.colorScheme.secondaryContainer,
+  containerColor: Color = MaterialTheme.colorScheme.surfaceContainer,
+  selectedContainerColor: Color = lerp(MaterialTheme.colorScheme.surfaceContainer, MaterialTheme.colorScheme.primary, 0.08f),
   reduceMotion: Boolean = AppMotion.shouldReduceMotion(),
 ): State<Color> {
   val base = playerGlassContainerColor(if (selected) selectedContainerColor else containerColor, selected = selected)
@@ -215,8 +215,8 @@ fun animatedConnectedContainerColor(
   selected: Boolean,
   pressed: Boolean = false,
   enabled: Boolean = true,
-  containerColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
-  selectedContainerColor: Color = MaterialTheme.colorScheme.secondaryContainer,
+  containerColor: Color = MaterialTheme.colorScheme.surfaceContainer,
+  selectedContainerColor: Color = lerp(MaterialTheme.colorScheme.surfaceContainer, MaterialTheme.colorScheme.primary, 0.08f),
   reduceMotion: Boolean = AppMotion.shouldReduceMotion(),
 ): Color =
   animatedConnectedContainerColorState(

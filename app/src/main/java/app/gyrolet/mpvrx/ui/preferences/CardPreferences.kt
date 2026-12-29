@@ -251,7 +251,11 @@ fun ExpressivePreferenceTile(
   val containerColor by animateColorAsState(
     targetValue =
       playerGlassContainerColor(
-        if (selected) colors.secondaryContainer else colors.surfaceContainer,
+        if (selected) {
+          androidx.compose.ui.graphics.lerp(colors.surfaceContainer, colors.primary, 0.09f)
+        } else {
+          colors.surfaceContainer
+        },
         selected = selected,
       ),
     animationSpec = AppMotion.spatial(AppMotion.Effect.Color, snap()),
@@ -303,7 +307,7 @@ fun ExpressivePreferenceItem(
       playerGlassContainerColor(
         when {
           insideGroup -> androidx.compose.ui.graphics.Color.Transparent
-          selected -> colors.secondaryContainer
+          selected -> androidx.compose.ui.graphics.lerp(colors.surfaceContainer, colors.primary, 0.09f)
           else -> colors.surfaceContainerLow
         },
         selected = selected,

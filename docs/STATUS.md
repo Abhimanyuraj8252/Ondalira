@@ -116,3 +116,18 @@ See features.csv for the remaining scope. An APK passing CI does not certify all
   - `Ondalira-x86_64-v3.5.0.apk`: `da2565011990aca27d952c1598994a45484791dba73762a87a3854cc1239ef39`
   - `Ondalira-x86-v3.5.0.apk`: `3c844ec1f5d55fd50ad16f287a9d3faf5d250678a5146cacbc59889bb195ba38`
 - **Remaining honestly open items:** Multi-device Macrobenchmark/Perfetto & 5-hour soak QA matrix, arbitrary third-party WASM/JS plugin runtimes, built-in WebView media-sniffer browser, scheduled background channel subscriptions, and GitHub Release publication/prerelease cleanup (requires `gh` CLI / token outside this container).
+
+
+## Dedicated Tools Hub, calm toggle-ON surfaces & Custom Macro Builder
+
+- **Global toggle-ON eye-strain fix (`SwitchPreference.kt`, `CardPreferences.kt`, `ConnectedShapes.kt`):** Replaced solid screaming `secondaryContainer` fills on toggled-ON cards with calm `surfaceContainer` blended with `8–9%` `primary` tint + crisp rim border so only the switch pill glows in accent color.
+- **Dedicated `Tools` tab (`ToolsHubScreen.kt`, `MainScreen.kt`):** Added `MainTab.TOOLS` right in the bottom Command Dock with search, category filter chips, **Grid / List view toggle**, plain-English `howToUse` descriptions, and all 15 tools including **Network** and **Jellyfin** (`JellyfinHubScreen`) nested inside.
+- **De-cluttered Settings (`PreferencesScreen.kt`):** Restored Settings to necessary preferences only (`Appearance`, `Liquid Glass`, `Player`, `Audio`, `Subtitles`, `Decoder`, `Player Layout`, `Gestures`, `Folders`, `Secure Folder`, `AI Integration`, `Advanced`, `Supported Codecs`, `About`, `Hall of Fame`).
+- **Real User Custom Action & Macro Builder (`BuiltinPluginCatalog.kt`):** Removed settings shortcuts disguised as plugins and replaced with a real multi-step automation/macro builder (create, name, describe, target slot, chain real player/audio/subtitle/shader/tool steps, run now, clone, delete, JSON preview/copy) plus 6 editable starter macros.
+- **Verification:** `121/121` unit tests passed (`0` failures, `0` errors, `0` skipped), `branding.sha256` 7/7 OK, `:app:assembleStandardRelease` succeeded (R8 minified, 16 KB aligned, 0 new warnings), Android 15 (`V2312`, `arm64-v8a`) in-place upgrade `2890 ms`, cold launch `3191 ms` (`Status: ok`, PID `13880`), empty crash buffer.
+- **Latest signed release APKs** (`/home/abhimanyu/.gemini/antigravity/scratch/ondalira-release-v3.5.0/`, cert SHA-256 `0c1bd6b744a168ce7da5f224d0ffbd2c37d13a1e17de25e87d7fc4c06c472a0f`):
+  - `Ondalira-arm64-v8a-v3.5.0.apk`: `c653432510444e33efe18c3025796a72cf2fd458a5c6391df01f74f54b160fdb`
+  - `Ondalira-armeabi-v7a-v3.5.0.apk`: `9105e31174f68a75cb0d89fd4cf122e9df02d7ab8262cb5829d07f5be0991e85`
+  - `Ondalira-universal-v3.5.0.apk`: `151e853403759bace592792dd67e6f274e9e05075fe31255ac01255763124feb`
+  - `Ondalira-x86_64-v3.5.0.apk`: `a64dcb1a911866e504f126cd316f6fb68918ced9d8a55ecc70e207b7dc0dd87b`
+  - `Ondalira-x86-v3.5.0.apk`: `7b537a329a0c276e2793ece31de1c517f37ff441b1dd00e52cfbc22d62fdf47e`
