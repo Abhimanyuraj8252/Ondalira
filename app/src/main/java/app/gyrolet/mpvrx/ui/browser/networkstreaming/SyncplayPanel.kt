@@ -96,6 +96,22 @@ fun SyncplayPanel(syncplayManager: SyncplayManager = koinInject()) {
     }
 
     if (state.isConnected) {
+      val mismatch = state.editionMismatchWarning
+      if (!mismatch.isNullOrBlank()) {
+        item {
+          Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer),
+          ) {
+            Text(
+              text = mismatch,
+              style = MaterialTheme.typography.bodySmall,
+              color = MaterialTheme.colorScheme.onTertiaryContainer,
+              modifier = Modifier.padding(14.dp),
+            )
+          }
+        }
+      }
       item {
         Card(
           modifier = Modifier.fillMaxWidth(),

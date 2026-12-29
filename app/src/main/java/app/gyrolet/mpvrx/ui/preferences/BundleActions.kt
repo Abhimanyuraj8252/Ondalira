@@ -45,13 +45,21 @@ internal object BundleActions {
     if (QuickScene.prefs(context).getBoolean("paused", false)) emptyList()
     else PluginBundleV2Store.all(context).filter {
       it.enabled && it.grantScope in setOf("Allow once", "While enabled", "Always") &&
-        it.failureCount < 3 && supported(it.manifest)
+        it.failureCount < 3 && !PluginInvocationBroker.isQuarantined(it.manifest.id) && supported(it.manifest)
     }
 
   // Grant decisions and all store mutations are serialized on the UI thread.
-  suspend fun execute(context: Context, bundle: InstalledBundleV2, position: Long): Pair<Boolean, String> {
+  suspend fun execute(
+    context: Context,
+    bundle: InstalledBundleV2,
+    position: Long,
+    invocationId: String? = null,
+  ): Pair<Boolean, String> {
     check(bundle in available(context))
     val id = bundle.manifest.id
+    if (invocationId != null) {
+      check(PluginInvocationBroker.consumeInvocationId(invocationId)) { "Duplicate action invocation rejected" }
+    }
     val once = bundle.grantScope == "Allow once"
     val claimed = if (once) bundle.copy(enabled = false, grantScope = "Deny") else bundle
     fun replace(old: InstalledBundleV2, next: InstalledBundleV2) {
@@ -71,6 +79,7 @@ internal object BundleActions {
       val result = if (action.script) TimeScript.run(context, action, position) else action.render(position)
       check(generation == PluginBundleV2Store.generation && !QuickScene.prefs(context).getBoolean("paused", false))
       if (claimed.failureCount != 0) replace(claimed, claimed.copy(failureCount = 0, lastError = null))
+      PluginInvocationBroker.recordSuccess(id)
       PluginActivityLog.record(context, id, "chapter", "Action completed")
       return action.writes to result
     } catch (e: kotlinx.coroutines.CancellationException) {
@@ -78,6 +87,7 @@ internal object BundleActions {
     } catch (e: Exception) {
       if (generation == PluginBundleV2Store.generation) {
         val failures = claimed.failureCount + 1
+        PluginInvocationBroker.recordFailure(id)
         replace(claimed, claimed.copy(failureCount = failures, lastError = TimeScript.reason(e),
           enabled = claimed.enabled && failures < 3, grantScope = if (failures >= 3) "Deny" else claimed.grantScope))
         PluginActivityLog.record(context, id, "failed", TimeScript.reason(e))

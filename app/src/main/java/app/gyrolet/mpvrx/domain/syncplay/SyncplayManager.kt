@@ -33,6 +33,7 @@ data class SyncplayState(
   val error: String? = null,
   val connectionFailed: Boolean = false,
   val connectionFailure: SyncplayConnectionFailure? = null,
+  val editionMismatchWarning: String? = null,
 )
 
 class SyncplayManager(
@@ -275,8 +276,16 @@ class SyncplayManager(
           _state.value = _state.value.copy(users = _state.value.users - user)
         }
       }
-      if (userEvent.file != null && !_state.value.users.contains(user)) {
-        _state.value = _state.value.copy(users = _state.value.users + user)
+      if (userEvent.file != null) {
+        if (!_state.value.users.contains(user)) {
+          _state.value = _state.value.copy(users = _state.value.users + user)
+        }
+        val localDur = (fileInfoProvider?.invoke() ?: lastLocalFile)?.duration?.toLong() ?: 0L
+        val remoteDur = userEvent.file.duration?.toLong() ?: 0L
+        if (user != _state.value.username && localDur > 0L && remoteDur > 0L) {
+          val check = app.gyrolet.mpvrx.ui.preferences.SyncplayGuards.checkEditionMismatch(localDur, remoteDur)
+          _state.value = _state.value.copy(editionMismatchWarning = check.warning)
+        }
       }
     }
 

@@ -318,3 +318,17 @@ See features.csv for the remaining scope. An APK passing CI does not certify all
   - `Ondalira-x86_64-v3.5.0.apk`: `300d454ebbcef90d546dad0c6bf69c6ddcbe2e54a22a3f9c251a68e974124d1f`
   - `Ondalira-x86-v3.5.0.apk`: `f87ccba76353c8d80f67cca5f0e6969e5cd4a2648c30246db2ab014d7035e100`
 - **External / hardware gates still open (cannot be faked locally):** Multi-device physical matrix (2–3 GB low-end, TV, foldable, 5h thermal soak/Macrobenchmark), `texlua` binary for `sdk/test_controls.py`, live WASM/isolated Lua/AIDL companion APK runtimes & signing, and GitHub Release publication via owner token/UI.
+
+
+## Live Production Wiring Pass (`BundleActions`, `ShortVideoFeed`, `Syncplay`)
+
+- **`BundleActions.kt`:** Wired `PluginInvocationBroker` (`isQuarantined`, optional atomic single-use `invocationId` guard, `recordSuccess`, `recordFailure`) directly into live Chapters bundle execution.
+- **`ShortVideoFeedScreen.kt`:** Wired `UserProfileStore.isPathAllowedForProfile` directly into `isAllowedReelUri` so Kids allow-list applies live when selecting clips.
+- **`SyncplayManager.kt` + `SyncplayPanel.kt`:** Wired `SyncplayGuards.checkEditionMismatch` into live `userEvent.file` handling and surfaced `editionMismatchWarning` card directly in the Syncplay room panel.
+- **Verification:** **`154/154` JVM unit tests passed** (`0` failures, `0` errors, `0` skipped), **0 Kotlin compiler warnings** (debug & release), `:app:assembleStandardRelease` succeeded (R8 minified, 16 KB aligned, no debug APKs published).
+- **Latest signed release APKs** (`/home/abhimanyu/.gemini/antigravity/scratch/ondalira-release-v3.5.0/`, cert SHA-256 `0c1bd6b744a168ce7da5f224d0ffbd2c37d13a1e17de25e87d7fc4c06c472a0f`):
+  - `Ondalira-arm64-v8a-v3.5.0.apk`: `9f2198a327d03096d7ed5462bed4826eb0bcb68f3fa17cbc5c328a7dcc329370`
+  - `Ondalira-armeabi-v7a-v3.5.0.apk`: `9c78cbe0169e63f3adef55407d5188ce1d404383ed2d924d0e6a7d4275df140d`
+  - `Ondalira-universal-v3.5.0.apk`: `d83e92708ff7a0f320f492a72c1be7b4ccd01243fc580df255f1e6e553ec8026`
+  - `Ondalira-x86_64-v3.5.0.apk`: `b36294a914bdc38c67d96e21c6c40886eb416810d14e5070ce2e33df0e6c5922`
+  - `Ondalira-x86-v3.5.0.apk`: `893d588a18e0eb76c169cca2fcf21ab11bd54f55a8c64b81dfe8c6c449bc8c56`

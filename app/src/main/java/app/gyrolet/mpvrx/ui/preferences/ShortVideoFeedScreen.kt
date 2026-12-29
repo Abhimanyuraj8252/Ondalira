@@ -77,6 +77,9 @@ private fun isAllowedReelUri(context: Context, uri: Uri, name: String): Boolean 
   val raw = uri.toString()
   if (HiddenPath.hasDotComponent(name) || HiddenPath.hasDotComponent(raw)) return false
   if (HiddenPath.isSecureVaultPath(raw)) return false
+  val profile = UserProfileStore.getActive(context)
+  val allowedFolders = UserProfileStore.getKidsAllowedFolders(context)
+  if (!UserProfileStore.isPathAllowedForProfile(profile, "$raw/$name", allowedFolders)) return false
   val mime = context.contentResolver.getType(uri).orEmpty()
   return mime.isBlank() || mime.startsWith("video/")
 }
