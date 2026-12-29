@@ -5,12 +5,15 @@ import android.graphics.RuntimeShader
 import android.os.Build
 import androidx.annotation.RequiresApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asComposeRenderEffect
@@ -19,6 +22,8 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.offset
 import app.gyrolet.mpvrx.ui.liquidglass.connectedGlassRim
+import app.gyrolet.mpvrx.ui.theme.AppMotion
+import app.gyrolet.mpvrx.ui.theme.rememberLowEndDevice
 import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.blur.HazeBlurStyle
@@ -34,12 +39,22 @@ internal fun NavigationGlassSurface(
   shape: Shape = CircleShape,
   connectionProgress: Float = 0f,
 ) {
-  if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+  val lowEnd = rememberLowEndDevice()
+  val reducedMotion = AppMotion.shouldReduceMotion()
+  if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || lowEnd || reducedMotion) {
+    val rim =
+      Brush.horizontalGradient(
+        listOf(
+          MaterialTheme.colorScheme.primary.copy(alpha = 0.36f),
+          MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.30f),
+          MaterialTheme.colorScheme.secondary.copy(alpha = 0.30f),
+        ),
+      )
     Box(
       modifier
         .clip(shape)
-        .background(surfaceColor.copy(alpha = 1f))
-        .navigationGlassRim(glowStrength, shape, connectionProgress),
+        .background(surfaceColor.copy(alpha = 0.92f))
+        .border(0.9.dp, rim, shape),
     )
     return
   }
@@ -47,7 +62,7 @@ internal fun NavigationGlassSurface(
   val blurStyle =
     remember(surfaceColor) {
       HazeBlurStyle {
-        blurRadius(24.dp)
+        blurRadius(16.dp)
         backgroundColor(surfaceColor)
         colorEffects(listOf(HazeColorEffect.tint(Color.Transparent)))
         noiseFactor(0f)

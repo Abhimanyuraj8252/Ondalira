@@ -5,6 +5,7 @@
 package app.gyrolet.mpvrx.presentation.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.material3.LocalContentColor
@@ -15,6 +16,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.lerp
@@ -29,6 +31,7 @@ import app.gyrolet.mpvrx.ui.liquidglass.outsideShadow
 import app.gyrolet.mpvrx.ui.liquidglass.rememberLiquidGlassSettings
 import app.gyrolet.mpvrx.ui.theme.AppMotion
 import app.gyrolet.mpvrx.ui.theme.LocalAppBackgroundBackdrop
+import app.gyrolet.mpvrx.ui.theme.rememberLowEndDevice
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.LayerBackdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
@@ -109,27 +112,28 @@ fun LiquidGlassSurface(
   val glassSettings = rememberLiquidGlassSettings()
   val preferences = koinInject<AppearancePreferences>()
   val glassEnabled by preferences.liquidGlassEnabled.collectAsState()
-  val sceneBackdrop = rememberSceneGlassBackdrop(backdrop)
-  val renderGlass = glassEnabled && sceneBackdrop != null
+  val lowEnd = rememberLowEndDevice()
   val reducedMotion = AppMotion.shouldReduceMotion()
+  val sceneBackdrop = if (lowEnd || reducedMotion) null else rememberSceneGlassBackdrop(backdrop)
+  val renderGlass = glassEnabled && sceneBackdrop != null
   val connection = connectionProgress.coerceIn(0f, 1f)
   val surfaceTint = lerp(glassColor, MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.34f), connection)
   val blurRadius =
     when (style) {
-      LiquidGlassStyle.MiniPlayer -> 12.dp * (1f - connection) + 8.dp * connection
-      LiquidGlassStyle.Navigation -> 8.dp
+      LiquidGlassStyle.MiniPlayer -> 10.dp * (1f - connection) + 6.dp * connection
+      LiquidGlassStyle.Navigation -> 6.dp
     }
   val refractionHeight =
     when (style) {
-      LiquidGlassStyle.MiniPlayer -> 18.dp
-      LiquidGlassStyle.Navigation -> 14.dp
+      LiquidGlassStyle.MiniPlayer -> 14.dp
+      LiquidGlassStyle.Navigation -> 11.dp
     }
   val refractionAmount =
     when (style) {
-      LiquidGlassStyle.MiniPlayer -> 26.dp
-      LiquidGlassStyle.Navigation -> 22.dp
+      LiquidGlassStyle.MiniPlayer -> 20.dp
+      LiquidGlassStyle.Navigation -> 16.dp
     }
-  val shadowElevation: Dp = if (style == LiquidGlassStyle.MiniPlayer) 10.dp else 8.dp
+  val shadowElevation: Dp = if (style == LiquidGlassStyle.MiniPlayer) 8.dp else 6.dp
   val glassShape =
     when {
       cornerRadius != null -> RoundedRectangle(cornerRadius)
@@ -188,10 +192,22 @@ fun LiquidGlassSurface(
           },
         )
     } else {
+      val rimBrush =
+        Brush.horizontalGradient(
+          listOf(
+            MaterialTheme.colorScheme.primary.copy(alpha = if (glassEnabled) 0.42f else 0.24f),
+            MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (glassEnabled) 0.34f else 0.22f),
+            MaterialTheme.colorScheme.secondary.copy(alpha = if (glassEnabled) 0.36f else 0.20f),
+          ),
+        )
+      // Zero-lag frosted-glass look for low-end devices and reduced motion:
+      // crisp translucent surface + luminous rim with zero offscreen blur passes.
+      val fill = if (glassEnabled) fallbackColor.copy(alpha = 0.90f) else fallbackColor
       modifier
-        .outsideShadow(shape, radius = shadowElevation)
+        .outsideShadow(shape, radius = if (lowEnd) 0.dp else shadowElevation)
         .clip(shape)
-        .background(fallbackColor)
+        .background(fill)
+        .border(width = if (glassEnabled) 1.dp else 0.75.dp, brush = rimBrush, shape = shape)
     }
 
   CompositionLocalProvider(LocalContentColor provides contentColor) {

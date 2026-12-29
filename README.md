@@ -53,20 +53,27 @@ Ondalira is an independently branded, deeply re-engineered Android media player 
 
 ---
 
-## 📸 Screenshots (Android 15 Release Build)
+## 📸 Screenshots
 
-Captured directly from `Ondalira-arm64-v8a-v3.5.0.apk` running on a physical Android 15 (`arm64-v8a`) device:
+Clean captures from the Android 15 release build (`settings.png`, `settings_more.png`) and isolated test builds (`downloads.png`, `plugins.png`, `library.png`) — zero setup screens, zero personal media:
 
 <p align="center">
-  <img src="docs/screenshots/onboarding.png" alt="Ondalira Onboarding - Obsidian & Glacial Cyan Theme" width="240" />
+  <img src="docs/screenshots/settings.png" alt="Ondalira Settings - Sculpted Cards & Gradient Headers" width="210" />
   &nbsp;&nbsp;
-  <img src="docs/screenshots/about.png" alt="Ondalira About & Built-in Auto-Updater" width="240" />
+  <img src="docs/screenshots/settings_more.png" alt="Ondalira Storage, Network & Sync Settings" width="210" />
   &nbsp;&nbsp;
-  <img src="docs/screenshots/settings_search.png" alt="Ondalira Settings Search" width="240" />
+  <img src="docs/screenshots/downloads.png" alt="Ondalira Downloads Hub" width="210" />
+</p>
+<p align="center">
+  <img src="docs/screenshots/plugins.png" alt="Ondalira Plugins & Quick Scene" width="210" />
+  &nbsp;&nbsp;
+  <img src="docs/screenshots/library.png" alt="Ondalira Folder Tools & Inbox" width="210" />
+  &nbsp;&nbsp;
+  <img src="docs/screenshots/about.png" alt="Ondalira About & Built-in Auto-Updater" width="210" />
 </p>
 
 <p align="center">
-  <sub><em>Left:</em> Default Obsidian · Glacial Cyan · Amethyst · Lyre Gold theme · <em>Center:</em> About v3.5.0 release &amp; Auto Check for Updates · <em>Right:</em> Instant Settings Search</sub>
+  <sub><em>Top:</em> Sculpted Preferences · Storage &amp; Network · Downloads Hub &nbsp;|&nbsp; <em>Bottom:</em> Sandboxed Plugins · Folder Tools · About &amp; Auto-Updater</sub>
 </p>
 
 ---
@@ -130,11 +137,13 @@ Real engineering challenges solved in this codebase (useful context for code rev
 - Dot-prefixed files/folders and `.nomedia` subtrees are controlled by independent switches right inside the `A–Z` sheet (`Audio Files`, `Show hidden folders and files`, `Show .nomedia Folders`).
 - `NEW` status, playback resume position, and watched completion are stored separately — previewing a file clears `NEW` without erasing resume progress or marking it watched, and bulk edits execute transactionally with Undo.
 
-### 4. Dragon-Inspired Design System Without Cloning
-- Centralized tokens in `Color.kt`, `AppTheme.kt`, `Theme.kt`, `PageHeader.kt`, and `PlaybackOverlayTheme.kt` align every surface, hairline header edge, card rim, hero banner, and player sheet to Ondalira's original artwork:
+### 4. Dragon-Inspired Design System & Zero-Lag Liquid Glass
+- Centralized tokens in `Color.kt`, `AppTheme.kt`, `Theme.kt`, `Type.kt`, `PageHeader.kt`, `CardPreferences.kt`, `PreferencesScreen.kt`, `AboutScreen.kt`, and `PlaybackOverlayTheme.kt` align every screen (Home, Music, Network, Jellyfin, Profile, Settings, dialogs, and player sheets) to Ondalira's original artwork:
   - **Dark Canvas:** Obsidian Void `#070A12` (AMOLED `#000000` with stepped `#0B0F18` → `#1C2436` cards)
   - **Accents:** Glacial Cyan `#22D3EE` · Amethyst Violet `#A78BFA` · Champagne Lyre Gold `#E5C787`
   - **Light Canvas:** Glacial Mist `#F4F7FC` with accessible Sapphire `#0369A1` and Royal Amethyst `#6D28D9`
+  - **Sculpted Zero-Overhead Cards:** `PreferenceCard` and `ExpressivePreferenceTile` draw subtle `0.85 dp` rims inside `drawWithCache` (zero extra Compose layout nodes).
+  - **Adaptive Liquid Glass:** `LiquidGlassSurface` and `NavigationGlassSurface` automatically switch to a frosted translucent surface + luminous rim border on low-end devices or reduced motion — preserving the glossy look with zero offscreen blur lag.
 
 ### 5. Supply-Chain & Release Engineering
 - Automated CI (`android.yml`) validates branding asset SHA-256 integrity (`docs/branding.sha256`), Python SDK package security rejection checks, download queue recovery simulations, Gradle unit tests, multi-ABI APK verification (`apksigner`, `aapt2`, `zipalign`), and API 35 emulator smoke tests.

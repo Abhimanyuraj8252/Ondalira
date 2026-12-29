@@ -11,6 +11,7 @@ package app.gyrolet.mpvrx.ui.preferences
 
 import app.gyrolet.mpvrx.ui.theme.ondaliraHeader
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -669,11 +670,12 @@ private fun SettingsDestinationRow(
       layout = layout,
       columns = columns,
     )
+  val cs = MaterialTheme.colorScheme
   val containerColor =
     if (isSelected) {
-      MaterialTheme.colorScheme.secondaryContainer
+      cs.primaryContainer.copy(alpha = 0.55f)
     } else {
-      MaterialTheme.colorScheme.surfaceContainerLow
+      cs.surfaceContainerLow
     }
   Surface(
     modifier =
@@ -686,7 +688,12 @@ private fun SettingsDestinationRow(
         .clickable(onClick = onClick),
     shape = shape,
     color = containerColor,
-    tonalElevation = 1.dp,
+    border =
+      BorderStroke(
+        width = if (isSelected) 1.25.dp else 0.8.dp,
+        color = if (isSelected) cs.primary.copy(alpha = 0.65f) else cs.outlineVariant.copy(alpha = 0.34f),
+      ),
+    tonalElevation = 0.dp,
   ) {
     Row(
       modifier =
@@ -698,7 +705,8 @@ private fun SettingsDestinationRow(
     ) {
       Surface(
         shape = iconShape,
-        color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else iconContainerColor,
+        color = if (isSelected) cs.primaryContainer else iconContainerColor.copy(alpha = 0.72f),
+        border = BorderStroke(0.75.dp, tint.copy(alpha = if (isSelected) 0.55f else 0.28f)),
       ) {
         Box(
           modifier = Modifier.size(44.dp),

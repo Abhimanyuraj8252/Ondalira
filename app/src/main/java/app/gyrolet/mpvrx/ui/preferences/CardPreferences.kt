@@ -12,6 +12,7 @@ package app.gyrolet.mpvrx.ui.preferences
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.snap
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -46,6 +47,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layoutId
@@ -153,9 +155,23 @@ fun PreferenceCard(
                 val outline = tileShapes[index].createOutline(Size(size.width, bottom - top), layoutDirection, this)
                 Triple(outline, index, top)
               }
+            val rimStroke = Stroke(width = 0.85.dp.toPx())
+            val selectedRimStroke = Stroke(width = 1.25.dp.toPx())
+            val rimColor = colors.outlineVariant.copy(alpha = 0.34f)
+            val activeRimColor = colors.primary.copy(alpha = 0.58f)
             onDrawBehind {
               connectedOutlines.forEach { (outline, index, top) ->
-                translate(top = top) { drawOutline(outline, color = tileColors[index].value) }
+                val frame = frames.getOrNull(index)
+                val fill = tileColors.getOrNull(index)?.value ?: return@forEach
+                val isActive = frame?.selected == true || frame?.pressed == true
+                translate(top = top) {
+                  drawOutline(outline, color = fill)
+                  drawOutline(
+                    outline,
+                    color = if (isActive) activeRimColor else rimColor,
+                    style = if (isActive) selectedRimStroke else rimStroke,
+                  )
+                }
               }
             }
           },
@@ -266,6 +282,11 @@ fun ExpressivePreferenceTile(
     modifier = modifier.fillMaxWidth(),
     shape = shape,
     color = containerColor,
+    border =
+      BorderStroke(
+        width = if (selected) 1.25.dp else 0.8.dp,
+        color = if (selected) colors.primary.copy(alpha = 0.6f) else colors.outlineVariant.copy(alpha = 0.34f),
+      ),
   ) {
     // The tile already owns the row surface and the 16dp group inset. Nested
     // ComposePreference rows (especially sliders) must not add another inset.
@@ -328,6 +349,15 @@ fun ExpressivePreferenceItem(
         ),
     shape = shape,
     color = color,
+    border =
+      if (insideGroup && !standalone) {
+        null
+      } else {
+        BorderStroke(
+          width = if (selected) 1.25.dp else 0.8.dp,
+          color = if (selected) colors.primary.copy(alpha = 0.6f) else colors.outlineVariant.copy(alpha = 0.34f),
+        )
+      },
   ) {
     content()
   }

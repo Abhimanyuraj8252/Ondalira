@@ -231,16 +231,64 @@ fun typographyWithFontFamily(
         titleLarge.copy(
           fontFamily = fontFamily,
           fontWeight = FontWeight.Bold,
-          fontSize = 21.sp, lineHeight = 27.sp, letterSpacing = (-0.25).sp,
+          fontSize = 21.sp,
+          lineHeight = 27.sp,
+          letterSpacing = (-0.3).sp,
         ),
-      titleMedium = titleMedium.copy(fontFamily = fontFamily, fontWeight = FontWeight.Bold, letterSpacing = (-0.15).sp),
-      titleSmall = titleSmall.copy(fontFamily = fontFamily, fontWeight = FontWeight.Medium, letterSpacing = 0.sp),
-      bodyLarge = bodyLarge.copy(fontFamily = fontFamily, fontWeight = FontWeight.Normal, letterSpacing = 0.sp),
-      bodyMedium = bodyMedium.copy(fontFamily = fontFamily, fontWeight = FontWeight.Normal, lineHeight = 21.sp, letterSpacing = 0.1.sp),
-      bodySmall = bodySmall.copy(fontFamily = fontFamily, fontWeight = FontWeight.Normal, letterSpacing = 0.sp),
-      labelLarge = labelLarge.copy(fontFamily = fontFamily, fontWeight = FontWeight.SemiBold, letterSpacing = 0.sp),
-      labelMedium = labelMedium.copy(fontFamily = fontFamily, fontWeight = FontWeight.SemiBold, letterSpacing = 0.2.sp),
-      labelSmall = labelSmall.copy(fontFamily = fontFamily, fontWeight = FontWeight.Medium, letterSpacing = 0.sp),
+      titleMedium =
+        titleMedium.copy(
+          fontFamily = fontFamily,
+          fontWeight = FontWeight.SemiBold,
+          fontSize = 16.sp,
+          lineHeight = 22.sp,
+          letterSpacing = (-0.15).sp,
+        ),
+      titleSmall =
+        titleSmall.copy(
+          fontFamily = fontFamily,
+          fontWeight = FontWeight.SemiBold,
+          letterSpacing = 0.sp,
+        ),
+      bodyLarge =
+        bodyLarge.copy(
+          fontFamily = fontFamily,
+          fontWeight = FontWeight.Normal,
+          fontSize = 15.5.sp,
+          lineHeight = 22.sp,
+          letterSpacing = 0.sp,
+        ),
+      bodyMedium =
+        bodyMedium.copy(
+          fontFamily = fontFamily,
+          fontWeight = FontWeight.Normal,
+          lineHeight = 20.sp,
+          letterSpacing = 0.08.sp,
+        ),
+      bodySmall =
+        bodySmall.copy(
+          fontFamily = fontFamily,
+          fontWeight = FontWeight.Normal,
+          lineHeight = 17.sp,
+          letterSpacing = 0.1.sp,
+        ),
+      labelLarge =
+        labelLarge.copy(
+          fontFamily = fontFamily,
+          fontWeight = FontWeight.SemiBold,
+          letterSpacing = 0.1.sp,
+        ),
+      labelMedium =
+        labelMedium.copy(
+          fontFamily = fontFamily,
+          fontWeight = FontWeight.SemiBold,
+          letterSpacing = 0.3.sp,
+        ),
+      labelSmall =
+        labelSmall.copy(
+          fontFamily = fontFamily,
+          fontWeight = FontWeight.Medium,
+          letterSpacing = 0.25.sp,
+        ),
     ).withExpressiveEmphasis()
   }
 
