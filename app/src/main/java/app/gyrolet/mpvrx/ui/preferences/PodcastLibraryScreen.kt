@@ -8,6 +8,7 @@ import android.util.Xml
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -19,10 +20,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -41,9 +44,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.gyrolet.mpvrx.domain.download.formatBytes
 import app.gyrolet.mpvrx.network.awaitResponse
+import app.gyrolet.mpvrx.preferences.DownloadPreferences
 import app.gyrolet.mpvrx.presentation.components.AppTextField
 import app.gyrolet.mpvrx.ui.components.AppToast
+import app.gyrolet.mpvrx.ui.components.IconSwitch
 import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.utils.LocalBackStack
@@ -75,6 +81,9 @@ data class PodcastFeed(
   val url: String,
   val title: String,
   val episodes: List<PodcastEpisode> = emptyList(),
+  val retainNextN: Int = 3,
+  val autoRefresh: Boolean = true,
+  val lastRefreshedMs: Long = 0L,
 )
 
 internal object FeedParsers {
@@ -170,8 +179,12 @@ object PodcastLibraryScreen : ScrollableSettingsScreen {
     val backstack = LocalBackStack.current
     val httpClient = koinInject<OkHttpClient>()
     val json = koinInject<Json>()
+    val downloadPrefs = koinInject<DownloadPreferences>()
     val scope = rememberCoroutineScope()
     val prefs = remember { context.getSharedPreferences("ondalira_podcasts", Context.MODE_PRIVATE) }
+    var refreshSchedule by remember { mutableStateOf(PodcastRefreshScheduler.getSchedule(context)) }
+    var wifiOnlyRefresh by remember { mutableStateOf(PodcastRefreshScheduler.isWifiOnly(context)) }
+    val budgetMb = remember { downloadPrefs.storageBudgetMb.get().coerceAtLeast(128) }
 
     var episodeLinks by remember { mutableStateOf("") }
     if (episodeLinks.isNotEmpty()) {
@@ -222,7 +235,13 @@ object PodcastLibraryScreen : ScrollableSettingsScreen {
           .onSuccess { fetched ->
             val existing = feeds.firstOrNull { it.url == fetched.url }
             val playedIds = existing?.episodes?.filter { it.played }?.map { it.id }?.toSet().orEmpty()
-            val merged = fetched.copy(episodes = fetched.episodes.map { ep -> ep.copy(played = ep.id in playedIds) })
+            val merged =
+              fetched.copy(
+                episodes = fetched.episodes.map { ep -> ep.copy(played = ep.id in playedIds) },
+                retainNextN = existing?.retainNextN ?: 3,
+                autoRefresh = existing?.autoRefresh ?: true,
+                lastRefreshedMs = System.currentTimeMillis(),
+              )
             saveFeeds(feeds.filterNot { it.url == merged.url } + merged)
             feedUrlInput = ""
             AppToast.makeText(context, "Loaded ${merged.title} (${merged.episodes.size} episodes)", AppToast.LENGTH_SHORT).show()
@@ -326,6 +345,85 @@ object PodcastLibraryScreen : ScrollableSettingsScreen {
             }
           }
 
+          if (feeds.isNotEmpty()) {
+            item(key = "schedule_card") {
+              val plan =
+                remember(feeds, budgetMb) {
+                  PodcastRetentionPlanner.planRetainedEpisodes(feeds, budgetMb.toLong() * 1024L * 1024L)
+                }
+              val queuedCount = plan.sumOf { it.episodesToQueue.size }
+              val skippedCount = plan.sumOf { it.skippedDueToBudget }
+              val estBytes = plan.sumOf { it.estimatedTotalBytes }
+              Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = cs.surfaceContainer,
+                border = BorderStroke(0.85.dp, cs.outlineVariant.copy(alpha = 0.28f)),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = SettingsLayout.horizontalMargin, vertical = 6.dp),
+              ) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                  Text("AUTO-REFRESH & RETENTION BUDGET", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = cs.primary)
+                  Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                  ) {
+                    PodcastRefreshSchedule.entries.forEach { option ->
+                      FilterChip(
+                        selected = refreshSchedule == option,
+                        onClick = {
+                          refreshSchedule = option
+                          PodcastRefreshScheduler.apply(context, option, wifiOnlyRefresh)
+                        },
+                        label = { Text(option.label, maxLines = 1, softWrap = false) },
+                      )
+                    }
+                    Spacer(Modifier.width(8.dp))
+                  }
+                  Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                  ) {
+                    Text("Wi-Fi / unmetered only", style = MaterialTheme.typography.bodySmall, color = cs.onSurface)
+                    IconSwitch(
+                      checked = wifiOnlyRefresh,
+                      onCheckedChange = {
+                        wifiOnlyRefresh = it
+                        PodcastRefreshScheduler.apply(context, refreshSchedule, it)
+                      },
+                    )
+                  }
+                  Text(
+                    "Plan: $queuedCount episodes (~${formatBytes(estBytes)}) within ${budgetMb} MB budget" +
+                      if (skippedCount > 0) " · $skippedCount skipped (budget full)" else "",
+                    style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                    color = cs.onSurfaceVariant,
+                  )
+                  Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    OutlinedButton(
+                      onClick = {
+                        val urls = plan.flatMap { rec -> rec.episodesToQueue.map { it.audioUrl } }.distinct()
+                        if (urls.isNotEmpty()) episodeLinks = urls.joinToString("\n")
+                      },
+                      enabled = queuedCount > 0,
+                      shape = RoundedCornerShape(50),
+                      modifier = Modifier.weight(1f),
+                    ) {
+                      Text("Queue Planned ($queuedCount)")
+                    }
+                    Button(
+                      onClick = { feeds.forEach { f -> addFeedUrl(f.url) } },
+                      enabled = !isLoading,
+                      shape = RoundedCornerShape(50),
+                      modifier = Modifier.weight(1f),
+                    ) {
+                      Text("Refresh All")
+                    }
+                  }
+                }
+              }
+            }
+          }
+
           if (feeds.isEmpty()) {
             item {
               PreferenceCard {
@@ -344,15 +442,36 @@ object PodcastLibraryScreen : ScrollableSettingsScreen {
               }
               item(key = "act_${feed.url}") {
                 PreferenceCard {
-                  Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                  ) {
-                    Text("${feed.episodes.size} episodes · ${feed.episodes.count { it.played }} played", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
-                    Row {
-                      IconButton(onClick = { addFeedUrl(feed.url) }) { Icon(Icons.RoundedFilled.Refresh, "Refresh feed") }
-                      IconButton(onClick = { saveFeeds(feeds.filterNot { it.url == feed.url }) }) { Icon(Icons.RoundedFilled.Delete, "Remove feed") }
+                  Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(
+                      modifier = Modifier.fillMaxWidth(),
+                      horizontalArrangement = Arrangement.SpaceBetween,
+                      verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                      Text(
+                        "${feed.episodes.size} episodes · ${feed.episodes.count { it.played }} played · Keep ${feed.retainNextN}",
+                        style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                        color = cs.onSurfaceVariant,
+                      )
+                      Row {
+                        IconButton(onClick = { addFeedUrl(feed.url) }) { Icon(Icons.RoundedFilled.Refresh, "Refresh feed") }
+                        IconButton(onClick = { saveFeeds(feeds.filterNot { it.url == feed.url }) }) { Icon(Icons.RoundedFilled.Delete, "Remove feed") }
+                      }
+                    }
+                    Row(
+                      modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                      horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                      listOf(1, 3, 5, 10).forEach { n ->
+                        FilterChip(
+                          selected = feed.retainNextN == n,
+                          onClick = {
+                            saveFeeds(feeds.map { if (it.url == feed.url) it.copy(retainNextN = n) else it })
+                          },
+                          label = { Text("Retain $n", maxLines = 1, softWrap = false) },
+                        )
+                      }
+                      Spacer(Modifier.width(8.dp))
                     }
                   }
                 }

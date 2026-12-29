@@ -35,7 +35,13 @@ internal object LocalCommandSearch {
       runCatching { file.canonicalPath == path }.getOrDefault(false)
   }
 
-  suspend fun find(db: MpvRxDatabase, query: String, folders: Set<String>): List<CommandHit> {
+  suspend fun find(
+    db: MpvRxDatabase,
+    query: String,
+    folders: Set<String>,
+    activeProfile: AppUserProfile = AppUserProfile.DEFAULT,
+    kidsAllowedFolders: Set<String> = emptySet(),
+  ): List<CommandHit> {
     val hits = mutableListOf<CommandHit>()
     val markers = hashMapOf<String, Boolean>()
     val bookmarks = db.playbackBookmarkDao().searchTitles(query).groupBy { it.mediaId }
@@ -47,6 +53,7 @@ internal object LocalCommandSearch {
       offset += page.size
       for (path in page) {
         currentCoroutineContext().ensureActive()
+        if (!UserProfileStore.isPathAllowedForProfile(activeProfile, path, kidsAllowedFolders)) continue
         val file = File(path)
         val byPath = path.contains(query, ignoreCase = true)
         val parentPath = file.parent

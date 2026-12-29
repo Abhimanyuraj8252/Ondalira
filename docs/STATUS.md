@@ -272,3 +272,25 @@ See features.csv for the remaining scope. An APK passing CI does not certify all
   - `Ondalira-x86_64-v3.5.0.apk`: `bd3d5df8de1895e51c870cf9cbc312002f1a7d9d419ce81e328babc8e9ce52ce`
   - `Ondalira-x86-v3.5.0.apk`: `59c166f667da7d981a3f0a86bb105b773ff6470075042674fdad63d2a9b32f2c`
 - **Honestly open items (not claimed complete):** Full per-profile Room DB partitioning & Kids allow-list enforcement across external intents, full WASM/isolated Lua/TypeScript/AIDL companion plugin runtimes, full Room DB encrypted cross-device backup migration, scheduled background podcast/download subscriptions, 200-swipe Reels & 5h soak/Macrobenchmark matrix across low/mid/high/TV/foldable hardware, `texlua` execution of `sdk/test_controls.py`, and GitHub Release publication/API cleanup (requires owner token/UI).
+
+
+## 3-Batch Sequential Delivery: Profile Isolation, Encrypted Backup v2 & Scheduled Podcasts
+
+- **Batch 1 — Profile Isolation & Kids Safe Allow-List (`UserProfilesScreen.kt`, `WatchInboxScreen.kt`, `LocalCommandSearch.kt`, `CommandHubScreen.kt`):**
+  - Added persisted `kidsAllowedFolders` allow-list (segment or absolute prefix match via `UserProfileStore.isPathAllowedForProfile`), active privacy boundary summary card, screen-lock guard on allow-list edits when profile lock is ON, and `clearGuestSession(context)` on leaving Guest mode.
+  - Enforced `isPathAllowedForProfile` directly inside `WatchInboxScreen` (recents + resume projection) and `LocalCommandSearch.find`.
+- **Batch 2 — Encrypted Backup & Restore v2 (`EncryptedBackupV2.kt`, `EncryptedBackupScreen.kt`):**
+  - Added versioned `BackupPayloadV2` envelope (`schemaVersion = 2`) with **11 selective categories** (including `Playback Bookmarks`, `Watch Inbox Pins & Mutes`, and `Profiles & Kids Allow-List`), legacy v1 flat-map compatibility, and future-schema rejection (`schemaVersion > 2`).
+  - Strips secrets, credentials, `pin_lock` flags, and active plugin grants on both export and restore.
+  - Added two-step **Inspect & Preview** card showing exact setting/bookmark counts, encrypted size, conflict count, and redacted count with **Merge vs Replace** selector and `AtomicFile` encrypted rollback.
+- **Batch 3 — Scheduled Background Podcast Refresh & Retention Planner (`PodcastRefreshWorker.kt`, `PodcastLibraryScreen.kt`):**
+  - Added opt-in `WorkManager` periodic refresh (`Off`, `6h`, `12h`, `Daily`) with `UNMETERED` (Wi-Fi only) and `batteryNotLow` constraints, bounded 4 MiB feed reads, and full preservation of `played` flags.
+  - Added `PodcastRetentionPlanner` computing per-feed `retainNextN` unplayed episodes against `DownloadPreferences.storageBudgetMb` (`Queue Planned` & `Refresh All`), never silently deleting personal files.
+- **Tests & Release Build:** Added `ThreeBatchesVerificationTest.kt` (4 tests covering Kids allow-list boundaries, Backup v2 secret/grant/lock redaction & preview conflicts, v1 compat & future-schema rejection, and podcast retention budgeting). `branding.sha256` 7/7 OK, `test_packages.py`, `test_studio.mjs`, `test-download-queue.py`, `test_sbom.py` all PASS, **`145/145` JVM unit tests passed** (`0` failures, `0` errors, `0` skipped), **0 Kotlin compiler warnings** (debug & release), `:app:assembleStandardRelease` succeeded (R8 minified, 16 KB aligned, no debug APKs published). Installed `Ondalira-arm64-v8a-v3.5.0.apk` on Android 15 (`V2312`, `arm64-v8a`) in `2171 ms`, COLD launch `3106 ms` (`Status: ok`, PID `544`), empty crash buffer.
+- **Signed release APKs** (`/home/abhimanyu/.gemini/antigravity/scratch/ondalira-release-v3.5.0/`, cert SHA-256 `0c1bd6b744a168ce7da5f224d0ffbd2c37d13a1e17de25e87d7fc4c06c472a0f`):
+  - `Ondalira-arm64-v8a-v3.5.0.apk`: `39c76e37ba70ee5a4b259772263ab98dd9ad2713238357e42a5672f58800d339`
+  - `Ondalira-armeabi-v7a-v3.5.0.apk`: `04cf9a271b566bf769e6774a54dcf80e20e28add0277e37d7bcfef1ad661975a`
+  - `Ondalira-universal-v3.5.0.apk`: `5e79beb3feff2cc5976b360ec7db45c9525a9f22abce58e429917f9c07ca6256`
+  - `Ondalira-x86_64-v3.5.0.apk`: `37124a59c7db47e4395addaf7e52f01ca5d7e70e92d479cca8a39bef67f0ea4b`
+  - `Ondalira-x86-v3.5.0.apk`: `72c2b131f33c5fe880c45d376d6ce6b0d44857be1cf04ce8454f2d071752ab16`
+- **Still honestly open:** External-intent/widget/notification Kids & full multi-profile Room DB partitioning, WASM/isolated Lua/TypeScript/AIDL companion plugin runtimes, Room DB full-library cross-device migration (playlists/watch-state), scheduled yt-dlp channel subscriptions, multi-device Macrobenchmark/5h soak QA, `texlua` for `sdk/test_controls.py`, and GitHub Release publication via token/UI.

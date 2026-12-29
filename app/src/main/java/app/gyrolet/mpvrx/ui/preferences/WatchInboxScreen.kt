@@ -118,16 +118,22 @@ object WatchInboxScreen : ScrollableSettingsScreen {
       }.flowOn(Dispatchers.IO)
     }.collectAsState(initial = emptyList())
 
+    val activeProfile = remember { UserProfileStore.getActive(context) }
+    val kidsAllowedFolders = remember { UserProfileStore.getKidsAllowedFolders(context) }
+    val profileAllowedRecents =
+      remember(recents, activeProfile, kidsAllowedFolders) {
+        recents.filter { UserProfileStore.isPathAllowedForProfile(activeProfile, it.filePath, kidsAllowedFolders) }
+      }
     // Resume is strictly a projection of public history. Never enumerate private resume keys or cached paths.
-    var playbackStates by remember(recents) { mutableStateOf<List<PlaybackStateEntity>>(emptyList()) }
-    var titleLookup by remember(recents) { mutableStateOf<Map<String, String>>(emptyMap()) }
-    var sourceLookup by remember(recents) { mutableStateOf<Map<String, String>>(emptyMap()) }
-    LaunchedEffect(recents) {
-      if (recents.isEmpty()) return@LaunchedEffect
+    var playbackStates by remember(profileAllowedRecents) { mutableStateOf<List<PlaybackStateEntity>>(emptyList()) }
+    var titleLookup by remember(profileAllowedRecents) { mutableStateOf<Map<String, String>>(emptyMap()) }
+    var sourceLookup by remember(profileAllowedRecents) { mutableStateOf<Map<String, String>>(emptyMap()) }
+    LaunchedEffect(profileAllowedRecents) {
+      if (profileAllowedRecents.isEmpty()) return@LaunchedEffect
       val (titles, sources, states) = withContext(Dispatchers.IO) {
         val titles = linkedMapOf<String, String>()
         val sources = linkedMapOf<String, String>()
-        val candidates = recents.map { item ->
+        val candidates = profileAllowedRecents.map { item ->
           val path = item.filePath
           val keys = listOf(PlaybackIdentity.forLocalPath(path), PlaybackIdentity.forUri(path), path)
           val sourceName = File(path).parentFile?.name?.takeIf { it.isNotBlank() }.orEmpty()
@@ -193,8 +199,8 @@ object WatchInboxScreen : ScrollableSettingsScreen {
     }
 
     val activeRecents =
-      remember(recents, inboxState, nowMs) {
-        val visible = recents.filterNot { item ->
+      remember(profileAllowedRecents, inboxState, nowMs) {
+        val visible = profileAllowedRecents.filterNot { item ->
           val src = File(item.filePath).parentFile?.name
           inboxState.isSnoozed(item.filePath, nowMs) || inboxState.isSourceMuted(src)
         }

@@ -108,7 +108,9 @@ object CommandHubScreen : ScrollableSettingsScreen {
       val term = query.trim()
       if (term.length < 2 || UserProfileStore.getActive(context).kidSafeDefault) return@LaunchedEffect
       kotlinx.coroutines.delay(300)
-      hits = withContext(Dispatchers.IO) { LocalCommandSearch.find(db, term, folders) }
+      val activeProfile = UserProfileStore.getActive(context)
+      val kidsFolders = UserProfileStore.getKidsAllowedFolders(context)
+      hits = withContext(Dispatchers.IO) { LocalCommandSearch.find(db, term, folders, activeProfile, kidsFolders) }
     }
     val results = remember(query) { CommandCatalog.filter(query) }
 
