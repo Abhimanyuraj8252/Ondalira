@@ -171,10 +171,10 @@ internal object ToolsHubCatalog {
       ),
       HubToolItem(
         id = "plugins",
-        title = "Automation & Plugins",
+        title = "Plugins & Extensions",
         category = "Power",
-        summary = "Create your own custom multi-step actions & buttons",
-        howToUse = "Build, clone, test-run, import and export custom JSON workflow macros.",
+        summary = "Import .vqp / .json / .lua / .js plugins & signed catalogs",
+        howToUse = "Inspect permissions & SHA-256, run sandboxed actions, roll back or manage recovery.",
         icon = Icons.RoundedFilled.AutoAwesome,
         target = PluginsScreen,
       ),

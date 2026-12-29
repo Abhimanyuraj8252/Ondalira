@@ -201,3 +201,25 @@ See features.csv for the remaining scope. An APK passing CI does not certify all
   - `Ondalira-universal-v3.5.0.apk`: `7c4054e40e584b7ad665f0484d9883f2ea6915ecfd7b84ad28050596ecc46214`
   - `Ondalira-x86_64-v3.5.0.apk`: `387857641f506b75b534e1983f7e88b4bf8ecc33f6b1ef129c83a457e61fd9a0`
   - `Ondalira-x86-v3.5.0.apk`: `0a7f56603a7163447bd39d13e0de806ef8d8b3d0d14996bb8442560d99cdd083`
+
+
+## Real Import-First Plugin Platform v2, Developer Guide, Tools Nav Tab & Icons
+
+- **Removed Custom Macro Bloat:** Deleted `BuiltinPluginCatalog.kt` (`Create Custom Macro` & hardcoded starter macros) and restored `PluginsScreen.kt` as a genuine **import-first** plugin platform matching Section 14.
+- **Plugin Platform v2 (`PluginPlatformV2.kt` & `PluginsScreen.kt`):**
+  - 4 dedicated tabs: **Installed**, **Import & Discover**, **Developer** (separate trust zone for legacy mpv Lua/JS, `mpv.conf`, `input.conf` + Runtime Compatibility Matrix), and **Recovery** (Quarantined plugins, Safe Mode kill switch, live `PluginActivityLog`, redacted diagnostics copy).
+  - Single unified **`Import Plugin`** button accepts `.vqp` (API 1 & Section 14.4 V2 `manifest.json` bundles), `.json`, `.zip`, `.lua`, `.js`, and `.mjs`; **`From URL`** supports clean HTTPS `raw.githubusercontent.com` imports (no redirects).
+  - Strict security validation rejects zip-slip (`..`), duplicate/case-colliding paths, decompression bombs (`> 2 MiB`), incompatible `hostApi` ranges, unknown runtimes, and executable binary payloads (`.so`/`.dex`/`.apk`/`.jar`/`.sh`). Everything installs **disabled** with SHA-256 & full source preview.
+  - Added **Ondalira Plugin Developer Guide** modal right inside the hero banner (`PluginGuideDialog`) covering supported formats, languages/runtimes, app integration points, step-by-step `sdk/vqp` build/import flow, and sandbox security limits.
+  - Wired live `PluginActivityLog` events across `ActionStudio.kt` (install, update, enable/disable, rollback, quarantine, remove).
+- **Appearance Navigation Tabs & Icons:**
+  - Added **`Tools`** (`showToolsTab`) into `AppearancePreferences.kt`, `MainScreen.kt`, and `AppearancePreferencesScreen.kt` so users can reorder/toggle all 6 tabs (`Home`, `Music`, `Tools`, `Network`, `Jellyfin`, `Profile`).
+  - Upgraded `ReorderableTabPreferences.kt` to display crisp `36.dp` tonal icon badges on every row — wired across **Bottom Navigation Tabs** (`AppearancePreferencesScreen.kt`), **Profile Sections** (`ProfileLayoutPreferences.kt`), and **Music Library Tabs** (`AudioPreferencesScreen.kt`).
+- **Profile Hero Polish (`ProfileScreen.kt`):** Replaced rainbow border with sculpted neutral `24.dp` hero card, `18.dp` shortcut tiles, and tabular numerals (`tnum`).
+- **Verification:** `branding.sha256` 7/7 OK, `python3 sdk/test_packages.py` passed, `129/129` JVM unit tests passed (`0` failures, `0` errors, `0` skipped — including `PluginPlatformV2Test.kt`), **0 Kotlin compiler warnings** (debug & release), `:app:assembleStandardRelease` succeeded (16 KB aligned). Installed `Ondalira-arm64-v8a-v3.5.0.apk` on Android 15 (`V2312`, `arm64-v8a`) in `1985 ms`, cold launch `3740 ms` (PID `1158`), empty crash buffer. Visually verified `Plugins`, `Plugin Developer Guide` modal, `Tools` tab in new bottom-nav order, and polished `Profile` screen (saved `plugins.png` & `plugin_guide.png`).
+- **Latest signed APKs** (`/home/abhimanyu/.gemini/antigravity/scratch/ondalira-release-v3.5.0/`, cert SHA-256 `0c1bd6b744a168ce7da5f224d0ffbd2c37d13a1e17de25e87d7fc4c06c472a0f`):
+  - `Ondalira-arm64-v8a-v3.5.0.apk`: `b706a9c26aaae03b871294db378ca099ddb731e492eeaef9e1861439c675c004`
+  - `Ondalira-armeabi-v7a-v3.5.0.apk`: `3834746103d952997b27d8029208219116765b0cf758a0d1449cabf185e956be`
+  - `Ondalira-universal-v3.5.0.apk`: `02312d3f41577c0e844f75947ee04719df3c8d92cdb52f6fb1dcce89f961fa27`
+  - `Ondalira-x86_64-v3.5.0.apk`: `0b58e0577858096ed709a5ed8e7b6a18dfd4e782ba44f378471b1983052890b0`
+  - `Ondalira-x86-v3.5.0.apk`: `ed5cbc895f193b82d7da2c03091ef3c192047bb07221be0d771516840ec81bfe`

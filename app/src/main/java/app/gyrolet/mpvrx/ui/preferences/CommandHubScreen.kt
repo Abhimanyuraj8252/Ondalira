@@ -62,7 +62,7 @@ internal object CommandCatalog {
       CommandAction("Encrypted Backup & Rollback", "Privacy", "aes backup restore passphrase rollback", Icons.RoundedFilled.Lock, EncryptedBackupScreen),
       CommandAction("Personal Dashboard", "Appearance", "tabs home music network jellyfin profile offline", Icons.RoundedFilled.GridView, DashboardCustomizationScreen),
       CommandAction("Offline Accessibility", "Accessibility", "contrast captions dialogue drc silence guide", Icons.RoundedFilled.Visibility, OfflineAccessibilityScreen),
-      CommandAction("Built-in Plugins Suite", "Plugins", "extensions manifest permissions quick scene", Icons.RoundedFilled.AutoAwesome, PluginsScreen),
+      CommandAction("Plugins & Extensions", "Plugins", "extensions vqp json lua js signed catalog import recovery", Icons.RoundedFilled.AutoAwesome, PluginsScreen),
       CommandAction("AI Integration", "AI", "openrouter openai groq anthropic subtitle translate", Icons.RoundedFilled.AutoAwesome, AiIntegrationScreen),
       CommandAction("Local Media Studio", "Media", "trim remux audio extract subtitle convert contact sheet ffmpeg", Icons.RoundedFilled.Movie, LocalMediaStudioScreen),
       CommandAction("Player Diagnostics", "Power", "decoder hwdec codec fps dropped thermal audio route", Icons.RoundedFilled.Info, PlayerDiagnosticsScreen),

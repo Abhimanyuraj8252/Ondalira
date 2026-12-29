@@ -97,6 +97,7 @@ internal object ActionStore {
 
   fun quarantine(context: Context, action: PlayerAction, reason: String) {
     revokeOnce(action)
+    PluginActivityLog.record(context, action.id, "quarantined", reason)
     save(context, all(context).map {
       if (it.action == action) it.copy(enabled = false, failure = reason) else it
     })
@@ -239,8 +240,13 @@ internal fun ActionStudio(
         if (conflict) Text("ID or title already installed. Choose another.", color = MaterialTheme.colorScheme.error)
       } },
       confirmButton = { TextButton(enabled = !blocked && !conflict && (existing != null || entries.size < 24) && existing?.action != action, onClick = {
-        if (existing == null) save(entries + InstalledAction(action, signer = publisher, revision = version, highestRevision = version))
-        else save(entries.map { if (it == existing) it.replace(action, publisher, version, rollback) else it })
+        if (existing == null) {
+          save(entries + InstalledAction(action, signer = publisher, revision = version, highestRevision = version))
+          PluginActivityLog.record(context, action.id, "installed", "API 1 (${action.operation}) rev=$version")
+        } else {
+          save(entries.map { if (it == existing) it.replace(action, publisher, version, rollback) else it })
+          PluginActivityLog.record(context, action.id, if (rollback) "rolled_back" else "updated", "rev=$version")
+        }
         filter = "Installed"
         details = action.id
         searchChanged("")
@@ -252,7 +258,7 @@ internal fun ActionStudio(
   remove?.let { entry ->
     AlertDialog(onDismissRequest = { remove = null }, title = { Text("Remove " + entry.action.title + "?") },
       text = { Text("Existing bookmarks will stay in your library.") },
-      confirmButton = { TextButton(onClick = { save(entries - entry); remove = null }) { Text("Remove") } },
+      confirmButton = { TextButton(onClick = { save(entries - entry); PluginActivityLog.record(context, entry.action.id, "removed", "Uninstalled"); remove = null }) { Text("Remove") } },
       dismissButton = { TextButton(onClick = { remove = null }) { Text("Cancel") } })
   }
   var byName by rememberSaveable { mutableStateOf(false) }
@@ -373,6 +379,7 @@ internal fun ActionStudio(
       entry.failure?.let { Text(it, color = MaterialTheme.colorScheme.error) }
       PluginAccess(entry.enabled, paused) {
         save(entries.map { if (it == entry) entry.copy(enabled = !entry.enabled, failure = null) else it })
+        PluginActivityLog.record(context, a.id, if (!entry.enabled) "enabled" else "disabled", "Access toggled")
       }
       var sampleSeconds by rememberSaveable(a.id) { mutableIntStateOf(42) }
       Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerLowest) {

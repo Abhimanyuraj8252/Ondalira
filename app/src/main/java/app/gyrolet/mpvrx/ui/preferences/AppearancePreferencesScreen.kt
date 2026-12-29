@@ -895,11 +895,12 @@ object AppearancePreferencesScreen : ScrollableSettingsScreen {
 
           item {
             val showMusicTab by preferences.showMusicTab.collectAsState()
+            val showToolsTab by preferences.showToolsTab.collectAsState()
             val showProfileTab by preferences.showProfileTab.collectAsState()
             val showNetworkTab by preferences.showNetworkTab.collectAsState()
             val showJellyfinTab by preferences.showJellyfinTab.collectAsState()
             val savedOrder by preferences.bottomNavigationOrder.collectAsState()
-            val names = listOf("HOME", "MUSIC", "NETWORK", "JELLYFIN", "PROFILE")
+            val names = listOf("HOME", "MUSIC", "TOOLS", "NETWORK", "JELLYFIN", "PROFILE")
             val ordered = (savedOrder.filter { it in names } + names).distinct()
             val tabItems =
               ordered.map { id ->
@@ -912,6 +913,7 @@ object AppearancePreferencesScreen : ScrollableSettingsScreen {
                       stringResource(R.string.pref_nav_home_title),
                       stringResource(R.string.pref_nav_home_summary),
                       true,
+                      icon = Icons.RoundedFilled.Home,
                     )
                   "MUSIC" ->
                     ReorderableTabItem(
@@ -920,6 +922,16 @@ object AppearancePreferencesScreen : ScrollableSettingsScreen {
                       stringResource(R.string.pref_nav_music_summary),
                       showMusicTab,
                       titleRes = R.string.pref_nav_music_title,
+                      icon = Icons.RoundedFilled.Audiotrack,
+                    )
+                  "TOOLS" ->
+                    ReorderableTabItem(
+                      id,
+                      stringResource(R.string.pref_nav_tools_title),
+                      stringResource(R.string.pref_nav_tools_summary),
+                      showToolsTab,
+                      titleRes = R.string.pref_nav_tools_title,
+                      icon = Icons.RoundedFilled.GridView,
                     )
                   "NETWORK" ->
                     ReorderableTabItem(
@@ -928,6 +940,7 @@ object AppearancePreferencesScreen : ScrollableSettingsScreen {
                       stringResource(R.string.pref_nav_network_summary),
                       showNetworkTab,
                       titleRes = R.string.pref_nav_network_title,
+                      icon = Icons.RoundedFilled.BringYourOwnIp,
                     )
                   "JELLYFIN" ->
                     ReorderableTabItem(
@@ -936,6 +949,7 @@ object AppearancePreferencesScreen : ScrollableSettingsScreen {
                       stringResource(R.string.pref_nav_jellyfin_summary),
                       showJellyfinTab,
                       titleRes = R.string.pref_nav_jellyfin_title,
+                      iconRes = R.drawable.ic_jellyfin,
                     )
                   else ->
                     ReorderableTabItem(
@@ -944,6 +958,7 @@ object AppearancePreferencesScreen : ScrollableSettingsScreen {
                       stringResource(R.string.pref_nav_profile_summary),
                       showProfileTab,
                       titleRes = R.string.pref_nav_profile_title,
+                      icon = Icons.RoundedFilled.AccountCircle,
                     )
                 }
               }
@@ -954,6 +969,7 @@ object AppearancePreferencesScreen : ScrollableSettingsScreen {
                   onEnabledChange = { id, enabled ->
                     when (id) {
                       "MUSIC" -> preferences.showMusicTab.set(enabled)
+                      "TOOLS" -> preferences.showToolsTab.set(enabled)
                       "NETWORK" -> preferences.showNetworkTab.set(enabled)
                       "JELLYFIN" -> preferences.showJellyfinTab.set(enabled)
                       "PROFILE" -> preferences.showProfileTab.set(enabled)

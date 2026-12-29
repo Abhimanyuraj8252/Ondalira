@@ -255,6 +255,7 @@ object MainScreen : Screen, TvEdgeToEdgeScreen {
         .viewModel()
     val localMusicTabs by musicLibraryViewModel.visibleTabs.collectAsStateWithLifecycle()
     val showMusicTab by appearancePreferences.showMusicTab.collectAsState()
+    val showToolsTab by appearancePreferences.showToolsTab.collectAsState()
     val showProfileTab by appearancePreferences.showProfileTab.collectAsState()
     val showNetworkTab by appearancePreferences.showNetworkTab.collectAsState()
     val showJellyfinTab by appearancePreferences.showJellyfinTab.collectAsState()
@@ -284,9 +285,10 @@ object MainScreen : Screen, TvEdgeToEdgeScreen {
 
     val bottomNavigationOrder by appearancePreferences.bottomNavigationOrder.collectAsState()
     val visibleTabs =
-      remember(showMusicTab, showProfileTab, showNetworkTab, showJellyfinTab, bottomNavigationOrder) {
+      remember(showMusicTab, showToolsTab, showProfileTab, showNetworkTab, showJellyfinTab, bottomNavigationOrder) {
         mainNavigationTabs(
           showMusic = showMusicTab,
+          showTools = showToolsTab,
           showProfile = showProfileTab,
           showNetwork = showNetworkTab,
           showJellyfin = showJellyfinTab,
@@ -1618,12 +1620,13 @@ internal fun mainNavigationTabs(
   showNetwork: Boolean,
   showJellyfin: Boolean,
   order: List<String> = emptyList(),
+  showTools: Boolean = true,
 ): List<MainScreen.MainTab> {
   val available =
     buildList {
       add(MainScreen.MainTab.HOME)
       if (showMusic) add(MainScreen.MainTab.MUSIC)
-      add(MainScreen.MainTab.TOOLS)
+      if (showTools) add(MainScreen.MainTab.TOOLS)
       if (showNetwork) add(MainScreen.MainTab.NETWORK)
       if (showJellyfin) add(MainScreen.MainTab.JELLYFIN)
       if (showProfile) add(MainScreen.MainTab.PROFILE)

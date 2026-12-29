@@ -797,51 +797,35 @@ internal fun ProfileOverviewCard(
     verticalArrangement = Arrangement.spacedBy(12.dp),
   ) {
     Surface(
-      modifier = Modifier.fillMaxWidth().tvFocusHighlight(MaterialTheme.shapes.large),
+      modifier = Modifier.fillMaxWidth().tvFocusHighlight(RoundedCornerShape(24.dp)),
       onClick = onEditProfile,
-      color = colors.surfaceContainerLow,
-      shape = MaterialTheme.shapes.large,
-      border =
-        BorderStroke(
-          1.dp,
-          androidx.compose.ui.graphics.Brush.horizontalGradient(
-            listOf(
-              colors.primary.copy(alpha = 0.55f),
-              colors.secondary.copy(alpha = 0.42f),
-              colors.tertiary.copy(alpha = 0.25f),
-            ),
-          ),
-        ),
+      color = colors.surfaceContainer,
+      shape = RoundedCornerShape(24.dp),
+      border = BorderStroke(0.9.dp, colors.outlineVariant.copy(alpha = 0.28f)),
     ) {
       Row(
         Modifier
           .background(
-            androidx.compose.ui.graphics.Brush.horizontalGradient(
+            androidx.compose.ui.graphics.Brush.linearGradient(
               listOf(
-                colors.primary.copy(alpha = 0.14f),
-                colors.secondary.copy(alpha = 0.08f),
-                Color.Transparent,
+                colors.primary.copy(alpha = 0.12f),
+                colors.surfaceContainer,
               ),
             ),
           )
-          .padding(16.dp),
+          .padding(18.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalAlignment = Alignment.CenterVertically,
       ) {
         Box(
           modifier =
             Modifier
-              .background(
-                androidx.compose.ui.graphics.Brush.sweepGradient(
-                  listOf(colors.primary, colors.secondary, colors.tertiary, colors.primary),
-                ),
-                CircleShape,
-              )
+              .background(colors.primary.copy(alpha = 0.22f), CircleShape)
               .padding(2.dp),
         ) {
           ProfileAvatar(
-            size = if (isTablet) 76.dp else 54.dp,
-            tint = colors.onPrimaryContainer,
+            size = if (isTablet) 76.dp else 56.dp,
+            tint = colors.primary,
             containerColor = colors.surfaceContainerHigh,
             contentDescription = null,
           )
@@ -979,19 +963,19 @@ private fun ProfileShortcutTile(
 ) {
   Surface(
     onClick = onClick,
-    shape = shape,
-    color = containerColor,
+    shape = RoundedCornerShape(18.dp),
+    color = MaterialTheme.colorScheme.surfaceContainer,
     contentColor = contentColor,
-    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.2f)),
+    border = BorderStroke(0.85.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.26f)),
     modifier =
       modifier
-        .heightIn(min = 64.dp)
-        .tvFocusHighlight(shape),
+        .heightIn(min = 66.dp)
+        .tvFocusHighlight(RoundedCornerShape(18.dp)),
   ) {
     Row(
-      modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+      modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
       verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.spacedBy(8.dp),
+      horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
       Surface(
         shape = CircleShape,
@@ -1010,7 +994,7 @@ private fun ProfileShortcutTile(
         if (count != null) {
           Text(
             text = count.toString(),
-            style = MaterialTheme.typography.titleMediumEmphasized,
+            style = MaterialTheme.typography.titleMediumEmphasized.copy(fontFeatureSettings = "tnum"),
             color = MaterialTheme.colorScheme.onSurface,
           )
         }

@@ -139,6 +139,7 @@ class AppearancePreferences(
   val playerButtonsBackgroundOpacity = preferenceStore.getFloat("player_buttons_background_opacity", 0.55f)
   val showPluginsShortcut = preferenceStore.getBoolean("ondalira_plugins_shortcut", false)
   val showMusicTab = preferenceStore.getBoolean("show_music_tab", true)
+  val showToolsTab = preferenceStore.getBoolean("show_tools_tab", true)
   val showProfileTab = preferenceStore.getBoolean("show_profile_tab", true)
   val profileName = preferenceStore.getString("profile_name", "")
   val profileImagePath = preferenceStore.getString("profile_image_path", "")
@@ -161,10 +162,10 @@ class AppearancePreferences(
   val bottomNavigationOrder =
     preferenceStore.getObject(
       key = "bottom_navigation_tab_order",
-      defaultValue = listOf("HOME", "MUSIC", "NETWORK", "JELLYFIN", "PROFILE"),
+      defaultValue = listOf("HOME", "MUSIC", "TOOLS", "NETWORK", "JELLYFIN", "PROFILE"),
       serializer = { order -> order.joinToString(",") },
       deserializer = { stored ->
-        val defaults = listOf("HOME", "MUSIC", "NETWORK", "JELLYFIN", "PROFILE")
+        val defaults = listOf("HOME", "MUSIC", "TOOLS", "NETWORK", "JELLYFIN", "PROFILE")
         val parsed =
           stored
             .split(",")

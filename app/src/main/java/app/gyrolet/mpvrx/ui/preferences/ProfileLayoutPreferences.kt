@@ -9,6 +9,7 @@ import app.gyrolet.mpvrx.R
 import app.gyrolet.mpvrx.preferences.AppearancePreferences
 import app.gyrolet.mpvrx.preferences.ProfileSection
 import app.gyrolet.mpvrx.preferences.preference.collectAsState
+import app.gyrolet.mpvrx.ui.icons.Icons
 
 @Composable
 internal fun ProfileLayoutPreferences(preferences: AppearancePreferences) {
@@ -25,11 +26,21 @@ internal fun ProfileLayoutPreferences(preferences: AppearancePreferences) {
     ReorderableTabPreferences(
       tabs =
         order.map { id ->
+          val section = ProfileSection.entries.first { it.name == id }
+          val icon =
+            when (section) {
+              ProfileSection.RECENTS -> Icons.RoundedFilled.History
+              ProfileSection.RECENTLY_ADDED -> Icons.RoundedFilled.VideoLibrary
+              ProfileSection.PLAYLISTS -> Icons.RoundedFilled.Subscriptions
+              ProfileSection.SNAPSHOTS -> Icons.RoundedFilled.Image
+              ProfileSection.STATISTICS -> Icons.RoundedFilled.Info
+            }
           ReorderableTabItem(
             id = id,
-            title = stringResource(ProfileSection.entries.first { it.name == id }.titleRes),
+            title = stringResource(section.titleRes),
             summary = "",
             enabled = id !in hidden,
+            icon = icon,
           )
         },
       onEnabledChange = { id, enabled ->

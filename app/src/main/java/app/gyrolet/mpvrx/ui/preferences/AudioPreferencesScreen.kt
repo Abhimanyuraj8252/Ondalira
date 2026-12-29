@@ -263,6 +263,14 @@ object AudioPreferencesScreen : ScrollableSettingsScreen {
                         title = stringResource(tab.titleRes),
                         summary = "",
                         enabled = tab.name in enabledMusicTabs,
+                        icon =
+                          when (tab) {
+                            MusicTab.SONGS -> app.gyrolet.mpvrx.ui.icons.Icons.RoundedFilled.Audiotrack
+                            MusicTab.ALBUMS -> app.gyrolet.mpvrx.ui.icons.Icons.RoundedFilled.QueueMusic
+                            MusicTab.ARTISTS -> app.gyrolet.mpvrx.ui.icons.Icons.RoundedFilled.Person
+                            MusicTab.PLAYLISTS -> app.gyrolet.mpvrx.ui.icons.Icons.RoundedFilled.Subscriptions
+                            MusicTab.FOLDERS -> app.gyrolet.mpvrx.ui.icons.Icons.RoundedFilled.Folder
+                          },
                       )
                     },
                   onEnabledChange = { id, enabled ->

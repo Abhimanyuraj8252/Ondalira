@@ -1,25 +1,10 @@
 package app.gyrolet.mpvrx.ui.preferences
 
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class Batch2FeaturesTest {
-  @Test
-  fun starterMacrosAreUniqueAndExportValidJson() {
-    val macros = BuiltinPluginCatalog.starterMacros
-    assertTrue("Expected at least 6 starter macros, got ${macros.size}", macros.size >= 6)
-    assertEquals(macros.size, macros.map { it.id }.toSet().size)
-    macros.forEach { macro ->
-      assertTrue("${macro.id} missing description", macro.description.isNotBlank())
-      assertTrue("${macro.id} missing steps", macro.steps.isNotEmpty())
-      val json = macro.toJsonString()
-      assertTrue(json.contains(macro.id))
-      assertTrue(json.contains("ondalira-action-macro-v1"))
-    }
-  }
-
   @Test
   fun downloadTemplateSanitizerStripsShellMetacharacters() {
     val dirty = "format-sort=res:720; rm -rf / `whoami` \$HOME | cat & echo"

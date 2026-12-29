@@ -4,7 +4,6 @@ import app.gyrolet.mpvrx.domain.media.CompressionPreset
 import app.gyrolet.mpvrx.domain.media.LocalMediaStudioEngine
 import app.gyrolet.mpvrx.domain.media.SubtitleFormat
 import app.gyrolet.mpvrx.ui.preferences.AppUserProfile
-import app.gyrolet.mpvrx.ui.preferences.AutomationMacroParser
 import app.gyrolet.mpvrx.ui.preferences.CommandCatalog
 import app.gyrolet.mpvrx.ui.preferences.SceneNoteEntry
 import app.gyrolet.mpvrx.ui.preferences.SceneNotebookStore
@@ -102,34 +101,5 @@ class AllBatchesFinalTest {
 
     assertTrue(CommandCatalog.filter("ffmpeg").any { it.title == "Local Media Studio" })
     assertTrue(CommandCatalog.filter("guest").any { it.title == "Profiles & Guest Mode" })
-  }
-
-  @Test
-  fun advancedMacroParserSupportsJsonAndCodeSnippets() {
-    val jsonMacro =
-      """
-      {
-        "id": "custom.anime_auto",
-        "name": "Anime Auto",
-        "targetSlot": "Workflow Macro",
-        "description": "Auto Anime4K + high contrast subs",
-        "trigger": "On Folder Match",
-        "condition": "Folder Contains",
-        "conditionValue": "Anime",
-        "restoreOnEnd": true,
-        "steps": ["anime4k_on", "high_contrast_subs"]
-      }
-      """.trimIndent()
-    val parsedJson = AutomationMacroParser.parseFromCode(jsonMacro).getOrThrow()
-    assertEquals("Anime Auto", parsedJson.name)
-    assertEquals("On Folder Match", parsedJson.trigger)
-    assertEquals("Anime", parsedJson.conditionValue)
-    assertTrue(parsedJson.restoreOnEnd)
-    assertEquals(2, parsedJson.steps.size)
-
-    val jsSnippet = "return Math.floor(positionMs / 1000) + 's';"
-    val parsedCode = AutomationMacroParser.parseFromCode(jsSnippet).getOrThrow()
-    assertTrue(parsedCode.customCode.contains("positionMs"))
-    assertTrue(AutomationMacroParser.parseFromCode("   ").isFailure)
   }
 }

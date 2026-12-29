@@ -1,22 +1,29 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.gyrolet.mpvrx.ui.preferences
 
+import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import app.gyrolet.mpvrx.ui.components.IconSwitch
+import app.gyrolet.mpvrx.ui.icons.AppIcon
 import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.tv.TvReorderButtons
@@ -31,6 +38,8 @@ internal data class ReorderableTabItem(
   val enabled: Boolean,
   val required: Boolean = false,
   @StringRes val titleRes: Int? = null,
+  val icon: AppIcon? = null,
+  @DrawableRes val iconRes: Int? = null,
 )
 
 /** REX-style animated drag-and-drop with the app's normal connected preference surfaces. */
@@ -41,6 +50,7 @@ internal fun ReorderableTabPreferences(
   onMove: (String, Int) -> Unit,
 ) {
   val isTelevision = isTelevision()
+  val cs = MaterialTheme.colorScheme
   ReorderableColumn(
     list = tabs,
     onSettle = { from, to ->
@@ -81,9 +91,35 @@ internal fun ReorderableTabPreferences(
             Icon(
               imageVector = Icons.RoundedFilled.DragHandle,
               contentDescription = if (tab.required) "Fixed tab" else "Drag to reorder ${tab.title}",
-              modifier = Modifier.size(32.dp).then(if (tab.required) Modifier else Modifier.draggableHandle()),
-              tint = MaterialTheme.colorScheme.onSurfaceVariant,
+              modifier = Modifier.size(28.dp).then(if (tab.required) Modifier else Modifier.draggableHandle()),
+              tint = cs.onSurfaceVariant,
             )
+          }
+          if (tab.icon != null || tab.iconRes != null) {
+            Surface(
+              shape = RoundedCornerShape(11.dp),
+              color = if (tab.enabled) cs.primary.copy(alpha = 0.14f) else cs.surfaceContainerHigh,
+              border = BorderStroke(0.75.dp, cs.outlineVariant.copy(alpha = 0.25f)),
+              modifier = Modifier.size(36.dp),
+            ) {
+              Box(contentAlignment = Alignment.Center) {
+                if (tab.icon != null) {
+                  Icon(
+                    imageVector = tab.icon,
+                    contentDescription = null,
+                    tint = if (tab.enabled) cs.primary else cs.onSurfaceVariant,
+                    modifier = Modifier.size(19.dp),
+                  )
+                } else if (tab.iconRes != null) {
+                  androidx.compose.material3.Icon(
+                    painter = painterResource(tab.iconRes),
+                    contentDescription = null,
+                    tint = if (tab.enabled) cs.primary else cs.onSurfaceVariant,
+                    modifier = Modifier.size(19.dp),
+                  )
+                }
+              }
+            }
           }
           Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(tab.title, style = MaterialTheme.typography.bodyLargeEmphasized)
@@ -91,7 +127,7 @@ internal fun ReorderableTabPreferences(
               Text(
                 tab.summary,
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = cs.onSurfaceVariant,
               )
             }
           }
