@@ -83,3 +83,19 @@ See features.csv for the remaining scope. An APK passing CI does not certify all
   - Defaulted `auto_update` to `true` so new releases on `Abhimanyuraj8252/Ondalira` are discovered automatically on app open (while preserving manual opt-out and About → Check for updates now).
   - Removed leftover `"mpvRx "` prefix from `releaseVersion()`.
   - Redesigned `UpdateSheet` with a dragon-accented header card, `vCurrent → vLatest` chips, device-ABI package & size pills, styled Markdown changelog card, and progress bar.
+
+## Signed v3.5.0 release APKs & Android 15 device check
+
+- **Commit:** `37eb7466339208e1e88f5c43de282f7f6c03d439` (pushed to `origin/main`)
+- **CI `build` job:** [Run 52502999837](https://github.com/Abhimanyuraj8252/Ondalira/actions/runs/52502999837) — `build` completed `success` (`smoke` running at checkpoint).
+- **Local unit tests:** `104/104` passed (`0` failures, `0` errors, `0` skipped).
+- **Release build:** `:app:assembleStandardRelease` succeeded in `8m 14s` with R8 minification & resource shrinking.
+- **Signing:** RSA 4096-bit PKCS12 keystore stored outside the repository at `~/.android/ondalira-release.p12` (never committed). Certificate SHA-256: `0c1bd6b744a168ce7da5f224d0ffbd2c37d13a1e17de25e87d7fc4c06c472a0f`.
+- **Verified APKs** (`apksigner verify`, `aapt2 dump badging`, `zipalign -c -P 16 4` all passed; package `io.github.abhimanyuraj8252.ondalira`, version `3.5.0`):
+  - `Ondalira-arm64-v8a-v3.5.0.apk` (`63M`, code `30999992`): `3cebb1287703dee1c1d530bbafea56f86d79c1407abc14675a0ebad8a7a02525`
+  - `Ondalira-armeabi-v7a-v3.5.0.apk` (`60M`, code `30999991`): `d701a01cdefb3bd39ad6e76f35523230ed3d883c246752f861ea0c8c4dfcec4c`
+  - `Ondalira-universal-v3.5.0.apk` (`168M`, code `30999990`): `7ee3e204a92f61d85dcc560bf1df604c28111a4826966ffed5eeb5e84f0b0af7`
+  - `Ondalira-x86_64-v3.5.0.apk` (`65M`, code `30999994`): `b92895d264485d3bd8fc8bf3eb135f951f471256b275a1d3594102b2129101b0`
+  - `Ondalira-x86-v3.5.0.apk` (`65M`, code `30999993`): `27f9f9956fe876241dbcfb3610b3037c232da87d1e248d1ed3d1c2d67aa5bdb2`
+- **Physical device test:** Installed `Ondalira-arm64-v8a-v3.5.0.apk` on Android 15 (`V2312`, `arm64-v8a`). Install `2280 ms`, cold launch `3460 ms` (`Status: ok`), empty crash buffer. Captured live screenshots under `docs/screenshots/`.
+- **Blocked external step:** Deleting the 20 legacy `preview-*` GitHub prereleases and creating/uploading the `v3.5.0` GitHub Release requires GitHub REST/CLI access (`gh` CLI is not installed on this host, and no `GITHUB_TOKEN` is exposed to the shell). All 5 signed APKs + `SHA256SUMS` are ready at `/home/abhimanyu/.gemini/antigravity/scratch/ondalira-release-v3.5.0/`.

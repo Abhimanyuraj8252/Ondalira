@@ -53,6 +53,24 @@ Ondalira is an independently branded, deeply re-engineered Android media player 
 
 ---
 
+## 📸 Screenshots (Android 15 Release Build)
+
+Captured directly from `Ondalira-arm64-v8a-v3.5.0.apk` running on a physical Android 15 (`arm64-v8a`) device:
+
+<p align="center">
+  <img src="docs/screenshots/onboarding.png" alt="Ondalira Onboarding - Obsidian & Glacial Cyan Theme" width="240" />
+  &nbsp;&nbsp;
+  <img src="docs/screenshots/about.png" alt="Ondalira About & Built-in Auto-Updater" width="240" />
+  &nbsp;&nbsp;
+  <img src="docs/screenshots/settings_search.png" alt="Ondalira Settings Search" width="240" />
+</p>
+
+<p align="center">
+  <sub><em>Left:</em> Default Obsidian · Glacial Cyan · Amethyst · Lyre Gold theme · <em>Center:</em> About v3.5.0 release &amp; Auto Check for Updates · <em>Right:</em> Instant Settings Search</sub>
+</p>
+
+---
+
 ## 🏛 Architecture
 
 Ondalira keeps UI, state, native media rendering, storage scanning, background transfers, and extensions separated behind clean, testable boundaries so expensive work never blocks the main or decoder thread.
