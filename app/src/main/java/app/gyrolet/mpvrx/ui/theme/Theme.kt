@@ -415,11 +415,11 @@ private fun ColorScheme.ondaliraSurfaces(): ColorScheme {
   fun tint(base: Color, amount: Float) = androidx.compose.ui.graphics.lerp(base, primary, amount)
   return copy(
     surfaceContainerLowest = tint(surfaceContainerLowest, 0.015f),
-    surfaceContainerLow = tint(surfaceContainerLow, 0.035f),
-    surfaceContainer = tint(surfaceContainer, 0.055f),
-    surfaceContainerHigh = tint(surfaceContainerHigh, 0.075f),
-    surfaceContainerHighest = tint(surfaceContainerHighest, 0.09f),
-    outlineVariant = tint(outlineVariant, 0.12f),
+    surfaceContainerLow = tint(surfaceContainerLow, 0.04f),
+    surfaceContainer = tint(surfaceContainer, 0.065f),
+    surfaceContainerHigh = tint(surfaceContainerHigh, 0.09f),
+    surfaceContainerHighest = tint(surfaceContainerHighest, 0.115f),
+    outlineVariant = androidx.compose.ui.graphics.lerp(outlineVariant, secondary, 0.18f),
   )
 }
 

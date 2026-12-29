@@ -799,28 +799,81 @@ internal fun ProfileOverviewCard(
     Surface(
       modifier = Modifier.fillMaxWidth().tvFocusHighlight(MaterialTheme.shapes.large),
       onClick = onEditProfile,
-      color = colors.secondaryContainer,
+      color = colors.surfaceContainerLow,
       shape = MaterialTheme.shapes.large,
+      border =
+        BorderStroke(
+          1.dp,
+          androidx.compose.ui.graphics.Brush.horizontalGradient(
+            listOf(
+              colors.primary.copy(alpha = 0.55f),
+              colors.secondary.copy(alpha = 0.42f),
+              colors.tertiary.copy(alpha = 0.25f),
+            ),
+          ),
+        ),
     ) {
-      Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp),
-        verticalAlignment = Alignment.CenterVertically) {
-        ProfileAvatar(
-          size = if (isTablet) 80.dp else 58.dp,
-          tint = colors.onPrimaryContainer,
-          containerColor = colors.primaryContainer,
-          contentDescription = null,
-        )
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-          Text("ONDALIRA", style = MaterialTheme.typography.labelMedium)
+      Row(
+        Modifier
+          .background(
+            androidx.compose.ui.graphics.Brush.horizontalGradient(
+              listOf(
+                colors.primary.copy(alpha = 0.14f),
+                colors.secondary.copy(alpha = 0.08f),
+                Color.Transparent,
+              ),
+            ),
+          )
+          .padding(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        Box(
+          modifier =
+            Modifier
+              .background(
+                androidx.compose.ui.graphics.Brush.sweepGradient(
+                  listOf(colors.primary, colors.secondary, colors.tertiary, colors.primary),
+                ),
+                CircleShape,
+              )
+              .padding(2.dp),
+        ) {
+          ProfileAvatar(
+            size = if (isTablet) 76.dp else 54.dp,
+            tint = colors.onPrimaryContainer,
+            containerColor = colors.surfaceContainerHigh,
+            contentDescription = null,
+          )
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+          Text(
+            "ONDALIRA",
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.Bold,
+            color = colors.primary,
+            letterSpacing = 1.6.sp,
+          )
           Text(
             text = name.ifBlank { stringResource(R.string.ui_profile) },
             modifier = Modifier.semantics { heading() },
             style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
+            color = colors.onSurface,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
           )
         }
-        Icon(Icons.RoundedFilled.Edit, contentDescription = stringResource(R.string.profile_edit), modifier = Modifier.size(22.dp))
+        Surface(
+          shape = CircleShape,
+          color = colors.primary.copy(alpha = 0.14f),
+          contentColor = colors.primary,
+          modifier = Modifier.size(38.dp),
+        ) {
+          Box(contentAlignment = Alignment.Center) {
+            Icon(Icons.RoundedFilled.Edit, contentDescription = stringResource(R.string.profile_edit), modifier = Modifier.size(18.dp))
+          }
+        }
       }
     }
     Text("Library shortcuts", style = MaterialTheme.typography.titleMedium, color = colors.primary,

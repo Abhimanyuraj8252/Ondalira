@@ -9,7 +9,10 @@
 
 package app.gyrolet.mpvrx.ui.update
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -19,12 +22,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -33,12 +36,17 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.gyrolet.mpvrx.R
 import app.gyrolet.mpvrx.domain.update.Release
 import app.gyrolet.mpvrx.presentation.components.ResponsiveBottomSheet
+import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.tv.tvScrollWhenFocusCannotMove
 import com.mikepenz.markdown.m3.Markdown
@@ -47,8 +55,8 @@ import java.util.Locale
 import java.util.TimeZone
 
 /**
- * One sheet owns the complete update flow, including progress, errors and installation.
- * Its composition and sheet state survive update checks and download completion.
+ * One sheet owns the complete update flow: GitHub release discovery, ABI-matched package details,
+ * formatted changelog, download progress, retry/error states, and direct installation.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -66,6 +74,7 @@ fun UpdateSheet(
   val asset = state.asset
   val busy = state.isDownloading || state.isInstalling
   val latestVersion = release?.let { releaseVersion(it) }
+  val colors = MaterialTheme.colorScheme
 
   ResponsiveBottomSheet(
     onDismissRequest = onDismiss,
@@ -93,66 +102,175 @@ fun UpdateSheet(
     ) {
       Column(
         modifier = Modifier.weight(1f, fill = false).verticalScroll(notesScroll),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
       ) {
-        Spacer(Modifier.height(12.dp))
         if (state.checking) {
-          Row(
-            modifier = Modifier.padding(vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+          Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(14.dp),
+            color = colors.surfaceContainerLow,
+            border = BorderStroke(0.75.dp, colors.outlineVariant.copy(alpha = 0.35f)),
           ) {
-            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-            Text(stringResource(R.string.ui_check_for_updates_now), style = MaterialTheme.typography.bodySmall)
+            Row(
+              modifier = Modifier.padding(16.dp),
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+              CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.5.dp, color = colors.primary)
+              Text(
+                stringResource(R.string.ui_check_for_updates_now),
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Medium,
+              )
+            }
           }
         }
         if (state.checkError) {
-          Text(stringResource(R.string.update_check_failed), color = MaterialTheme.colorScheme.error)
-          TextButton(onClick = onRetryCheck, enabled = !state.isDownloading) {
-            Text(stringResource(R.string.ui_retry))
+          Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(14.dp),
+            color = colors.errorContainer.copy(alpha = 0.35f),
+            border = BorderStroke(1.dp, colors.error.copy(alpha = 0.45f)),
+          ) {
+            Row(
+              modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+              Text(
+                stringResource(R.string.update_check_failed),
+                color = colors.error,
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.weight(1f),
+              )
+              TextButton(onClick = onRetryCheck, enabled = !state.isDownloading) {
+                Text(stringResource(R.string.ui_retry))
+              }
+            }
           }
         }
         if (state.noUpdate) {
-          Text(stringResource(R.string.ui_already_using_latest_version))
+          Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(14.dp),
+            color = colors.primaryContainer.copy(alpha = 0.35f),
+            border = BorderStroke(0.75.dp, colors.primary.copy(alpha = 0.4f)),
+          ) {
+            Row(
+              modifier = Modifier.padding(16.dp),
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+              Icon(Icons.RoundedFilled.CheckCircle, contentDescription = null, tint = colors.primary)
+              Text(
+                stringResource(R.string.ui_already_using_latest_version),
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Medium,
+              )
+            }
+          }
         }
 
         if (release != null && asset != null) {
-          Spacer(Modifier.height(8.dp))
-          VersionTransitionRow(currentVersion, releaseVersion(release))
-          if (release.isCiRollback) {
-            Text(
-              stringResource(R.string.update_ci_rollback_warning),
-              modifier = Modifier.padding(top = 8.dp),
-              color = MaterialTheme.colorScheme.onSurfaceVariant,
-              style = MaterialTheme.typography.bodyMedium,
-            )
-          }
-          Spacer(Modifier.height(8.dp))
-          ReleaseMetaRow(
-            publishedAt = release.publishedAt,
-            sizeBytes = asset.size,
-          )
-          Spacer(Modifier.height(8.dp))
-          MetaItem(stringResource(R.string.update_package), asset.variantLabel)
-          HorizontalDivider(Modifier.padding(vertical = 16.dp))
-          Text(
-            stringResource(R.string.update_whats_new),
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.SemiBold,
-          )
-          Spacer(Modifier.height(8.dp))
-          Markdown(
-            content = release.body.ifBlank { stringResource(R.string.update_no_release_notes) },
+          // Dragon-accented update hero card with version transition and device-matched ABI info.
+          Surface(
             modifier = Modifier.fillMaxWidth(),
-          )
-          Spacer(Modifier.height(16.dp))
+            shape = RoundedCornerShape(18.dp),
+            color = colors.surfaceContainerLow,
+            border =
+              BorderStroke(
+                1.dp,
+                Brush.horizontalGradient(
+                  listOf(colors.primary.copy(alpha = 0.65f), colors.secondary.copy(alpha = 0.5f), colors.tertiary.copy(alpha = 0.3f)),
+                ),
+              ),
+          ) {
+            Column(
+              modifier =
+                Modifier
+                  .background(
+                    Brush.horizontalGradient(
+                      listOf(colors.primary.copy(alpha = 0.14f), colors.secondary.copy(alpha = 0.08f), Color.Transparent),
+                    ),
+                  )
+                  .padding(16.dp),
+              verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+              Text(
+                text = "ONDALIRA UPDATE",
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                color = colors.primary,
+                letterSpacing = 1.4.sp,
+              )
+              VersionTransitionRow(currentVersion, releaseVersion(release))
+              if (release.isCiRollback) {
+                Text(
+                  stringResource(R.string.update_ci_rollback_warning),
+                  color = colors.onSurfaceVariant,
+                  style = MaterialTheme.typography.bodySmall,
+                )
+              }
+              Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+              ) {
+                MetaPill(
+                  label = stringResource(R.string.update_package),
+                  value = asset.variantLabel,
+                  modifier = Modifier.weight(1f),
+                )
+                MetaPill(
+                  label = stringResource(R.string.update_size),
+                  value = formatFileSize(asset.size, stringResource(R.string.update_unknown_size)),
+                  modifier = Modifier.weight(0.75f),
+                )
+              }
+              Text(
+                text = "${stringResource(R.string.update_release_date)}: ${formatDate(release.publishedAt)}",
+                style = MaterialTheme.typography.labelSmall,
+                color = colors.onSurfaceVariant,
+              )
+            }
+          }
+
+          // Styled changelog card.
+          Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(16.dp),
+            color = colors.surfaceContainerLow,
+            border = BorderStroke(0.75.dp, colors.outlineVariant.copy(alpha = 0.35f)),
+          ) {
+            Column(
+              modifier = Modifier.padding(16.dp),
+              verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+              Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+              ) {
+                Icon(Icons.RoundedFilled.AutoAwesome, contentDescription = null, tint = colors.primary, modifier = Modifier.size(18.dp))
+                Text(
+                  stringResource(R.string.update_whats_new),
+                  style = MaterialTheme.typography.titleMedium,
+                  fontWeight = FontWeight.SemiBold,
+                )
+              }
+              Markdown(
+                content = release.body.ifBlank { stringResource(R.string.update_no_release_notes) },
+                modifier = Modifier.fillMaxWidth(),
+              )
+            }
+          }
+          Spacer(Modifier.height(4.dp))
         }
       }
 
       if (state.downloadError) {
-        Text(stringResource(R.string.update_download_failed), color = MaterialTheme.colorScheme.error)
+        Text(stringResource(R.string.update_download_failed), color = colors.error, style = MaterialTheme.typography.bodySmall)
       }
       if (state.installError) {
-        Text(stringResource(R.string.update_install_failed), color = MaterialTheme.colorScheme.error)
+        Text(stringResource(R.string.update_install_failed), color = colors.error, style = MaterialTheme.typography.bodySmall)
       }
       if (state.installPermissionRequired) {
         Text(stringResource(R.string.update_install_permission), style = MaterialTheme.typography.bodySmall)
@@ -161,7 +279,7 @@ fun UpdateSheet(
         Text(stringResource(R.string.update_approval_required), style = MaterialTheme.typography.bodySmall)
       }
       if (state.isInstalling) {
-        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+        LinearProgressIndicator(modifier = Modifier.fillMaxWidth().clip(CircleShape))
         Text(stringResource(R.string.update_installing), style = MaterialTheme.typography.bodySmall)
       }
       if (state.queued) {
@@ -171,8 +289,9 @@ fun UpdateSheet(
       if (state.selecting) {
         Text(stringResource(R.string.update_checking_download), style = MaterialTheme.typography.bodySmall)
       }
+      Spacer(Modifier.height(4.dp))
       FlowRow(
-        modifier = Modifier.align(Alignment.End).padding(vertical = 4.dp),
+        modifier = Modifier.align(Alignment.End).padding(vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
       ) {
@@ -188,6 +307,7 @@ fun UpdateSheet(
             Button(
               onClick = if (state.readyToInstall) onInstall else onDownload,
               enabled = !state.selecting && !state.checking,
+              shape = RoundedCornerShape(12.dp),
             ) {
               Text(
                 stringResource(
@@ -198,6 +318,7 @@ fun UpdateSheet(
                     else -> R.string.update_download_and_install
                   },
                 ),
+                fontWeight = FontWeight.SemiBold,
               )
             }
           }
@@ -208,7 +329,11 @@ fun UpdateSheet(
 }
 
 private fun releaseVersion(release: Release): String =
-  if (release.isCiBuild) release.name.removePrefix("mpvRx ") else release.tagName.removePrefix("v")
+  if (release.isCiBuild) {
+    release.name.removePrefix("Ondalira ").removePrefix("mpvRx ")
+  } else {
+    release.tagName.removePrefix("v")
+  }
 
 @Composable
 private fun VersionTransitionRow(
@@ -217,16 +342,17 @@ private fun VersionTransitionRow(
 ) {
   Row(
     modifier = Modifier.fillMaxWidth(),
-    horizontalArrangement = Arrangement.spacedBy(8.dp),
+    horizontalArrangement = Arrangement.spacedBy(10.dp),
     verticalAlignment = Alignment.CenterVertically,
   ) {
-    VersionChip(label = currentVersion, emphasized = false)
+    VersionChip(label = "v$currentVersion", emphasized = false)
     Text(
       text = "\u2192",
       style = MaterialTheme.typography.titleMedium,
-      color = MaterialTheme.colorScheme.onSurfaceVariant,
+      color = MaterialTheme.colorScheme.primary,
+      fontWeight = FontWeight.Bold,
     )
-    VersionChip(label = latestVersion, emphasized = true)
+    VersionChip(label = "v$latestVersion", emphasized = true)
   }
 }
 
@@ -235,62 +361,49 @@ private fun VersionChip(
   label: String,
   emphasized: Boolean,
 ) {
+  val colors = MaterialTheme.colorScheme
   Surface(
-    shape = RoundedCornerShape(8.dp),
-    color =
-      if (emphasized) {
-        MaterialTheme.colorScheme.primaryContainer
-      } else {
-        MaterialTheme.colorScheme.surfaceVariant
-      },
+    shape = RoundedCornerShape(10.dp),
+    color = if (emphasized) colors.primary else colors.surfaceContainerHighest,
+    border = if (emphasized) null else BorderStroke(0.75.dp, colors.outlineVariant.copy(alpha = 0.45f)),
   ) {
     Text(
       text = label,
       style = MaterialTheme.typography.labelLarge,
-      color =
-        if (emphasized) {
-          MaterialTheme.colorScheme.onPrimaryContainer
-        } else {
-          MaterialTheme.colorScheme.onSurfaceVariant
-        },
-      modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+      fontWeight = FontWeight.Bold,
+      color = if (emphasized) colors.onPrimary else colors.onSurfaceVariant,
+      modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
     )
   }
 }
 
 @Composable
-private fun ReleaseMetaRow(
-  publishedAt: String,
-  sizeBytes: Long,
-) {
-  Row(
-    modifier = Modifier.fillMaxWidth(),
-    horizontalArrangement = Arrangement.SpaceBetween,
-  ) {
-    MetaItem(label = stringResource(R.string.update_release_date), value = formatDate(publishedAt))
-    MetaItem(
-      label = stringResource(R.string.update_size),
-      value = formatFileSize(sizeBytes, stringResource(R.string.update_unknown_size)),
-    )
-  }
-}
-
-@Composable
-private fun MetaItem(
+private fun MetaPill(
   label: String,
   value: String,
+  modifier: Modifier = Modifier,
 ) {
-  Column {
-    Text(
-      text = label,
-      style = MaterialTheme.typography.labelMedium,
-      color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-    Text(
-      text = value,
-      style = MaterialTheme.typography.bodyMedium,
-      color = MaterialTheme.colorScheme.onSurface,
-    )
+  val colors = MaterialTheme.colorScheme
+  Surface(
+    modifier = modifier,
+    shape = RoundedCornerShape(12.dp),
+    color = colors.surfaceContainerHigh.copy(alpha = 0.72f),
+    border = BorderStroke(0.75.dp, colors.outlineVariant.copy(alpha = 0.3f)),
+  ) {
+    Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
+      Text(
+        text = label,
+        style = MaterialTheme.typography.labelSmall,
+        color = colors.onSurfaceVariant,
+      )
+      Text(
+        text = value,
+        style = MaterialTheme.typography.labelLarge,
+        fontWeight = FontWeight.SemiBold,
+        color = colors.onSurface,
+        maxLines = 1,
+      )
+    }
   }
 }
 
@@ -304,25 +417,27 @@ private fun DownloadProgressSection(progress: Float) {
       Text(
         text = stringResource(R.string.ui_downloading),
         style = MaterialTheme.typography.bodySmall,
+        fontWeight = FontWeight.Medium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
       )
       if (progress >= 0f) {
         Text(
           text = stringResource(R.string.update_progress_percent, progress.toInt().coerceIn(0, 100)),
           style = MaterialTheme.typography.bodySmall,
+          fontWeight = FontWeight.Bold,
           color = MaterialTheme.colorScheme.primary,
         )
       }
     }
     Spacer(modifier = Modifier.height(8.dp))
     if (progress < 0f) {
-      LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+      LinearProgressIndicator(modifier = Modifier.fillMaxWidth().clip(CircleShape))
     } else {
       LinearProgressIndicator(
         progress = { (progress / 100f).coerceIn(0f, 1f) },
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().height(8.dp).clip(CircleShape),
         color = MaterialTheme.colorScheme.primary,
-        trackColor = MaterialTheme.colorScheme.surfaceVariant,
+        trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
       )
     }
     Spacer(modifier = Modifier.height(8.dp))
@@ -340,16 +455,12 @@ private fun formatFileSize(
       .formatFileSize(size)
   }
 
-private fun formatDate(dateString: String): String {
-  return try {
-    // GitHub API returns ISO 8601 format: "2024-01-15T10:30:00Z"
+private fun formatDate(dateString: String): String =
+  try {
     val inputFormat = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US)
     inputFormat.timeZone = TimeZone.getTimeZone("UTC")
     val date = inputFormat.parse(dateString) ?: return dateString
-
-    val outputFormat = SimpleDateFormat("MMM dd, yyyy", Locale.US)
-    outputFormat.format(date)
-  } catch (e: Exception) {
+    SimpleDateFormat("MMM dd, yyyy", Locale.US).format(date)
+  } catch (_: Exception) {
     dateString
   }
-}

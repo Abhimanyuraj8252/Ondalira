@@ -2,6 +2,7 @@ package app.gyrolet.mpvrx.repository
 
 import android.content.Context
 import app.gyrolet.mpvrx.utils.history.HiddenHistory
+import app.gyrolet.mpvrx.utils.history.HiddenPath
 import android.util.AtomicFile
 import app.gyrolet.mpvrx.ui.player.DeclaredPlaybackMediaKind
 import app.gyrolet.mpvrx.ui.player.PlaybackItem
@@ -48,6 +49,7 @@ data class WatchMediaStats(
 class WatchStatsRepository(
   context: Context,
 ) {
+  private val secureMediaRoot = File(context.filesDir, "secure_media").absolutePath.replace('\\', '/').trimEnd('/') + "/"
   private val file = AtomicFile(File(context.filesDir, "watch_stats.json"))
   private val json = Json { ignoreUnknownKeys = true }
   private val mutex = Mutex()
@@ -117,12 +119,24 @@ class WatchStatsRepository(
     withContext(Dispatchers.IO) { sanitized(cached ?: read()).also { cached = it } }
   }
 
+  private fun isPrivateSource(
+    path: String,
+    title: String,
+    markers: MutableMap<String, Boolean>,
+  ): Boolean {
+    if (path.isBlank()) return false
+    if (HiddenPath.isSecureVaultPath(path)) return true
+    val local = if (path.startsWith("file:", true)) HiddenPath.fileUriToPath(path) else path
+    if (local.replace('\\', '/').startsWith(secureMediaRoot, ignoreCase = true)) return true
+    return HiddenHistory.privateItem(path, title, markers)
+  }
+
   private fun sanitized(current: WatchStatsSnapshot): WatchStatsSnapshot {
     val markers = hashMapOf<String, Boolean>()
     val privateKeys = current.media.filter { (key, row) ->
       val source = row.sourceUri?.takeIf { it.isNotBlank() } ?: key
-      HiddenHistory.privateItem(source, row.title, markers) ||
-        (key != source && HiddenHistory.privateItem(key, "", markers))
+      isPrivateSource(source, row.title, markers) ||
+        (key != source && isPrivateSource(key, "", markers))
     }.keys
     if (privateKeys.isEmpty()) return current
     return current.withoutMedia(privateKeys).also { persist(it) }
@@ -142,10 +156,10 @@ class WatchStatsRepository(
         val current = readCached()
         val key = item.stableId.ifBlank { item.originalUri }
         val markers = hashMapOf<String, Boolean>()
-        if (HiddenHistory.privateItem(item.originalUri, item.title.orEmpty(), markers) ||
-          (item.playableUri != item.originalUri && HiddenHistory.privateItem(item.playableUri, "", markers)) ||
-          HiddenHistory.privateItem(key, "", markers) ||
-          item.networkSource?.let { HiddenHistory.privateItem(it.relativePath, "", markers) } == true
+        if (isPrivateSource(item.originalUri, item.title.orEmpty(), markers) ||
+          (item.playableUri != item.originalUri && isPrivateSource(item.playableUri, "", markers)) ||
+          isPrivateSource(key, "", markers) ||
+          item.networkSource?.let { isPrivateSource(it.relativePath, "", markers) } == true
         ) {
           if (key in current.media) persist(current.withoutMedia(setOf(key)))
           return@withContext

@@ -13,20 +13,26 @@ import androidx.compose.ui.graphics.Color
 
 val controlColor = Color(0xFFFFFFFF)
 
-val primaryLight = Color(0xFF794F81)
-val secondaryLight = Color(0xFF6A596C)
-val tertiaryLight = Color(0xFF82524D)
-val backgroundLight = Color(0xFFFFF7FB)
+// Ondalira dragon-inspired signature tokens (Obsidian Void, Glacial Cyan, Amethyst, Lyre Gold)
+val ondaliraCyanDark = Color(0xFF22D3EE)
+val ondaliraVioletDark = Color(0xFFA78BFA)
+val ondaliraGoldDark = Color(0xFFE5C787)
+val ondaliraObsidian = Color(0xFF070A12)
 
-val primaryDark = Color(0xFFE8B5EF)
-val secondaryDark = Color(0xFFD6C0D6)
-val tertiaryDark = Color(0xFFF5B7B0)
-val backgroundDark = Color(0xFF161217)
+val primaryLight = Color(0xFF0369A1)
+val secondaryLight = Color(0xFF6D28D9)
+val tertiaryLight = Color(0xFF9A6B16)
+val backgroundLight = Color(0xFFF4F7FC)
+
+val primaryDark = ondaliraCyanDark
+val secondaryDark = ondaliraVioletDark
+val tertiaryDark = ondaliraGoldDark
+val backgroundDark = ondaliraObsidian
 
 val backgroundPureBlack = Color(0xFF000000)
 val surfacePureBlack = Color(0xFF000000)
 val surfaceDimPureBlack = Color(0xFF000000)
-val surfaceBrightPureBlack = Color(0xFF1A1A1A)
+val surfaceBrightPureBlack = Color(0xFF182030)
 val surfaceContainerLowestPureBlack = Color(0xFF000000)
-val surfaceContainerHighPureBlack = Color(0xFF1A1A1A)
-val surfaceContainerHighestPureBlack = Color(0xFF222222)
+val surfaceContainerHighPureBlack = Color(0xFF121722)
+val surfaceContainerHighestPureBlack = Color(0xFF1B2333)

@@ -19,6 +19,8 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -39,6 +41,8 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -52,8 +56,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
@@ -76,7 +84,6 @@ import app.gyrolet.mpvrx.ui.player.controls.components.tvFocusHighlight
 import app.gyrolet.mpvrx.ui.theme.AppConnectedControlShapeTokens
 import app.gyrolet.mpvrx.ui.theme.AppMotion
 import app.gyrolet.mpvrx.ui.theme.ConnectedLayout
-import app.gyrolet.mpvrx.ui.theme.controlColor
 import app.gyrolet.mpvrx.ui.theme.rememberConnectedShape
 import app.gyrolet.mpvrx.ui.theme.spacing
 import app.gyrolet.mpvrx.ui.utils.rememberAppHaptics
@@ -183,6 +190,31 @@ internal fun PlayerControlEdgeHandle(
     )
   val pullProgress = (animatedPull / thresholdPx).coerceIn(0f, 1f)
 
+  val accentPrimary = Color(0xFF22D3EE)
+  val accentSecondary = Color(0xFFA855F7)
+  val handleShape = remember { RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp) }
+  val handleBase =
+    remember(pullProgress) {
+      lerp(
+        Color(0xFF0E1320).copy(alpha = 0.82f),
+        Color(0xFF142138).copy(alpha = 0.94f),
+        pullProgress,
+      )
+    }
+  val rimBrush =
+    remember(pullProgress) {
+      val rimAlpha = 0.68f + pullProgress * 0.30f
+      Brush.verticalGradient(
+        0f to accentPrimary.copy(alpha = rimAlpha),
+        0.5f to Color.White.copy(alpha = 0.78f),
+        1f to accentSecondary.copy(alpha = rimAlpha),
+      )
+    }
+  val iconTint =
+    remember(pullProgress) {
+      lerp(Color.White, accentPrimary, pullProgress * 0.45f)
+    }
+
   Box(
     modifier =
       modifier
@@ -232,20 +264,68 @@ internal fun PlayerControlEdgeHandle(
         ),
     contentAlignment = AbsoluteAlignment.CenterRight,
   ) {
-    Icon(
-      imageVector = Icons.RoundedFilled.ChevronLeft,
-      contentDescription = stringResource(R.string.player_sheets_more_title),
-      tint = controlColor,
+    // High-contrast docked glass pill: always visible on both pure black and bright white frames
+    // with zero live blur cost during video playback.
+    Box(
       modifier =
         Modifier
-          .padding(end = 4.dp)
-          .size(28.dp)
           .graphicsLayer {
-            translationX = -animatedPull * 0.72f
-            scaleX = 1f + pullProgress * 0.16f
-            scaleY = 1f + pullProgress * 0.16f
-          },
-    )
+            translationX = -animatedPull * 0.58f
+            scaleY = 1f + pullProgress * 0.08f
+            shadowElevation = (10.dp + (pullProgress * 8f).dp).toPx()
+            shape = handleShape
+            clip = true
+          }
+          .clip(handleShape)
+          .background(handleBase)
+          .background(
+            Brush.horizontalGradient(
+              0f to accentPrimary.copy(alpha = 0.22f + pullProgress * 0.22f),
+              0.55f to Color.Transparent,
+              1f to Color.White.copy(alpha = 0.06f),
+            ),
+          )
+          .border(width = 1.5.dp, brush = rimBrush, shape = handleShape)
+          .width(34.dp + (pullProgress * 6f).dp)
+          .height(74.dp),
+      contentAlignment = Alignment.Center,
+    ) {
+      Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(1.dp),
+        modifier = Modifier.padding(start = 2.dp, end = 3.dp),
+      ) {
+        Icon(
+          imageVector = Icons.RoundedFilled.ChevronLeft,
+          contentDescription = stringResource(R.string.player_sheets_more_title),
+          tint = iconTint,
+          modifier =
+            Modifier
+              .size(24.dp)
+              .graphicsLayer {
+                translationX = -pullProgress * 2.dp.toPx()
+                scaleX = 1f + pullProgress * 0.14f
+                scaleY = 1f + pullProgress * 0.14f
+              },
+        )
+        // Subtle luminous grip strip on the outer edge for instant affordance on black scenes.
+        Box(
+          modifier =
+            Modifier
+              .width(3.dp)
+              .height(26.dp)
+              .clip(CircleShape)
+              .background(
+                Brush.verticalGradient(
+                  listOf(
+                    accentPrimary.copy(alpha = 0.85f),
+                    accentSecondary.copy(alpha = 0.85f),
+                  ),
+                ),
+              ),
+        )
+      }
+    }
   }
 }
 
@@ -377,15 +457,33 @@ private fun PlayerControlTile(
       label = "PlayerControlTileContent",
     )
 
+  val borderBrush =
+    if (active) {
+      Brush.linearGradient(
+        listOf(
+          MaterialTheme.colorScheme.primary.copy(alpha = 0.72f),
+          MaterialTheme.colorScheme.secondary.copy(alpha = 0.55f),
+        ),
+      )
+    } else {
+      Brush.linearGradient(
+        listOf(
+          MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.42f),
+          MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.18f),
+        ),
+      )
+    }
+
   Surface(
     modifier =
       modifier
         .tvFocusHighlight(shape, focusedScale = 1.02f)
-        .height(tileHeight),
+        .height(tileHeight)
+        .border(width = if (active) 1.25.dp else 0.75.dp, brush = borderBrush, shape = shape),
     shape = shape,
     color = containerColor,
     contentColor = contentColor,
-    tonalElevation = if (active) 2.dp else 0.dp,
+    tonalElevation = if (active) 3.dp else 0.dp,
   ) {
     Column(
       modifier =
@@ -421,8 +519,8 @@ private fun PlayerControlTile(
   }
 }
 
-private val EdgeTouchWidth = 48.dp
-private val EdgePullThreshold = 64.dp
+private val EdgeTouchWidth = 52.dp
+private val EdgePullThreshold = 60.dp
 private val EdgePullMaximum = 92.dp
 private const val PANEL_ICON_SCALE = 1.24f
 private const val EDGE_TOUCH_HEIGHT_FRACTION = 0.34f

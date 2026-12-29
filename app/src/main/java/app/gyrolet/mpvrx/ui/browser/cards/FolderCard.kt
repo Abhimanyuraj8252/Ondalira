@@ -339,6 +339,14 @@ fun FolderCard(
           onLongClick = onLongClick,
         ),
     shape = cardShape,
+    border =
+      if (isSelected) {
+        androidx.compose.foundation.BorderStroke(1.25.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.8f))
+      } else if (!app.gyrolet.mpvrx.ui.theme.LocalAppWallpaperActive.current) {
+        androidx.compose.foundation.BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.28f))
+      } else {
+        null
+      },
     colors = CardDefaults.cardColors(containerColor = if (app.gyrolet.mpvrx.ui.theme.LocalAppWallpaperActive.current) Color.Transparent else MaterialTheme.colorScheme.surfaceContainerLow),
   ) {
     // Size the actual Card content, not just the swipe wrapper's outer box; otherwise

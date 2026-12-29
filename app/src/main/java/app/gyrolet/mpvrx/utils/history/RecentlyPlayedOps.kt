@@ -394,13 +394,36 @@ object RecentlyPlayedOps {
   /** Looks up a MediaStore history key. Null when [key] is not one or the lookup fails. */
   private fun mediaStoreRow(key: String): MediaStoreRow? {
     if (!key.startsWith(MEDIA_STORE_PREFIX)) return null
+    val projection =
+      if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+        arrayOf(
+          MediaStore.MediaColumns.DATA,
+          MediaStore.MediaColumns.RELATIVE_PATH,
+          MediaStore.MediaColumns.DISPLAY_NAME,
+        )
+      } else {
+        arrayOf(MediaStore.MediaColumns.DATA)
+      }
     return kotlin
       .runCatching {
         context.contentResolver
-          .query(Uri.parse(key), arrayOf(MediaStore.MediaColumns.DATA), null, null, null)
+          .query(Uri.parse(key), projection, null, null, null)
           ?.use { cursor ->
             if (cursor.moveToFirst()) {
-              MediaStoreRow(exists = true, path = cursor.getString(0)?.takeIf { it.startsWith("/") })
+              val directPath = cursor.getString(0)?.takeIf { it.startsWith("/") }
+              val fallbackPath =
+                if (directPath == null && projection.size == 3) {
+                  val relative = cursor.getString(1)?.trim('/')?.takeIf { it.isNotEmpty() }
+                  val name = cursor.getString(2)?.takeIf { it.isNotEmpty() }
+                  if (relative != null && name != null) {
+                    "${android.os.Environment.getExternalStorageDirectory().absolutePath}/$relative/$name"
+                  } else {
+                    null
+                  }
+                } else {
+                  null
+                }
+              MediaStoreRow(exists = true, path = directPath ?: fallbackPath)
             } else {
               MediaStoreRow(exists = false, path = null)
             }

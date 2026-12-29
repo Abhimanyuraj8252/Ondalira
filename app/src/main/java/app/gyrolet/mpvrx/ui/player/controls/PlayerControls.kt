@@ -1954,18 +1954,20 @@ fun PlayerControls(
                 val segmentColor = segment.type.accentColor
                 val segmentSurfaceColor =
                   Color(
-                    red = segmentColor.red * 0.30f,
-                    green = segmentColor.green * 0.30f,
-                    blue = segmentColor.blue * 0.30f,
-                    alpha = 0.88f,
+                    red = 0.05f + segmentColor.red * 0.14f,
+                    green = 0.07f + segmentColor.green * 0.14f,
+                    blue = 0.12f + segmentColor.blue * 0.16f,
+                    alpha = 0.92f,
                   ).asPlayerButtonBackground()
                 val segmentBorderColor =
                   Color(
-                    red = segmentColor.red * 0.72f,
-                    green = segmentColor.green * 0.72f,
-                    blue = segmentColor.blue * 0.72f,
-                    alpha = 0.96f,
+                    red = segmentColor.red * 0.85f + 0.15f,
+                    green = segmentColor.green * 0.85f + 0.15f,
+                    blue = segmentColor.blue * 0.85f + 0.15f,
+                    alpha = 0.95f,
                   ).asPlayerButtonBackground()
+                val skipChipIcon = if (skipUndo != null) Icons.RoundedFilled.Restore else Icons.RoundedFilled.SkipNext
+                val skipChipText = stringResource(if (skipUndo != null) R.string.ond_undo_skip else segment.type.labelRes)
                 if (enableLiquidGlass) {
                   LiquidPillButton(
                     onClick = {
@@ -1974,13 +1976,24 @@ fun PlayerControls(
                     },
                     surfaceColor = segmentSurfaceColor,
                     horizontalPadding = 16.dp,
-                    height = 40.dp,
+                    height = 42.dp,
                   ) {
-                    Text(
-                      text = stringResource(if (skipUndo != null) R.string.ond_undo_skip else segment.type.labelRes),
-                      style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                      color = segmentColor.copy(alpha = 1f),
-                    )
+                    Row(
+                      verticalAlignment = Alignment.CenterVertically,
+                      horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                      Icon(
+                        imageVector = skipChipIcon,
+                        contentDescription = null,
+                        tint = segmentColor.copy(alpha = 1f),
+                        modifier = Modifier.size(18.dp),
+                      )
+                      Text(
+                        text = skipChipText,
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                        color = Color.White,
+                      )
+                    }
                   }
                 } else {
                   Surface(
@@ -1995,12 +2008,23 @@ fun PlayerControls(
                           viewModel.handleSkipButton(skipUndo)
                         },
                   ) {
-                    Text(
-                      text = stringResource(if (skipUndo != null) R.string.ond_undo_skip else segment.type.labelRes),
-                      style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                      color = segmentColor.copy(alpha = 1f),
-                      modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                    )
+                    Row(
+                      verticalAlignment = Alignment.CenterVertically,
+                      horizontalArrangement = Arrangement.spacedBy(6.dp),
+                      modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp),
+                    ) {
+                      Icon(
+                        imageVector = skipChipIcon,
+                        contentDescription = null,
+                        tint = segmentColor.copy(alpha = 1f),
+                        modifier = Modifier.size(18.dp),
+                      )
+                      Text(
+                        text = skipChipText,
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                        color = Color.White,
+                      )
+                    }
                   }
                 }
               }

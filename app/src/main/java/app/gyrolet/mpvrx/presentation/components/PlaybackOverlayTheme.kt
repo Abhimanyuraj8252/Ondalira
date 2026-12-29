@@ -5,6 +5,8 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
@@ -59,19 +61,21 @@ internal fun PlaybackOverlayTheme(glass: Boolean = playerGlassSurfaceEnabled(), 
     darkColorScheme(
       primary = accent,
       onPrimary = Color.Black,
-      primaryContainer = lerp(Color(0xFF121215), accent, 0.24f),
+      primaryContainer = lerp(Color(0xFF0E1420), accent, 0.26f),
       onPrimaryContainer = Color.White,
-      secondary = accent,
+      secondary = Color(0xFFA78BFA),
       onSecondary = Color.Black,
-      secondaryContainer = lerp(Color(0xFF121215), accent, 0.22f),
+      secondaryContainer = lerp(Color(0xFF0E1420), Color(0xFFA78BFA), 0.24f),
       onSecondaryContainer = Color.White,
-      surface = Color(0xFF10141D),
+      tertiary = Color(0xFFE5C787),
+      surface = Color(0xFF0B0F19),
       onSurface = Color.White,
-      onSurfaceVariant = Color(0xFFC6C6CE),
-      surfaceContainerLow = Color(0xFF161C27),
-      surfaceContainer = Color(0xFF1C2330),
-      surfaceContainerHigh = Color(0xFF252E3D),
-      surfaceContainerHighest = Color(0xFF323D50),
+      onSurfaceVariant = Color(0xFFCDD5E3),
+      surfaceContainerLow = Color(0xFF101624),
+      surfaceContainer = Color(0xFF151D2E),
+      surfaceContainerHigh = Color(0xFF1C263B),
+      surfaceContainerHighest = Color(0xFF26334D),
+      outlineVariant = Color(0xFF394865),
     )
   }
   val shapes = remember { Shapes(small = TrackShape, medium = TrackShape, large = TrackShape, extraLarge = RoundedCornerShape(16.dp)) }
@@ -118,14 +122,29 @@ internal fun PlaybackOverlay(
         val reducedMotion = AppMotion.playerReducedMotion()
         // Sample the player once for the whole panel. Native HDR can supply a
         // null backdrop, in which case the shared surface uses a translucent tint.
+        val panelShape = RoundedCornerShape(18.dp)
+        val panelRim =
+          Brush.verticalGradient(
+            0f to MaterialTheme.colorScheme.primary.copy(alpha = 0.42f),
+            0.5f to MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.38f),
+            1f to MaterialTheme.colorScheme.secondary.copy(alpha = 0.36f),
+          )
         val material =
           if (glass) {
-            Modifier.playerGlassSurface(
-              backdrop = LocalKyantPlayerBackdrop.current,
-              shape = RoundedCornerShape(18.dp),
-              containerColor = MaterialTheme.colorScheme.surface,
-            ).padding(horizontal = 10.dp, vertical = 6.dp)
-          } else Modifier
+            Modifier
+              .playerGlassSurface(
+                backdrop = LocalKyantPlayerBackdrop.current,
+                shape = panelShape,
+                containerColor = MaterialTheme.colorScheme.surface,
+              )
+              .border(1.dp, panelRim, panelShape)
+              .padding(horizontal = 10.dp, vertical = 6.dp)
+          } else {
+            Modifier
+              .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.94f), panelShape)
+              .border(1.dp, panelRim, panelShape)
+              .padding(horizontal = 10.dp, vertical = 6.dp)
+          }
         Column(
           Modifier.align(AbsoluteAlignment.BottomRight)
             .padding(horizontal = horizontal, vertical = vertical)

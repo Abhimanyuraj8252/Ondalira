@@ -147,6 +147,7 @@ internal fun VideoSwipeSurface(
   modifier: Modifier,
   shape: Shape,
   colors: CardColors,
+  border: androidx.compose.foundation.BorderStroke? = null,
   isAudio: Boolean = false,
   content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -154,7 +155,7 @@ internal fun VideoSwipeSurface(
   // between a plain Card and the swipe wrapper disposes thumbnail state and causes visible list
   // flicker (album art briefly falls back to the placeholder icon) on long-press selection.
   if (leftAction == VideoSwipeAction.None && rightAction == VideoSwipeAction.None) {
-    Card(modifier = modifier, shape = shape, colors = colors, content = content)
+    Card(modifier = modifier, shape = shape, colors = colors, border = border, content = content)
     return
   }
   val preferences = koinInject<BrowserPreferences>()
@@ -374,6 +375,7 @@ internal fun VideoSwipeSurface(
       modifier = Modifier.fillMaxWidth().graphicsLayer { translationX = displayOffset },
       shape = shape,
       colors = colors,
+      border = border,
       content = content,
     )
   }

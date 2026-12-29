@@ -354,6 +354,8 @@ class PlayerViewModel(
   private var controlsVisibleForPolling = false
   private var seekBarVisibleForPolling = false
   private val skippedSegments = mutableSetOf<SkipSegment>()
+  // Segments where the user pressed Undo after auto-skip: prevents auto-skip loops while keeping the manual button visible.
+  private val autoSuppressedSegments = mutableSetOf<SkipSegment>()
   private var chapterDerivedSegments: List<SkipSegment> = emptyList()
   private var introDbSegments: List<app.gyrolet.mpvrx.repository.IntroDbSegment> = emptyList()
   private var introDbSourceKey: String = IntroSegmentProvider.INTRO_DB.sourceKey
@@ -3742,6 +3744,7 @@ class PlayerViewModel(
     _showSkipChipAuto.value = false
     clearSkipUndo()
     skippedSegments.clear()
+    autoSuppressedSegments.clear()
     pendingIntroLookupTitle = currentMediaTitle.takeIf { it.isNotBlank() }
     _isOpeningMedia.value = true
   }
@@ -5360,6 +5363,7 @@ class PlayerViewModel(
       restoreSavedVideoAspect(showUpdate = false)
       clearSkipUndo()
       skippedSegments.clear()
+      autoSuppressedSegments.clear()
       chapterDerivedSegments = emptyList()
       introDbSegments = emptyList()
       providerChapters.value = emptyList()
@@ -5406,6 +5410,7 @@ class PlayerViewModel(
   }
 
   private fun maybeAutoSkipIntro(positionSeconds: Double) {
+    if (!positionSeconds.isFinite() || positionSeconds < 0.0) return
     val activeSegment =
       skipSegmentsSnapshot.firstOrNull { segment ->
         positionSeconds >= segment.startSeconds &&
@@ -5413,28 +5418,35 @@ class PlayerViewModel(
           segment !in skippedSegments
       }
 
-    val autoSkipEnabled =
-      when {
-        activeSegment == null -> false
-        activeSegment.type == SkipSegmentType.PREVIEW -> false
-        activeSegment.type.isOpening -> playerPreferences.autoSkipIntro.get()
-        else -> playerPreferences.autoSkipOutro.get()
-      }
-    val manualSegment = activeSegment?.takeUnless { autoSkipEnabled }
-    val showChip =
-      manualSegment != null &&
-        (positionSeconds - manualSegment.startSeconds) < AUTO_SHOW_SKIP_CHIP_DURATION
-    if (_currentSkippableSegment.value != manualSegment) {
-      _currentSkippableSegment.value = manualSegment
+    // Always expose the Skip button whenever playback is actually inside an intro/outro segment,
+    // regardless of whether Auto-Skip is enabled or how long the segment has been playing.
+    if (_currentSkippableSegment.value != activeSegment) {
+      _currentSkippableSegment.value = activeSegment
     }
+    val showChip = activeSegment != null
     if (_showSkipChipAuto.value != showChip) {
       _showSkipChipAuto.value = showChip
     }
 
-    // A scrub passing through a segment is the user picking a position; skipping would fight the finger.
-    if (paused == true || activeSegment == null || !autoSkipEnabled || isScrubHoldingPosition()) return
+    if (activeSegment == null) return
 
-    seekPastSkipSegment(activeSegment, auto = true)
+    val autoSkipEnabled =
+      when {
+        activeSegment.type == SkipSegmentType.PREVIEW -> false
+        activeSegment.type.isOpening -> playerPreferences.autoSkipIntro.get()
+        else -> playerPreferences.autoSkipOutro.get()
+      }
+
+    // A scrub passing through a segment is the user picking a position; skipping would fight the finger.
+    if (!autoSkipEnabled ||
+      activeSegment in autoSuppressedSegments ||
+      paused == true ||
+      isScrubHoldingPosition()
+    ) {
+      return
+    }
+
+    seekPastSkipSegment(activeSegment, auto = true, fallbackPosition = positionSeconds)
   }
 
   fun skipActiveSegment() {
@@ -5446,20 +5458,37 @@ class PlayerViewModel(
   private fun seekPastSkipSegment(
     segment: SkipSegment,
     auto: Boolean,
+    fallbackPosition: Double? = null,
   ) {
     val item = PlaybackSession.state.value.currentItem ?: return
-    val before = PlaybackSession.getPropertyDouble("time-pos") ?: return
-    if (!before.isFinite() || before < 0 || before < segment.startSeconds || before >= segment.endSeconds) return
+    val before =
+      PlaybackSession.getPropertyDouble("time-pos")?.takeIf { it.isFinite() && it >= 0.0 }
+        ?: fallbackPosition?.takeIf { it.isFinite() && it >= 0.0 }
+        ?: return
+    // Tolerate minor observer vs property-read lag when crossing the segment boundary.
+    if (!before.isFinite() || before < 0.0 || before + 0.25 < segment.startSeconds || before >= segment.endSeconds) {
+      return
+    }
     val seekTarget = SkipMarkerResolver.seekTarget(segment, currentDurationSeconds())
     if (!seekTarget.isFinite() || seekTarget <= before) return
     skippedSegments += segment
+    if (auto) autoSuppressedSegments += segment
     _currentSkippableSegment.value = null
+    _showSkipChipAuto.value = false
     clearSkipUndo()
+    val restoreTarget = before.coerceAtLeast(0.0)
     val undo = SkipUndo(segment) {
       if (PlaybackSession.state.value.currentItem == item && !isScrubHoldingPosition()) {
+        // Keep auto-skip suppressed for this segment so rewind does not loop, while re-exposing manual skip.
+        autoSuppressedSegments += segment
+        skippedSegments -= segment
         cancelScrubSeeks()
-        PlaybackSession.setPropertyDouble("time-pos", before)
-        syncplayManager.updatePlayerState(before, PlaybackSession.getPropertyBoolean("pause") ?: false, doSeek = true)
+        PlaybackSession.setPropertyDouble("time-pos", restoreTarget)
+        syncplayManager.updatePlayerState(
+          restoreTarget,
+          PlaybackSession.getPropertyBoolean("pause") ?: false,
+          doSeek = true,
+        )
       }
     }
     pendingSkipUndo.value = undo
@@ -5494,6 +5523,14 @@ class PlayerViewModel(
     val merged = SkipMarkerResolver.merge(providerSegments + chapterFallbacks)
     skipSegmentsSnapshot = merged
     _skipSegments.value = merged
+    // Immediately act on newly arrived markers if playback is already inside an intro/outro.
+    val phase = PlaybackSession.state.value.phase
+    if (merged.isNotEmpty() && (phase == PlaybackPhase.READY || phase == PlaybackPhase.BACKGROUND)) {
+      val currentPos =
+        PlaybackSession.getPropertyDouble("time-pos")?.takeIf { it.isFinite() && it >= 0.0 }
+          ?: _precisePosition.value.toDouble().takeIf { it.isFinite() && it >= 0.0 }
+      if (currentPos != null) maybeAutoSkipIntro(currentPos)
+    }
   }
 
   private fun currentDurationSeconds(): Double =

@@ -300,14 +300,14 @@ enum class AppTheme(
 ) {
   Lavender(
     titleRes = R.string.theme_default,
-    primaryLight = Color(0xFF5141B7),
-    primaryDark = Color(0xFFC2B5FF),
-    secondaryLight = Color(0xFF00696B),
-    secondaryDark = Color(0xFF6FE0D3),
-    tertiaryLight = Color(0xFF963A67),
-    tertiaryDark = Color(0xFFFFAAD0),
-    backgroundLight = Color(0xFFF6F6FC),
-    backgroundDark = Color(0xFF0D101A),
+    primaryLight = Color(0xFF0369A1),
+    primaryDark = Color(0xFF22D3EE),
+    secondaryLight = Color(0xFF6D28D9),
+    secondaryDark = Color(0xFFA78BFA),
+    tertiaryLight = Color(0xFF9A6B16),
+    tertiaryDark = Color(0xFFE5C787),
+    backgroundLight = Color(0xFFF4F7FC),
+    backgroundDark = Color(0xFF070A12),
   ),
   Dynamic(
     titleRes = R.string.theme_dynamic,
@@ -673,19 +673,19 @@ enum class AppTheme(
   fun getAmoledColorScheme(): ColorScheme = toCustomTheme(name).darkColorScheme(amoledMode = true)
 }
 
-/** Keep accents and text while lifting cards above an independently black canvas. */
+/** Keep accents and text while lifting obsidian cards cleanly above a true black canvas. */
 private fun ColorScheme.withAmoledSurfaces(): ColorScheme =
   copy(
     background = Color.Black,
     surface = Color.Black,
-    surfaceVariant = primary.copy(alpha = 0.08f).compositeOver(Color(0xFF1A1A1A)),
-    surfaceContainer = primary.copy(alpha = 0.05f).compositeOver(Color(0xFF151515)),
-    surfaceContainerLow = primary.copy(alpha = 0.05f).compositeOver(Color(0xFF151515)),
+    surfaceVariant = primary.copy(alpha = 0.08f).compositeOver(Color(0xFF161C29)),
+    surfaceContainer = primary.copy(alpha = 0.045f).compositeOver(Color(0xFF0E131D)),
+    surfaceContainerLow = primary.copy(alpha = 0.035f).compositeOver(Color(0xFF0B0F18)),
     surfaceContainerLowest = Color.Black,
-    surfaceContainerHigh = primary.copy(alpha = 0.05f).compositeOver(Color(0xFF151515)),
-    surfaceContainerHighest = primary.copy(alpha = 0.08f).compositeOver(Color(0xFF1F1F1F)),
+    surfaceContainerHigh = primary.copy(alpha = 0.06f).compositeOver(Color(0xFF131926)),
+    surfaceContainerHighest = primary.copy(alpha = 0.09f).compositeOver(Color(0xFF1C2436)),
     surfaceDim = Color.Black,
-    surfaceBright = primary.copy(alpha = 0.06f).compositeOver(Color(0xFF2A2A2A)),
+    surfaceBright = primary.copy(alpha = 0.08f).compositeOver(Color(0xFF232C40)),
   )
 
 // Extension functions for color manipulation

@@ -19,19 +19,28 @@ internal fun Modifier.ondaliraHeader(): Modifier {
   val palette = MaterialTheme.colorScheme
   val wallpaper = LocalAppWallpaperActive.current
   return drawWithCache {
-    val inset = 18.dp.toPx()
+    val inset = 16.dp.toPx()
     val width = (size.width - inset * 2).coerceAtLeast(0f)
-    val thickness = 2.dp.toPx()
+    val thickness = 1.75.dp.toPx()
     val start = if (layoutDirection == LayoutDirection.Ltr) 0f else size.width
     val end = size.width - start
-    val wash = Brush.horizontalGradient(
-      listOf(palette.primary.copy(alpha = if (wallpaper) 0.035f else 0.075f), palette.tertiary.copy(alpha = 0.01f)),
-      startX = start, endX = end,
-    )
-    val edge = Brush.horizontalGradient(
-      0f to palette.primary, 0.22f to palette.tertiary.copy(alpha = 0.7f),
-      1f to palette.outlineVariant.copy(alpha = 0.1f), startX = start, endX = end,
-    )
+    val wash =
+      Brush.horizontalGradient(
+        0f to palette.primary.copy(alpha = if (wallpaper) 0.045f else 0.09f),
+        0.52f to palette.secondary.copy(alpha = if (wallpaper) 0.025f else 0.045f),
+        1f to palette.tertiary.copy(alpha = if (wallpaper) 0.01f else 0.02f),
+        startX = start,
+        endX = end,
+      )
+    val edge =
+      Brush.horizontalGradient(
+        0f to palette.primary.copy(alpha = 0.92f),
+        0.38f to palette.secondary.copy(alpha = 0.72f),
+        0.72f to palette.tertiary.copy(alpha = 0.42f),
+        1f to palette.outlineVariant.copy(alpha = 0.14f),
+        startX = start,
+        endX = end,
+      )
     onDrawWithContent {
       drawContent()
       drawRect(wash)

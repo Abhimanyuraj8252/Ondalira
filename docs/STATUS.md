@@ -58,3 +58,28 @@ Earlier notes describe checkpoints. Debug builds are now public GitHub prereleas
 - 79363dc8 includes the offline visual builder and CLI. f1e3720c provides five disabled trusted Lua buttons and a command harness. These are separate from the JSON action host.
 
 See features.csv for the remaining scope. An APK passing CI does not certify all requirements, devices, performance targets or inherited issues.
+
+## v3.5.0 release preparation checkpoint
+
+- **Hidden media privacy hardened:**
+  - `HiddenPath`: added safe percent-encoding decoding (`%2E` / `%2e`), `#`-safe `file://` path extraction, and Secure Folder vault detection (`/files/secure_media/`).
+  - `HiddenHistory`: added custom `hiddenFolderMarkerNames` and `blacklistedFolders` / `blacklistedAudioFolders` checks alongside `.nomedia` ancestry checks.
+  - `WatchStatsRepository`: added direct vault-root isolation (`context.filesDir/secure_media`) and retroactive purging for hidden sources on read and write.
+  - `RecentlyPlayedOps.mediaStoreRow`: added Android 10–15 `RELATIVE_PATH` + `DISPLAY_NAME` fallback when `MediaStore.MediaColumns.DATA` is null.
+  - Verified by `HiddenHistoryTest` (3/3) and full unit test suite (**102/102 passed, 0 failures, 0 errors, 0 skipped**).
+- **Player controls drawer arrow redesign (`PlayerControlDrawer.kt`):** replaced the bare right-edge chevron with a high-contrast docked obsidian-glass pill, Cyan → White → Amethyst gradient rim, outer luminous grip strip, pull-stretch feedback, and zero live blur cost for visibility on pure black and bright white frames.
+- **Ondalira visual identity redesign:** aligned default palette (`AppTheme.Lavender`, `Color.kt`), AMOLED stepped obsidian surfaces, `ondaliraHeader()` luminous hairline, `PlaybackOverlayTheme` rims, `VideoCard`/`FolderCard` crisp borders, `ProfileOverviewCard` gradient hero card, and `WatchStatsScreen` bento cards with the original dragon artwork (`#070A12` Obsidian Void, `#22D3EE` Glacial Cyan, `#A78BFA` Amethyst Violet, `#E5C787` Champagne Gold).
+- **Documentation:** rewrote `README.md` with architecture diagram, engineering deep dives, SDK guide, build instructions, and attribution.
+- **Pending release gates:** release build verification, on-device smoke & screenshot verification on Android 15 (`arm64-v8a`), GitHub push via SSH, and release publication / prerelease cleanup (requires GitHub API token with `repo` scope for release deletion/creation via REST/CLI since `gh` CLI is not installed in this environment).
+
+## Auto-skip, updater, and progressive GitHub checkpoint
+
+- **Intro/outro auto-skip (`PlayerViewModel.kt`, `PlayerControls.kt`):**
+  - Separated `autoSuppressedSegments` from `skippedSegments` so Undo suppresses auto-skip looping while re-exposing the manual Skip button.
+  - Always displays the Skip Intro / Skip Outro pill whenever playback is inside an active intro/outro segment (Auto OR Manual mode) and clears it once skipped or past the segment.
+  - Added fallback `positionSeconds` + `0.25s` lag tolerance in `seekPastSkipSegment`, and triggered immediate evaluation in `mergeSkipSegments()` when provider/chapter markers arrive during playback.
+  - Added `SkipMarkerResolverTest` unit tests for classification, post-credit protection, merging overlapping openings, and EOF-safe seek targets.
+- **GitHub auto-updater (`UpdateViewModel.kt`, `UpdateSheet.kt`):**
+  - Defaulted `auto_update` to `true` so new releases on `Abhimanyuraj8252/Ondalira` are discovered automatically on app open (while preserving manual opt-out and About → Check for updates now).
+  - Removed leftover `"mpvRx "` prefix from `releaseVersion()`.
+  - Redesigned `UpdateSheet` with a dragon-accented header card, `vCurrent → vLatest` chips, device-ABI package & size pills, styled Markdown changelog card, and progress bar.

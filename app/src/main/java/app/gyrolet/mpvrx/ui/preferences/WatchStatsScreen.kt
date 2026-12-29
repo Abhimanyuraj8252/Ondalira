@@ -183,7 +183,7 @@ private fun BentoCard(
   modifier: Modifier = Modifier,
   shape: RoundedCornerShape = AppShapeScale.large,
   containerColor: Color = MaterialTheme.colorScheme.surfaceContainerLow,
-  border: BorderStroke? = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f)),
+  border: BorderStroke? = BorderStroke(0.9.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.34f)),
   content: @Composable () -> Unit,
 ) {
   Surface(
@@ -626,13 +626,27 @@ internal fun TopMediaLeaderboardBentoCard(
         }
       }
 
-      Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+      Row(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(AppConnectedControlShapeTokens.spacing),
+      ) {
         listOf("Play time", "Sessions").forEachIndexed { index, label ->
           FilterChip(
             modifier = Modifier.weight(1f),
             selected = bySessions == (index == 1),
             onClick = { onOrderChange(index == 1) },
-            label = { Text(label) },
+            label = {
+              Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+              }
+            },
+            shape =
+              rememberConnectedShape(
+                index,
+                2,
+                ConnectedLayout.Horizontal,
+                tokens = AppConnectedControlShapeTokens,
+              ),
           )
         }
       }
