@@ -1,0 +1,18 @@
+{
+  "id": "dev.ondalira.samples.review",
+  "name": "Mark for review",
+  "runtime": "recipe-json",
+  "entry": "recipe.json",
+  "permissions": [
+    "ui.action",
+    "player.read",
+    "markers.write"
+  ],
+  "actions": [
+    {
+      "id": "review",
+      "slot": "player.chapters",
+      "title": "Mark for review"
+    }
+  ]
+}

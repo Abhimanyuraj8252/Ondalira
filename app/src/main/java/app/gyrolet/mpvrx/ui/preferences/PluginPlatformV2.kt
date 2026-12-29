@@ -159,6 +159,7 @@ object PluginPlatformV2 {
         while (true) {
           val entry = zip.nextEntry ?: break
           if (entry.isDirectory) {
+            require(zip.read() == -1) { "Invalid directory payload" }
             zip.closeEntry()
             continue
           }
@@ -200,6 +201,7 @@ object PluginPlatformV2 {
       require(manifest.runtime in supportedRuntimes) {
         "Unsupported runtime '${manifest.runtime}'. Supported: ${supportedRuntimes.joinToString()}"
       }
+      require(manifest.permissions.all { it in knownPermissions }) { "Unknown permission" }
       require(isSafeArchivePath(manifest.entry)) { "Unsafe entry path: ${manifest.entry}" }
       val entryBytes = fileBytes[manifest.entry] ?: error("Manifest entry file not found in archive: ${manifest.entry}")
       val entryPreview =
@@ -279,6 +281,8 @@ object PluginPlatformV2 {
 }
 
 object PluginBundleV2Store {
+  private val revision = androidx.compose.runtime.mutableIntStateOf(0)
+  internal val generation get() = revision.intValue
   private const val PREFS = "ondalira_plugins_v2"
   private const val KEY_LIST = "bundles_v2"
   private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
@@ -294,6 +298,7 @@ object PluginBundleV2Store {
       .edit()
       .putString(KEY_LIST, json.encodeToString(ListSerializer(InstalledBundleV2.serializer()), list))
       .apply()
+    revision.intValue++
   }
 
   fun install(context: Context, bundle: InstalledBundleV2, archiveBytes: ByteArray): List<InstalledBundleV2> {

@@ -35,6 +35,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import app.gyrolet.mpvrx.R
+import app.gyrolet.mpvrx.ui.preferences.BundleActions
+import app.gyrolet.mpvrx.ui.preferences.PluginBundleV2Store
 import app.gyrolet.mpvrx.domain.download.AppDownloadManager
 import app.gyrolet.mpvrx.domain.download.DownloadLocations
 import app.gyrolet.mpvrx.domain.download.DownloadMetadata
@@ -1092,6 +1094,8 @@ private fun ChaptersSheetWithBookmarks(
   val actions by remember(context) {
     androidx.compose.runtime.derivedStateOf { app.gyrolet.mpvrx.ui.preferences.ActionStore.active(context) }
   }
+  val study = remember(context) { app.gyrolet.mpvrx.ui.preferences.StudyModeStore.loadConfig(context) }
+  val bundleActions = remember(context, PluginBundleV2Store.generation) { BundleActions.available(context) }
   val builtin = app.gyrolet.mpvrx.ui.preferences.QuickScene.enabled(context)
   val notes = remember(bookmarks, mediaId) { bookmarks.filter { it.mediaId == mediaId } }
   ChaptersSheet(
@@ -1099,12 +1103,50 @@ private fun ChaptersSheetWithBookmarks(
     currentChapter = chapter,
     onClick = { onSeekToChapter(chapters.indexOf(it)) },
     onDismissRequest = onDismissRequest,
-    quickScene = if (builtin || actions.isNotEmpty() || notes.isNotEmpty()) {
+    quickScene = if (study.enabled || bundleActions.isNotEmpty() || builtin || actions.isNotEmpty() || notes.isNotEmpty()) {
       {
         var saving by remember { mutableStateOf(false) }
         androidx.compose.foundation.layout.Column {
           if (notes.isNotEmpty()) {
             SceneNotebook { notes.map { SceneNote(viewModel.bookmarkPositionMs(it), it.title) } }
+          }
+          if (study.enabled) {
+            var replay by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+            androidx.compose.material3.TextButton(onClick = {
+              if (replay != null) replay?.cancel()
+              else replay = scope.launch {
+                try {
+                  kotlinx.coroutines.yield()
+                  if (!app.gyrolet.mpvrx.ui.player.replayCurrentSubtitle(study)) {
+                    Toast.makeText(context, "Play a seekable subtitle line to replay it", Toast.LENGTH_SHORT).show()
+                  }
+                } finally {
+                  replay = null
+                }
+              }
+            }) { androidx.compose.material3.Text(if (replay == null) "Replay current line" else "Stop replay") }
+          }
+          bundleActions.forEach { bundle ->
+            androidx.compose.material3.TextButton(enabled = !saving, onClick = {
+              saving = true
+              scope.launch {
+                try {
+                  check(viewModel.preparePlaybackBookmark())
+                  val draft = checkNotNull(viewModel.bookmarkDraft.value)
+                  check(draft.mediaId == mediaId && draft.mediaId == viewModel.bookmarkMediaId.value)
+                  val (writes, text) = BundleActions.execute(context, bundle, draft.positionMs)
+                  check(draft.mediaId == viewModel.bookmarkMediaId.value)
+                  if (writes) viewModel.savePlaybackBookmark(draft, text)
+                  Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                  throw e
+                } catch (_: Exception) {
+                  Toast.makeText(context, "Action unavailable. Check Plugins.", Toast.LENGTH_SHORT).show()
+                } finally {
+                  saving = false
+                }
+              }
+            }) { androidx.compose.material3.Text(bundle.manifest.actions.single().title) }
           }
           val buttons: List<app.gyrolet.mpvrx.ui.preferences.PlayerAction?> = if (builtin) listOf(null) + actions else actions
           buttons.forEach { action ->

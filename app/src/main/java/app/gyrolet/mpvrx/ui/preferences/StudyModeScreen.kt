@@ -173,7 +173,7 @@ object StudyModeScreen : ScrollableSettingsScreen {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
               Column(modifier = Modifier.weight(1f)) {
                 Text("Enable Study Mode", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                Text("Replay subtitle lines with timed reflection gaps", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+                Text("While playing subtitles, open Chapters → Replay current line", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
               }
               IconSwitch(checked = config.enabled, onCheckedChange = { updateConfig(config.copy(enabled = it)) })
             }

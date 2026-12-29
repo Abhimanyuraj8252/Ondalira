@@ -207,7 +207,7 @@ class PluginLayoutTest {
       find("Ondalira Trademark Policy")
       capture("legal")
       test.runOnMainSync { page.value = "profile" }
-      find("Library shortcuts")
+      find("Alex")
       capture("profile")
       test.runOnMainSync { page.value = "positions" }
       find("Mountain trail")

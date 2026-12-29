@@ -1,0 +1,17 @@
+{
+  "id": "dev.ondalira.samples.minutes",
+  "name": "Elapsed minutes",
+  "runtime": "js-module",
+  "entry": "main.mjs",
+  "permissions": [
+    "ui.action",
+    "player.read"
+  ],
+  "actions": [
+    {
+      "id": "minutes",
+      "slot": "player.chapters",
+      "title": "Elapsed minutes"
+    }
+  ]
+}

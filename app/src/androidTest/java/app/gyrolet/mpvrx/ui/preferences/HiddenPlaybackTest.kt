@@ -26,7 +26,8 @@ class HiddenPlaybackTest {
     val db = Room.inMemoryDatabaseBuilder(context, MpvRxDatabase::class.java).build()
     try {
       val stats = WatchStatsRepository(isolated)
-      val history = RecentlyPlayedRepositoryImpl(db.recentlyPlayedDao())
+      var guest = false
+      val history = RecentlyPlayedRepositoryImpl(db.recentlyPlayedDao()) { guest }
       val ordinary = File(root, "sample.mp4")
       val marked = File(root, "album").apply { mkdirs() }
       val audio = File(marked, "song.mp3")
@@ -58,6 +59,15 @@ class HiddenPlaybackTest {
       check(statsAfter.media.keys == setOf("id-sample.mp4"))
       check(history.getRecentlyPlayed(10).map { it.filePath } == listOf(ordinary.path))
       check(db.videoDataDao().getVideoDataByTitle("hidden")?.lastPosition == 37)
+      val publicKeys = history.getRecentlyPlayed(100).map { it.filePath }
+      check(db.videoDataDao().statesForInbox(publicKeys).none { it.mediaTitle == "hidden" })
+      guest = true
+      check(history.getLastPlayed() == null && history.getRecentlyPlayedCount() == 0)
+      check(history.getRecentlyPlayed(100).isEmpty())
+      history.clearAll()
+      history.addRecentlyPlayed("/guest.mp4", "guest.mp4", null, 0, 0, 0, 0, "normal", null, null)
+      guest = false
+      check(history.getRecentlyPlayed(100).map { it.filePath } == listOf(ordinary.path))
       check(!File(root, "watch_stats.json").readText().contains("song.mp3"))
     } finally {
       db.close()

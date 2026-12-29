@@ -40,6 +40,8 @@ import app.gyrolet.mpvrx.ui.utils.LocalBackStack
 import app.gyrolet.mpvrx.ui.utils.popSafely
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.builtins.SetSerializer
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.MapSerializer
@@ -111,6 +113,21 @@ internal object EncryptedBackupCrypto {
   }
 }
 
+private val restoreMutex = kotlinx.coroutines.sync.Mutex()
+private const val MAX_BACKUP_BYTES = 16 * 1024 * 1024
+
+private fun java.io.InputStream.readBackup(): ByteArray {
+  val output = java.io.ByteArrayOutputStream()
+  val buffer = ByteArray(8192)
+  while (true) {
+    val count = read(buffer)
+    if (count < 0) break
+    require(output.size() + count <= MAX_BACKUP_BYTES) { "Backup exceeds 16 MiB" }
+    output.write(buffer, 0, count)
+  }
+  return output.toByteArray()
+}
+
 private val BACKUP_PREF_FILES =
   listOf(
     "ondalira_playback_profiles",
@@ -118,7 +135,8 @@ private val BACKUP_PREF_FILES =
     "ondalira_accessibility",
     "ondalira_podcasts",
     "ondalira_download_templates",
-    "ondalira_extensions",
+    "ondalira_study_mode",
+    "ondalira_scene_notebook",
     "ondalira_dashboard",
   )
 
@@ -131,20 +149,20 @@ object EncryptedBackupScreen : ScrollableSettingsScreen {
     val backstack = LocalBackStack.current
     val scope = rememberCoroutineScope()
     val json = remember { Json { encodeDefaults = true } }
-    val rollbackFile = remember { File(context.filesDir, "last_restore_rollback.json") }
+    val rollbackFile = remember { android.util.AtomicFile(File(context.noBackupFilesDir, "rollback.ondbak")) }
 
     var passphrase by remember { mutableStateOf("") }
     var showPassphrase by remember { mutableStateOf(false) }
     var excludeSecrets by remember { mutableStateOf(true) }
     var statusText by remember { mutableStateOf("AES-256-GCM encrypted backup · PBKDF2 100k rounds") }
-    var hasRollback by remember { mutableStateOf(rollbackFile.exists()) }
+    var hasRollback by remember { mutableStateOf(rollbackFile.baseFile.exists()) }
 
-    fun collectSnapshotJson(): String {
+    fun collectSnapshotJson(skipPrivate: Boolean = excludeSecrets): String {
       val map = linkedMapOf<String, String>()
       BACKUP_PREF_FILES.forEach { fileName ->
         val prefs = context.getSharedPreferences(fileName, Context.MODE_PRIVATE)
         prefs.all.forEach { (k, v) ->
-          if (excludeSecrets && EncryptedBackupCrypto.isSecretKey(k)) return@forEach
+          if (skipPrivate && EncryptedBackupCrypto.isSecretKey(k)) return@forEach
           val typed =
             when (v) {
               is Boolean -> "B:$v"
@@ -152,6 +170,7 @@ object EncryptedBackupScreen : ScrollableSettingsScreen {
               is Long -> "L:$v"
               is Float -> "F:$v"
               is String -> "S:$v"
+              is Set<*> -> "T:" + json.encodeToString(SetSerializer(String.serializer()), v.filterIsInstance<String>().toSet())
               else -> null
             }
           if (typed != null) map["$fileName::$k"] = typed
@@ -160,41 +179,59 @@ object EncryptedBackupScreen : ScrollableSettingsScreen {
       return json.encodeToString(MapSerializer(String.serializer(), String.serializer()), map)
     }
 
-    fun applySnapshotJson(raw: String): Int {
-      val map = json.decodeFromString(MapSerializer(String.serializer(), String.serializer()), raw)
-      val grouped = map.entries.groupBy { it.key.substringBefore("::") }
-      var restoredCount = 0
-      grouped.forEach { (fileName, entries) ->
-        if (fileName !in BACKUP_PREF_FILES) return@forEach
-        val editor = context.getSharedPreferences(fileName, Context.MODE_PRIVATE).edit()
+    val codec = MapSerializer(String.serializer(), String.serializer())
+
+    // Build every edit before touching disk. Rollback records only affected keys, including absences.
+    fun prepare(values: Map<String, String>, undo: Boolean): List<android.content.SharedPreferences.Editor> {
+      require(values.isNotEmpty()) { "No compatible settings" }
+      return values.entries.groupBy { it.key.substringBefore("::") }.map { (file, entries) ->
+        require(file in BACKUP_PREF_FILES)
+        val editor = context.getSharedPreferences(file, Context.MODE_PRIVATE).edit()
         entries.forEach { (fullKey, typed) ->
-          val key = fullKey.substringAfter("::")
+          val key = fullKey.substringAfter("::", "")
+          require(key.isNotBlank())
+          val value = typed.drop(2)
           when (typed.take(2)) {
-            "B:" -> {
-              editor.putBoolean(key, typed.drop(2).toBooleanStrict())
-              restoredCount++
-            }
-            "I:" -> {
-              editor.putInt(key, typed.drop(2).toInt())
-              restoredCount++
-            }
-            "L:" -> {
-              editor.putLong(key, typed.drop(2).toLong())
-              restoredCount++
-            }
-            "F:" -> {
-              editor.putFloat(key, typed.drop(2).toFloat())
-              restoredCount++
-            }
-            "S:" -> {
-              editor.putString(key, typed.drop(2))
-              restoredCount++
-            }
+            "B:" -> editor.putBoolean(key, value.toBooleanStrict())
+            "I:" -> editor.putInt(key, value.toInt())
+            "L:" -> editor.putLong(key, value.toLong())
+            "F:" -> editor.putFloat(key, value.toFloat().also { require(it.isFinite()) })
+            "S:" -> editor.putString(key, value)
+            "T:" -> editor.putStringSet(key, json.decodeFromString(SetSerializer(String.serializer()), value))
+            "X:" -> { require(undo && value.isEmpty()); editor.remove(key) }
+            else -> error("Unsupported preference type")
           }
         }
-        editor.apply()
+        editor
       }
-      return restoredCount
+    }
+
+    fun restore(blob: ByteArray, password: String, undo: Boolean): Int {
+      val raw = EncryptedBackupCrypto.decrypt(blob, password).decodeToString(throwOnInvalidSequence = true)
+      val incoming = json.decodeFromString(codec, raw)
+      val changes = prepare(incoming, undo)
+      val current = json.decodeFromString(codec, collectSnapshotJson(false))
+      val original = incoming.keys.associateWith { current[it] ?: "X:" }
+      val recovery = prepare(original, true)
+      if (!undo) {
+        val encrypted = EncryptedBackupCrypto.encrypt(json.encodeToString(codec, original).encodeToByteArray(), password)
+        require(encrypted.size <= MAX_BACKUP_BYTES)
+        val stream = rollbackFile.startWrite()
+        try {
+          stream.write(encrypted)
+          rollbackFile.finishWrite(stream)
+        } catch (e: Exception) {
+          rollbackFile.failWrite(stream)
+          throw e
+        }
+        check(rollbackFile.readFully().contentEquals(encrypted))
+      }
+      if (!changes.all { it.commit() }) {
+        val recovered = recovery.map { it.commit() }.all { it }
+        error(if (recovered) "Write failed. Changes reverted." else "Write failed. Retry rollback.")
+      }
+      if (undo) rollbackFile.delete()
+      return incoming.size
     }
 
     val exportLauncher =
@@ -206,6 +243,7 @@ object EncryptedBackupScreen : ScrollableSettingsScreen {
               runCatching {
                 val raw = collectSnapshotJson().encodeToByteArray()
                 val blob = EncryptedBackupCrypto.encrypt(raw, passphrase)
+                require(blob.size <= MAX_BACKUP_BYTES) { "Backup exceeds 16 MiB" }
                 checkNotNull(context.contentResolver.openOutputStream(uri, "wt")).use { it.write(blob) }
                 blob.size
               }
@@ -227,19 +265,16 @@ object EncryptedBackupScreen : ScrollableSettingsScreen {
           val result =
             withContext(Dispatchers.IO) {
               runCatching {
-                val blob = checkNotNull(context.contentResolver.openInputStream(uri)).use { it.readBytes() }
-                val decrypted = EncryptedBackupCrypto.decrypt(blob, passphrase).decodeToString()
-                // Save rollback snapshot BEFORE mutating any preference store
-                rollbackFile.writeText(collectSnapshotJson())
-                applySnapshotJson(decrypted)
+                val blob = checkNotNull(context.contentResolver.openInputStream(uri)).use { it.readBackup() }
+                restoreMutex.withLock { restore(blob, passphrase, false) }
               }
             }
           result.onSuccess { count ->
-            hasRollback = rollbackFile.exists()
-            statusText = "Restored $count settings · Rollback snapshot saved"
+            hasRollback = rollbackFile.baseFile.exists()
+            statusText = "Restored $count settings · Use the same passphrase to undo"
             AppToast.makeText(context, statusText, AppToast.LENGTH_SHORT).show()
           }.onFailure { err ->
-            statusText = "Restore blocked (wrong passphrase or damaged file): ${err.message}"
+            statusText = "Restore failed. Check your passphrase, file and free space."
             AppToast.makeText(context, statusText, AppToast.LENGTH_LONG).show()
           }
         }
@@ -315,15 +350,17 @@ object EncryptedBackupScreen : ScrollableSettingsScreen {
               ) {
                 Button(
                   onClick = {
-                    val res = runCatching { applySnapshotJson(rollbackFile.readText()) }
-                    res.onSuccess { count ->
-                      statusText = "Rolled back $count settings to pre-restore snapshot"
-                      AppToast.makeText(context, statusText, AppToast.LENGTH_SHORT).show()
-                    }.onFailure { err ->
-                      AppToast.makeText(context, "Rollback failed: ${err.message}", AppToast.LENGTH_LONG).show()
+                    val password = passphrase
+                    scope.launch {
+                      val res = withContext(Dispatchers.IO) {
+                        runCatching { restoreMutex.withLock { restore(rollbackFile.readFully(), password, true) } }
+                      }
+                      hasRollback = rollbackFile.baseFile.exists()
+                      statusText = res.fold({ "Rolled back $it settings" }, { "Rollback failed. Check the original passphrase." })
+                      AppToast.makeText(context, statusText, AppToast.LENGTH_LONG).show()
                     }
                   },
-                  enabled = hasRollback,
+                  enabled = hasRollback && passphrase.length >= 6,
                   shape = RoundedCornerShape(50),
                   colors = ButtonDefaults.buttonColors(containerColor = cs.secondary),
                   modifier = Modifier.fillMaxWidth(),

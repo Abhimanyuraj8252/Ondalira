@@ -771,7 +771,7 @@ object PluginsScreen : ScrollableSettingsScreen {
               Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("• API 1 JavaScript Sandbox: Supported (AndroidX JavaScriptSandbox, 32 MiB heap, 750 ms deadline, 512 B return cap)", style = MaterialTheme.typography.bodySmall)
                 Text("• Signed Action Catalogs: Supported (RSA-3072 SHA256withRSA, pinned SHA-256 fingerprint, anti-downgrade)", style = MaterialTheme.typography.bodySmall)
-                Text("• V2 .vqp Archive Validator: Supported (zip-slip, bomb, collision, binary payload rejection)", style = MaterialTheme.typography.bodySmall)
+                Text("• V2 Chapters: bookmark recipes and sandboxed onPosition modules. Archive validation (zip-slip, bomb, collision, binary payload rejection)", style = MaterialTheme.typography.bodySmall)
                 Text("• Legacy mpv Lua / JS: Supported (outside sandbox — explicit user enable required)", style = MaterialTheme.typography.bodySmall)
                 Text("• TypeScript / Lua-SDK / WASM / AIDL Companion: Starter SDK contracts shipped under sdk/samples/", style = MaterialTheme.typography.bodySmall)
               }
@@ -898,6 +898,9 @@ object PluginsScreen : ScrollableSettingsScreen {
             subtitle = "${b.manifest.id}  ·  v${b.manifest.version}  ·  ${b.manifest.runtime}",
             dismiss = { selectedBundle = null },
           ) {
+            val executable = BundleActions.supported(b.manifest)
+            Text(if (executable) "Player → Chapters · " + b.manifest.actions.single().title
+              else "Inspection only · This runtime or permission set cannot run in Chapters.")
             PluginGroup("Permission Grant Scope") {
               Row(
                 modifier = Modifier.horizontalScroll(rememberScrollState()).padding(12.dp),
@@ -905,6 +908,7 @@ object PluginsScreen : ScrollableSettingsScreen {
               ) {
                 listOf("Deny", "Allow once", "While enabled", "Always").forEach { scopeOpt ->
                   FilterChip(
+                    enabled = scopeOpt == "Deny" || (executable && b.failureCount < 3),
                     selected = b.grantScope == scopeOpt,
                     onClick = {
                       val updated = b.copy(grantScope = scopeOpt, enabled = scopeOpt != "Deny")
