@@ -1,6 +1,7 @@
 package app.gyrolet.mpvrx.repository
 
 import android.content.Context
+import app.gyrolet.mpvrx.utils.history.HiddenHistory
 import android.util.AtomicFile
 import app.gyrolet.mpvrx.ui.player.DeclaredPlaybackMediaKind
 import app.gyrolet.mpvrx.ui.player.PlaybackItem
@@ -40,6 +41,8 @@ data class WatchMediaStats(
   val sessions: Long = 0,
   val isAudio: Boolean = false,
   val lastWatchedAt: Long = 0,
+  // Per-item buckets allow a later .nomedia change to remove only this item's time.
+  val days: Map<String, Long> = emptyMap(),
 )
 
 class WatchStatsRepository(
@@ -58,7 +61,7 @@ class WatchStatsRepository(
   private var cached: WatchStatsSnapshot? = null
 
   suspend fun recordSession(item: PlaybackItem) =
-    update { current ->
+    update(item) { current ->
       val key = item.stableId.ifBlank { item.originalUri }
       val existing = current.media[key]
       current.copy(
@@ -79,7 +82,7 @@ class WatchStatsRepository(
     seconds: Long,
   ) {
     if (seconds <= 0) return
-    update { current ->
+    update(item) { current ->
       val isAudio = item.declaredMediaKind() == DeclaredPlaybackMediaKind.AUDIO
       val key = item.stableId.ifBlank { item.originalUri }
       val existing = current.media[key]
@@ -100,6 +103,7 @@ class WatchStatsRepository(
               key to
                 existingStats(item, existing).copy(
                   seconds = (existing?.seconds ?: 0) + seconds,
+                  days = (existing?.days.orEmpty() + (day to ((existing?.days?.get(day) ?: 0L) + seconds))).trimDays(),
                   lastWatchedAt = System.currentTimeMillis(),
                 )
             )
@@ -108,7 +112,21 @@ class WatchStatsRepository(
     }
   }
 
-  suspend fun snapshot(): WatchStatsSnapshot = mutex.withLock { withContext(Dispatchers.IO) { readCached() } }
+  // Recheck on every chart read: an ancestor may have acquired a marker since playback.
+  suspend fun snapshot(): WatchStatsSnapshot = mutex.withLock {
+    withContext(Dispatchers.IO) { sanitized(cached ?: read()).also { cached = it } }
+  }
+
+  private fun sanitized(current: WatchStatsSnapshot): WatchStatsSnapshot {
+    val markers = hashMapOf<String, Boolean>()
+    val privateKeys = current.media.filter { (key, row) ->
+      val source = row.sourceUri?.takeIf { it.isNotBlank() } ?: key
+      HiddenHistory.privateItem(source, row.title, markers) ||
+        (key != source && HiddenHistory.privateItem(key, "", markers))
+    }.keys
+    if (privateKeys.isEmpty()) return current
+    return current.withoutMedia(privateKeys).also { persist(it) }
+  }
 
   suspend fun clear() =
     mutex.withLock {
@@ -118,28 +136,42 @@ class WatchStatsRepository(
       _revision.value++
     }
 
-  private suspend fun update(transform: (WatchStatsSnapshot) -> WatchStatsSnapshot) =
+  private suspend fun update(item: PlaybackItem, transform: (WatchStatsSnapshot) -> WatchStatsSnapshot) =
     mutex.withLock {
       withContext(Dispatchers.IO) {
-        val updated = transform(readCached())
-        // Kept even if the write fails, so the next update persists it instead of losing it.
-        cached = updated
-        val output = file.startWrite()
-        try {
-          output.write(json.encodeToString(updated).toByteArray(Charsets.UTF_8))
-          file.finishWrite(output)
-          _revision.value++
-        } catch (cancelled: CancellationException) {
-          file.failWrite(output)
-          throw cancelled
-        } catch (error: Exception) {
-          file.failWrite(output)
-          Log.e(TAG, "Unable to save watch statistics", error)
+        val current = readCached()
+        val key = item.stableId.ifBlank { item.originalUri }
+        val markers = hashMapOf<String, Boolean>()
+        if (HiddenHistory.privateItem(item.originalUri, item.title.orEmpty(), markers) ||
+          (item.playableUri != item.originalUri && HiddenHistory.privateItem(item.playableUri, "", markers)) ||
+          HiddenHistory.privateItem(key, "", markers) ||
+          item.networkSource?.let { HiddenHistory.privateItem(it.relativePath, "", markers) } == true
+        ) {
+          if (key in current.media) persist(current.withoutMedia(setOf(key)))
+          return@withContext
         }
+        persist(transform(current))
       }
     }
 
-  private fun readCached(): WatchStatsSnapshot = cached ?: read().also { cached = it }
+  private fun persist(updated: WatchStatsSnapshot) {
+    cached = updated
+    _revision.value++
+    val output = try { file.startWrite() } catch (error: java.io.IOException) {
+      Log.e(TAG, "Unable to open watch statistics", error)
+      return
+    }
+    try {
+      output.write(json.encodeToString(updated).toByteArray(Charsets.UTF_8))
+      file.finishWrite(output)
+    } catch (error: Exception) {
+      file.failWrite(output)
+      if (error is CancellationException) throw error
+      Log.e(TAG, "Unable to save watch statistics", error)
+    }
+  }
+
+  private fun readCached(): WatchStatsSnapshot = cached ?: sanitized(read()).also { cached = it }
 
   private fun read(): WatchStatsSnapshot =
     if (!file.baseFile.exists() && !File("${file.baseFile.path}.bak").exists()) {
@@ -163,6 +195,7 @@ class WatchStatsRepository(
       sessions = existing?.sessions ?: 0,
       isAudio = item.declaredMediaKind() == DeclaredPlaybackMediaKind.AUDIO,
       lastWatchedAt = existing?.lastWatchedAt ?: 0,
+      days = existing?.days.orEmpty(),
     )
 
   private fun Long?.orZero(): Long = this ?: 0
@@ -180,4 +213,24 @@ class WatchStatsRepository(
   private companion object {
     const val TAG = "WatchStatsRepository"
   }
+}
+
+
+// Legacy daily totals were anonymous. Never guess a date or charge a different file for it.
+internal fun WatchStatsSnapshot.withoutMedia(keys: Set<String>): WatchStatsSnapshot {
+  val removed = keys.mapNotNull(media::get)
+  val remaining = (totalSeconds - removed.sumOf { it.seconds }).coerceAtLeast(0L)
+  val activity = days.toMutableMap()
+  for (row in removed) for ((day, seconds) in row.days) {
+    val left = (activity[day] ?: continue) - seconds
+    if (left > 0) activity[day] = left else activity.remove(day)
+  }
+  return copy(
+    totalSeconds = remaining,
+    audioSeconds = (audioSeconds - removed.filter { it.isAudio }.sumOf { it.seconds }).coerceAtLeast(0L),
+    videoSeconds = (videoSeconds - removed.filterNot { it.isAudio }.sumOf { it.seconds }).coerceAtLeast(0L),
+    sessions = (sessions - removed.sumOf { it.sessions }).coerceAtLeast(0L),
+    days = if (remaining == 0L) emptyMap() else activity,
+    media = media - keys,
+  )
 }

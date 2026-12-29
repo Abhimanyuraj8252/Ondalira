@@ -2,11 +2,8 @@
 
 package app.gyrolet.mpvrx.ui.preferences
 
-import android.content.ContentUris
-import android.content.Context
 import android.graphics.Bitmap
 import android.net.Uri
-import android.provider.MediaStore
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.foundation.BorderStroke
@@ -49,7 +46,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -94,6 +90,7 @@ internal fun ProfileWatchStatistics() {
   val revision by repository.revision.collectAsStateWithLifecycle()
   val stats by produceState(WatchStatsSnapshot(), repository, revision) { value = repository.snapshot() }
   var confirmReset by rememberSaveable { mutableStateOf(false) }
+  var bySessions by rememberSaveable { mutableStateOf(false) }
   var mediaFilter by rememberSaveable { mutableStateOf(0) }
 
   val horizontalPadding = if (isTablet) 24.dp else 16.dp
@@ -138,10 +135,10 @@ internal fun ProfileWatchStatistics() {
     WeeklyActivityBentoCard(stats.days)
 
     val topMedia =
-      remember(stats.media, mediaFilter) {
+      remember(stats.media, mediaFilter, bySessions) {
         stats.media.entries
-          .filter { it.value.seconds > 0 && (mediaFilter == 0 || it.value.isAudio == (mediaFilter == 2)) }
-          .sortedByDescending { it.value.seconds }
+          .filter { !it.value.sourceUri.isNullOrBlank() && it.value.seconds > 0 && (mediaFilter == 0 || it.value.isAudio == (mediaFilter == 2)) }
+          .sortedByDescending { if (bySessions) it.value.sessions else it.value.seconds }
           .take(8)
           .map { it.value }
       }
@@ -150,6 +147,7 @@ internal fun ProfileWatchStatistics() {
       topMedia = topMedia,
       mediaFilter = mediaFilter,
       onFilterChange = { mediaFilter = it },
+      bySessions = bySessions, onOrderChange = { bySessions = it },
     )
   }
 
@@ -548,10 +546,12 @@ private fun WeeklyActivityBentoCard(days: Map<String, Long>) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun TopMediaLeaderboardBentoCard(
+internal fun TopMediaLeaderboardBentoCard(
   topMedia: List<WatchMediaStats>,
   mediaFilter: Int,
   onFilterChange: (Int) -> Unit,
+  bySessions: Boolean,
+  onOrderChange: (Boolean) -> Unit,
 ) {
   BentoCard(modifier = Modifier.fillMaxWidth()) {
     Column(
@@ -589,6 +589,8 @@ private fun TopMediaLeaderboardBentoCard(
         }
       }
 
+      Text("Hidden files and folders are excluded from rankings.",
+        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
       // A single connected horizontal selection control. Material handles selection color
       // transitions, while shared shape tokens handle logical RTL corners.
       Row(
@@ -624,6 +626,16 @@ private fun TopMediaLeaderboardBentoCard(
         }
       }
 
+      Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        listOf("Play time", "Sessions").forEachIndexed { index, label ->
+          FilterChip(
+            modifier = Modifier.weight(1f),
+            selected = bySessions == (index == 1),
+            onClick = { onOrderChange(index == 1) },
+            label = { Text(label) },
+          )
+        }
+      }
       if (topMedia.isEmpty()) {
         Box(
           modifier =
@@ -639,13 +651,13 @@ private fun TopMediaLeaderboardBentoCard(
           )
         }
       } else {
-        val maxSeconds = topMedia.firstOrNull()?.seconds?.coerceAtLeast(1L) ?: 1L
+        val maximum = topMedia.first().let { if (bySessions) it.sessions else it.seconds }.coerceAtLeast(1L)
         Column(verticalArrangement = Arrangement.spacedBy(AppConnectedShapeTokens.spacing)) {
           topMedia.forEachIndexed { index, media ->
             LeaderboardMediaRow(
               rank = index + 1,
               media = media,
-              maxSeconds = maxSeconds,
+              maximum = maximum, bySessions = bySessions,
               index = index,
               itemCount = topMedia.size,
             )
@@ -660,25 +672,14 @@ private fun TopMediaLeaderboardBentoCard(
 private fun LeaderboardMediaRow(
   rank: Int,
   media: WatchMediaStats,
-  maxSeconds: Long,
+  maximum: Long,
+  bySessions: Boolean,
   index: Int,
   itemCount: Int,
 ) {
-  val rankColor =
-    when (rank) {
-      1 -> Color(0xFFFFB300) // Gold
-      2 -> Color(0xFF90A4AE) // Silver
-      3 -> Color(0xFFCD7F32) // Bronze
-      else -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
-    }
-
-  val rankContainerColor =
-    when (rank) {
-      1 -> Color(0xFFFFB300).copy(alpha = 0.18f)
-      2 -> Color(0xFF90A4AE).copy(alpha = 0.18f)
-      3 -> Color(0xFFCD7F32).copy(alpha = 0.18f)
-      else -> MaterialTheme.colorScheme.surfaceContainerHighest
-    }
+  val colors = MaterialTheme.colorScheme
+  val rankColor = if (rank == 1) colors.onPrimary else colors.onSecondaryContainer
+  val rankContainerColor = if (rank == 1) colors.primary else colors.secondaryContainer
 
   Surface(
     shape = rememberConnectedShape(index, itemCount, ConnectedLayout.Vertical),
@@ -686,13 +687,13 @@ private fun LeaderboardMediaRow(
     modifier = Modifier.fillMaxWidth(),
   ) {
     Row(
-      modifier = Modifier.padding(10.dp),
-      horizontalArrangement = Arrangement.spacedBy(12.dp),
+      modifier = Modifier.padding(8.dp),
+      horizontalArrangement = Arrangement.spacedBy(8.dp),
       verticalAlignment = Alignment.CenterVertically,
     ) {
       // Rank Pill
       Surface(
-        shape = CircleShape,
+        shape = MaterialTheme.shapes.small,
         color = rankContainerColor,
         contentColor = rankColor,
         modifier = Modifier.size(28.dp),
@@ -706,8 +707,8 @@ private fun LeaderboardMediaRow(
         }
       }
 
-      // Thumbnail
-      WatchMediaArtwork(media)
+      // Recreate thumbnail state whenever the ranking order changes.
+      androidx.compose.runtime.key(media.sourceUri, media.title) { WatchMediaArtwork(media) }
 
       // Title and Progress
       Column(
@@ -722,8 +723,10 @@ private fun LeaderboardMediaRow(
           fontWeight = FontWeight.SemiBold,
         )
 
+        Text(formatHumanDuration(media.seconds) + " · " + media.sessions + if (media.sessions == 1L) " session" else " sessions", style = MaterialTheme.typography.labelMedium,
+          color = colors.onSurfaceVariant)
         // Mini relative progress bar
-        val progress = (media.seconds.toFloat() / maxSeconds.toFloat()).coerceIn(0f, 1f)
+        val progress = ((if (bySessions) media.sessions else media.seconds).toFloat() / maximum.toFloat()).coerceIn(0f, 1f)
         LinearProgressIndicator(
           progress = { progress },
           modifier =
@@ -731,25 +734,18 @@ private fun LeaderboardMediaRow(
               .fillMaxWidth()
               .height(4.dp)
               .clip(CircleShape),
-          color = if (rank == 1) Color(0xFFFFB300) else MaterialTheme.colorScheme.primary,
+          color = if (rank == 1) colors.primary else colors.secondary,
           trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
         )
       }
 
-      // Duration
-      Text(
-        text = formatHumanDuration(media.seconds),
-        style = MaterialTheme.typography.labelLarge,
-        fontWeight = FontWeight.Bold,
-        color = MaterialTheme.colorScheme.onSurface,
-      )
+
     }
   }
 }
 
 @Composable
 private fun WatchMediaArtwork(media: WatchMediaStats) {
-  val context = LocalContext.current
   val thumbnailRepository = koinInject<ThumbnailRepository>()
   val density = LocalDensity.current
   val isAudio = media.isAudio
@@ -766,10 +762,11 @@ private fun WatchMediaArtwork(media: WatchMediaStats) {
       widthPx,
       heightPx,
     ) {
+      value = null
       if (!media.artworkUri.isNullOrBlank()) return@produceState
       val video =
         withContext(Dispatchers.IO) {
-          resolveWatchStatsVideo(context, media)
+          resolveWatchStatsVideo(media)
         } ?: return@produceState
       value = thumbnailRepository.getThumbnail(video, widthPx, heightPx)
     }
@@ -819,13 +816,11 @@ private fun WatchMediaArtwork(media: WatchMediaStats) {
 }
 
 private fun resolveWatchStatsVideo(
-  context: Context,
   media: WatchMediaStats,
 ): Video? {
   val source =
     media.sourceUri
       ?.takeIf(String::isNotBlank)
-      ?: findLegacyMediaUri(context, media.title, media.isAudio)?.toString()
       ?: return null
 
   val parsed = runCatching { Uri.parse(source) }.getOrNull()
@@ -857,59 +852,6 @@ private fun resolveWatchStatsVideo(
     resolution = "",
     isAudio = media.isAudio,
   )
-}
-
-/**
- * Older watch_stats.json entries predate sourceUri. Recover a local video/audio by its display name so
- * those rows can get thumbnails immediately instead of waiting for the item to be played again.
- */
-private fun findLegacyMediaUri(
-  context: Context,
-  title: String,
-  isAudio: Boolean,
-): Uri? {
-  val displayName = title.substringAfterLast('/').substringAfterLast('\\').trim()
-  if (displayName.isBlank()) return null
-
-  val resolver = context.contentResolver
-  val contentUri =
-    if (isAudio) {
-      MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
-    } else {
-      MediaStore.Video.Media.EXTERNAL_CONTENT_URI
-    }
-  val projection =
-    arrayOf(
-      if (isAudio) MediaStore.Audio.Media._ID else MediaStore.Video.Media._ID,
-      if (isAudio) MediaStore.Audio.Media.DISPLAY_NAME else MediaStore.Video.Media.DISPLAY_NAME,
-    )
-
-  fun query(
-    selection: String,
-    argument: String,
-  ): Uri? =
-    runCatching {
-      resolver
-        .query(
-          contentUri,
-          projection,
-          selection,
-          arrayOf(argument),
-          null,
-        )?.use { cursor ->
-          if (!cursor.moveToFirst()) return@use null
-          val id = cursor.getLong(0)
-          ContentUris.withAppendedId(contentUri, id)
-        }
-    }.getOrNull()
-
-  query("${projection[1]} = ?", displayName)?.let { return it }
-
-  val stem = displayName.substringBeforeLast('.', displayName)
-  if (stem.isNotBlank()) {
-    query("${projection[1]} LIKE ?", "$stem.%")?.let { return it }
-  }
-  return null
 }
 
 private fun formatHumanDuration(seconds: Long): String {

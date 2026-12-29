@@ -137,9 +137,11 @@ object PlaybackStateOps {
 
   suspend fun markLastPlayed(videos: List<Video>): Boolean =
     withContext(Dispatchers.IO) {
-      if (!RecentlyPlayedOps.markLastPlayed(videos)) return@withContext false
+      val markers = hashMapOf<String, Boolean>()
+      val visible = videos.filterNot { app.gyrolet.mpvrx.utils.history.HiddenHistory.privateItem(it.path, it.displayName, markers) }
+      if (!RecentlyPlayedOps.markLastPlayed(visible)) return@withContext false
       try {
-        videos.forEach { video ->
+        visible.forEach { video ->
           currentCoroutineContext().ensureActive()
           val existing = videoPlaybackIdentifiers(video).firstNotNullOfOrNull { repository.getVideoDataByTitle(it) }
           if (existing == null) {

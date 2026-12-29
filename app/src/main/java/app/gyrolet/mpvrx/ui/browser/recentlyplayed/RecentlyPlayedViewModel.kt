@@ -68,7 +68,7 @@ class RecentlyPlayedViewModel(
         ) { entities, revision ->
           entities to revision
         }.collect { (entities, revision) ->
-          loadRecentVideosFromEntities(entities)
+          loadRecentVideosFromEntities(if (revision == completedRefreshRevision.value) entities else recentlyPlayedRepository.getRecentlyPlayed(DEFAULT_HISTORY_LIMIT))
           completedRefreshRevision.value = revision
         }
     }

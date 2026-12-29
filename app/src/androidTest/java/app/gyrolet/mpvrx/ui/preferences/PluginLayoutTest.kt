@@ -98,6 +98,19 @@ class PluginLayoutTest {
             CompositionLocalProvider(LocalBackStack provides stack) {
               androidx.compose.material3.MaterialTheme(colorScheme = palette) {
                 when (page.value) {
+                  "charts" -> androidx.compose.material3.Surface {
+                    androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.padding(horizontal = 16.dp, vertical = 40.dp)) {
+                      run {
+                        val sessions = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+                        val tracks = listOf(
+                          app.gyrolet.mpvrx.repository.WatchMediaStats("Mountain trail", seconds = 3650, sessions = 2),
+                          app.gyrolet.mpvrx.repository.WatchMediaStats("Evening sky", seconds = 810, sessions = 4, isAudio = true),
+                        )
+                        TopMediaLeaderboardBentoCard(if (sessions.value) tracks.reversed() else tracks, 0, {},
+                          sessions.value, { sessions.value = it })
+                      }
+                    }
+                  }
                   "tools" -> app.gyrolet.mpvrx.ui.browser.videolist.FolderTools(
                     files, setOf(files.first().video.path), {}, {}, {},
                   )
@@ -200,6 +213,9 @@ class PluginLayoutTest {
       click("#3: Sunset")
       test.waitForIdleSync()
       check(chosen.get() === sample.last())
+      test.runOnMainSync { page.value = "charts" }
+      find("Play time")
+      capture("charts")
       test.runOnMainSync { page.value = "filters" }
       find(".nomedia off")
       click("Show .nomedia")

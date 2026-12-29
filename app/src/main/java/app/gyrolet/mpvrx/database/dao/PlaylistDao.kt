@@ -192,6 +192,9 @@ interface PlaylistDao {
     position: Long,
   )
 
+  @Query("UPDATE PlaylistItemEntity SET lastPlayedAt = 0, playCount = 0 WHERE filePath = :filePath AND (lastPlayedAt != 0 OR playCount != 0)")
+  suspend fun forgetHistoryKeepingPosition(filePath: String)
+
   @Query("UPDATE PlaylistItemEntity SET lastPosition = 0, lastPlayedAt = 0, playCount = 0 WHERE filePath = :filePath")
   suspend fun clearPlayHistoryForFile(filePath: String)
 
@@ -214,7 +217,7 @@ interface PlaylistDao {
   @Query(
     """
     SELECT * FROM PlaylistItemEntity 
-    WHERE playlistId = :playlistId 
+    WHERE playlistId = :playlistId AND lastPlayedAt > 0
     ORDER BY lastPlayedAt DESC
     LIMIT :limit
     """,
@@ -227,7 +230,7 @@ interface PlaylistDao {
   @Query(
     """
     SELECT * FROM PlaylistItemEntity 
-    WHERE playlistId = :playlistId 
+    WHERE playlistId = :playlistId AND lastPlayedAt > 0
     ORDER BY lastPlayedAt DESC
     LIMIT :limit
     """,

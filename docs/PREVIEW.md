@@ -89,3 +89,7 @@ Open Sort → Library filters to check dot files and .nomedia separately. Disabl
 ## Preview 23 · Shared headers and privacy checks
 
 The browser, preferences, editors, media information and compressor share a new header treatment. Use the search icon from a settings page to find another preference. The image viewer and snapshot viewer share darker control backgrounds. Turning on .nomedia from Library filters keeps previously inactive custom markers hidden.
+
+## Preview 24 · Private playback
+
+Hidden audio and video are excluded from Most played, Recent, playlist play history and folder playback lists. Direct browsing and saved resume positions remain available. The chart now offers Play time and Sessions. Previous records with a known hidden source are removed on statistics access. Old statistics without a source stay out of rankings. Older anonymous daily totals cannot always be attributed to individual files.

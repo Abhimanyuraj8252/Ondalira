@@ -28,6 +28,7 @@ import app.gyrolet.mpvrx.utils.media.M3UParser
 import app.gyrolet.mpvrx.utils.media.M3UPlaylistItem
 import app.gyrolet.mpvrx.utils.sort.SortUtils
 import app.gyrolet.mpvrx.utils.storage.LocalPlaylistScanner
+import app.gyrolet.mpvrx.utils.history.HiddenHistory
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -447,7 +448,7 @@ class PlaylistRepository(
   }
 
   fun observePlaylistItems(playlistId: Int): Flow<List<PlaylistItemEntity>> =
-    playlistDao.observePlaylistItems(playlistId)
+    playlistDao.observePlaylistItems(playlistId).map { publicHistory(it) }
 
   fun observeFirstPlaylistItem(playlistId: Int): Flow<PlaylistItemEntity?> =
     playlistDao.observeFirstPlaylistItem(playlistId)
@@ -462,7 +463,20 @@ class PlaylistRepository(
     limit: Int,
   ): List<PlaylistItemEntity> = playlistDao.getPlaylistPreviewItems(playlistId, limit)
 
-  suspend fun getPlaylistItems(playlistId: Int): List<PlaylistItemEntity> = playlistDao.getPlaylistItems(playlistId)
+  suspend fun getPlaylistItems(playlistId: Int): List<PlaylistItemEntity> = publicHistory(playlistDao.getPlaylistItems(playlistId))
+
+  // User-created playlist membership and resume positions are independent of play history.
+  private suspend fun publicHistory(items: List<PlaylistItemEntity>): List<PlaylistItemEntity> =
+    withContext(Dispatchers.IO) {
+      val markers = hashMapOf<String, Boolean>()
+      items.map { item ->
+        if ((item.lastPlayedAt != 0L || item.playCount != 0) &&
+          HiddenHistory.privateItem(item.filePath, item.fileName, markers)) {
+          playlistDao.forgetHistoryKeepingPosition(item.filePath)
+          item.copy(lastPlayedAt = 0L, playCount = 0)
+        } else item
+      }
+    }
 
   fun observePlaylistItemCount(playlistId: Int): Flow<Int> = playlistDao.observePlaylistItemCount(playlistId)
 
@@ -484,18 +498,24 @@ class PlaylistRepository(
     filePath: String,
     position: Long = 0,
   ) {
-    playlistDao.updatePlayHistory(playlistId, filePath, System.currentTimeMillis(), position)
+    withContext(Dispatchers.IO) {
+      val name = playlistDao.getPlaylistItemByPath(playlistId, filePath)?.fileName.orEmpty()
+      if (HiddenHistory.privateItem(filePath, name)) playlistDao.forgetHistoryKeepingPosition(filePath)
+      else playlistDao.updatePlayHistory(playlistId, filePath, System.currentTimeMillis(), position)
+    }
   }
 
   suspend fun getRecentlyPlayedInPlaylist(
     playlistId: Int,
     limit: Int = 20,
-  ): List<PlaylistItemEntity> = playlistDao.getRecentlyPlayedInPlaylist(playlistId, limit)
+  ): List<PlaylistItemEntity> = publicHistory(playlistDao.getRecentlyPlayedInPlaylist(playlistId, limit)).filter { it.lastPlayedAt > 0 }
 
   fun observeRecentlyPlayedInPlaylist(
     playlistId: Int,
     limit: Int = 20,
-  ): Flow<List<PlaylistItemEntity>> = playlistDao.observeRecentlyPlayedInPlaylist(playlistId, limit)
+  ): Flow<List<PlaylistItemEntity>> = playlistDao.observeRecentlyPlayedInPlaylist(playlistId, limit).map { rows ->
+    publicHistory(rows).filter { it.lastPlayedAt > 0 }
+  }
 
   suspend fun getPlaylistItemByPath(
     playlistId: Int,

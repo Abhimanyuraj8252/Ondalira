@@ -16,6 +16,7 @@ import app.gyrolet.mpvrx.utils.history.HiddenHistory
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -115,7 +116,35 @@ class RecentlyPlayedRepositoryImpl(
     }
   }
 
-  override suspend fun getLastPlayed(): RecentlyPlayedEntity? = run { cleanLegacyHistory(); recentlyPlayedDao.getLastPlayed() }
+  // A folder may become private while the process remains alive. Revalidate emitted rows,
+  // then delete only matching identities to avoid racing a rename or an ID reuse.
+  private suspend fun visible(rows: List<RecentlyPlayedEntity>): List<RecentlyPlayedEntity> =
+    withContext(Dispatchers.IO) {
+      val markers = hashMapOf<String, Boolean>()
+      val hidden = rows.filter { HiddenHistory.privateItem(it.filePath, it.fileName, markers) }
+      if (hidden.isEmpty()) return@withContext rows
+      addMutex.withLock {
+        hidden.forEach { row ->
+          val current = recentlyPlayedDao.getByFilePath(row.filePath)
+          if (current?.id == row.id && current?.fileName == row.fileName) recentlyPlayedDao.deleteByFilePath(row.filePath)
+        }
+      }
+      val ids = hidden.mapTo(hashSetOf()) { it.id }
+      rows.filterNot { it.id in ids }
+    }
+
+  private suspend fun latest(query: suspend () -> RecentlyPlayedEntity?): RecentlyPlayedEntity? {
+    cleanLegacyHistory()
+    var previous: Int? = null
+    while (true) {
+      val row = query() ?: return null
+      if (previous == row.id) return null
+      previous = row.id
+      if (visible(listOf(row)).isNotEmpty()) return row
+    }
+  }
+
+  override suspend fun getLastPlayed(): RecentlyPlayedEntity? = latest { recentlyPlayedDao.getLastPlayed() }
 
   override suspend fun markLastPlayed(
     filePath: String,
@@ -129,26 +158,26 @@ class RecentlyPlayedRepositoryImpl(
     recentlyPlayedDao.markLastPlayed(filePath, maxOf(timestamp, previousTimestamp + 1L))
   }
 
-  override fun observeLastPlayed(): Flow<RecentlyPlayedEntity?> = recentlyPlayedDao.observeLastPlayed().onStart { cleanLegacyHistory() }
+  override fun observeLastPlayed(): Flow<RecentlyPlayedEntity?> = recentlyPlayedDao.observeLastPlayed().onStart { cleanLegacyHistory() }.map { visible(listOfNotNull(it)).firstOrNull() }
 
   override suspend fun getLastPlayedForHighlight(): RecentlyPlayedEntity? =
-    run { cleanLegacyHistory(); recentlyPlayedDao.getLastPlayedForHighlight() }
+    latest { recentlyPlayedDao.getLastPlayedForHighlight() }
 
   override fun observeLastPlayedForHighlight(): Flow<RecentlyPlayedEntity?> =
-    recentlyPlayedDao.observeLastPlayedForHighlight().onStart { cleanLegacyHistory() }
+    recentlyPlayedDao.observeLastPlayedForHighlight().onStart { cleanLegacyHistory() }.map { visible(listOfNotNull(it)).firstOrNull() }
 
   override suspend fun getRecentlyPlayed(limit: Int): List<RecentlyPlayedEntity> =
-    run { cleanLegacyHistory(); recentlyPlayedDao.getRecentlyPlayed(limit) }
+    run { cleanLegacyHistory(); visible(recentlyPlayedDao.getRecentlyPlayed(limit)) }
 
   override suspend fun getRecentlyPlayedCount(): Int = run { cleanLegacyHistory(); recentlyPlayedDao.getRecentlyPlayedCount() }
 
   override fun observeRecentlyPlayed(limit: Int): Flow<List<RecentlyPlayedEntity>> =
-    recentlyPlayedDao.observeRecentlyPlayed(limit).onStart { cleanLegacyHistory() }
+    recentlyPlayedDao.observeRecentlyPlayed(limit).onStart { cleanLegacyHistory() }.map { visible(it) }
 
   override suspend fun getRecentlyPlayedBySource(
     launchSource: String,
     limit: Int,
-  ): List<RecentlyPlayedEntity> = run { cleanLegacyHistory(); recentlyPlayedDao.getRecentlyPlayedBySource(launchSource, limit) }
+  ): List<RecentlyPlayedEntity> = run { cleanLegacyHistory(); visible(recentlyPlayedDao.getRecentlyPlayedBySource(launchSource, limit)) }
 
   override suspend fun clearAll() {
     recentlyPlayedDao.clearAll()

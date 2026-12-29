@@ -9070,7 +9070,6 @@ class PlayerActivity :
 
         runCatching {
           playlistRepository.updatePlayHistory(id, filePath)
-          Log.d(TAG, "Updated playlist history for: $filePath in playlist $id")
         }.onFailure { e ->
           Log.e(TAG, "Error updating playlist history", e)
         }

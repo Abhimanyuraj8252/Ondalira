@@ -54,14 +54,25 @@ internal fun FolderTools(
   }
   var query by remember(mode) { mutableStateOf("") }
   var order by rememberSaveable { mutableStateOf("Folder order") }
+  val publicEntries by produceState<List<VideoWithPlaybackInfo>?>(null, entries) {
+    value = null
+    value = withContext(Dispatchers.IO) {
+      val markers = hashMapOf<String, Boolean>()
+      entries.filterNot {
+        ensureActive()
+        app.gyrolet.mpvrx.utils.history.HiddenHistory.privateItem(it.video.path, it.video.displayName, markers)
+      }
+    }
+  }
   val queueMode = mode !in listOf("Inbox", "Episodes", "Copies")
   val term = query.trim()
-  val queue by produceState<List<VideoWithPlaybackInfo>?>(null, entries, mode, pinned, term, order) {
+  val queue by produceState<List<VideoWithPlaybackInfo>?>(null, entries, publicEntries, mode, pinned, term, order) {
     value = null
     if (!queueMode) return@produceState
+    val source = if (mode == "Pinned") entries else publicEntries ?: return@produceState
     if (term.isNotEmpty()) delay(120)
     value = withContext(Dispatchers.Default) {
-      val matches = entries.filter { item ->
+      val matches = source.filter { item ->
         ensureActive()
         val eligible = when (mode) {
           "Continue" -> !item.isWatched && (item.progressPercentage ?: 0f) > 0f
@@ -130,7 +141,10 @@ internal fun FolderTools(
           if (queueMode) FolderMenu(order, listOf("Folder order", "Name A–Z", "Shortest first", "Longest first", "Largest first"),
             Modifier, true) { order = it }
         }
-        if (mode == "Inbox") WatchInbox(entries, pinned, onPin, onPlay) else LazyColumn(
+        if (mode == "Inbox") {
+          val safe = publicEntries
+          if (safe == null) LinearProgressIndicator() else WatchInbox(safe, pinned, onPin, onPlay)
+        } else LazyColumn(
           Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
           when (mode) {
             "Copies" -> {
@@ -187,7 +201,7 @@ internal fun FolderTools(
                 }
                 items(matches) { item ->
                   ReviewItem(item.video, { onPlay(item.video) }, if (item.video.path in pinned) "Unpin" else "Pin",
-                    item.progressPercentage) { onPin(item.video) }
+                    if (mode == "Pinned") null else item.progressPercentage) { onPin(item.video) }
                 }
               }
             }

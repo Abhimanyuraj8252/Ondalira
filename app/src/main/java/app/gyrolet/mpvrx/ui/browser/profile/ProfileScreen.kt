@@ -190,12 +190,13 @@ private val NewestVideoFirst = compareByDescending<Video> { it.dateAdded }.thenB
 
 /**
  * The newest [SHELF_LIMIT] videos, newest first. Keeps only that many while it walks the library
- * instead of sorting all of it, because it also runs on the main thread when the tab is rebuilt.
+ * instead of sorting the full library. Check private ancestors on the IO dispatcher.
  */
 private fun latestShelfVideos(videos: List<Video>): List<Video> {
   val oldestOnTop = java.util.PriorityQueue<Video>(SHELF_LIMIT + 1) { a, b -> NewestVideoFirst.compare(b, a) }
+  val markers = hashMapOf<String, Boolean>()
   for (video in videos) {
-    if (video.isAudio) continue
+    if (video.isAudio || app.gyrolet.mpvrx.utils.history.HiddenHistory.privateItem(video.path, video.displayName, markers)) continue
     oldestOnTop.add(video)
     if (oldestOnTop.size > SHELF_LIMIT) oldestOnTop.poll()
   }
@@ -267,13 +268,9 @@ object ProfileScreen : Screen {
           remember(recentlyAddedViewModel) {
             recentlyAddedViewModel.videos
               .map(::latestShelfVideos)
-              .flowOn(Dispatchers.Default)
+              .flowOn(Dispatchers.IO)
           }
-        // This tab is rebuilt whenever a pushed screen such as Settings covered it. Starting from an
-        // empty list drew "No videos found" for a frame before the shelf, so the first frame uses the
-        // library the view model already holds.
-        val initialLatest = remember(recentlyAddedViewModel) { latestShelfVideos(recentlyAddedViewModel.videos.value) }
-        latestVideos.collectAsStateWithLifecycle(initialValue = initialLatest).value
+        latestVideos.collectAsStateWithLifecycle(initialValue = emptyList()).value
       } else {
         emptyList()
       }
