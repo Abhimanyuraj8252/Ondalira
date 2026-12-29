@@ -39,6 +39,13 @@ import app.gyrolet.mpvrx.ui.utils.LocalBackStack
 import app.gyrolet.mpvrx.ui.utils.navigateTo
 import app.gyrolet.mpvrx.ui.utils.popSafely
 import kotlinx.serialization.Serializable
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalContext
+import org.koin.compose.koinInject
 
 internal data class CommandAction(
   val title: String,
@@ -91,6 +98,18 @@ object CommandHubScreen : ScrollableSettingsScreen {
   override fun Content() {
     val backstack = LocalBackStack.current
     var query by remember { mutableStateOf("") }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val db = koinInject<app.gyrolet.mpvrx.database.MpvRxDatabase>()
+    val prefs = remember { context.getSharedPreferences("ondalira_search_scope", android.content.Context.MODE_PRIVATE) }
+    var folders by remember { mutableStateOf(prefs.getStringSet("folders", null).orEmpty()) }
+    var hits by remember(query, folders) { mutableStateOf(emptyList<CommandHit>()) }
+    LaunchedEffect(query, folders) {
+      val term = query.trim()
+      if (term.length < 2 || UserProfileStore.getActive(context).kidSafeDefault) return@LaunchedEffect
+      kotlinx.coroutines.delay(300)
+      hits = withContext(Dispatchers.IO) { LocalCommandSearch.find(db, term, folders) }
+    }
     val results = remember(query) { CommandCatalog.filter(query) }
 
     Scaffold(
@@ -113,8 +132,32 @@ object CommandHubScreen : ScrollableSettingsScreen {
             onValueChange = { query = it },
             modifier = Modifier.fillMaxWidth().padding(horizontal = SettingsLayout.horizontalMargin, vertical = 8.dp),
             singleLine = true,
-            placeholder = { Text("Jump to feature, plugin, tool or setting…") },
+            placeholder = { Text("Search tools, files, bookmarks or dialogue…") },
           )
+        }
+        if (hits.isNotEmpty()) {
+          item { PreferenceSectionHeader(title = "Local matches · ${hits.size}", topPadding = 4.dp) }
+          items(hits) { hit ->
+            val file = java.io.File(hit.path)
+            val folder = file.parent.orEmpty()
+            Column(Modifier.fillMaxWidth().padding(horizontal = SettingsLayout.horizontalMargin)) {
+              androidx.compose.material3.TextButton(onClick = {
+                scope.launch {
+                  if (!UserProfileStore.getActive(context).kidSafeDefault &&
+                    withContext(Dispatchers.IO) { LocalCommandSearch.visible(hit.path) }) {
+                    app.gyrolet.mpvrx.utils.media.MediaUtils.playFile(hit.path, context, startPositionSeconds = hit.seconds)
+                  }
+                }
+              }) {
+                Text(hit.label + (hit.seconds?.let { " · ${it.toInt()}s" } ?: ""))
+              }
+              Text(hit.path, style = MaterialTheme.typography.bodySmall, maxLines = 2)
+              androidx.compose.material3.TextButton(onClick = {
+                folders = if (folder in folders) folders - folder else folders + folder
+                prefs.edit().putStringSet("folders", folders).apply()
+              }) { Text(if (folder in folders) "Stop searching subtitles in this folder" else "Search SRT/VTT in this folder") }
+            }
+          }
         }
         item {
           PreferenceSectionHeader(title = "Commands (${results.size})", topPadding = 4.dp)

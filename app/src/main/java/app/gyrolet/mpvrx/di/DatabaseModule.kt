@@ -1198,7 +1198,12 @@ val DatabaseModule =
         ).build()
     }
 
-    singleOf(::PlaybackStateRepositoryImpl).bind(PlaybackStateRepository::class)
+    single<PlaybackStateRepository> {
+      val context = androidContext()
+      PlaybackStateRepositoryImpl(get<MpvRxDatabase>()) {
+        app.gyrolet.mpvrx.ui.preferences.UserProfileStore.getActive(context).historyFree
+      }
+    }
 
     single<RecentlyPlayedRepository> {
       val context = androidContext()

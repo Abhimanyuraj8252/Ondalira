@@ -3,6 +3,7 @@ package app.gyrolet.mpvrx.ui.downloads
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import app.gyrolet.mpvrx.domain.download.LinkDownloadCoordinator.Format
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -39,12 +40,13 @@ import org.koin.compose.koinInject
 import java.net.URI
 
 @Composable
-internal fun BatchLinksDialog(singleVideo: Boolean, onDismiss: () -> Unit, onQueued: (Int) -> Unit) {
+internal fun BatchLinksDialog(singleVideo: Boolean, onDismiss: () -> Unit, onQueued: (Int) -> Unit, initialInput: String = "", initialFormat: Format = Format.AUTO) {
   val context = LocalContext.current
   val scope = rememberCoroutineScope()
   val coordinator = koinInject<LinkDownloadCoordinator>()
   var videoTitle by remember { mutableStateOf("") }
-  var input by remember { mutableStateOf("") }
+  var input by remember { mutableStateOf(initialInput) }
+  var formats by remember { mutableStateOf(emptyMap<String, Format>()) }
   var showPreview by remember { mutableStateOf(false) }
   var excluded by remember { mutableStateOf(emptySet<String>()) }
   var loading by remember { mutableStateOf(false) }
@@ -120,6 +122,9 @@ internal fun BatchLinksDialog(singleVideo: Boolean, onDismiss: () -> Unit, onQue
             } else {
               val engine = if (routes[link] == LinkDownloadCoordinator.Route.DIRECT) "Direct file" else "Video extractor"
               Text("$engine · ${URI(link).host}", color = MaterialTheme.colorScheme.primary)
+              if (routes[link] == LinkDownloadCoordinator.Route.YTDLP) {
+                TransferFormat(formats[link] ?: initialFormat, !loading) { formats = formats + (link to it) }
+              }
             }
           }
         } else if (showPreview) {
@@ -140,6 +145,11 @@ internal fun BatchLinksDialog(singleVideo: Boolean, onDismiss: () -> Unit, onQue
                 Text(stringResource(R.string.ond_batch_link, index + 1, URI(link).host))
                 Text(if (routes[link] == LinkDownloadCoordinator.Route.DIRECT) "Direct" else "yt-dlp",
                   style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                if (routes[link] == LinkDownloadCoordinator.Route.YTDLP) {
+                  TransferFormat(formats[link] ?: initialFormat, !loading && link !in excluded) {
+                    formats = formats + (link to it)
+                  }
+                }
               }
             }
           }
@@ -181,7 +191,7 @@ internal fun BatchLinksDialog(singleVideo: Boolean, onDismiss: () -> Unit, onQue
               try {
                 val failed = withContext(Dispatchers.IO) {
                   selected.filter { url ->
-                    try { coordinator.enqueue(url, videoTitle.trim().takeIf { singleVideo && it.isNotEmpty() }) == LinkDownloadCoordinator.Route.UNSUPPORTED }
+                    try { coordinator.enqueue(url, videoTitle.trim().takeIf { singleVideo && it.isNotEmpty() }, formats[url] ?: initialFormat) == LinkDownloadCoordinator.Route.UNSUPPORTED }
                     catch (e: CancellationException) { throw e }
                     catch (_: Exception) { true }
                   }
@@ -204,4 +214,21 @@ internal fun BatchLinksDialog(singleVideo: Boolean, onDismiss: () -> Unit, onQue
       }
     },
   )
+}
+
+@Composable
+private fun TransferFormat(value: Format, enabled: Boolean, select: (Format) -> Unit) {
+  var open by remember { mutableStateOf(false) }
+  androidx.compose.foundation.layout.Box {
+    AppDialogTextButton(enabled = enabled, onClick = { open = true }) { Text("Format · " + value.label + " ▾") }
+    androidx.compose.material3.DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+      Format.entries.forEach { format ->
+        androidx.compose.material3.DropdownMenuItem(
+          text = { Text(format.label) },
+          onClick = { select(format); open = false },
+        )
+      }
+    }
+  }
+  if (value != Format.AUTO) Text("Requires a matching stream from the provider.", style = MaterialTheme.typography.bodySmall)
 }

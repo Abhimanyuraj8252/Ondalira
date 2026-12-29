@@ -38,13 +38,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import app.gyrolet.mpvrx.preferences.YtdlPreferences
+import app.gyrolet.mpvrx.domain.download.LinkDownloadCoordinator.Format
 import app.gyrolet.mpvrx.presentation.components.AppTextField
 import app.gyrolet.mpvrx.ui.components.AppToast
 import app.gyrolet.mpvrx.ui.utils.LocalBackStack
 import app.gyrolet.mpvrx.ui.utils.popSafely
 import kotlinx.serialization.Serializable
-import org.koin.compose.koinInject
 
 internal data class AnalyzedLink(
   val original: String,
@@ -60,7 +59,8 @@ internal object MediaLinkUtils {
   fun cleanAndClassify(raw: String): AnalyzedLink {
     val trimmed = raw.trim()
     val schemeOk = trimmed.startsWith("https://", true) || trimmed.startsWith("http://", true)
-    if (!schemeOk || trimmed.contains(" ") || trimmed.contains("`") || trimmed.contains(";")) {
+    val parsed = runCatching { java.net.URI(trimmed) }.getOrNull()
+    if (parsed == null || parsed.host.isNullOrBlank() || parsed.userInfo != null || !schemeOk || trimmed.contains(" ") || trimmed.contains("`") || trimmed.contains(";")) {
       return AnalyzedLink(trimmed, trimmed, valid = false, kind = "Unsupported / invalid URL")
     }
     val hashSplit = trimmed.split("#", limit = 2)
@@ -78,10 +78,10 @@ internal object MediaLinkUtils {
       } else {
         baseAndQuery[0]
       }
-    val lower = cleaned.lowercase()
+    val lower = cleaned.substringBefore("?").lowercase()
     val kind =
       when {
-        lower.contains("list=") || lower.contains("/playlist") -> "Playlist"
+        parsed.rawQuery.orEmpty().split("&").any { it.startsWith("list=") } || lower.contains("/playlist") -> "Playlist"
         lower.endsWith(".m3u8") || lower.endsWith(".mpd") -> "HLS / DASH Stream"
         listOf(".mp3", ".m4a", ".flac", ".opus", ".wav").any(lower::endsWith) -> "Direct Audio"
         listOf(".mp4", ".mkv", ".webm", ".mov").any(lower::endsWith) -> "Direct Video"
@@ -107,12 +107,26 @@ object MediaLinkAnalyzerScreen : ScrollableSettingsScreen {
   override fun Content() {
     val context = LocalContext.current
     val backstack = LocalBackStack.current
-    val ytdl = koinInject<YtdlPreferences>()
+    var downloadInput by remember { mutableStateOf("") }
 
     var batchInput by remember { mutableStateOf("") }
     var selectedPresetId by remember { mutableStateOf("best_video") }
     val analyzed = remember(batchInput) { MediaLinkUtils.analyzeBatch(batchInput) }
-    val activePreset = remember(selectedPresetId) { DownloadTemplatePresets.defaults.firstOrNull { it.id == selectedPresetId } }
+    val format = when (selectedPresetId) {
+      "data_saver" -> Format.MOBILE
+      "audio_only" -> Format.AUDIO
+      "compat_mp4" -> Format.MP4
+      else -> Format.AUTO
+    }
+    if (downloadInput.isNotEmpty()) {
+      app.gyrolet.mpvrx.ui.downloads.BatchLinksDialog(
+        singleVideo = !downloadInput.contains('\n'),
+        initialInput = downloadInput,
+        initialFormat = format,
+        onDismiss = { downloadInput = "" },
+        onQueued = { count -> AppToast.makeText(context, "Queued $count downloads", AppToast.LENGTH_SHORT).show() },
+      )
+    }
 
     Scaffold(
       topBar = {
@@ -153,22 +167,19 @@ object MediaLinkAnalyzerScreen : ScrollableSettingsScreen {
                     selected = selectedPresetId == id,
                     onClick = {
                       selectedPresetId = id
-                      DownloadTemplatePresets.defaults.firstOrNull { it.id == id }?.let { preset ->
-                        ytdl.customRawOptions.set(DownloadTemplatePresets.sanitizeRawOptions(preset.rawOptions))
-                      }
                     },
                     label = { Text(label, maxLines = 1, softWrap = false) },
                   )
                 }
                 Spacer(modifier = Modifier.width(8.dp))
               }
-              activePreset?.let {
-                Text(
-                  "Active preset options: ${it.rawOptions}",
-                  style = MaterialTheme.typography.labelSmall,
-                  fontFamily = FontFamily.Monospace,
-                  color = cs.primary,
-                )
+              Text("Extractor preference · " + format.label + ". Direct links keep the original file.",
+                style = MaterialTheme.typography.bodySmall)
+              val valid = analyzed.filter { it.valid }.map { it.cleaned }.distinct()
+              if (valid.size > 1) {
+                Button(onClick = { downloadInput = valid.joinToString("\n") }, modifier = Modifier.fillMaxWidth()) {
+                  Text("Review ${valid.size} downloads")
+                }
               }
             }
           }
@@ -187,6 +198,9 @@ object MediaLinkAnalyzerScreen : ScrollableSettingsScreen {
                 Text(link.kind, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = if (link.valid) cs.primary else cs.error)
                 Text(link.cleaned, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
                 if (link.valid) {
+                  Button(onClick = { downloadInput = link.cleaned }, modifier = Modifier.fillMaxWidth()) {
+                    Text("Review download")
+                  }
                   Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(
                       onClick = {

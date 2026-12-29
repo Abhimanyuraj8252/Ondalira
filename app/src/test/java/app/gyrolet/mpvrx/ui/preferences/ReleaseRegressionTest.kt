@@ -17,6 +17,29 @@ class ReleaseRegressionTest {
     check(runCatching { EncryptedBackupCrypto.decrypt(sealed, "test password") }.isFailure)
   }
 
+  @Test fun dialogueSearchUsesCueBoundaries() {
+    val lines = sequenceOf("1", "00:01:02,250 --> 00:01:04,000", "मुझे घर जाना है", "", "नमस्ते")
+    check(LocalCommandSearch.dialogue(lines, "घर")?.first == 62.25)
+    check(LocalCommandSearch.dialogue(lines, "नमस्ते") == null)
+    check(LocalCommandSearch.dialogue(sequenceOf("01:02.550 --> 01:04.000", "Hi"), "hi")?.first == 62.55)
+  }
+
+  @Test fun pairingRequiresPinAndRejectsReuse() {
+    val pairing = PairingGate("013456")
+    check(!pairing.accept("wrong"))
+    check(pairing.accept("013456"))
+    check(!pairing.accept("013456"))
+    val locked = PairingGate("123456")
+    repeat(5) { check(!locked.accept("000000")) }
+    check(!locked.accept("123456"))
+  }
+
+  @Test fun linkValidation() {
+    check(!MediaLinkUtils.cleanAndClassify("https://foo:bar@example.org/a").valid)
+    check(!MediaLinkUtils.cleanAndClassify("https:///bad").valid)
+    check(MediaLinkUtils.cleanAndClassify("https://example.org/a.mp4?token=123").kind == "Direct Video")
+  }
+
   @Test fun boundedStudyReplayEndsAtOriginalSpeed() {
     check(studySpeeds(StudyModeConfig(repeatCount = 3, speedRamp = .5f), 1.0) == listOf(.5, .75, 1.0))
     check(studySpeeds(StudyModeConfig(repeatCount = 0), 1.25) == listOf(1.25))

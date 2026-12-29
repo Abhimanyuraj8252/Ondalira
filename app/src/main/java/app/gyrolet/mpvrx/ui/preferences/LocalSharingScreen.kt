@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.gyrolet.mpvrx.ui.preferences
 
+import androidx.compose.ui.graphics.asImageBitmap
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -68,9 +69,21 @@ internal data class SharedFileEntry(
   val sizeBytes: Long,
 )
 
+internal class PairingGate(private val pin: String) {
+  private var attempts = 0
+  private var paired = false
+
+  @Synchronized fun accept(input: String): Boolean {
+    if (paired || attempts >= 5) return false
+    attempts++
+    paired = pin == input
+    return paired
+  }
+}
+
 internal object LocalShareManager {
   private val random = SecureRandom()
-  private var server: OndaliraShareServer? = null
+  @Volatile private var server: OndaliraShareServer? = null
   var activeToken: String = ""
     private set
   var pairingCode: String = ""
@@ -118,12 +131,15 @@ internal object LocalShareManager {
     if (files.isEmpty()) return Result.failure(IllegalArgumentException("Select at least one file to share."))
     val token = generateToken()
     val pin = generatePairingPin()
-    val expiry = if (durationMinutes > 0) System.currentTimeMillis() + durationMinutes * 60_000L else 0L
+    val expiry = System.currentTimeMillis() + durationMinutes.coerceIn(1, 120) * 60_000L
     val appContext = context.applicationContext
-    val created = OndaliraShareServer(appContext, files, token, expiry)
+    val created = OndaliraShareServer(appContext, files.toList(), token, expiry, ip, pin)
     return runCatching {
       created.start(NanoHTTPD.SOCKET_READ_TIMEOUT, false)
       server = created
+      android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+        if (server === created) stop()
+      }, (expiry - System.currentTimeMillis()).coerceAtLeast(0))
       activeToken = token
       pairingCode = pin
       expiresAtMs = expiry
@@ -137,8 +153,9 @@ internal object LocalShareManager {
   }
 
   fun stop() {
-    val _ = runCatching { server?.stop() }
+    val previous = server
     server = null
+    runCatching { previous?.stop() }
     activeToken = ""
     pairingCode = ""
     expiresAtMs = 0L
@@ -151,22 +168,53 @@ internal object LocalShareManager {
     private val files: List<SharedFileEntry>,
     private val token: String,
     private val expiryMs: Long,
-  ) : NanoHTTPD(0) {
+    ip: String,
+    pin: String,
+  ) : NanoHTTPD(ip, 0) {
+    private val pairing = PairingGate(pin)
+    private val access = generateToken()
+    private val cookieName = "ondalira_" + token.take(12)
     override fun serve(session: IHTTPSession): Response {
       val now = System.currentTimeMillis()
-      val provided = session.parameters["token"]?.firstOrNull()
-      if (!isTokenAuthorized(provided, token, now, expiryMs)) {
-        return newFixedLengthResponse(Response.Status.FORBIDDEN, "text/plain", "Session revoked, expired, or invalid token.")
-      }
       val uri = session.uri
+      fun denied() = newFixedLengthResponse(Response.Status.FORBIDDEN, "text/plain",
+        "Invalid PIN, expired session or already paired. Start a new share after five failed attempts.")
+      if (server !== this || now >= expiryMs) return denied()
+      val client = session.remoteIpAddress ?: return denied()
+      if (!client.matches(Regex("[0-9.]{7,15}")) ||
+        !runCatching { java.net.InetAddress.getByName(client).isSiteLocalAddress }.getOrDefault(false)) return denied()
+      if (!isTokenAuthorized(session.cookies.read(cookieName), access, now, expiryMs)) {
+        if (uri != "/" || !isTokenAuthorized(session.parameters["token"]?.singleOrNull(), token, now, expiryMs)) return denied()
+        if (session.method == Method.GET) {
+          return newFixedLengthResponse(Response.Status.OK, "text/html; charset=utf-8",
+            """<meta name="viewport" content="width=device-width"><title>Ondalira</title>
+            <form method="post"><h2>Pair with Ondalira</h2><label>One-time PIN
+            <input name="pin" type="password" inputmode="numeric" required maxlength="6" pattern="[0-9]{6}"></label>
+            <button>Pair</button></form>""").apply {
+            addHeader("Cache-Control", "no-store")
+            addHeader("Referrer-Policy", "no-referrer")
+            addHeader("X-Frame-Options", "DENY")
+          }
+        }
+        if (session.method != Method.POST || (session.headers["content-length"]?.toIntOrNull() ?: 0) !in 1..32 ||
+          session.headers["content-type"] != "application/x-www-form-urlencoded") return denied()
+        session.parseBody(hashMapOf())
+        if (!pairing.accept(session.parameters["pin"]?.singleOrNull().orEmpty())) return denied()
+        return newFixedLengthResponse(Response.Status.REDIRECT_SEE_OTHER, "text/plain", "Paired").apply {
+          addHeader("Location", "/")
+          addHeader("Cache-Control", "no-store")
+          addHeader("Set-Cookie", "$cookieName=$access; Path=/; HttpOnly; SameSite=Strict")
+        }
+      }
+      if (session.method != Method.GET && session.method != Method.HEAD) return denied()
       if (uri.startsWith("/file/")) {
         val fileId = uri.removePrefix("/file/")
         val entry = files.firstOrNull { it.id == fileId }
           ?: return newFixedLengthResponse(Response.Status.NOT_FOUND, "text/plain", "File not shared.")
         val stream = runCatching { context.contentResolver.openInputStream(entry.uri) }.getOrNull()
           ?: return newFixedLengthResponse(Response.Status.NOT_FOUND, "text/plain", "File unavailable.")
-        val safeName = entry.name.replace("\"", "_")
-        return newChunkedResponse(Response.Status.OK, entry.mimeType.ifBlank { "application/octet-stream" }, stream).apply {
+        val safeName = entry.name.map { if (it.isISOControl() || it in "\"/\\") '_' else it }.joinToString("")
+        return newChunkedResponse(Response.Status.OK, "application/octet-stream", stream).apply {
           addHeader("Content-Disposition", "attachment; filename=\"$safeName\"")
           addHeader("Cache-Control", "no-store")
         }
@@ -174,7 +222,7 @@ internal object LocalShareManager {
       val rows =
         files.joinToString("\n") { entry ->
           val escaped = entry.name.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
-          """<a class="card" href="/file/${entry.id}?token=$token"><div><strong>$escaped</strong><span>${formatBytes(entry.sizeBytes)}</span></div><b>Download</b></a>"""
+          """<a class="card" href="/file/${entry.id}"><div><strong>$escaped</strong><span>${formatBytes(entry.sizeBytes)}</span></div><b>Download</b></a>"""
         }
       val html =
         """<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -231,15 +279,24 @@ object LocalSharingScreen : ScrollableSettingsScreen {
     var pairingPin by remember { mutableStateOf(LocalShareManager.pairingCode) }
     var expiresAt by remember { mutableLongStateOf(LocalShareManager.expiresAtMs) }
 
+    androidx.compose.runtime.LaunchedEffect(expiresAt, running) {
+      if (running) {
+        kotlinx.coroutines.delay((expiresAt - System.currentTimeMillis()).coerceAtLeast(0L))
+        running = false
+        shareUrl = ""
+        pairingPin = ""
+      }
+    }
+
     val picker =
       rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         if (uris.isNotEmpty()) {
+          if (running) LocalShareManager.stop()
           selected.clear()
           uris.forEachIndexed { idx, uri ->
             selected += queryFileMeta(context, uri, idx)
           }
           if (running) {
-            LocalShareManager.stop()
             running = false
             shareUrl = ""
             pairingPin = ""
@@ -276,6 +333,16 @@ object LocalSharingScreen : ScrollableSettingsScreen {
                   color = if (running) cs.primary else cs.onSurfaceVariant,
                 )
                 if (running) {
+                  val code = remember(shareUrl) {
+                    val matrix = com.google.zxing.qrcode.QRCodeWriter().encode(
+                      shareUrl, com.google.zxing.BarcodeFormat.QR_CODE, 384, 384)
+                    val pixels = IntArray(384 * 384) { index ->
+                      if (matrix[index % 384, index / 384]) android.graphics.Color.BLACK else android.graphics.Color.WHITE
+                    }
+                    android.graphics.Bitmap.createBitmap(pixels, 384, 384, android.graphics.Bitmap.Config.ARGB_8888).asImageBitmap()
+                  }
+                  androidx.compose.foundation.Image(code, "Scan to pair", Modifier.size(192.dp))
+                  Text("Scan once and enter this PIN on the receiving device. Use trusted Wi-Fi only. HTTP transfers are unencrypted.")
                   Text(
                     text = "PIN: ${pairingPin.chunked(3).joinToString(" ")}",
                     fontFamily = FontFamily.Monospace,
@@ -401,7 +468,7 @@ object LocalSharingScreen : ScrollableSettingsScreen {
                 modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(16.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
               ) {
-                listOf(15 to "15 min", 60 to "1 hour", 0 to "Manual stop").forEach { (mins, label) ->
+                listOf(15 to "15 min", 60 to "1 hour", 120 to "2 hours").forEach { (mins, label) ->
                   FilterChip(
                     selected = expiryMinutes == mins,
                     enabled = !running,

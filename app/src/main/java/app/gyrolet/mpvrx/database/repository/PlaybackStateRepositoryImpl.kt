@@ -20,6 +20,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 class PlaybackStateRepositoryImpl(
   private val database: MpvRxDatabase,
+  private val guest: () -> Boolean = { false },
 ) : PlaybackStateRepository {
   // Library screens can ask for the complete playback-state set several times while navigating or
   // refreshing. Keep one process-local snapshot after the first unavoidable Room load and maintain
@@ -32,6 +33,7 @@ class PlaybackStateRepositoryImpl(
     keys: Set<String>,
     transform: (String, PlaybackStateEntity?) -> PlaybackStateEntity?,
   ) {
+    if (guest()) return
     cacheMutex.withLock {
       val dao = database.videoDataDao()
       val changes = database.withTransaction {
@@ -51,6 +53,7 @@ class PlaybackStateRepositoryImpl(
 
   override suspend fun upsert(playbackState: PlaybackStateEntity) {
     // A library refresh must not refill the cache with a pre-EOF row after this write.
+    if (guest()) return
     cacheMutex.withLock {
       database.videoDataDao().upsert(playbackState)
       stateCache[playbackState.mediaTitle] = playbackState
@@ -58,6 +61,7 @@ class PlaybackStateRepositoryImpl(
   }
 
   override suspend fun getVideoDataByTitle(mediaTitle: String): PlaybackStateEntity? {
+    if (guest()) return null
     stateCache[mediaTitle]?.let { return it }
     return cacheMutex.withLock {
       stateCache[mediaTitle]?.let { return@withLock it }
@@ -71,6 +75,7 @@ class PlaybackStateRepositoryImpl(
   }
 
   override suspend fun getAllPlaybackStates(): List<PlaybackStateEntity> {
+    if (guest()) return emptyList()
     if (allStatesLoaded.get()) return stateCache.values.toList()
 
     return cacheMutex.withLock {
@@ -85,6 +90,7 @@ class PlaybackStateRepositoryImpl(
   }
 
   override suspend fun clearAllPlaybackStates() {
+    if (guest()) return
     cacheMutex.withLock {
       database.videoDataDao().clearAllPlaybackStates()
       stateCache.clear()
@@ -93,6 +99,7 @@ class PlaybackStateRepositoryImpl(
   }
 
   override suspend fun deleteByTitle(mediaTitle: String) {
+    if (guest()) return
     cacheMutex.withLock {
       database.videoDataDao().deleteByTitle(mediaTitle)
       stateCache.remove(mediaTitle)
@@ -103,6 +110,7 @@ class PlaybackStateRepositoryImpl(
     oldTitle: String,
     newTitle: String,
   ) {
+    if (guest()) return
     cacheMutex.withLock {
       database.videoDataDao().updateMediaTitle(oldTitle, newTitle)
       stateCache.remove(oldTitle)?.let { state ->

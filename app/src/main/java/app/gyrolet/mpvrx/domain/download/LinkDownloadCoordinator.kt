@@ -23,6 +23,13 @@ class LinkDownloadCoordinator(
   private val downloadManager: AppDownloadManager,
   private val ytdlpEngine: YtdlpDownloadEngine,
 ) {
+  enum class Format(val label: String, val selector: String?) {
+    AUTO("Best available", null),
+    MOBILE("Up to 480p", "best[height<=480][vcodec!=none][acodec!=none]"),
+    AUDIO("Audio only", "bestaudio[ext=m4a]/bestaudio"),
+    MP4("MP4 with audio", "best[ext=mp4][vcodec!=none][acodec!=none]"),
+  }
+
   enum class Route { DIRECT, YTDLP, UNSUPPORTED }
 
   fun routeFor(url: String): Route {
@@ -49,6 +56,7 @@ class LinkDownloadCoordinator(
   fun enqueue(
     url: String,
     title: String?,
+    format: Format = Format.AUTO,
   ): Route {
     val route = routeFor(url)
     val directory = downloadManager.locations.linksDir()
@@ -75,8 +83,8 @@ class LinkDownloadCoordinator(
           url = url,
           title = displayTitle,
           directory = directory,
-          formatSelector = YOUTUBE_DOWNLOAD_FORMAT.takeIf { isYouTube },
-          mergeSeparateStreams = isYouTube,
+          formatSelector = format.selector ?: YOUTUBE_DOWNLOAD_FORMAT.takeIf { isYouTube },
+          mergeSeparateStreams = isYouTube && format == Format.AUTO,
         )
       }
       Route.UNSUPPORTED -> {}

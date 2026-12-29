@@ -58,6 +58,8 @@ import app.gyrolet.mpvrx.ui.utils.LocalBackStack
 import app.gyrolet.mpvrx.ui.utils.popSafely
 import java.io.File
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import org.koin.compose.koinInject
@@ -103,7 +105,17 @@ object WatchInboxScreen : ScrollableSettingsScreen {
     val playbackStateDao = remember(db) { db.videoDataDao() }
     val downloadDao = remember(db) { db.downloadItemDao() }
     val recents by remember(history) { history.observeRecentlyPlayed(100) }.collectAsState(initial = emptyList())
-    val downloads by downloadDao.observeAll().collectAsState(initial = emptyList())
+    val downloads by remember(downloadDao) {
+      downloadDao.observeAll().map { entries ->
+        val markers = hashMapOf<String, Boolean>()
+        if (UserProfileStore.getActive(context).kidSafeDefault) emptyList()
+        else entries.filterNot { item ->
+          app.gyrolet.mpvrx.utils.history.HiddenHistory.privateItem(
+            File(item.dirPath, item.fileName).absolutePath, item.fileName, markers,
+          )
+        }
+      }.flowOn(Dispatchers.IO)
+    }.collectAsState(initial = emptyList())
     // Resume is a projection of public history. Never enumerate private resume keys or cached paths.
     var playbackStates by remember(recents) { mutableStateOf<List<PlaybackStateEntity>>(emptyList()) }
     var titleLookup by remember(recents) { mutableStateOf<Map<String, String>>(emptyMap()) }
@@ -373,7 +385,7 @@ object WatchInboxScreen : ScrollableSettingsScreen {
               InboxItemCard(
                 icon = Icons.RoundedFilled.Download,
                 accent = cs.tertiary,
-                title = dl.title.ifBlank { dl.url },
+                title = dl.title.ifBlank { dl.fileName },
                 subtitle = dl.status.lowercase().replaceFirstChar { it.uppercase() },
                 progress = null,
                 actionLabel = "Dismiss",

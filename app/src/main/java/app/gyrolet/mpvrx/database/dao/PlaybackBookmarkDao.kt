@@ -8,6 +8,9 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface PlaybackBookmarkDao {
+  @Query("SELECT * FROM playback_bookmarks WHERE instr(lower(title), lower(:term)) > 0 ORDER BY createdAt DESC LIMIT 100")
+  suspend fun searchTitles(term: String): List<PlaybackBookmarkEntity>
+
   @Query("SELECT * FROM playback_bookmarks WHERE mediaId = :mediaId ORDER BY positionMs, createdAt")
   fun observe(mediaId: String): Flow<List<PlaybackBookmarkEntity>>
 

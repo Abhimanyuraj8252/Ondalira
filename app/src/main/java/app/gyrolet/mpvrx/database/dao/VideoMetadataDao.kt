@@ -17,6 +17,9 @@ import app.gyrolet.mpvrx.database.entities.VideoMetadataEntity
 
 @Dao
 interface VideoMetadataDao {
+  @Query("SELECT path FROM video_metadata_cache WHERE path LIKE '/%' ORDER BY path LIMIT 400 OFFSET :offset")
+  suspend fun searchPage(offset: Int): List<String>
+
   /**
    * Get cached metadata for a video
    * Returns null if not cached or cache is stale (file was modified after cache entry)
