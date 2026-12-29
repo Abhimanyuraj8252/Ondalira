@@ -75,6 +75,16 @@ class PluginLayoutTest {
       dev.vivvvek.seeker.Segment("Sunset", 205f),
     )
     val chosen = java.util.concurrent.atomic.AtomicReference<dev.vivvvek.seeker.Segment>()
+    val files = listOf("Ocean light", "Trail notes", "Evening sky").mapIndexed { i, name ->
+      val path = "/Movies/$name.mp4"
+      val video = app.gyrolet.mpvrx.domain.media.model.Video(
+        id = i.toLong(), title = name, displayName = "$name.mp4", path = path, uri = android.net.Uri.fromFile(File(path)),
+        duration = 600000L + i * 60000L, durationFormatted = "${10 + i}:00", size = 10485760L, sizeFormatted = "10 MB",
+        dateModified = 0L, dateAdded = 0L, mimeType = "video/mp4", bucketId = "movies", bucketDisplayName = "Movies",
+        width = 1920, height = 1080, fps = 30f, resolution = "1080p",
+      )
+      app.gyrolet.mpvrx.ui.browser.videolist.VideoWithPlaybackInfo(video, progressPercentage = (i + 1) * .2f)
+    }
     val page = androidx.compose.runtime.mutableStateOf("plugins")
     val dark = androidx.compose.runtime.mutableStateOf(false)
     try {
@@ -88,6 +98,14 @@ class PluginLayoutTest {
             CompositionLocalProvider(LocalBackStack provides stack) {
               androidx.compose.material3.MaterialTheme(colorScheme = palette) {
                 when (page.value) {
+                  "tools" -> app.gyrolet.mpvrx.ui.browser.videolist.FolderTools(
+                    files, setOf(files.first().video.path), {}, {}, {},
+                  )
+                  "filters" -> androidx.compose.material3.Surface {
+                    androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.padding(horizontal = 16.dp, vertical = 44.dp)) {
+                      app.gyrolet.mpvrx.ui.browser.dialogs.LibraryFilters()
+                    }
+                  }
                   "profile", "positions" -> androidx.compose.material3.Surface {
                     androidx.compose.foundation.layout.Column(
                       androidx.compose.ui.Modifier.padding(top = 36.dp, bottom = 28.dp),
@@ -182,6 +200,27 @@ class PluginLayoutTest {
       click("#3: Sunset")
       test.waitForIdleSync()
       check(chosen.get() === sample.last())
+      test.runOnMainSync { page.value = "filters" }
+      find(".nomedia off")
+      click("Show .nomedia")
+      find("Dot files off · .nomedia on")
+      click("Show hidden folders and files")
+      find("Dot files on · .nomedia on")
+      capture("filters")
+      click("Show .nomedia")
+      find("Dot files on · .nomedia off")
+      click("Show hidden folders and files")
+      find("Dot files off · .nomedia off")
+      test.runOnMainSync { page.value = "tools" }
+      find("Ocean light")
+      capture("folder-tools")
+      click("Sort files")
+      click("Longest first")
+      find("3 of 3 files · Longest first")
+      click("Continue")
+      click("Pinned")
+      find("1 of 3 files")
+      find("Ocean light")
     } finally {
       test.runOnMainSync { host.finish() }
       prefs.edit().putInt(QuickScene.HASH, original).commit()

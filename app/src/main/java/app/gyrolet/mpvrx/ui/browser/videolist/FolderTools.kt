@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.gyrolet.mpvrx.ui.browser.videolist
 
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.ui.Alignment
+import app.gyrolet.mpvrx.ui.icons.Icon
+import app.gyrolet.mpvrx.ui.icons.Icons
+import app.gyrolet.mpvrx.presentation.components.AppTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -49,14 +52,33 @@ internal fun FolderTools(
       })
     }
   }
-  val queue = remember(entries, mode, pinned) {
-    entries.filter { item ->
-      when (mode) {
-        "Continue" -> !item.isWatched && (item.progressPercentage ?: 0f) > 0f
-        "New" -> item.isOldAndUnplayed
-        "Unwatched" -> !item.isWatched && !item.video.isAudio
-        "Pinned" -> item.video.path in pinned
-        else -> false
+  var query by remember(mode) { mutableStateOf("") }
+  var order by rememberSaveable { mutableStateOf("Folder order") }
+  val queueMode = mode !in listOf("Inbox", "Episodes", "Copies")
+  val term = query.trim()
+  val queue by produceState<List<VideoWithPlaybackInfo>?>(null, entries, mode, pinned, term, order) {
+    value = null
+    if (!queueMode) return@produceState
+    if (term.isNotEmpty()) delay(120)
+    value = withContext(Dispatchers.Default) {
+      val matches = entries.filter { item ->
+        ensureActive()
+        val eligible = when (mode) {
+          "Continue" -> !item.isWatched && (item.progressPercentage ?: 0f) > 0f
+          "New" -> item.isOldAndUnplayed
+          "Unwatched" -> !item.isWatched && !item.video.isAudio
+          "Watched" -> item.isWatched && !item.video.isAudio
+          "Pinned" -> item.video.path in pinned
+          else -> false
+        }
+        eligible && item.video.displayName.contains(term, ignoreCase = true)
+      }
+      when (order) {
+        "Name A–Z" -> matches.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.video.displayName })
+        "Shortest first" -> matches.sortedBy { it.video.duration.takeIf { d -> d > 0 } ?: Long.MAX_VALUE }
+        "Longest first" -> matches.sortedByDescending { it.video.duration }
+        "Largest first" -> matches.sortedByDescending { it.video.size }
+        else -> matches
       }
     }
   }
@@ -66,8 +88,8 @@ internal fun FolderTools(
   LaunchedEffect(scan, videos, mode) {
     if (!scan || mode != "Copies") return@LaunchedEffect
     status = "Checking file sizes…"
-    val paths = videos.map { it.path }.filter { it.startsWith("/") }.map(::File)
     result = withContext(Dispatchers.IO) {
+      val paths = videos.map { it.path }.filter { it.startsWith("/") }.map(::File)
       val job = currentCoroutineContext()
       inspectCopies(paths, { job.ensureActive() }) { done, total -> status = "Comparing $done of $total" }
     }
@@ -96,18 +118,20 @@ internal fun FolderTools(
     return
   }
   Dialog(onDismissRequest = dismiss) {
-    Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-      Column(Modifier.fillMaxWidth().fillMaxHeight(.84f).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row {
+    Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerLow) {
+      Column(Modifier.fillMaxWidth().fillMaxHeight(.9f).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
           Text("Folder tools", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
-          TextButton(onClick = dismiss) { Text("Done") }
+          IconButton(onClick = dismiss) { Icon(Icons.RoundedFilled.Close, "Close folder tools") }
         }
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-          listOf("Inbox", "Continue", "New", "Unwatched", "Pinned", "Episodes", "Copies").forEach { tab ->
-            FilterChip(selected = mode == tab, onClick = { if (mode != tab) { mode = tab; scan = false } }, label = { Text(tab) })
-          }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+          FolderMenu(mode, listOf("Inbox", "Continue", "New", "Unwatched", "Watched", "Pinned", "Episodes", "Copies"),
+            Modifier.weight(1f), false) { if (mode != it) { mode = it; scan = false } }
+          if (queueMode) FolderMenu(order, listOf("Folder order", "Name A–Z", "Shortest first", "Longest first", "Largest first"),
+            Modifier, true) { order = it }
         }
-        if (mode == "Inbox") WatchInbox(entries, pinned, onPin, onPlay) else LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (mode == "Inbox") WatchInbox(entries, pinned, onPin, onPlay) else LazyColumn(
+          Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
           when (mode) {
             "Copies" -> {
               item {
@@ -145,9 +169,26 @@ internal fun FolderTools(
               }
             }
             else -> {
-              item { Text(queue.size.toString() + " items in this folder") }
-              items(queue) { item ->
-                ReviewItem(item.video, { onPlay(item.video) }, if (item.video.path in pinned) "Unpin" else "Pin") { onPin(item.video) }
+              item(key = "search") {
+                AppTextField(value = query, onValueChange = { query = it.take(128) }, singleLine = true,
+                  modifier = Modifier.fillMaxWidth(), label = { Text("Search files") },
+                  trailingIcon = if (query.isEmpty()) null else {
+                    { IconButton(onClick = { query = "" }) { Icon(Icons.RoundedFilled.Close, "Clear search") } }
+                  })
+              }
+              val matches = queue
+              if (matches == null) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+              else {
+                item {
+                  Text(if (matches.isEmpty()) {
+                    if (term.isEmpty()) "No files in this view" else "No matching files"
+                  } else "${matches.size} of ${entries.size} files · $order",
+                    style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                }
+                items(matches) { item ->
+                  ReviewItem(item.video, { onPlay(item.video) }, if (item.video.path in pinned) "Unpin" else "Pin",
+                    item.progressPercentage) { onPin(item.video) }
+                }
               }
             }
           }
@@ -158,10 +199,44 @@ internal fun FolderTools(
 }
 
 @Composable
-internal fun ReviewItem(video: Video, play: () -> Unit, label: String, act: () -> Unit) {
-  Surface(onClick = play, shape = MaterialTheme.shapes.medium) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-      Text(video.displayName, Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
+private fun FolderMenu(value: String, choices: List<String>, modifier: Modifier, compact: Boolean, select: (String) -> Unit) {
+  var open by remember { mutableStateOf(false) }
+  Box(modifier) {
+    if (compact) {
+      FilledTonalIconButton(onClick = { open = true }) { Icon(Icons.RoundedFilled.Tune, "Sort files") }
+    } else {
+      Surface(onClick = { open = true }, shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.secondaryContainer) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 14.dp),
+          verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+          Icon(Icons.RoundedFilled.FolderOpen, null)
+          Text(value, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+          Icon(Icons.RoundedFilled.ExpandMore, null)
+        }
+      }
+    }
+    DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+      choices.forEach { choice ->
+        DropdownMenuItem(text = { Text(choice) }, trailingIcon = {
+          if (choice == value) Icon(Icons.RoundedFilled.Check, null, tint = MaterialTheme.colorScheme.primary)
+        }, onClick = { open = false; select(choice) })
+      }
+    }
+  }
+}
+
+@Composable
+internal fun ReviewItem(video: Video, play: () -> Unit, label: String, progress: Float? = null, act: () -> Unit) {
+  Surface(onClick = play, shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+    Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
+      verticalAlignment = Alignment.CenterVertically) {
+      Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Text(video.displayName, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(listOf(video.durationFormatted, video.sizeFormatted).filter { it.isNotBlank() }.joinToString(" · "),
+          style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (progress != null && progress > 0f) {
+          LinearProgressIndicator(progress = { progress.coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
+        }
+      }
       TextButton(onClick = act) { Text(label) }
     }
   }

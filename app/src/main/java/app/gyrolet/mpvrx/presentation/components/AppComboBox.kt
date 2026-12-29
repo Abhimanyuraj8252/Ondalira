@@ -80,11 +80,11 @@ import app.gyrolet.mpvrx.presentation.components.AppTextField as OutlinedTextFie
  */
 
 object AppComboBoxDefaults {
-  val MenuShape: Shape = RoundedCornerShape(24.dp)
+  val MenuShape: Shape = RoundedCornerShape(16.dp)
   val ConnectedMenuShape: Shape =
-    RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp, bottomEnd = 24.dp, bottomStart = 24.dp)
+    RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp, bottomEnd = 16.dp, bottomStart = 16.dp)
   val ConnectedMenuAboveShape: Shape =
-    RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp, bottomEnd = 4.dp, bottomStart = 4.dp)
+    RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp, bottomEnd = 4.dp, bottomStart = 4.dp)
   val MenuMaxHeight: Dp = 300.dp
   val ChipMinHeight: Dp = 40.dp
 
@@ -94,15 +94,15 @@ object AppComboBoxDefaults {
     menuAbove: Boolean = false,
   ): Shape {
     val joiningCorner by animateDpAsState(
-      targetValue = if (expanded) 4.dp else 24.dp,
+      targetValue = if (expanded) 4.dp else 16.dp,
       animationSpec = if (AppMotion.shouldReduceMotion()) snap() else tween(200),
       label = "combobox_joining_corner",
     )
     return RoundedCornerShape(
-      topStart = if (menuAbove) joiningCorner else 24.dp,
-      topEnd = if (menuAbove) joiningCorner else 24.dp,
-      bottomEnd = if (menuAbove) 24.dp else joiningCorner,
-      bottomStart = if (menuAbove) 24.dp else joiningCorner,
+      topStart = if (menuAbove) joiningCorner else 16.dp,
+      topEnd = if (menuAbove) joiningCorner else 16.dp,
+      bottomEnd = if (menuAbove) 16.dp else joiningCorner,
+      bottomStart = if (menuAbove) 16.dp else joiningCorner,
     )
   }
 }

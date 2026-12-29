@@ -79,3 +79,9 @@ New clips are saved under Movies/Ondalira/Clips. Existing clips stay in their or
 ## Preview 21 · Library and playback
 
 Tap the profile card to edit your name or photo. The shortcut grid includes Downloads and Plugins. In Bookmarks or audiobook chapters, tap Search and type part of a title or displayed time. The original numbering stays visible. Close search to return to the previous scroll position and plugin actions. The profile and positions images show sample data in an isolated UI test.
+
+## Preview 22 · Navigation and library controls
+
+The shared theme updates navigation, browser headers, cards, text fields, menus, dialogs and playback overlays. Custom palettes and system fonts stay selectable.
+
+Open Sort → Library filters to check dot files and .nomedia separately. Disabled browser modes are listed. Folder tools includes Watched, file search and sorting by name, duration or size in playback lists. The folder-tools image uses sample media.

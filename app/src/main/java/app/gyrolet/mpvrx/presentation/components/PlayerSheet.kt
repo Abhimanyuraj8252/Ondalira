@@ -532,7 +532,7 @@ fun PlayerSheetHeader(
   actions: @Composable RowScope.() -> Unit = {},
 ) {
   Column(modifier.fillMaxWidth()) {
-    BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp).background(MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.shapes.large).padding(horizontal = 12.dp)) {
       val actionMaxWidth = maxWidth / 2
       Row(
         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
@@ -580,7 +580,7 @@ fun PlayerSheetHeader(
     }
     HorizontalDivider(
       modifier = Modifier.padding(horizontal = 12.dp),
-      color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
+      color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f),
     )
   }
 }

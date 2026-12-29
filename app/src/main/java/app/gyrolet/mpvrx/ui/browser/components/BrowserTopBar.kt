@@ -90,7 +90,7 @@ import app.gyrolet.mpvrx.presentation.components.AppDropdownMenu as DropdownMenu
 import app.gyrolet.mpvrx.presentation.components.AppDropdownMenuItem as DropdownMenuItem
 import app.gyrolet.mpvrx.ui.components.AppToast as Toast
 
-internal val BrowserHeaderCornerRadius = 24.dp
+internal val BrowserHeaderCornerRadius = 14.dp
 internal val BrowserHeaderShape =
   RoundedCornerShape(bottomStart = BrowserHeaderCornerRadius, bottomEnd = BrowserHeaderCornerRadius)
 
@@ -99,7 +99,7 @@ internal fun browserHeaderColor(): Color =
   when {
     LocalAppWallpaperActive.current -> Color.Transparent
     MaterialTheme.colorScheme.background == Color.Black -> Color.Black
-    else -> MaterialTheme.colorScheme.surfaceContainer
+    else -> MaterialTheme.colorScheme.surfaceContainerLow
   }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -428,7 +428,7 @@ private fun NormalTopBar(
                 when {
                   compactAppTitle -> MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold)
                   forceHeadlineSmall -> MaterialTheme.typography.headlineSmallEmphasized.copy(fontWeight = FontWeight.ExtraBold)
-                  else -> MaterialTheme.typography.headlineMediumEmphasized.copy(fontWeight = FontWeight.ExtraBold)
+                  else -> MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold)
                 },
               color = MaterialTheme.colorScheme.primary.onWallpaper(),
               maxLines = 1,

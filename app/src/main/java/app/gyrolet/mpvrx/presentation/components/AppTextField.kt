@@ -46,8 +46,8 @@ object AppTextFieldDefaults {
   fun colors(): TextFieldColors {
     val colors = MaterialTheme.colorScheme
     return OutlinedTextFieldDefaults.colors(
-      focusedContainerColor = lerp(colors.surfaceContainerHigh, colors.primaryContainer, 0.3f),
-      unfocusedContainerColor = colors.surfaceContainerHigh,
+      focusedContainerColor = lerp(colors.surfaceContainerHigh, colors.primaryContainer, 0.16f),
+      unfocusedContainerColor = colors.surfaceContainerLow,
       disabledContainerColor = colors.onSurface.copy(alpha = 0.04f),
       errorContainerColor = colors.errorContainer.copy(alpha = 0.3f),
       unfocusedBorderColor = colors.outline,
@@ -64,7 +64,7 @@ private fun appInputShape(
   LocalAppInputShape.current?.let { return it }
   val focused by interactionSource.collectIsFocusedAsState()
   val corner by animateDpAsState(
-    targetValue = if (focused) 16.dp else 24.dp,
+    targetValue = if (focused) 10.dp else 14.dp,
     animationSpec = if (AppMotion.shouldReduceMotion()) snap() else tween(200),
     label = "input_field_corner",
   )

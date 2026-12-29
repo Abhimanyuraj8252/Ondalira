@@ -140,6 +140,7 @@ fun SortDialog(
         Column(
           modifier = Modifier.fillMaxWidth(),
         ) {
+          if (libraryFilters) LibraryFilters()
           if (showSortOptions) {
             DialogSectionTitle(
               text =
@@ -324,7 +325,6 @@ fun SortDialog(
             videoGridColumnSelector = videoGridColumnSelector,
           )
 
-          if (libraryFilters) LibraryFilters()
           if (mediaTypeToggles.isNotEmpty()) {
             HorizontalDivider(modifier = Modifier.padding(top = 10.dp, bottom = 4.dp))
             DialogSectionTitle(
@@ -877,21 +877,56 @@ data class GridColumnSelector(
 )
 
 @Composable
-private fun LibraryFilters() {
+internal fun LibraryFilters() {
   val prefs = koinInject<FoldersPreferences>()
   val browser = koinInject<BrowserPreferences>()
   val expanded by prefs.filtersExpanded.collectAsState()
   val audio by browser.includeAudioBrowser.collectAsState()
   val hidden by prefs.sharedScanDotFolders.collectAsState()
-  val marked by prefs.includeNoMediaFolders.collectAsState()
-  HorizontalDivider(Modifier.padding(vertical = 6.dp))
-  TextButton(onClick = { prefs.filtersExpanded.set(!expanded) }, modifier = Modifier.fillMaxWidth()) {
-    Text(androidx.compose.ui.res.stringResource(app.gyrolet.mpvrx.R.string.ond_filters) + if (expanded) " −" else " +")
-  }
-  if (expanded) {
-    FilterSwitch(app.gyrolet.mpvrx.R.string.ond_audio, audio) { browser.includeAudioBrowser.set(it) }
-    FilterSwitch(app.gyrolet.mpvrx.R.string.ond_hidden, hidden) { prefs.sharedScanDotFolders.set(it) }
-    FilterSwitch(app.gyrolet.mpvrx.R.string.ond_marker, marked) { prefs.includeNoMediaFolders.set(it) }
+  val master by prefs.includeNoMediaFolders.collectAsState()
+  val scanMarkers by prefs.sharedScanMarkedFolders.collectAsState()
+  val names by prefs.hiddenFolderMarkerNames.collectAsState()
+  val ignored by prefs.sharedIgnoredMarkers.collectAsState()
+  val library by prefs.libraryHiddenScanEnabled.collectAsState()
+  val tree by prefs.treeHiddenScanEnabled.collectAsState()
+  val folders by prefs.foldersHiddenScanEnabled.collectAsState()
+  val isNoMedia: (String) -> Boolean = { app.gyrolet.mpvrx.utils.storage.normalizeHiddenMarkerName(it) == ".nomedia" }
+  val marked = master && scanMarkers && names.any(isNoMedia) && ignored.none(isNoMedia)
+  val colors = MaterialTheme.colorScheme
+  Column(Modifier.fillMaxWidth().padding(vertical = 8.dp).clip(MaterialTheme.shapes.large)
+    .background(colors.surfaceContainer)) {
+    Row(Modifier.fillMaxWidth().clickable { prefs.filtersExpanded.set(!expanded) }.padding(14.dp),
+      verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+      Icon(Icons.RoundedFilled.Tune, null, tint = colors.primary)
+      Column(Modifier.weight(1f)) {
+        Text("Library filters", style = MaterialTheme.typography.titleMedium)
+        Text("Dot files ${if (hidden) "on" else "off"} · .nomedia ${if (marked) "on" else "off"}",
+          style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+      }
+      Icon(if (expanded) Icons.RoundedFilled.ExpandLess else Icons.RoundedFilled.ExpandMore, null)
+    }
+    if (expanded) {
+      Column(Modifier.padding(start = 14.dp, end = 14.dp, bottom = 14.dp)) {
+        HorizontalDivider()
+        FilterSwitch(app.gyrolet.mpvrx.R.string.ond_audio, audio) { browser.includeAudioBrowser.set(it) }
+        FilterSwitch(app.gyrolet.mpvrx.R.string.ond_hidden, hidden) { prefs.sharedScanDotFolders.set(it) }
+        FilterSwitch(app.gyrolet.mpvrx.R.string.ond_marker, marked) { show ->
+          if (show) {
+            if (names.none(isNoMedia)) prefs.hiddenFolderMarkerNames.set(names + ".nomedia")
+            if (ignored.any(isNoMedia)) prefs.sharedIgnoredMarkers.set(ignored.filterNot(isNoMedia).toSet())
+            prefs.sharedScanMarkedFolders.set(true)
+            prefs.includeNoMediaFolders.set(true)
+          } else {
+            if (names.none { !isNoMedia(it) && it !in ignored }) prefs.includeNoMediaFolders.set(false)
+            else prefs.sharedIgnoredMarkers.set(ignored + ".nomedia")
+          }
+        }
+        val disabled = listOfNotNull("Library".takeUnless { library }, "Tree".takeUnless { tree }, "Folders".takeUnless { folders })
+        Text(if (disabled.isEmpty()) "Applies across library views with storage access."
+          else "Hidden scanning disabled in ${disabled.joinToString()}. Change this in Folder settings.",
+          style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+      }
+    }
   }
 }
 

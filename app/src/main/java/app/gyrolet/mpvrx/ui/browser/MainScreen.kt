@@ -1203,9 +1203,9 @@ internal fun ExpressivePillNavigationBar(
       derivedStateOf {
         val dock = NavigationBarState.dockProgress
         if (dock <= 0f) {
-          RoundedCornerShape(22.dp)
+          RoundedCornerShape(16.dp)
         } else {
-          val standaloneCorner = 22.dp
+          val standaloneCorner = 16.dp
           val joiningCorner = standaloneCorner * (1f - dock) + NavigationBarState.connectedDockCorner * dock
           val outsideCorner = standaloneCorner * (1f - dock) + 20.dp * dock
           RoundedCornerShape(
@@ -1235,8 +1235,8 @@ internal fun ExpressivePillNavigationBar(
   val surfaceColor = MaterialTheme.colorScheme.surfaceContainerHigh
   val accentColor = MaterialTheme.colorScheme.primary
   val mutedColor = MaterialTheme.colorScheme.onSurfaceVariant
-  val selectedSurface = MaterialTheme.colorScheme.primary
-  val selectedContent = MaterialTheme.colorScheme.onPrimary
+  val selectedSurface = MaterialTheme.colorScheme.primaryContainer
+  val selectedContent = MaterialTheme.colorScheme.onPrimaryContainer
 
   val tabRow: @Composable (Boolean) -> Unit = { active ->
     Row(
@@ -1588,7 +1588,7 @@ internal fun MainTabIcon(
 }
 
 private val MainNavigationIconSize = 28.dp
-private val LegacyNavigationBarShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+private val LegacyNavigationBarShape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
 private val NavigationBarEasing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
 private const val ADJACENT_TAB_WARMUP_DELAY_MS = 2_500L
 private const val ADJACENT_TAB_IDLE_MS = 1_200L

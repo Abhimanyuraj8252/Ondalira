@@ -142,7 +142,7 @@ fun AppPickerSheet(
   ResponsiveBottomSheet(
     onDismissRequest = onDismissRequest,
     animateEntrance = !reducedMotion,
-    containerColor = MaterialTheme.colorScheme.surface,
+    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
     modifier = modifier,
   ) {
     sheetContent()

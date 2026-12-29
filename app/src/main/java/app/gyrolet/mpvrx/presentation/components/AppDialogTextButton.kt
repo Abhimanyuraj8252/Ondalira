@@ -26,7 +26,7 @@ fun AppDialogTextButton(
   onClick: () -> Unit,
   modifier: Modifier = Modifier,
   enabled: Boolean = true,
-  shape: Shape = ButtonDefaults.textShape,
+  shape: Shape = MaterialTheme.shapes.medium,
   colors: ButtonColors? = null,
   elevation: ButtonElevation? = null,
   border: BorderStroke? = null,

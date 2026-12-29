@@ -78,7 +78,7 @@ internal fun WatchInbox(
       val video = candidates[i].video
       OutlinedCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(8.dp)) {
-          ReviewItem(video, { play(video) }, if (video.path in pinned) "Unpin" else "Pin") { pin(video) }
+          ReviewItem(video, { play(video) }, if (video.path in pinned) "Unpin" else "Pin", candidates[i].progressPercentage) { pin(video) }
           if (later) {
             Text(if (times[i] == Long.MAX_VALUE) "Muted" else "Until " + java.text.DateFormat.getDateTimeInstance().format(java.util.Date(times[i])))
             TextButton(onClick = { set(ids[i], 0L, times[i]) }) { Text("Restore") }

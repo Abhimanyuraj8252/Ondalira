@@ -98,7 +98,7 @@ fun AppAlertDialog(
           Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = rememberConnectedShape(0, sections, ConnectedLayout.Vertical),
-            color = colors.surfaceContainerHigh,
+            color = colors.surfaceContainerHighest,
             contentColor = titleContentColor,
           ) {
             Row(
@@ -108,8 +108,8 @@ fun AppAlertDialog(
             ) {
               if (icon != null) {
                 Surface(
-                  shape = MaterialTheme.shapes.largeIncreased,
-                  color = Color.Transparent,
+                  shape = MaterialTheme.shapes.medium,
+                  color = colors.primary.copy(alpha = 0.09f),
                   contentColor = iconContentColor,
                 ) {
                   Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) { icon() }

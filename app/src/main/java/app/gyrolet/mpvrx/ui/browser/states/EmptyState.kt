@@ -9,6 +9,7 @@
 
 package app.gyrolet.mpvrx.ui.browser.states
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -72,24 +73,26 @@ internal fun BrowserStateContent(
           .widthIn(max = 480.dp)
           .fillMaxWidth()
           .then(scrollModifier)
+          .padding(MaterialTheme.spacing.medium)
+          .background(MaterialTheme.colorScheme.surfaceContainerLow, MaterialTheme.shapes.extraLarge)
           .padding(MaterialTheme.spacing.large)
           .semantics { if (loading) liveRegion = LiveRegionMode.Polite },
       horizontalAlignment = Alignment.CenterHorizontally,
       verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.medium),
     ) {
       if (loading && !reduceMotion) {
-        LoadingIndicator(modifier = Modifier.size(80.dp))
+        LoadingIndicator(modifier = Modifier.size(66.dp))
       } else {
         Surface(
-          modifier = Modifier.size(80.dp),
+          modifier = Modifier.size(66.dp),
           shape = MaterialTheme.shapes.extraLarge,
-          color = MaterialTheme.colorScheme.secondaryContainer,
+          color = MaterialTheme.colorScheme.primaryContainer,
         ) {
           Icon(
             imageVector = icon,
             contentDescription = null,
             modifier = Modifier.padding(MaterialTheme.spacing.medium),
-            tint = MaterialTheme.colorScheme.onSecondaryContainer,
+            tint = MaterialTheme.colorScheme.onPrimaryContainer,
           )
         }
       }
@@ -97,7 +100,7 @@ internal fun BrowserStateContent(
       Text(
         text = title,
         modifier = Modifier.semantics { heading() },
-        style = MaterialTheme.typography.titleLargeEmphasized,
+        style = MaterialTheme.typography.titleLarge,
         textAlign = TextAlign.Center,
         color = MaterialTheme.colorScheme.onSurface,
       )

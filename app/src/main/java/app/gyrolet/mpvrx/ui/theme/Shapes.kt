@@ -15,7 +15,7 @@ import androidx.compose.ui.unit.dp
 
 /**
  * Ondalira surface and control radii.
- * 8-level scale from 4dp (chips) to 48dp (high-emphasis expressive containers).
+ * Compact controls and progressively larger panels.
  */
 val AppShapes =
   Shapes(
@@ -35,13 +35,13 @@ val AppShapes =
  */
 object AppShapeScale {
   val none = RoundedCornerShape(0.dp)
-  val extraSmall = RoundedCornerShape(8.dp)
-  val small = RoundedCornerShape(12.dp)
-  val medium = RoundedCornerShape(14.dp)
-  val large = RoundedCornerShape(20.dp)
-  val largeIncreased = RoundedCornerShape(24.dp)
-  val extraLarge = RoundedCornerShape(28.dp)
+  val extraSmall = RoundedCornerShape(6.dp)
+  val small = RoundedCornerShape(9.dp)
+  val medium = RoundedCornerShape(12.dp)
+  val large = RoundedCornerShape(16.dp)
+  val largeIncreased = RoundedCornerShape(20.dp)
+  val extraLarge = RoundedCornerShape(22.dp)
   val extraLargeIncreased = RoundedCornerShape(24.dp, 24.dp, 16.dp, 16.dp)
-  val extraExtraLarge = RoundedCornerShape(48.dp)
+  val extraExtraLarge = RoundedCornerShape(32.dp)
   val full = RoundedCornerShape(50)
 }

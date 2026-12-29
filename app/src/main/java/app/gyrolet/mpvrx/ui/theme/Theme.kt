@@ -335,7 +335,7 @@ fun MpvrxTheme(
           fontFamily = resolvedFontFamily,
           displayFontFamily =
             if (downloadedFontFamily == null) {
-              GoogleSansExpressiveDisplay
+              GoogleSansRounded
             } else {
               resolvedFontFamily
             },
@@ -411,6 +411,18 @@ fun MpvrxTheme(
   }
 }
 
+private fun ColorScheme.ondaliraSurfaces(): ColorScheme {
+  fun tint(base: Color, amount: Float) = androidx.compose.ui.graphics.lerp(base, primary, amount)
+  return copy(
+    surfaceContainerLowest = tint(surfaceContainerLowest, 0.015f),
+    surfaceContainerLow = tint(surfaceContainerLow, 0.035f),
+    surfaceContainer = tint(surfaceContainer, 0.055f),
+    surfaceContainerHigh = tint(surfaceContainerHigh, 0.075f),
+    surfaceContainerHighest = tint(surfaceContainerHighest, 0.09f),
+    outlineVariant = tint(outlineVariant, 0.12f),
+  )
+}
+
 internal fun resolveAppColorScheme(
   context: Context,
   appTheme: AppTheme,
@@ -446,7 +458,7 @@ internal fun resolveAppColorScheme(
     useDarkTheme && amoledMode -> appTheme.getAmoledColorScheme()
     useDarkTheme -> appTheme.getDarkColorScheme()
     else -> appTheme.getLightColorScheme()
-  }
+  }.ondaliraSurfaces()
 
 /** Keeps wallpaper-derived accents while replacing near-white full-screen surfaces. */
 private fun ColorScheme.withComfortableLightSurfaces(): ColorScheme {

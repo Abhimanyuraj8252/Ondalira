@@ -201,7 +201,11 @@ class VideoListViewModel(
       kotlinx.coroutines.flow.combine(
         folderPrefs.sharedScanDotFolders.changes(),
         folderPrefs.includeNoMediaFolders.changes(),
-        folderPrefs.sharedScanMarkedFolders.changes(),
+        kotlinx.coroutines.flow.combine(
+          folderPrefs.sharedScanMarkedFolders.changes(),
+          folderPrefs.sharedIgnoredMarkers.changes(),
+          folderPrefs.hiddenFolderMarkerNames.changes(),
+        ) { enabled, ignored, markers -> Triple(enabled, ignored, markers) },
         folderPrefs.foldersHiddenScanEnabled.changes(),
         browserPreferences.includeAudioBrowser.changes(),
       ) { _, _, _, _, _ -> listingKey() }.collectLatest { key ->

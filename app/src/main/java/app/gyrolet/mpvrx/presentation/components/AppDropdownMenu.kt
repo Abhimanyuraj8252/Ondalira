@@ -111,7 +111,7 @@ fun AppDropdownMenuItem(
         selected = selected,
       )
     } else {
-      RoundedCornerShape(6.dp)
+      RoundedCornerShape(10.dp)
     }
   val rowColor =
     animatedConnectedContainerColor(

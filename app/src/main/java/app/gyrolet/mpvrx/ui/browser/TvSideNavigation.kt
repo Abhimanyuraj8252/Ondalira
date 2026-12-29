@@ -315,8 +315,8 @@ private fun TvSideNavigationItem(
   val interactionSource = remember { MutableInteractionSource() }
   val focused by interactionSource.collectIsFocusedAsState()
   val reduceMotion = AppMotion.shouldReduceMotion()
-  val selectedContainer = MaterialTheme.colorScheme.secondaryContainer
-  val selectedContent = MaterialTheme.colorScheme.onSecondaryContainer
+  val selectedContainer = MaterialTheme.colorScheme.primaryContainer
+  val selectedContent = MaterialTheme.colorScheme.onPrimaryContainer
   val onSurface = MaterialTheme.colorScheme.onSurface
   val colorSpec = if (reduceMotion) snap<Color>() else AppMotion.Effect.Color
 
@@ -358,12 +358,12 @@ private fun TvSideNavigationItem(
         }.graphicsLayer {
           scaleX = scale
           scaleY = scale
-        }.clip(CircleShape)
+        }.clip(MaterialTheme.shapes.large)
         .background(background)
         .border(
           width = 2.dp,
           color = if (focused) contentColor else Color.Transparent,
-          shape = CircleShape,
+          shape = MaterialTheme.shapes.large,
         ).clickable(
           interactionSource = interactionSource,
           indication = null,

@@ -568,7 +568,7 @@ private fun MiniPlayerContent(
               PlayerSheetDestination.MINI,
               currentItem?.stableId,
               miniPlayerShape,
-              MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.96f),
+              MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.98f),
             )
           } else {
             Modifier
@@ -636,7 +636,7 @@ private fun MiniPlayerContent(
     shape = miniPlayerShape,
     style = LiquidGlassStyle.MiniPlayer,
     glassColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.30f),
-    fallbackColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.96f),
+    fallbackColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.98f),
     connectionProgress = NavigationBarState.dockProgress,
   ) {
     val progressColor = MaterialTheme.colorScheme.primary
@@ -682,7 +682,7 @@ private fun MiniPlayerContent(
             .size(40.dp)
             .onGloballyPositioned { coords ->
               inAppSheet?.miniArtworkBounds = coords.boundsInRoot()
-            }.clip(RoundedCornerShape(10.dp))
+            }.clip(RoundedCornerShape(14.dp))
             .background(MaterialTheme.colorScheme.surfaceVariant),
         contentAlignment = Alignment.Center,
       ) {

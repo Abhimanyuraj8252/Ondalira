@@ -49,7 +49,7 @@ import app.gyrolet.mpvrx.ui.theme.AppMotion
 // Keep video overlays readable over bright frames, independent of the library theme.
 internal val LocalPlaybackSheets = staticCompositionLocalOf { false }
 internal val LocalOverlayStyle = staticCompositionLocalOf { false }
-internal val TrackShape = RoundedCornerShape(12.dp)
+internal val TrackShape = RoundedCornerShape(10.dp)
 
 @Composable
 internal fun PlaybackOverlayTheme(glass: Boolean = playerGlassSurfaceEnabled(), content: @Composable () -> Unit) {
@@ -65,13 +65,13 @@ internal fun PlaybackOverlayTheme(glass: Boolean = playerGlassSurfaceEnabled(), 
       onSecondary = Color.Black,
       secondaryContainer = lerp(Color(0xFF121215), accent, 0.22f),
       onSecondaryContainer = Color.White,
-      surface = Color(0xFF111114),
+      surface = Color(0xFF10141D),
       onSurface = Color.White,
       onSurfaceVariant = Color(0xFFC6C6CE),
-      surfaceContainerLow = Color(0xFF18181B),
-      surfaceContainer = Color(0xFF212125),
-      surfaceContainerHigh = Color(0xFF28282D),
-      surfaceContainerHighest = Color(0xFF34343A),
+      surfaceContainerLow = Color(0xFF161C27),
+      surfaceContainer = Color(0xFF1C2330),
+      surfaceContainerHigh = Color(0xFF252E3D),
+      surfaceContainerHighest = Color(0xFF323D50),
     )
   }
   val shapes = remember { Shapes(small = TrackShape, medium = TrackShape, large = TrackShape, extraLarge = RoundedCornerShape(16.dp)) }
@@ -122,7 +122,7 @@ internal fun PlaybackOverlay(
           if (glass) {
             Modifier.playerGlassSurface(
               backdrop = LocalKyantPlayerBackdrop.current,
-              shape = RoundedCornerShape(24.dp),
+              shape = RoundedCornerShape(18.dp),
               containerColor = MaterialTheme.colorScheme.surface,
             ).padding(horizontal = 10.dp, vertical = 6.dp)
           } else Modifier

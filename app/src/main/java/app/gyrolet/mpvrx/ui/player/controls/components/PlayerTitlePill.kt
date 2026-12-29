@@ -37,7 +37,7 @@ internal fun PlayerTitlePill(
   val height = playerTitleHeight(48.dp, MaterialTheme.typography.titleMedium.lineHeight)
   val foreground = playerButtonContentColor()
   val clickEvent = LocalPlayerButtonsClickEvent.current
-  PlayerControlSurface(CircleShape, modifier) {
+  PlayerControlSurface(androidx.compose.foundation.shape.RoundedCornerShape(14.dp), modifier) {
     Row(verticalAlignment = Alignment.CenterVertically) {
       IconButton(onClick = {
         clickEvent()
