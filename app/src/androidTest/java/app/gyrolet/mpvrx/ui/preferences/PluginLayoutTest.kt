@@ -179,7 +179,7 @@ class PluginLayoutTest {
       }))
       find("1 of 3 positions")
       test.waitForIdleSync()
-      click("Sunset")
+      click("#3: Sunset")
       test.waitForIdleSync()
       check(chosen.get() === sample.last())
     } finally {

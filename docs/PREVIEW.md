@@ -76,6 +76,6 @@ Open Settings → About for Legal, device details and links. Hall of Fame starts
 
 New clips are saved under Movies/Ondalira/Clips. Existing clips stay in their original folders. Media services may list the client as Ondalira.
 
-## Preview 20 · Library and playback
+## Preview 21 · Library and playback
 
 Tap the profile card to edit your name or photo. The shortcut grid includes Downloads and Plugins. In Bookmarks or audiobook chapters, tap Search and type part of a title or displayed time. The original numbering stays visible. Close search to return to the previous scroll position and plugin actions. The profile and positions images show sample data in an isolated UI test.
