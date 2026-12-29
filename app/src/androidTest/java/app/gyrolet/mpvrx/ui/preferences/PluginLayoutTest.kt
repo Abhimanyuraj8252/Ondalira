@@ -41,7 +41,16 @@ class PluginLayoutTest {
         }
         return null
       }
-      repeat(50) {
+      fun scroll(node: AccessibilityNodeInfo, direction: Int): Boolean {
+        if (node.isScrollable && node.performAction(direction)) return true
+        for (i in 0 until node.childCount) {
+          val child = node.getChild(i) ?: continue
+          if (scroll(child, direction)) return true
+        }
+        return false
+      }
+      var direction = AccessibilityNodeInfo.ACTION_SCROLL_FORWARD
+      repeat(50) { attempt ->
         val node = automation.rootInActiveWindow?.let { visit(it) }
         if (node != null) {
           if (!node.isVisibleToUser) {
@@ -49,6 +58,13 @@ class PluginLayoutTest {
             Thread.sleep(350)
           }
           return node
+        }
+        if (attempt >= 3 && attempt % 2 == 1) {
+          val root = automation.rootInActiveWindow
+          if (root != null && !scroll(root, direction)) {
+            direction = if (direction == AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
+              AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD else AccessibilityNodeInfo.ACTION_SCROLL_FORWARD
+          }
         }
         Thread.sleep(250)
       }

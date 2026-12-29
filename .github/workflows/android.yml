@@ -41,6 +41,8 @@ jobs:
             fi
             sleep "$((attempt * 15))"
           done
+      - name: Assemble production variant locally on runner
+        run: ./gradlew :app:assembleStandardRelease --max-workers=2 --stacktrace
       - name: Collect release runtime dependency graph
         run: |
           python3 scripts/release/test_sbom.py
@@ -69,18 +71,6 @@ jobs:
           for apk in verified/*.apk; do
             bash scripts/verify-android.sh "$apk" io.github.abhimanyuraj8252.ondalira.debug | tee -a verification.txt
           done
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        with:
-          archive: false
-          retention-days: 7
-          path: verified/Ondalira-arm64-v8a-debug.apk
-          if-no-files-found: error
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        with:
-          archive: false
-          retention-days: 7
-          path: verified/Ondalira-universal-debug.apk
-          if-no-files-found: error
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
@@ -89,92 +79,41 @@ jobs:
           path: |
             verification.txt
             app/build/test-results/testStandardDebugUnitTest/*.xml
-      - if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        with:
-          name: ondalira-debug
-          retention-days: 7
-          path: |
-            verified/Ondalira-x86_64-debug.apk
-            verified/Ondalira-x86-debug.apk
-            verified/Ondalira-armeabi-v7a-debug.apk
-            runtime.cdx.json
-            app/build/reports/tests/
-            app/build/outputs/apk/androidTest/standard/debug/*.apk
-      - name: Collect debug preview and sample actions
-        if: startsWith(github.ref, 'refs/tags/preview-')
-        run: |
-          cp verification.txt docs/PREVIEW.md sdk/samples/actions/*.json verified/
-          for action in verified/*.json; do python3 sdk/vqp pack "$action"; done
-          cd verified
-          sha256sum ./*.apk ./*.json ./*.vqp verification.txt > SHA256SUMS
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        if: startsWith(github.ref, 'refs/tags/preview-')
-        with:
-          name: preview-files
-          path: verified/
-          retention-days: 1
-          compression-level: 0
-          if-no-files-found: error
   smoke:
-    needs: build
     if: github.event_name == 'push'
-    permissions:
-      contents: read
-      actions: read
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+          fetch-depth: 0
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
         with:
-          name: ondalira-debug
-          path: artifacts
+          distribution: temurin
+          java-version: '17.0.18+8'
+      - run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;37.0.0"'
+      - name: Build APKs and run unit tests
+        run: |
+          set -eo pipefail
+          for attempt in 1 2 3; do
+            if ./gradlew '-Dorg.gradle.jvmargs=-Xmx4096m -Xms512m -XX:ReservedCodeCacheSize=256m -Dfile.encoding=UTF-8' :app:testStandardDebugUnitTest :app:assembleStandardDebug :app:assembleStandardDebugAndroidTest --max-workers=2 --stacktrace 2>&1 | tee "$RUNNER_TEMP/ondalira-build.log"; then
+              break
+            fi
+            # Retry transient repository errors only. A compiler or test failure stays red.
+            if [ "$attempt" = 3 ] || ! grep -Eq 'Received status code (429|502|503|504) from server' "$RUNNER_TEMP/ondalira-build.log"; then
+              exit 1
+            fi
+            sleep "$((attempt * 15))"
+          done
       - name: Install on fresh API 35 emulator
         run: |
           sudo chown "$(whoami)" /dev/kvm
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;37.0.0"
-          bash scripts/emulator-smoke.sh "$(find artifacts/verified -name '*x86_64*.apk' -print -quit)"
+          bash scripts/emulator-smoke.sh "$(find app/build/outputs/apk/standard/debug -name '*x86_64*.apk' -print -quit)"
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: emulator-evidence
           retention-days: 7
           path: evidence
-  preview:
-    needs: [build, smoke]
-    if: github.repository == 'Abhimanyuraj8252/Ondalira' && github.event_name == 'push' && startsWith(github.ref, 'refs/tags/preview-')
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    permissions:
-      contents: write
-      actions: read
-    steps:
-      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
-        with:
-          name: preview-files
-          path: files
-      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
-        with:
-          name: emulator-evidence
-          path: screenshots
-      - name: Verify uploaded preview before public listing
-        working-directory: files
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          TAG: ${{ github.ref_name }}
-        run: |
-          set -euo pipefail
-          [[ "$TAG" =~ ^preview-[a-zA-Z0-9.-]+$ ]]
-          cp ../screenshots/{plugins,quick-scene,quick-scene-dark,downloads,add-links,storage-plan,video,credits,config,about,legal,profile,positions,filters,folder-tools,charts}.png .
-          sha256sum plugins.png quick-scene.png quick-scene-dark.png downloads.png add-links.png storage-plan.png video.png credits.png config.png about.png legal.png profile.png positions.png filters.png folder-tools.png charts.png >> SHA256SUMS
-          sha256sum -c SHA256SUMS
-          gh release create "$TAG" --verify-tag --draft --prerelease --latest=false \
-            --title "Ondalira $TAG (debug)" --notes-file PREVIEW.md ./*.apk SHA256SUMS verification.txt ./*.json ./*.vqp ./*.png
-          mkdir check
-          gh release download "$TAG" --dir check
-          (cd check && sha256sum -c ../SHA256SUMS)
-          gh release edit "$TAG" --draft=false --prerelease --latest=false

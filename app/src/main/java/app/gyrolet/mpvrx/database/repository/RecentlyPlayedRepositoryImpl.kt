@@ -16,13 +16,15 @@ import app.gyrolet.mpvrx.utils.history.HiddenHistory
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.onStart
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.combine
+import app.gyrolet.mpvrx.ui.preferences.UserProfileStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 class RecentlyPlayedRepositoryImpl(
   private val recentlyPlayedDao: RecentlyPlayedDao,
+  private val guest: () -> Boolean = { false },
 ) : RecentlyPlayedRepository {
   // Serializes the check-then-insert below so concurrent calls for the same file (e.g. duplicate
   // file-loaded callbacks) can't both miss the existing row and insert two entries with the same
@@ -70,6 +72,7 @@ class RecentlyPlayedRepositoryImpl(
     playlistId: Int?,
     artworkUrl: String?,
   ) = addMutex.withLock {
+    if (guest()) return@withLock
     if (isPrivate(filePath, fileName)) {
       recentlyPlayedDao.deleteByFilePath(filePath)
       return@withLock
@@ -120,6 +123,7 @@ class RecentlyPlayedRepositoryImpl(
   // then delete only matching identities to avoid racing a rename or an ID reuse.
   private suspend fun visible(rows: List<RecentlyPlayedEntity>): List<RecentlyPlayedEntity> =
     withContext(Dispatchers.IO) {
+      if (guest()) return@withContext emptyList()
       val markers = hashMapOf<String, Boolean>()
       val hidden = rows.filter { HiddenHistory.privateItem(it.filePath, it.fileName, markers) }
       if (hidden.isEmpty()) return@withContext rows
@@ -134,6 +138,7 @@ class RecentlyPlayedRepositoryImpl(
     }
 
   private suspend fun latest(query: suspend () -> RecentlyPlayedEntity?): RecentlyPlayedEntity? {
+    if (guest()) return null
     cleanLegacyHistory()
     var previous: Int? = null
     while (true) {
@@ -150,6 +155,7 @@ class RecentlyPlayedRepositoryImpl(
     filePath: String,
     timestamp: Long,
   ) = addMutex.withLock {
+    if (guest()) return@withLock
     if (isPrivate(filePath, "")) {
       recentlyPlayedDao.deleteByFilePath(filePath)
       return@withLock
@@ -158,21 +164,21 @@ class RecentlyPlayedRepositoryImpl(
     recentlyPlayedDao.markLastPlayed(filePath, maxOf(timestamp, previousTimestamp + 1L))
   }
 
-  override fun observeLastPlayed(): Flow<RecentlyPlayedEntity?> = recentlyPlayedDao.observeLastPlayed().onStart { cleanLegacyHistory() }.map { visible(listOfNotNull(it)).firstOrNull() }
+  override fun observeLastPlayed(): Flow<RecentlyPlayedEntity?> = recentlyPlayedDao.observeLastPlayed().onStart { cleanLegacyHistory() }.combine(UserProfileStore.changes) { it, _ -> visible(listOfNotNull(it)).firstOrNull() }
 
   override suspend fun getLastPlayedForHighlight(): RecentlyPlayedEntity? =
     latest { recentlyPlayedDao.getLastPlayedForHighlight() }
 
   override fun observeLastPlayedForHighlight(): Flow<RecentlyPlayedEntity?> =
-    recentlyPlayedDao.observeLastPlayedForHighlight().onStart { cleanLegacyHistory() }.map { visible(listOfNotNull(it)).firstOrNull() }
+    recentlyPlayedDao.observeLastPlayedForHighlight().onStart { cleanLegacyHistory() }.combine(UserProfileStore.changes) { it, _ -> visible(listOfNotNull(it)).firstOrNull() }
 
   override suspend fun getRecentlyPlayed(limit: Int): List<RecentlyPlayedEntity> =
     run { cleanLegacyHistory(); visible(recentlyPlayedDao.getRecentlyPlayed(limit)) }
 
-  override suspend fun getRecentlyPlayedCount(): Int = run { cleanLegacyHistory(); recentlyPlayedDao.getRecentlyPlayedCount() }
+  override suspend fun getRecentlyPlayedCount(): Int = if (guest()) 0 else run { cleanLegacyHistory(); recentlyPlayedDao.getRecentlyPlayedCount() }
 
   override fun observeRecentlyPlayed(limit: Int): Flow<List<RecentlyPlayedEntity>> =
-    recentlyPlayedDao.observeRecentlyPlayed(limit).onStart { cleanLegacyHistory() }.map { visible(it) }
+    recentlyPlayedDao.observeRecentlyPlayed(limit).onStart { cleanLegacyHistory() }.combine(UserProfileStore.changes) { it, _ -> visible(it) }
 
   override suspend fun getRecentlyPlayedBySource(
     launchSource: String,
@@ -180,14 +186,17 @@ class RecentlyPlayedRepositoryImpl(
   ): List<RecentlyPlayedEntity> = run { cleanLegacyHistory(); visible(recentlyPlayedDao.getRecentlyPlayedBySource(launchSource, limit)) }
 
   override suspend fun clearAll() {
+    if (guest()) return
     recentlyPlayedDao.clearAll()
   }
 
   override suspend fun deleteByFilePath(filePath: String) {
+    if (guest()) return
     recentlyPlayedDao.deleteByFilePath(filePath)
   }
 
   override suspend fun deleteByPlaylistId(playlistId: Int) {
+    if (guest()) return
     recentlyPlayedDao.deleteByPlaylistId(playlistId)
   }
 

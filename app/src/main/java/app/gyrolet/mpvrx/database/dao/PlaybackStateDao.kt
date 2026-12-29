@@ -16,6 +16,9 @@ import app.gyrolet.mpvrx.database.entities.PlaybackStateEntity
 
 @Dao
 interface PlaybackStateDao {
+  @Query("SELECT * FROM PlaybackStateEntity WHERE mediaTitle IN (:keys)")
+  suspend fun statesForInbox(keys: List<String>): List<PlaybackStateEntity>
+
   @Upsert
   suspend fun upsert(playbackStateEntity: PlaybackStateEntity)
 

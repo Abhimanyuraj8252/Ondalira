@@ -99,60 +99,46 @@ object WatchInboxScreen : ScrollableSettingsScreen {
     val cs = MaterialTheme.colorScheme
 
     val db = koinInject<MpvRxDatabase>()
-    val recentlyPlayedDao = remember(db) { db.recentlyPlayedDao() }
+    val history = koinInject<app.gyrolet.mpvrx.domain.recentlyplayed.repository.RecentlyPlayedRepository>()
     val playbackStateDao = remember(db) { db.videoDataDao() }
     val downloadDao = remember(db) { db.downloadItemDao() }
-    val metadataDao = remember(db) { db.videoMetadataDao() }
-
-    val recents by recentlyPlayedDao.observeRecentlyPlayed(100).collectAsState(initial = emptyList())
+    val recents by remember(history) { history.observeRecentlyPlayed(100) }.collectAsState(initial = emptyList())
     val downloads by downloadDao.observeAll().collectAsState(initial = emptyList())
-    var playbackStates by remember { mutableStateOf<List<PlaybackStateEntity>>(emptyList()) }
-    var resolvedTitles by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
-
-    LaunchedEffect(Unit) {
-      val (states, cachedPaths) =
-        withContext(Dispatchers.IO) {
-          val allStates = playbackStateDao.getAllPlaybackStates()
-          val paths = runCatching { metadataDao.getAllCachedPaths() }.getOrDefault(emptyList())
-          allStates to paths
+    // Resume is a projection of public history. Never enumerate private resume keys or cached paths.
+    var playbackStates by remember(recents) { mutableStateOf<List<PlaybackStateEntity>>(emptyList()) }
+    var titleLookup by remember(recents) { mutableStateOf<Map<String, String>>(emptyMap()) }
+    LaunchedEffect(recents) {
+      if (recents.isEmpty()) return@LaunchedEffect
+      val (titles, states) = withContext(Dispatchers.IO) {
+        val titles = linkedMapOf<String, String>()
+        val candidates = recents.map { item ->
+          val path = item.filePath
+          val keys = listOf(PlaybackIdentity.forLocalPath(path), PlaybackIdentity.forUri(path), path)
+          keys to item.fileName.ifBlank { File(path).name }
         }
+        val indexed = playbackStateDao.statesForInbox(candidates.flatMap { it.first }).associateBy { it.mediaTitle }
+        val states = candidates.mapNotNull { (keys, label) ->
+          val state = keys.firstNotNullOfOrNull { indexed[it] } ?: return@mapNotNull null
+          if (label.isBlank() || state.mediaTitle in titles) return@mapNotNull null
+          titles[state.mediaTitle] = label
+          state
+        }
+        titles to states
+      }
+      titleLookup = titles
       playbackStates = states
-      val map = hashMapOf<String, String>()
-      for (path in cachedPaths) {
-        val name = File(path).name
-        if (name.isNotBlank()) {
-          map[PlaybackIdentity.forLocalPath(path)] = name
-          map[PlaybackIdentity.forUri(path)] = name
-        }
-      }
-      resolvedTitles = map
     }
-
-    val titleLookup =
-      remember(recents, resolvedTitles) {
-        buildMap<String, String> {
-          putAll(resolvedTitles)
-          for (item in recents) {
-            val label = item.fileName.ifBlank { File(item.filePath).name }
-            if (label.isNotBlank()) {
-              put(PlaybackIdentity.forLocalPath(item.filePath), label)
-              put(PlaybackIdentity.forUri(item.filePath), label)
-              put(item.filePath, label)
-            }
-          }
-        }
-      }
 
     val prefs = remember { context.getSharedPreferences(INBOX_PREFS, Context.MODE_PRIVATE) }
     var snoozed by remember { mutableStateOf(prefs.getStringSet(KEY_SNOOZED, emptySet()).orEmpty()) }
     var lastRemoved by remember { mutableStateOf<String?>(null) }
     var tab by rememberSaveable { mutableStateOf("All") }
 
-    val activeRecents = recents.filterNot { it.filePath in snoozed }.take(20)
+    val activeRecents = recents.filterNot { it.filePath in snoozed }
     val inProgress =
       playbackStates
         .filter { it.lastPosition > 0 && !it.hasBeenWatched && it.mediaTitle !in snoozed }
-        .take(20)
+
     val attentionDownloads =
       downloads.filter {
         it.status.uppercase() in setOf("FAILED", "PAUSED", "QUEUED") && "dl_${it.id}" !in snoozed
@@ -326,7 +312,7 @@ object WatchInboxScreen : ScrollableSettingsScreen {
             isEmpty = inProgress.isEmpty(),
           ) {
             inProgress.forEach { state ->
-              val rawTitle = titleLookup[state.mediaTitle] ?: state.mediaTitle
+              val rawTitle = titleLookup[state.mediaTitle] ?: return@forEach
               val title = cleanDisplayTitle(rawTitle)
               val duration = (state.lastPosition + state.timeRemaining).coerceAtLeast(0)
               val progress =

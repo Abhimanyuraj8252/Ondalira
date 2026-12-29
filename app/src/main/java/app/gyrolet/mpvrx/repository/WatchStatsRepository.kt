@@ -49,6 +49,7 @@ data class WatchMediaStats(
 class WatchStatsRepository(
   context: Context,
 ) {
+  private val guest = { app.gyrolet.mpvrx.ui.preferences.UserProfileStore.getActive(context).historyFree }
   private val secureMediaRoot = File(context.filesDir, "secure_media").absolutePath.replace('\\', '/').trimEnd('/') + "/"
   private val file = AtomicFile(File(context.filesDir, "watch_stats.json"))
   private val json = Json { ignoreUnknownKeys = true }
@@ -116,6 +117,7 @@ class WatchStatsRepository(
 
   // Recheck on every chart read: an ancestor may have acquired a marker since playback.
   suspend fun snapshot(): WatchStatsSnapshot = mutex.withLock {
+    if (guest()) return@withLock WatchStatsSnapshot()
     withContext(Dispatchers.IO) { sanitized(cached ?: read()).also { cached = it } }
   }
 
@@ -144,6 +146,7 @@ class WatchStatsRepository(
 
   suspend fun clear() =
     mutex.withLock {
+      if (guest()) return@withLock
       withContext(Dispatchers.IO) { file.delete() }
       cached = WatchStatsSnapshot()
       _resetVersion.value++
@@ -152,6 +155,7 @@ class WatchStatsRepository(
 
   private suspend fun update(item: PlaybackItem, transform: (WatchStatsSnapshot) -> WatchStatsSnapshot) =
     mutex.withLock {
+      if (guest()) return@withLock
       withContext(Dispatchers.IO) {
         val current = readCached()
         val key = item.stableId.ifBlank { item.originalUri }

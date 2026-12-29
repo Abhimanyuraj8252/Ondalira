@@ -140,7 +140,6 @@ fun SortDialog(
         Column(
           modifier = Modifier.fillMaxWidth(),
         ) {
-          if (libraryFilters) LibraryFilters()
           if (showSortOptions) {
             DialogSectionTitle(
               text =
@@ -325,6 +324,7 @@ fun SortDialog(
             videoGridColumnSelector = videoGridColumnSelector,
           )
 
+          if (libraryFilters) LibraryFilters()
           if (mediaTypeToggles.isNotEmpty()) {
             HorizontalDivider(modifier = Modifier.padding(top = 10.dp, bottom = 4.dp))
             DialogSectionTitle(

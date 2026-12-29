@@ -29,12 +29,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import app.gyrolet.mpvrx.preferences.PlayerPreferences
 import app.gyrolet.mpvrx.ui.components.IconSwitch
 import app.gyrolet.mpvrx.ui.utils.LocalBackStack
 import app.gyrolet.mpvrx.ui.utils.popSafely
 import kotlinx.serialization.Serializable
-import org.koin.compose.koinInject
 
 enum class AppUserProfile(
   val id: String,
@@ -46,8 +44,8 @@ enum class AppUserProfile(
   DEFAULT("default", "Personal (Default)", "Full library, history, bookmarks & sync enabled", false, false),
   ANIME("anime", "Anime", "Auto intro/outro skip + stylized subtitles", false, false),
   STUDY("study", "Study & Lectures", "Dialogue boost + bilingual study focus", false, false),
-  KIDS("kids", "Kids Safe", "Hides mature/locked folders & restricts settings", false, true),
-  GUEST("guest", "Guest (History-Free)", "Zero history, zero search logs & hidden vault stays hidden", true, true),
+  KIDS("kids", "Kids", "Shared library · parental supervision required", false, true),
+  GUEST("guest", "Guest", "Shared library · use private playback for sensitive media", true, true),
 }
 
 object UserProfileStore {
@@ -60,11 +58,14 @@ object UserProfileStore {
     return AppUserProfile.entries.firstOrNull { it.id == id } ?: AppUserProfile.DEFAULT
   }
 
+  internal val changes = kotlinx.coroutines.flow.MutableStateFlow(0)
+
   fun setActive(context: Context, profile: AppUserProfile) {
     context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
       .edit()
       .putString(KEY_ACTIVE, profile.id)
       .apply()
+    changes.value++
   }
 
   fun isPinLockEnabled(context: Context): Boolean =
@@ -88,10 +89,35 @@ object UserProfilesScreen : ScrollableSettingsScreen {
     val backstack = LocalBackStack.current
     val context = LocalContext.current
     val cs = MaterialTheme.colorScheme
-    val playerPreferences = koinInject<PlayerPreferences>()
+
 
     var active by remember { mutableStateOf(UserProfileStore.getActive(context)) }
     var pinProtected by remember { mutableStateOf(UserProfileStore.isPinLockEnabled(context)) }
+
+    var pending by remember { mutableStateOf<AppUserProfile?>(null) }
+    var changingLock by remember { mutableStateOf(false) }
+    fun switchTo(profile: AppUserProfile) {
+      UserProfileStore.setActive(context, profile)
+      active = profile
+    }
+    val authenticate = app.gyrolet.mpvrx.ui.securefolder.rememberDeviceCredentialPrompt(
+      title = "Protect profile switching",
+      subtitle = "Confirm your device screen lock",
+      onUnavailable = {
+        pending = null
+        android.widget.Toast.makeText(context, "Set a device screen lock first", android.widget.Toast.LENGTH_LONG).show()
+      },
+      onSuccess = {
+        val target = pending
+        pending = null
+        if (target != null) switchTo(target)
+        else if (changingLock) {
+          changingLock = false
+          pinProtected = !pinProtected
+          UserProfileStore.setPinLockEnabled(context, pinProtected)
+        }
+      },
+    )
 
     Scaffold(
       contentWindowInsets = settingsContentWindowInsets(),
@@ -121,13 +147,14 @@ object UserProfilesScreen : ScrollableSettingsScreen {
           ) {
             Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
               Text("Protect Profile Switching", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-              Text("Require vault lock before leaving Guest or Kids profile", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+              Text("Require the device screen lock to change profiles or this setting", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
             }
             IconSwitch(
               checked = pinProtected,
               onCheckedChange = {
-                pinProtected = it
-                UserProfileStore.setPinLockEnabled(context, it)
+                pending = null
+                changingLock = true
+                authenticate()
               },
             )
           }
@@ -156,9 +183,11 @@ object UserProfilesScreen : ScrollableSettingsScreen {
               } else {
                 Button(
                   onClick = {
-                    active = profile
-                    UserProfileStore.setActive(context, profile)
-                    playerPreferences.savePositionOnQuit.set(UserProfileStore.shouldRecordHistory(profile))
+                    if (pinProtected) {
+                      changingLock = false
+                      pending = profile
+                      authenticate()
+                    } else switchTo(profile)
                   },
                   modifier = Modifier.fillMaxWidth(),
                 ) {
