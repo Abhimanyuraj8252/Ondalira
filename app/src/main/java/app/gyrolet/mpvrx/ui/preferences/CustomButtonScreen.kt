@@ -9,6 +9,7 @@
 
 package app.gyrolet.mpvrx.ui.preferences
 
+import app.gyrolet.mpvrx.ui.theme.ondaliraHeader
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
@@ -269,6 +270,7 @@ object CustomButtonScreen : ScrollableSettingsScreen {
     Scaffold(
       topBar = {
         TopAppBar(
+          modifier = androidx.compose.ui.Modifier.ondaliraHeader(),
           title = {
             Column {
               Text(
@@ -789,6 +791,7 @@ fun ButtonSlotCard(
         val dialogBackstack = LocalBackStack.current
         Column(Modifier.fillMaxSize().navigationBarsPadding()) {
           TopAppBar(
+            modifier = androidx.compose.ui.Modifier.ondaliraHeader(),
             title = {
               Text(
                 text = fieldLabel,
@@ -1163,6 +1166,7 @@ fun ImportSelectionScreen(
   Scaffold(
     topBar = {
       TopAppBar(
+        modifier = androidx.compose.ui.Modifier.ondaliraHeader(),
         title = {
           Column {
             Text(

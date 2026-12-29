@@ -9,6 +9,7 @@
 
 package app.gyrolet.mpvrx.ui.preferences
 
+import app.gyrolet.mpvrx.ui.theme.ondaliraHeader
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.EnterTransition
@@ -482,6 +483,7 @@ data class LuaScriptEditorScreen(
         ) {
           Column(modifier = Modifier.fillMaxWidth()) {
             TopAppBar(
+              modifier = androidx.compose.ui.Modifier.ondaliraHeader(),
               colors =
                 TopAppBarDefaults.topAppBarColors(
                   containerColor = MaterialTheme.colorScheme.surface,

@@ -4,6 +4,7 @@
 
 package app.gyrolet.mpvrx.ui.browser.dialogs
 
+import app.gyrolet.mpvrx.ui.theme.ondaliraHeader
 import android.content.ClipData
 import android.content.Intent
 import androidx.annotation.StringRes
@@ -375,6 +376,7 @@ private fun SelectionInfoPage(
       contentWindowInsets = WindowInsets.safeDrawing,
       topBar = {
         TopAppBar(
+          modifier = androidx.compose.ui.Modifier.ondaliraHeader(),
           title = {
             Column {
               Text(

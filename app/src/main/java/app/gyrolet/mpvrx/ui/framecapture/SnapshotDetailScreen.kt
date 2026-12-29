@@ -283,13 +283,13 @@ private fun SnapshotDetailOverlay(
     val topScrim =
       remember {
         Brush.verticalGradient(
-          colors = listOf(Color.Black.copy(alpha = 0.6f), Color.Transparent),
+          colors = listOf(Color(0xE510141D), Color.Transparent),
         )
       }
     val bottomScrim =
       remember {
         Brush.verticalGradient(
-          colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.6f)),
+          colors = listOf(Color.Transparent, Color(0xE510141D)),
         )
       }
 
@@ -380,7 +380,7 @@ private fun SnapshotDetailOverlay(
               color = Color.White,
               modifier =
                 Modifier
-                  .background(Color.Black.copy(alpha = 0.5f), RoundedCornerShape(12.dp))
+                  .background(Color(0xDA161C27), RoundedCornerShape(9.dp))
                   .padding(horizontal = 12.dp, vertical = 6.dp),
             )
           }

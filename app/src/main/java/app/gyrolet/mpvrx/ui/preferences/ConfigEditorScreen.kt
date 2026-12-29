@@ -9,6 +9,7 @@
 
 package app.gyrolet.mpvrx.ui.preferences
 
+import app.gyrolet.mpvrx.ui.theme.ondaliraHeader
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -257,6 +258,7 @@ data class ConfigEditorScreen(
     ) {
       // Fixed TopAppBar
       TopAppBar(
+        modifier = androidx.compose.ui.Modifier.ondaliraHeader(),
         title = {
           Column {
             Text(

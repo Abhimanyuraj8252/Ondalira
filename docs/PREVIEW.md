@@ -85,3 +85,7 @@ Tap the profile card to edit your name or photo. The shortcut grid includes Down
 The shared theme updates navigation, browser headers, cards, text fields, menus, dialogs and playback overlays. Custom palettes and system fonts stay selectable.
 
 Open Sort → Library filters to check dot files and .nomedia separately. Disabled browser modes are listed. Folder tools includes Watched, file search and sorting by name, duration or size in playback lists. The folder-tools image uses sample media.
+
+## Preview 23 · Shared headers and privacy checks
+
+The browser, preferences, editors, media information and compressor share a new header treatment. Use the search icon from a settings page to find another preference. The image viewer and snapshot viewer share darker control backgrounds. Turning on .nomedia from Library filters keeps previously inactive custom markers hidden.

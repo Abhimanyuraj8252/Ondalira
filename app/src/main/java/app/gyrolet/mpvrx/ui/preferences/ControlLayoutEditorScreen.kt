@@ -9,6 +9,7 @@
 
 package app.gyrolet.mpvrx.ui.preferences
 
+import app.gyrolet.mpvrx.ui.theme.ondaliraHeader
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
@@ -202,6 +203,7 @@ data class ControlLayoutEditorScreen(
           }
         } else {
           TopAppBar(
+            modifier = androidx.compose.ui.Modifier.ondaliraHeader(),
             title = { Text(text = title) },
             navigationIcon = {
               IconButton(onClick = { backstack.popSafely() }) {

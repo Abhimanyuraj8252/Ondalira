@@ -9,6 +9,7 @@
 
 package app.gyrolet.mpvrx.ui.preferences
 
+import app.gyrolet.mpvrx.ui.theme.ondaliraHeader
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -128,6 +129,7 @@ object LuaScriptsScreen : ScrollableSettingsScreen {
       contentWindowInsets = FabPlacement.scaffoldInsets(),
       topBar = {
         TopAppBar(
+          modifier = androidx.compose.ui.Modifier.ondaliraHeader(),
           title = {
             Text(
               text =

@@ -9,6 +9,7 @@
 
 package app.gyrolet.mpvrx.ui.preferences
 
+import app.gyrolet.mpvrx.ui.theme.ondaliraHeader
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -221,6 +222,7 @@ object PreferencesScreen : ScrollableSettingsScreen {
     Scaffold(
       topBar = {
         TopAppBar(
+          modifier = androidx.compose.ui.Modifier.ondaliraHeader(),
           title = {
             Text(
               text = stringResource(R.string.pref_preferences),

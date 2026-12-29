@@ -913,7 +913,9 @@ internal fun LibraryFilters() {
         FilterSwitch(app.gyrolet.mpvrx.R.string.ond_marker, marked) { show ->
           if (show) {
             if (names.none(isNoMedia)) prefs.hiddenFolderMarkerNames.set(names + ".nomedia")
-            if (ignored.any(isNoMedia)) prefs.sharedIgnoredMarkers.set(ignored.filterNot(isNoMedia).toSet())
+            // Enabling .nomedia alone must not expose previously disabled custom markers.
+            val keepHidden = if (master && scanMarkers) ignored else ignored + names
+            prefs.sharedIgnoredMarkers.set(keepHidden.filterNot(isNoMedia).toSet())
             prefs.sharedScanMarkedFolders.set(true)
             prefs.includeNoMediaFolders.set(true)
           } else {

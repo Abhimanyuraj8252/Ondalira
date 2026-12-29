@@ -9,6 +9,7 @@
 
 package app.gyrolet.mpvrx.ui.preferences
 
+import app.gyrolet.mpvrx.ui.theme.ondaliraHeader
 import android.content.Context
 import android.media.MediaCodecInfo
 import android.media.MediaCodecList
@@ -638,6 +639,7 @@ object CodecCapabilitiesScreen : ScrollableSettingsScreen {
     Scaffold(
       topBar = {
         TopAppBar(
+          modifier = androidx.compose.ui.Modifier.ondaliraHeader(),
           title = {
             Column {
               Text(

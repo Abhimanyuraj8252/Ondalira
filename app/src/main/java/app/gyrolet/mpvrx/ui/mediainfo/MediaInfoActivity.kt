@@ -9,6 +9,7 @@
 
 package app.gyrolet.mpvrx.ui.mediainfo
 
+import app.gyrolet.mpvrx.ui.theme.ondaliraHeader
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -214,6 +215,7 @@ class MediaInfoActivity : AppCompatActivity() {
     Scaffold(
       topBar = {
         TopAppBar(
+          modifier = androidx.compose.ui.Modifier.ondaliraHeader(),
           title = {
             Column {
               Text(

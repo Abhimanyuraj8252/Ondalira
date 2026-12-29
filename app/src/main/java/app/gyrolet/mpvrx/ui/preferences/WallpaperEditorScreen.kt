@@ -9,6 +9,7 @@
 
 package app.gyrolet.mpvrx.ui.preferences
 
+import app.gyrolet.mpvrx.ui.theme.ondaliraHeader
 import android.graphics.Bitmap
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -213,6 +214,7 @@ data class WallpaperEditorScreen(
     Scaffold(
       topBar = {
         TopAppBar(
+          modifier = androidx.compose.ui.Modifier.ondaliraHeader(),
           title = { Text(stringResource(R.string.pref_appearance_custom_wallpaper_crop_title)) },
           navigationIcon = {
             IconButton(enabled = !isSaving, onClick = { backStack.popSafely() }) {

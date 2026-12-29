@@ -57,7 +57,7 @@ fun ImageViewerOverlay(
     val topScrimBrush =
       remember {
         Brush.verticalGradient(
-          colors = listOf(Color.Black.copy(alpha = 0.6f), Color.Transparent),
+          colors = listOf(Color(0xE510141D), Color.Transparent),
         )
       }
     Box(modifier = Modifier.fillMaxSize()) {
@@ -115,8 +115,8 @@ fun ImageViewerOverlay(
               .align(Alignment.BottomCenter)
               .padding(bottom = 24.dp)
               .background(
-                Color.Black.copy(alpha = 0.5f),
-                RoundedCornerShape(12.dp),
+                Color(0xDA161C27),
+                RoundedCornerShape(9.dp),
               ).padding(horizontal = 12.dp, vertical = 6.dp),
         )
       }

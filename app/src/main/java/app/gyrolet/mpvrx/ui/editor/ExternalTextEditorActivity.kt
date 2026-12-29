@@ -6,6 +6,7 @@
  */
 package app.gyrolet.mpvrx.ui.editor
 
+import app.gyrolet.mpvrx.ui.theme.ondaliraHeader
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -284,6 +285,7 @@ private fun ExternalTextEditorScreen(
   Scaffold(
     topBar = {
       TopAppBar(
+        modifier = androidx.compose.ui.Modifier.ondaliraHeader(),
         title = { Text(fileName, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         navigationIcon = {
           IconButton(onClick = ::requestClose) {

@@ -9,6 +9,7 @@
 
 package app.gyrolet.mpvrx.ui.browser.dialogs
 
+import app.gyrolet.mpvrx.ui.theme.ondaliraHeader
 import android.app.Application
 import android.content.ClipData
 import android.content.Intent
@@ -433,7 +434,7 @@ private fun CompressorConfigSurface(
   Scaffold(
     topBar = {
       CenterAlignedTopAppBar(
-        modifier = Modifier.windowInsetsPadding(WindowInsets.systemBars),
+        modifier = Modifier.ondaliraHeader().windowInsetsPadding(WindowInsets.systemBars),
         title = {
           Text(
             text =
@@ -1399,7 +1400,7 @@ private fun CompressorResultSurface(
   Scaffold(
     topBar = {
       CenterAlignedTopAppBar(
-        modifier = Modifier.windowInsetsPadding(WindowInsets.systemBars),
+        modifier = Modifier.ondaliraHeader().windowInsetsPadding(WindowInsets.systemBars),
         title = {
           Text(
             androidx.compose.ui.res
@@ -1576,7 +1577,7 @@ private fun CompressorIssueSurface(
   Scaffold(
     topBar = {
       CenterAlignedTopAppBar(
-        modifier = Modifier.windowInsetsPadding(WindowInsets.systemBars),
+        modifier = Modifier.ondaliraHeader().windowInsetsPadding(WindowInsets.systemBars),
         title = {
           Text(
             androidx.compose.ui.res

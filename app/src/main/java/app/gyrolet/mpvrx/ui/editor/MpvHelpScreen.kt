@@ -9,6 +9,7 @@
 
 package app.gyrolet.mpvrx.ui.editor
 
+import app.gyrolet.mpvrx.ui.theme.ondaliraHeader
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -140,6 +141,7 @@ data class MpvHelpScreen(
     Scaffold(
       topBar = {
         TopAppBar(
+          modifier = androidx.compose.ui.Modifier.ondaliraHeader(),
           title = {
             Text(
               text =

@@ -9,6 +9,7 @@
 
 package app.gyrolet.mpvrx.ui.browser.components
 
+import app.gyrolet.mpvrx.ui.theme.ondaliraHeader
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -214,7 +215,7 @@ fun BrowserTopBar(
   val contentColors = toolbarColors.copy(containerColor = Color.Transparent, scrolledContainerColor = Color.Transparent)
   AnimatedContent(
     targetState = isInSelectionMode,
-    modifier = modifier.background(toolbarColors.containerColor, BrowserHeaderShape),
+    modifier = modifier.background(toolbarColors.containerColor, BrowserHeaderShape).ondaliraHeader(),
     transitionSpec = {
       val enter = fadeIn(tween(if (reducedMotion) 0 else 180))
       val exit = fadeOut(tween(if (reducedMotion) 0 else 100))
