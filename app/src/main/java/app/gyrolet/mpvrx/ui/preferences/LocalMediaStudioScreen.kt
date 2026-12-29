@@ -5,12 +5,17 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -30,7 +35,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -39,6 +46,8 @@ import app.gyrolet.mpvrx.domain.media.CompressionPreset
 import app.gyrolet.mpvrx.domain.media.LocalMediaStudioEngine
 import app.gyrolet.mpvrx.domain.media.SubtitleFormat
 import app.gyrolet.mpvrx.presentation.components.AppTextField
+import app.gyrolet.mpvrx.ui.icons.Icon
+import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.utils.LocalBackStack
 import app.gyrolet.mpvrx.ui.utils.popSafely
 import java.io.File
@@ -153,14 +162,18 @@ object LocalMediaStudioScreen : ScrollableSettingsScreen {
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
       ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+          modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+          horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
           listOf("Trim & Audio", "Subtitles", "Contact Sheet", "Presets").forEachIndexed { idx, label ->
             FilterChip(
               selected = activeTool == idx,
               onClick = { activeTool = idx },
-              label = { Text(label) },
+              label = { Text(label, maxLines = 1, softWrap = false) },
             )
           }
+          Spacer(modifier = Modifier.width(8.dp))
         }
 
         if (busy) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
@@ -202,9 +215,21 @@ object LocalMediaStudioScreen : ScrollableSettingsScreen {
                   modifier = Modifier.weight(1f),
                 )
               }
-              Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(selected = !audioOnly, onClick = { audioOnly = false }, label = { Text("Video + Audio MP4") })
-                FilterChip(selected = audioOnly, onClick = { audioOnly = true }, label = { Text("Audio Only M4A") })
+              Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+              ) {
+                FilterChip(
+                  selected = !audioOnly,
+                  onClick = { audioOnly = false },
+                  label = { Text("Video + Audio MP4", maxLines = 1, softWrap = false) },
+                )
+                FilterChip(
+                  selected = audioOnly,
+                  onClick = { audioOnly = true },
+                  label = { Text("Audio Only M4A", maxLines = 1, softWrap = false) },
+                )
+                Spacer(modifier = Modifier.width(8.dp))
               }
               Button(
                 onClick = {
@@ -222,16 +247,32 @@ object LocalMediaStudioScreen : ScrollableSettingsScreen {
           1 -> {
             StudioCard("Subtitle Converter (SRT / VTT / LRC / ASS)") {
               Text("From format:", style = MaterialTheme.typography.labelMedium)
-              Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+              Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+              ) {
                 SubtitleFormat.entries.forEach { fmt ->
-                  FilterChip(selected = subFrom == fmt, onClick = { subFrom = fmt }, label = { Text(fmt.extension.uppercase()) })
+                  FilterChip(
+                    selected = subFrom == fmt,
+                    onClick = { subFrom = fmt },
+                    label = { Text(fmt.extension.uppercase(), maxLines = 1, softWrap = false) },
+                  )
                 }
+                Spacer(modifier = Modifier.width(8.dp))
               }
               Text("To format:", style = MaterialTheme.typography.labelMedium)
-              Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+              Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+              ) {
                 SubtitleFormat.entries.forEach { fmt ->
-                  FilterChip(selected = subTo == fmt, onClick = { subTo = fmt }, label = { Text(fmt.extension.uppercase()) })
+                  FilterChip(
+                    selected = subTo == fmt,
+                    onClick = { subTo = fmt },
+                    label = { Text(fmt.extension.uppercase(), maxLines = 1, softWrap = false) },
+                  )
                 }
+                Spacer(modifier = Modifier.width(8.dp))
               }
               AppTextField(
                 value = subInput,
@@ -294,11 +335,45 @@ object LocalMediaStudioScreen : ScrollableSettingsScreen {
                 modifier = Modifier.fillMaxWidth(),
               )
               CompressionPreset.entries.forEach { preset ->
-                FilterChip(
-                  selected = selectedPreset == preset,
-                  onClick = { selectedPreset = preset },
-                  label = { Text("${preset.label} · ${preset.description}") },
-                )
+                val isSelected = selectedPreset == preset
+                val cardShape = RoundedCornerShape(14.dp)
+                Surface(
+                  modifier =
+                    Modifier
+                      .fillMaxWidth()
+                      .clip(cardShape)
+                      .clickable { selectedPreset = preset },
+                  shape = cardShape,
+                  color = if (isSelected) cs.primaryContainer.copy(alpha = 0.5f) else cs.surfaceContainerHigh,
+                  border =
+                    BorderStroke(
+                      if (isSelected) 1.dp else 0.75.dp,
+                      if (isSelected) cs.primary.copy(alpha = 0.55f) else cs.outlineVariant.copy(alpha = 0.25f),
+                    ),
+                ) {
+                  Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 11.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                  ) {
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                      Text(
+                        preset.label,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (isSelected) cs.onPrimaryContainer else cs.onSurface,
+                      )
+                      Text(
+                        preset.description,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (isSelected) cs.onPrimaryContainer.copy(alpha = 0.85f) else cs.onSurfaceVariant,
+                      )
+                    }
+                    if (isSelected) {
+                      Icon(Icons.RoundedFilled.Check, contentDescription = null, modifier = Modifier.size(18.dp), tint = cs.primary)
+                    }
+                  }
+                }
               }
               val mins = estimateDurationMin.toLongOrNull() ?: 0L
               val estimated = LocalMediaStudioEngine.estimateOutputBytes(mins * 60_000L, selectedPreset)

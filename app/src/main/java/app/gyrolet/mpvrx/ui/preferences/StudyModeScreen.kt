@@ -12,12 +12,14 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -40,6 +42,8 @@ import androidx.compose.ui.unit.dp
 import app.gyrolet.mpvrx.presentation.components.AppTextField
 import app.gyrolet.mpvrx.ui.components.AppSlider
 import app.gyrolet.mpvrx.ui.components.IconSwitch
+import app.gyrolet.mpvrx.ui.icons.Icon
+import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.utils.LocalBackStack
 import app.gyrolet.mpvrx.ui.utils.popSafely
 import kotlinx.serialization.Serializable
@@ -179,7 +183,24 @@ object StudyModeScreen : ScrollableSettingsScreen {
               IconSwitch(checked = config.bilingualSubtitles, onCheckedChange = { updateConfig(config.copy(bilingualSubtitles = it)) })
             }
 
-            Text("Sentence repeats: ${repeatSlider}×", style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"))
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+              Text(
+                "Sentence repeats: ${repeatSlider}×",
+                style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+                modifier = Modifier.weight(1f),
+              )
+              if (repeatSlider != 3) {
+                IconButton(
+                  onClick = {
+                    repeatSlider = 3
+                    updateConfig(config.copy(repeatCount = 3))
+                  },
+                  modifier = Modifier.size(30.dp),
+                ) {
+                  Icon(Icons.RoundedFilled.Refresh, contentDescription = "Reset repeats to 3×", modifier = Modifier.size(16.dp), tint = cs.primary)
+                }
+              }
+            }
             AppSlider(
               value = repeatSlider.toFloat(),
               onValueChange = {
@@ -190,7 +211,24 @@ object StudyModeScreen : ScrollableSettingsScreen {
               steps = 8,
             )
 
-            Text("Pause gap between repeats: ${gapSlider} ms", style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"))
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+              Text(
+                "Pause gap between repeats: ${gapSlider} ms",
+                style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+                modifier = Modifier.weight(1f),
+              )
+              if (gapSlider != 800) {
+                IconButton(
+                  onClick = {
+                    gapSlider = 800
+                    updateConfig(config.copy(pauseGapMs = 800))
+                  },
+                  modifier = Modifier.size(30.dp),
+                ) {
+                  Icon(Icons.RoundedFilled.Refresh, contentDescription = "Reset pause gap to 800 ms", modifier = Modifier.size(16.dp), tint = cs.primary)
+                }
+              }
+            }
             AppSlider(
               value = gapSlider.toFloat(),
               onValueChange = {
@@ -201,7 +239,24 @@ object StudyModeScreen : ScrollableSettingsScreen {
               steps = 29,
             )
 
-            Text("Study speed ramp: ${"%.2f".format(speedSlider)}×", style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"))
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+              Text(
+                "Study speed ramp: ${"%.2f".format(speedSlider)}×",
+                style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+                modifier = Modifier.weight(1f),
+              )
+              if (kotlin.math.abs(speedSlider - 0.85f) > 0.005f) {
+                IconButton(
+                  onClick = {
+                    speedSlider = 0.85f
+                    updateConfig(config.copy(speedRamp = 0.85f))
+                  },
+                  modifier = Modifier.size(30.dp),
+                ) {
+                  Icon(Icons.RoundedFilled.Refresh, contentDescription = "Reset speed ramp to 0.85×", modifier = Modifier.size(16.dp), tint = cs.primary)
+                }
+              }
+            }
             AppSlider(
               value = speedSlider,
               onValueChange = {

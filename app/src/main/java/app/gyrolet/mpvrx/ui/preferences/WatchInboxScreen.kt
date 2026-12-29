@@ -3,12 +3,15 @@ package app.gyrolet.mpvrx.ui.preferences
 
 import android.content.Context
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -33,9 +36,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import app.gyrolet.mpvrx.database.dao.DownloadItemDao
-import app.gyrolet.mpvrx.database.dao.PlaybackStateDao
-import app.gyrolet.mpvrx.database.dao.RecentlyPlayedDao
+import app.gyrolet.mpvrx.database.MpvRxDatabase
 import app.gyrolet.mpvrx.database.entities.PlaybackStateEntity
 import app.gyrolet.mpvrx.ui.utils.LocalBackStack
 import app.gyrolet.mpvrx.ui.utils.popSafely
@@ -56,9 +57,10 @@ object WatchInboxScreen : ScrollableSettingsScreen {
     val context = LocalContext.current
     val cs = MaterialTheme.colorScheme
 
-    val recentlyPlayedDao = koinInject<RecentlyPlayedDao>()
-    val playbackStateDao = koinInject<PlaybackStateDao>()
-    val downloadDao = koinInject<DownloadItemDao>()
+    val db = koinInject<MpvRxDatabase>()
+    val recentlyPlayedDao = remember(db) { db.recentlyPlayedDao() }
+    val playbackStateDao = remember(db) { db.videoDataDao() }
+    val downloadDao = remember(db) { db.downloadItemDao() }
 
     val recents by recentlyPlayedDao.observeRecentlyPlayed(50).collectAsState(initial = emptyList())
     val downloads by downloadDao.observeAll().collectAsState(initial = emptyList())
@@ -113,7 +115,10 @@ object WatchInboxScreen : ScrollableSettingsScreen {
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
       ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(
+          modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+          horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
           listOf(
             "All" to (inProgress.size + activeRecents.size + attentionDownloads.size),
             "Resume" to inProgress.size,
@@ -123,9 +128,10 @@ object WatchInboxScreen : ScrollableSettingsScreen {
             FilterChip(
               selected = tab == label,
               onClick = { tab = label },
-              label = { Text("$label ($count)") },
+              label = { Text("$label ($count)", maxLines = 1, softWrap = false) },
             )
           }
+          Spacer(modifier = Modifier.width(8.dp))
         }
 
         if (lastRemoved != null) {

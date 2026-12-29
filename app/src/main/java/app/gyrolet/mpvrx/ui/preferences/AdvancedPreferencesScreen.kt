@@ -1223,6 +1223,7 @@ object AdvancedPreferencesScreen : ScrollableSettingsScreen {
                   },
                   valueRange = 1f..10f,
                   valueSteps = 8,
+                  defaultValue = preferences.debugLogSizeMb.defaultValue().toFloat(),
                 )
               }
 

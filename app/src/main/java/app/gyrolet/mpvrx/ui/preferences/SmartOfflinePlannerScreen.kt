@@ -5,6 +5,7 @@ import android.content.Context
 import android.os.Environment
 import android.os.StatFs
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,11 +18,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -204,7 +207,10 @@ object SmartOfflinePlannerScreen : ScrollableSettingsScreen {
             PreferenceCard {
               Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("Target Offline Budget: ${formatBytes(budgetBytes)}", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                  modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                  horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
                   listOf(512 to "512 MB", 1024 to "1 GB", 2048 to "2 GB", 5120 to "5 GB").forEach { (mb, label) ->
                     FilterChip(
                       selected = budgetMb == mb,
@@ -213,13 +219,41 @@ object SmartOfflinePlannerScreen : ScrollableSettingsScreen {
                         downloadPrefs.storageBudgetMb.set(mb)
                         prefs.edit().putInt("budget_mb", mb).apply()
                       },
-                      label = { Text(label) },
+                      label = { Text(label, maxLines = 1, softWrap = false) },
                     )
                   }
+                  Spacer(modifier = Modifier.width(8.dp))
                 }
               }
               Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Keep Next Unwatched Episodes: $keepNextEpisodes", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                Row(
+                  modifier = Modifier.fillMaxWidth(),
+                  verticalAlignment = Alignment.CenterVertically,
+                  horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                  Text(
+                    "Keep Next Unwatched Episodes: $keepNextEpisodes",
+                    style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f),
+                  )
+                  if (keepNextEpisodes != 3) {
+                    IconButton(
+                      onClick = {
+                        keepNextEpisodes = 3
+                        prefs.edit().putInt("keep_next_episodes", 3).apply()
+                      },
+                      modifier = Modifier.size(32.dp),
+                    ) {
+                      Icon(
+                        Icons.RoundedFilled.Refresh,
+                        contentDescription = "Reset to default (3)",
+                        modifier = Modifier.size(18.dp),
+                        tint = cs.primary,
+                      )
+                    }
+                  }
+                }
                 @Suppress("DEPRECATION")
                 Slider(
                   value = keepNextEpisodes.toFloat(),

@@ -22,6 +22,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
@@ -323,8 +324,21 @@ private fun SwipeDirectionPreference(
     Spacer(Modifier.height(16.dp))
     SwipeActionPreview(right, action, effectiveZonePercent, isAudio)
     Spacer(Modifier.height(16.dp))
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
       Text(zoneLabel, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+      if (zoneEnabled && configuredZonePercent != BrowserPreferences.DEFAULT_VIDEO_SWIPE_ZONE_PERCENT) {
+        IconButton(
+          onClick = { onZonePercentChange(BrowserPreferences.DEFAULT_VIDEO_SWIPE_ZONE_PERCENT) },
+          modifier = Modifier.size(30.dp),
+        ) {
+          Icon(
+            Icons.RoundedFilled.Refresh,
+            contentDescription = "Reset zone width to default",
+            modifier = Modifier.size(16.dp),
+            tint = MaterialTheme.colorScheme.primary,
+          )
+        }
+      }
       Surface(
         shape = RoundedCornerShape(50),
         color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),

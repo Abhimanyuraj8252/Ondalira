@@ -7,14 +7,18 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -140,7 +144,10 @@ object MediaLinkAnalyzerScreen : ScrollableSettingsScreen {
                 placeholder = { Text("Paste one or more https:// links (one per line)") },
                 maxLines = 5,
               )
-              Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+              Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+              ) {
                 listOf("best_video" to "Best", "data_saver" to "480p", "audio_only" to "Audio", "compat_mp4" to "MP4").forEach { (id, label) ->
                   FilterChip(
                     selected = selectedPresetId == id,
@@ -150,9 +157,10 @@ object MediaLinkAnalyzerScreen : ScrollableSettingsScreen {
                         ytdl.customRawOptions.set(DownloadTemplatePresets.sanitizeRawOptions(preset.rawOptions))
                       }
                     },
-                    label = { Text(label) },
+                    label = { Text(label, maxLines = 1, softWrap = false) },
                   )
                 }
+                Spacer(modifier = Modifier.width(8.dp))
               }
               activePreset?.let {
                 Text(

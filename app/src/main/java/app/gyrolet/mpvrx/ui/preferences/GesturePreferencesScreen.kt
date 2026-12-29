@@ -270,6 +270,7 @@ object GesturePreferencesScreen : ScrollableSettingsScreen {
                   },
                   onSliderValueChange = { playerPreferences.horizontalSwipeSensitivity.set(it.toFixed(3)) },
                   sliderValue = horizontalSwipeSensitivity,
+                  defaultValue = playerPreferences.horizontalSwipeSensitivity.defaultValue(),
                   enabled = horizontalSwipeToSeek,
                 )
               }
@@ -323,6 +324,7 @@ object GesturePreferencesScreen : ScrollableSettingsScreen {
                       snapHoldSpeedBoost(it).toFixed(2),
                     )
                   },
+                  defaultValue = snapHoldSpeedBoost(playerPreferences.holdForMultipleSpeed.defaultValue()),
                   sliderValue = holdSpeedSliderValue,
                 )
               }

@@ -498,6 +498,7 @@ object AppearancePreferencesScreen : ScrollableSettingsScreen {
                         },
                         onSliderValueChange = { pendingAppUiScale = it },
                         sliderValue = pendingAppUiScale ?: appUiScale,
+                        defaultValue = preferences.appUiScale.defaultValue(),
                       )
                     }
                   }
@@ -573,6 +574,7 @@ object AppearancePreferencesScreen : ScrollableSettingsScreen {
                   },
                   onSliderValueChange = { preferences.unplayedOldVideoDays.set(it.roundToInt()) },
                   sliderValue = unplayedOldVideoDays.toFloat(),
+                  defaultValue = preferences.unplayedOldVideoDays.defaultValue().toFloat(),
                   enabled = showUnplayedOldVideoLabel,
                 )
               }
@@ -829,6 +831,7 @@ object AppearancePreferencesScreen : ScrollableSettingsScreen {
                       )
                     },
                     enabled = showVideoThumbnails,
+                    defaultValue = browserPreferences.thumbnailFramePosition.defaultValue(),
                   )
                 }
               }
@@ -1219,6 +1222,7 @@ object AppearancePreferencesScreen : ScrollableSettingsScreen {
                   },
                   onSliderValueChange = { playerPreferences.animationSpeed.set(it) },
                   sliderValue = animSpeed,
+                  defaultValue = playerPreferences.animationSpeed.defaultValue(),
                 )
               }
             }

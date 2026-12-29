@@ -4,6 +4,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -13,12 +16,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import app.gyrolet.mpvrx.ui.components.AppSlider
+import app.gyrolet.mpvrx.ui.icons.Icon
+import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.liquidglass.liquidGlassActive
 import app.gyrolet.mpvrx.ui.preferences.ExpressivePreferenceItem
 import app.gyrolet.mpvrx.ui.preferences.PlayerSettingSummary
 import app.gyrolet.mpvrx.ui.preferences.playerSettingAvailability
 import app.gyrolet.mpvrx.ui.preferences.playerSettingSummary
+import kotlin.math.abs
 import me.zhanghai.compose.preference.LocalPreferenceTheme
 import me.zhanghai.compose.preference.Preference
 
@@ -36,12 +43,26 @@ fun AppSliderPreference(
   icon: (@Composable () -> Unit)? = null,
   summary: (@Composable () -> Unit)? = null,
   valueText: (@Composable () -> Unit)? = null,
+  defaultValue: Float? = null,
+  onReset: (() -> Unit)? = null,
 ) {
   val availability = playerSettingAvailability(modifier)
   if (!availability.visible) return
   val canChange = enabled && availability.enabled
   val glassEnabled = liquidGlassActive()
-  if (!glassEnabled) {
+  val hasReset =
+    canChange &&
+      (onReset != null || (defaultValue != null && abs(value - defaultValue) > 0.0005f))
+  val performReset: () -> Unit = {
+    if (onReset != null) {
+      onReset()
+    } else if (defaultValue != null) {
+      onSliderValueChange(defaultValue)
+      onValueChange(defaultValue)
+    }
+  }
+
+  if (!glassEnabled && defaultValue == null && onReset == null) {
     ExpressivePreferenceItem(modifier = modifier) {
       me.zhanghai.compose.preference.SliderPreference(
         value = value,
@@ -96,6 +117,19 @@ fun AppSliderPreference(
             if (valueText != null) {
               Box(Modifier.padding(start = LocalPreferenceTheme.current.horizontalSpacing)) {
                 valueText()
+              }
+            }
+            if (hasReset) {
+              IconButton(
+                onClick = performReset,
+                modifier = Modifier.padding(start = 2.dp).size(34.dp),
+              ) {
+                Icon(
+                  Icons.RoundedFilled.Refresh,
+                  contentDescription = "Reset to default",
+                  modifier = Modifier.size(18.dp),
+                  tint = MaterialTheme.colorScheme.primary,
+                )
               }
             }
           }

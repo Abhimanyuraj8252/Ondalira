@@ -6,6 +6,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -210,7 +212,10 @@ object DownloadTemplatesScreen : ScrollableSettingsScreen {
                   modifier = Modifier.fillMaxWidth(),
                   singleLine = true,
                 )
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(
+                  modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                  horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
                   DownloadTemplatePresets.safeNamingTokens.take(3).forEach { token ->
                     FilterChip(
                       selected = false,
@@ -218,9 +223,10 @@ object DownloadTemplatesScreen : ScrollableSettingsScreen {
                         namingRule = "$namingRule $token".trim().take(120)
                         prefs.edit().putString("naming_rule", namingRule).apply()
                       },
-                      label = { Text(token, style = MaterialTheme.typography.labelSmall) },
+                      label = { Text(token, style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false) },
                     )
                   }
+                  Spacer(modifier = Modifier.width(8.dp))
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                   Button(

@@ -6,12 +6,15 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -194,10 +197,18 @@ object SceneNotebookScreen : ScrollableSettingsScreen {
               maxLines = 4,
               modifier = Modifier.fillMaxWidth(),
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(
+              modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+              horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
               listOf("Scene", "Study", "Quote", "Edit").forEach { tag ->
-                FilterChip(selected = selectedTag == tag, onClick = { selectedTag = tag }, label = { Text(tag) })
+                FilterChip(
+                  selected = selectedTag == tag,
+                  onClick = { selectedTag = tag },
+                  label = { Text(tag, maxLines = 1, softWrap = false) },
+                )
               }
+              Spacer(modifier = Modifier.width(8.dp))
             }
             Button(
               onClick = {
@@ -234,10 +245,18 @@ object SceneNotebookScreen : ScrollableSettingsScreen {
           }
         }
 
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(
+          modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+          horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
           listOf("All", "Scene", "Study", "Quote", "Edit").forEach { tag ->
-            FilterChip(selected = filterTag == tag, onClick = { filterTag = tag }, label = { Text(tag) })
+            FilterChip(
+              selected = filterTag == tag,
+              onClick = { filterTag = tag },
+              label = { Text(tag, maxLines = 1, softWrap = false) },
+            )
           }
+          Spacer(modifier = Modifier.width(8.dp))
         }
 
         val visibleNotes = notes.filter { filterTag == "All" || it.tag == filterTag }

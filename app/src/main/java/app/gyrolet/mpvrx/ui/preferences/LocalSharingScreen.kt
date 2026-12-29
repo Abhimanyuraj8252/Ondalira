@@ -9,6 +9,7 @@ import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -19,6 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -396,7 +398,7 @@ object LocalSharingScreen : ScrollableSettingsScreen {
           item {
             PreferenceCard {
               Row(
-                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(16.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
               ) {
                 listOf(15 to "15 min", 60 to "1 hour", 0 to "Manual stop").forEach { (mins, label) ->
@@ -404,9 +406,10 @@ object LocalSharingScreen : ScrollableSettingsScreen {
                     selected = expiryMinutes == mins,
                     enabled = !running,
                     onClick = { expiryMinutes = mins },
-                    label = { Text(label) },
+                    label = { Text(label, maxLines = 1, softWrap = false) },
                   )
                 }
+                Spacer(modifier = Modifier.width(8.dp))
               }
             }
           }

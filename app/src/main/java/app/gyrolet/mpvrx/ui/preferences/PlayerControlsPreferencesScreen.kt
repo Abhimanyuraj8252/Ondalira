@@ -366,6 +366,7 @@ object PlayerControlsPreferencesScreen : ScrollableSettingsScreen {
                     valueRange = 0f..1f,
                     // 5% increments, so the 55% default is reachable again.
                     valueSteps = 19,
+                    defaultValue = appearancePrefs.playerButtonsBackgroundOpacity.defaultValue(),
                     title = { Text(stringResource(R.string.pref_player_buttons_opacity)) },
                     summary = {
                       Text(

@@ -36,10 +36,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.gyrolet.mpvrx.presentation.Screen
+import app.gyrolet.mpvrx.presentation.components.AppSingleChoiceDialog
 import app.gyrolet.mpvrx.presentation.components.AppTextField
 import app.gyrolet.mpvrx.ui.browser.LocalNavigationBarHeight
 import app.gyrolet.mpvrx.ui.browser.components.BrowserTopBar
@@ -65,8 +67,38 @@ internal data class HubToolItem(
   val target: Screen,
 )
 
+internal enum class ToolsSortMode(val label: String) {
+  POPULAR("Popular"),
+  NAME_ASC("Name (A–Z)"),
+  NAME_DESC("Name (Z–A)"),
+  CATEGORY("Category"),
+}
+
 internal object ToolsHubCatalog {
   val categories = listOf("All", "Streaming", "Media", "Downloads", "Storage", "Power")
+
+  private val popularOrder =
+    listOf(
+      "plugins",
+      "media_studio",
+      "watch_inbox",
+      "link_analyzer",
+      "seal_templates",
+      "lan_share",
+      "offline_planner",
+      "encrypted_backup",
+      "profiles",
+      "study_mode",
+      "scene_notebook",
+      "diagnostics",
+      "podcasts",
+      "reels",
+      "secure_folder",
+      "command_hub",
+      "dashboard",
+      "accessibility",
+      "user_profiles",
+    )
 
   val all: List<HubToolItem> =
     listOf(
@@ -243,17 +275,32 @@ internal object ToolsHubCatalog {
       ),
     )
 
-  fun filter(query: String, category: String): List<HubToolItem> {
+  fun filter(
+    query: String,
+    category: String,
+    sortMode: ToolsSortMode = ToolsSortMode.POPULAR,
+  ): List<HubToolItem> {
     val q = query.trim().lowercase()
-    return all.filter { item ->
-      val catMatch = category == "All" || item.category.equals(category, ignoreCase = true)
-      val textMatch =
-        q.isEmpty() ||
-          item.title.lowercase().contains(q) ||
-          item.summary.lowercase().contains(q) ||
-          item.howToUse.lowercase().contains(q) ||
-          item.category.lowercase().contains(q)
-      catMatch && textMatch
+    val matched =
+      all.filter { item ->
+        val catMatch = category == "All" || item.category.equals(category, ignoreCase = true)
+        val textMatch =
+          q.isEmpty() ||
+            item.title.lowercase().contains(q) ||
+            item.summary.lowercase().contains(q) ||
+            item.howToUse.lowercase().contains(q) ||
+            item.category.lowercase().contains(q)
+        catMatch && textMatch
+      }
+    return when (sortMode) {
+      ToolsSortMode.POPULAR ->
+        matched.sortedBy { item ->
+          val idx = popularOrder.indexOf(item.id)
+          if (idx >= 0) idx else Int.MAX_VALUE
+        }
+      ToolsSortMode.NAME_ASC -> matched.sortedBy { it.title.lowercase() }
+      ToolsSortMode.NAME_DESC -> matched.sortedByDescending { it.title.lowercase() }
+      ToolsSortMode.CATEGORY -> matched.sortedWith(compareBy<HubToolItem> { it.category.lowercase() }.thenBy { it.title.lowercase() })
     }
   }
 }
@@ -267,10 +314,27 @@ object ToolsHubScreen : Screen {
     val navBottom = LocalNavigationBarHeight.current
     var query by rememberSaveable { mutableStateOf("") }
     var category by rememberSaveable { mutableStateOf("All") }
+    var sortModeName by rememberSaveable { mutableStateOf(ToolsSortMode.POPULAR.name) }
+    val sortMode = remember(sortModeName) { runCatching { ToolsSortMode.valueOf(sortModeName) }.getOrDefault(ToolsSortMode.POPULAR) }
+    var showSortDialog by rememberSaveable { mutableStateOf(false) }
     var gridView by rememberSaveable { mutableStateOf(true) }
 
-    val filtered = remember(query, category) { ToolsHubCatalog.filter(query, category) }
+    val filtered = remember(query, category, sortMode) { ToolsHubCatalog.filter(query, category, sortMode) }
     val cs = MaterialTheme.colorScheme
+
+    if (showSortDialog) {
+      AppSingleChoiceDialog(
+        value = sortMode,
+        values = ToolsSortMode.entries,
+        onValueChange = {
+          sortModeName = it.name
+          showSortDialog = false
+        },
+        onDismissRequest = { showSortDialog = false },
+        title = { Text("Sort Tools") },
+        valueToText = { AnnotatedString(it.label) },
+      )
+    }
 
     Scaffold(
       topBar = {
@@ -282,6 +346,27 @@ object ToolsHubScreen : Screen {
           onCancelSelection = {},
           onSettingsClick = { backstack.navigateTo(PreferencesScreen) },
           additionalActions = {
+            IconButton(onClick = { showSortDialog = true }) {
+              Surface(
+                shape = RoundedCornerShape(12.dp),
+                color =
+                  if (sortMode != ToolsSortMode.POPULAR) {
+                    cs.primaryContainer.copy(alpha = 0.9f)
+                  } else {
+                    cs.surfaceContainerHigh.copy(alpha = 0.9f)
+                  },
+                border = BorderStroke(0.9.dp, cs.outlineVariant.copy(alpha = 0.45f)),
+              ) {
+                Box(modifier = Modifier.size(36.dp), contentAlignment = Alignment.Center) {
+                  Icon(
+                    Icons.RoundedFilled.SwapVert,
+                    contentDescription = "Sort tools (${sortMode.label})",
+                    modifier = Modifier.size(20.dp),
+                    tint = if (sortMode != ToolsSortMode.POPULAR) cs.onPrimaryContainer else cs.secondary,
+                  )
+                }
+              }
+            }
             IconButton(onClick = { gridView = !gridView }) {
               Surface(
                 shape = RoundedCornerShape(12.dp),
@@ -321,15 +406,51 @@ object ToolsHubScreen : Screen {
           Row(
             modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
           ) {
             ToolsHubCatalog.categories.forEach { cat ->
               FilterChip(
                 selected = category == cat,
                 onClick = { category = cat },
-                label = { Text(cat) },
+                label = { Text(cat, maxLines = 1, softWrap = false) },
               )
             }
             Spacer(modifier = Modifier.width(8.dp))
+          }
+        }
+
+        item {
+          Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+          ) {
+            Text(
+              text = "${filtered.size} ${if (filtered.size == 1) "tool" else "tools"}",
+              style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+              color = cs.onSurfaceVariant,
+            )
+            Surface(
+              shape = CircleShape,
+              color = cs.surfaceContainerHigh,
+              border = BorderStroke(0.8.dp, cs.outlineVariant.copy(alpha = 0.28f)),
+              modifier = Modifier.clip(CircleShape).clickable { showSortDialog = true },
+            ) {
+              Row(
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+              ) {
+                Icon(Icons.RoundedFilled.SwapVert, null, Modifier.size(14.dp), tint = cs.primary)
+                Text(
+                  "Sort: ${sortMode.label}",
+                  style = MaterialTheme.typography.labelMedium,
+                  color = cs.onSurface,
+                  maxLines = 1,
+                  softWrap = false,
+                )
+              }
+            }
           }
         }
 

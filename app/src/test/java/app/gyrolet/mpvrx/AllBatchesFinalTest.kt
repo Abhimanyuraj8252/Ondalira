@@ -10,6 +10,7 @@ import app.gyrolet.mpvrx.ui.preferences.SceneNotebookStore
 import app.gyrolet.mpvrx.ui.preferences.StudyModeStore
 import app.gyrolet.mpvrx.ui.preferences.StudyVocabEntry
 import app.gyrolet.mpvrx.ui.preferences.ToolsHubCatalog
+import app.gyrolet.mpvrx.ui.preferences.ToolsSortMode
 import app.gyrolet.mpvrx.ui.preferences.UserProfileStore
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -101,5 +102,21 @@ class AllBatchesFinalTest {
 
     assertTrue(CommandCatalog.filter("ffmpeg").any { it.title == "Local Media Studio" })
     assertTrue(CommandCatalog.filter("guest").any { it.title == "Profiles & Guest Mode" })
+  }
+
+  @Test
+  fun toolsHubSortModesOrderResultsPredictably() {
+    val asc = ToolsHubCatalog.filter("", "All", ToolsSortMode.NAME_ASC)
+    val desc = ToolsHubCatalog.filter("", "All", ToolsSortMode.NAME_DESC)
+    val byCategory = ToolsHubCatalog.filter("", "All", ToolsSortMode.CATEGORY)
+    val popular = ToolsHubCatalog.filter("", "All", ToolsSortMode.POPULAR)
+
+    assertEquals(asc.map { it.title.lowercase() }.sorted(), asc.map { it.title.lowercase() })
+    assertEquals(asc.map { it.title }.reversed(), desc.map { it.title })
+    assertEquals(
+      byCategory.sortedWith(compareBy({ it.category.lowercase() }, { it.title.lowercase() })).map { it.id },
+      byCategory.map { it.id },
+    )
+    assertEquals("plugins", popular.first().id)
   }
 }

@@ -177,6 +177,7 @@ object PlayerPreferencesScreen : ScrollableSettingsScreen {
                       )
                     },
                     sliderValue = minimumDuration.coerceIn(0, 3600).toFloat(),
+                    defaultValue = preferences.minimumResumeDurationSeconds.defaultValue().toFloat(),
                   )
                 }
               }
@@ -258,6 +259,7 @@ object PlayerPreferencesScreen : ScrollableSettingsScreen {
                   valueSteps = 19,
                   onSliderValueChange = { browserPreferences.watchedThreshold.set(it.roundToInt().coerceIn(0, 100)) },
                   sliderValue = watchedThresholdPercent.toFloat(),
+                  defaultValue = browserPreferences.watchedThreshold.defaultValue().toFloat(),
                 )
               }
 
@@ -768,6 +770,7 @@ object PlayerPreferencesScreen : ScrollableSettingsScreen {
                   },
                   onSliderValueChange = { preferences.customSkipDuration.set(it.roundToInt()) },
                   sliderValue = customSkipDuration.toFloat(),
+                  defaultValue = preferences.customSkipDuration.defaultValue().toFloat(),
                 )
               }
 
@@ -1168,6 +1171,7 @@ object PlayerPreferencesScreen : ScrollableSettingsScreen {
                   summary = { Text("$screenshotQuality", color = MaterialTheme.colorScheme.onSurfaceVariant) },
                   onSliderValueChange = { preferences.screenshotQuality.set(it.roundToInt().coerceIn(1, 100)) },
                   sliderValue = screenshotQuality.toFloat(),
+                  defaultValue = preferences.screenshotQuality.defaultValue().toFloat(),
                 )
               }
 
@@ -1190,6 +1194,7 @@ object PlayerPreferencesScreen : ScrollableSettingsScreen {
                   summary = { Text("$pngCompression", color = MaterialTheme.colorScheme.onSurfaceVariant) },
                   onSliderValueChange = { preferences.screenshotPngCompression.set(it.roundToInt().coerceIn(0, 9)) },
                   sliderValue = pngCompression.toFloat(),
+                  defaultValue = preferences.screenshotPngCompression.defaultValue().toFloat(),
                 )
               }
 

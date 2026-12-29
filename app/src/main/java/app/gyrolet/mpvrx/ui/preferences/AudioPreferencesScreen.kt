@@ -769,6 +769,7 @@ object AudioPreferencesScreen : ScrollableSettingsScreen {
                   },
                   onSliderValueChange = { preferences.crossfadeSeconds.set(it.roundToInt()) },
                   sliderValue = crossfadeSeconds.toFloat(),
+                  defaultValue = preferences.crossfadeSeconds.defaultValue().toFloat(),
                 )
               }
 
@@ -814,6 +815,7 @@ object AudioPreferencesScreen : ScrollableSettingsScreen {
                   },
                   onSliderValueChange = { preferences.volumeBoostCap.set(it.toInt()) },
                   sliderValue = volumeBoostCap.toFloat(),
+                  defaultValue = preferences.volumeBoostCap.defaultValue().toFloat(),
                 )
               }
 

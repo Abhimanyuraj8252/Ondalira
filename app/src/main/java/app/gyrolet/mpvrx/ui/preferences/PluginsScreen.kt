@@ -628,16 +628,17 @@ object PluginsScreen : ScrollableSettingsScreen {
 
         // Section 14.1 Dedicated Plugin Hub Navigation Tabs
         Row(
-          modifier = Modifier.horizontalScroll(rememberScrollState()),
+          modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
           horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
           listOf("Installed", "Import & Discover", "Developer", "Recovery").forEachIndexed { idx, label ->
             FilterChip(
               selected = activeTab == idx,
               onClick = { activeTab = idx },
-              label = { Text(label) },
+              label = { Text(label, maxLines = 1, softWrap = false) },
             )
           }
+          Spacer(Modifier.width(8.dp))
         }
 
         // Primary Import Bar — visible across Installed and Import tabs
