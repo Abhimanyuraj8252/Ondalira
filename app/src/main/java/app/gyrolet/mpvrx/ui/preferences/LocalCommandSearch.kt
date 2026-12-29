@@ -12,6 +12,7 @@ internal data class CommandHit(val path: String, val label: String, val seconds:
 
 internal object LocalCommandSearch {
   private val cue = Regex("""^(?:(\d+):)?(\d{2}):(\d{2})[,.](\d{3})\s+-->""")
+  private val sidecarExtensions = setOf("srt", "vtt")
 
   fun dialogue(lines: Sequence<String>, query: String): Pair<Double, String>? {
     var at: Double? = null
@@ -26,6 +27,40 @@ internal object LocalCommandSearch {
       }
     }
     return null
+  }
+
+  /**
+   * Matches exact-basename sidecars (`ep.srt`, `ep.vtt`) AND language-suffixed sidecars
+   * (`ep.en.srt`, `ep.hi.srt`, `ep.ja.vtt`, etc.), bounded to 6 files per media item.
+   */
+  fun matchingSidecars(videoFile: File): List<File> {
+    val parent = videoFile.parentFile ?: return emptyList()
+    val base = videoFile.nameWithoutExtension
+    val entries = parent.listFiles() ?: return emptyList()
+    return entries
+      .asSequence()
+      .filter { candidate ->
+        if (!candidate.isFile) return@filter false
+        val ext = candidate.extension.lowercase()
+        if (ext !in sidecarExtensions) return@filter false
+        val nameNoExt = candidate.nameWithoutExtension
+        nameNoExt.equals(base, ignoreCase = true) ||
+          (nameNoExt.startsWith("$base.", ignoreCase = true) && nameNoExt.length <= base.length + 12)
+      }
+      .sortedBy { it.name.lowercase() }
+      .take(6)
+      .toList()
+  }
+
+  fun searchSceneNotes(notes: List<SceneNoteEntry>, query: String): List<SceneNoteEntry> {
+    val q = query.trim().lowercase()
+    if (q.isEmpty()) return emptyList()
+    return notes.filter {
+      it.mediaTitle.lowercase().contains(q) ||
+        it.caption.lowercase().contains(q) ||
+        it.note.lowercase().contains(q) ||
+        it.tag.lowercase().contains(q)
+    }.take(20)
   }
 
   fun visible(path: String, markers: MutableMap<String, Boolean> = hashMapOf()): Boolean {
@@ -63,15 +98,14 @@ internal object LocalCommandSearch {
         if (byPath) hits += CommandHit(path, file.name)
         matches?.forEach { hits += CommandHit(path, it.title, it.positionMs / 1000.0) }
         if (subtitles) {
-          for (extension in listOf("srt", "vtt")) {
-            val sidecar = File(file.parentFile, file.nameWithoutExtension + "." + extension)
+          for (sidecar in matchingSidecars(file)) {
             if (!visible(sidecar.path, markers)) continue
             val size = sidecar.length()
             if (size !in 1L..minOf(remaining, 1024L * 1024)) continue
             remaining -= size
             val result = runCatching { sidecar.useLines { dialogue(it, query) } }.getOrNull() ?: continue
             hits += CommandHit(path, result.second, result.first)
-            break
+            if (hits.size >= 30) break
           }
         }
         if (hits.size >= 30) break

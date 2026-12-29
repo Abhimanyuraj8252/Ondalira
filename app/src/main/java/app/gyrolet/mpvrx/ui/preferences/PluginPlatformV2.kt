@@ -208,7 +208,10 @@ object PluginPlatformV2 {
         if (manifest.runtime == "wasm") {
           "WebAssembly binary · ${entryBytes.size} bytes · SHA-256 ${sha256Hex(entryBytes).take(16)}…"
         } else {
-          entryBytes.decodeToString(throwOnInvalidSequence = false).take(2000)
+          val text = entryBytes.decodeToString(throwOnInvalidSequence = false)
+          val scan = PluginRuntimeSandbox.scanSource(manifest.runtime, text)
+          require(scan.allowed) { "Sandbox rejected entry: ${scan.findings.joinToString("; ")}" }
+          text.take(2000)
         }
 
       InstalledBundleV2(

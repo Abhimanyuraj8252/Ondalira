@@ -31,6 +31,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -39,14 +40,21 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import app.gyrolet.mpvrx.database.MpvRxDatabase
 import app.gyrolet.mpvrx.domain.media.LocalMediaStudioEngine
 import app.gyrolet.mpvrx.presentation.components.AppTextField
 import app.gyrolet.mpvrx.ui.player.PlaybackSession
 import app.gyrolet.mpvrx.ui.utils.LocalBackStack
 import app.gyrolet.mpvrx.ui.utils.popSafely
+import app.gyrolet.mpvrx.utils.history.HiddenHistory
+import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import org.koin.compose.koinInject
 
 @Serializable
 data class SceneNoteEntry(
@@ -100,6 +108,8 @@ object SceneNotebookScreen : ScrollableSettingsScreen {
     val backstack = LocalBackStack.current
     val context = LocalContext.current
     val cs = MaterialTheme.colorScheme
+    val db = koinInject<MpvRxDatabase>()
+    val scope = rememberCoroutineScope()
 
     var notes by remember { mutableStateOf(SceneNotebookStore.loadNotes(context)) }
     var mediaTitle by rememberSaveable { mutableStateOf("") }
@@ -240,6 +250,32 @@ object SceneNotebookScreen : ScrollableSettingsScreen {
               OutlinedButton(onClick = { exportJsonDoc.launch("ondalira_notes.json") }, enabled = notes.isNotEmpty(), modifier = Modifier.weight(1f)) {
                 Text("Export .json")
               }
+            }
+            OutlinedButton(
+              onClick = {
+                scope.launch {
+                  val (updated, count) =
+                    withContext(Dispatchers.IO) {
+                      val markers = hashMapOf<String, Boolean>()
+                      val paths =
+                        runCatching { db.videoMetadataDao().getAllCachedPaths() }
+                          .getOrDefault(emptyList())
+                          .filterNot { HiddenHistory.privateItem(it, File(it).name, markers) }
+                      SceneNotebookRelinker.relink(notes, paths)
+                    }
+                  if (count > 0) {
+                    notes = updated
+                    SceneNotebookStore.saveNotes(context, updated)
+                    status = "Relinked $count note(s) to renamed/moved files."
+                  } else {
+                    status = "All notes already match current public files (0 relinked)."
+                  }
+                }
+              },
+              enabled = notes.isNotEmpty(),
+              modifier = Modifier.fillMaxWidth(),
+            ) {
+              Text("Relink Renamed Files")
             }
             if (status.isNotBlank()) Text(status, style = MaterialTheme.typography.bodySmall, color = cs.primary)
           }
