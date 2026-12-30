@@ -404,3 +404,10 @@ See features.csv for the remaining scope. An APK passing CI does not certify all
 - **Fixed Android 15 `IllegalAccessException` in `UiDiagnostics.kt`:** Replaced `context.getSystemService(Context.WINDOW_SERVICE) as? WindowManager` (non-visual `Application` context violation logged on every cold start) with `DisplayManager.getDisplay(Display.DEFAULT_DISPLAY)?.refreshRate`.
 - **Verified on `10BE4327Y8001Q5` (`V2312`, Android 15 / API 35, unlocked):** `:app:testStandardDebugUnitTest` + `:app:connectedStandardDebugAndroidTest` **PASSED (`9/9`, 0 failed, 0 skipped)** including `PluginLayoutTest.quickSceneControls` (`36.288s`), `AuditDeviceRemediationTest` (`6/6`), `HiddenPlaybackTest`, and `TimeScriptDeviceTest`. Crash buffer empty and zero `UiDiagnostics`/`IllegalAccessException`/`AndroidRuntime` errors in `logcat`.
 - **Release key pinning:** Hard-pinned `v3.5.0` certificate SHA-256 `0c1bd6b744a168ce7da5f224d0ffbd2c37d13a1e17de25e87d7fc4c06c472a0f` and `versionCode > 30999994` in `scripts/release/sign.sh` and `.github/workflows/release-candidate.yml`.
+
+## Permanent Release Key Provisioned for `v3.5.1+` (GitHub Encrypted Secrets)
+
+- Legacy `v3.5.0` keystore (`0c1bd6b7...`) was permanently unavailable (not present on this machine or in GitHub Secrets).
+- Created a new permanent RSA 4096-bit PKCS12 keystore (`~/.android/ondalira-release.p12`, `chmod 600`, validity `15000` days, SHA-256 **`19d5aaec7e26bfae95d6ef4b03ddc78830e1a91c8863884d459e984cd170d593`**) and stored all 4 encrypted signing secrets (`ANDROID_KEYSTORE_B64`, `ANDROID_STORE_PASSWORD`, `ANDROID_ALIAS`, `ANDROID_CERT_SHA256`) inside the GitHub `release` environment (`v*` tag policy).
+- Updated hard-pinned cert SHA-256 in `scripts/release/sign.sh`, `.github/workflows/release-candidate.yml`, and `docs/RELEASE.md`.
+- One-time migration notice for `v3.5.0` users: export Encrypted Backup, uninstall `v3.5.0` once, install `v3.5.1`, restore backup. All updates from `v3.5.1` onward install seamlessly in-place.

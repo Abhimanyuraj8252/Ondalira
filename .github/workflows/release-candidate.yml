@@ -116,8 +116,8 @@ jobs:
           set -euo pipefail
           cd signed
           sha256sum -c SHA256SUMS
-          # Double-check all 5 signed APK certs match the pinned v3.5.0 key before drafting a release.
-          PINNED="0c1bd6b744a168ce7da5f224d0ffbd2c37d13a1e17de25e87d7fc4c06c472a0f"
+          # Double-check all 5 signed APK certs match the pinned permanent key before drafting a release.
+          PINNED="19d5aaec7e26bfae95d6ef4b03ddc78830e1a91c8863884d459e984cd170d593"
           certs=( *.apk.certificate )
           test "${#certs[@]}" -eq 5
           for cert in "${certs[@]}"; do

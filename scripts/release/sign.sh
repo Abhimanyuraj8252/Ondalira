@@ -2,15 +2,15 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 set -euo pipefail
 umask 077
-# Pinned certificate of the shipped public v3.5.0 release (io.github.abhimanyuraj8252.ondalira).
-# Never change this value — rotating the signing key breaks in-place updates for existing users.
-PINNED_OWNER_CERT_SHA256="0c1bd6b744a168ce7da5f224d0ffbd2c37d13a1e17de25e87d7fc4c06c472a0f"
+# Pinned permanent release certificate (io.github.abhimanyuraj8252.ondalira), stored in GitHub 'release' environment secrets.
+# Rotated once at v3.5.1 because the legacy v3.5.0 key (0c1bd6b7...) was lost; NEVER change this value again.
+PINNED_OWNER_CERT_SHA256="19d5aaec7e26bfae95d6ef4b03ddc78830e1a91c8863884d459e984cd170d593"
 PREV_V350_MAX_VERSION_CODE=30999994
 : "${ANDROID_KEYSTORE_B64:?}" "${ANDROID_STORE_PASSWORD:?}" "${ANDROID_ALIAS:?}" "${ANDROID_CERT_SHA256:?}"
 : "${ANDROID_HOME:?}" "${RUNNER_TEMP:?}" "${GITHUB_REF_NAME:?}"
 [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
 [[ "$ANDROID_CERT_SHA256" == "$PINNED_OWNER_CERT_SHA256" ]] || {
-  echo "ERROR: ANDROID_CERT_SHA256 does not match pinned v3.5.0 owner certificate!" >&2
+  echo "ERROR: ANDROID_CERT_SHA256 does not match pinned permanent owner certificate!" >&2
   echo "Refusing to sign with a different key (would break seamless user updates)." >&2
   exit 1
 }

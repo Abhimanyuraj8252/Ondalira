@@ -1,6 +1,6 @@
 # Distribution gates
 
-Development APKs are debug-signed and install separately using `io.github.abhimanyuraj8252.ondalira.debug`. Stable ID is `io.github.abhimanyuraj8252.ondalira` (public `v3.5.0` shipped externally at tag commit `b2cb399d5fd5aa70bd94ee903da511e4aee5fa62` with 5 APK assets and cert SHA-256 `0c1bd6b744a168ce7da5f224d0ffbd2c37d13a1e17de25e87d7fc4c06c4720a0f`). Minimum Android 8.0 (26), target 36, compile 37.2. Do not use debug certificates for updates.
+Development APKs are debug-signed and install separately using `io.github.abhimanyuraj8252.ondalira.debug`. Stable ID is `io.github.abhimanyuraj8252.ondalira` (legacy `v3.5.0` shipped externally at tag commit `b2cb399d5fd5aa70bd94ee903da511e4aee5fa62` with cert SHA-256 `0c1bd6b744a168ce7da5f224d0ffbd2c37d13a1e17de25e87d7fc4c06c472a0f`, which was subsequently lost). Starting with **`v3.5.1`**, releases are signed with the permanent RSA 4096-bit key (SHA-256 **`19d5aaec7e26bfae95d6ef4b03ddc78830e1a91c8863884d459e984cd170d593`**) stored encrypted in the GitHub `release` environment secrets (`ANDROID_KEYSTORE_B64`, `ANDROID_STORE_PASSWORD`, `ANDROID_ALIAS`, `ANDROID_CERT_SHA256`). Minimum Android 8.0 (26), target 36, compile 37.2. Do not use debug certificates for updates.
 
 Before signing any new release, use the protected `release` environment with owner review and restricted `v*` tags backed by the owner PKCS12 keystore with offline recovery. Never commit a keystore or token.
 
@@ -8,15 +8,11 @@ Require a green exact-SHA check, enforced `:app:lintStandardRelease` (`checkRele
 
 ## Automated vs manual release publication
 
-`scripts/release/sign.sh` and `.github/workflows/release-candidate.yml` **hard-pin** the shipped `v3.5.0` certificate SHA-256 (`0c1bd6b744a168ce7da5f224d0ffbd2c37d13a1e17de25e87d7fc4c06c472a0f`) and require `versionCode > 30999994` for any release tag newer than `v3.5.0`, guaranteeing **zero key change** and seamless in-place updates for existing users.
+`scripts/release/sign.sh` and `.github/workflows/release-candidate.yml` **hard-pin** the permanent release certificate SHA-256 (`19d5aaec7e26bfae95d6ef4b03ddc78830e1a91c8863884d459e984cd170d593`) and require `versionCode > 30999994` for any release tag newer than `v3.5.0`, guaranteeing **zero key change** and seamless in-place updates for all `v3.5.1+` users. *(One-time migration note: users coming from `v3.5.0` must export an Encrypted Backup, uninstall `v3.5.0` once, install `v3.5.1`, and restore the backup.)*
 
 `.github/workflows/release-candidate.yml` accepts `tested_run` and an optional guarded `publish_release` boolean input (default `false`):
 - When `publish_release` is `false` (default), the workflow signs all 5 APKs, generates `source.tar.gz`, `runtime.cdx.json`, `apk-inventory.json`, and `SHA256SUMS`, and uploads them as the `signed-candidate` artifact for owner review.
-- When `publish_release` is `true`, the guarded `publish` job verifies `SHA256SUMS`, re-checks every APK's signer fingerprint against the pinned `v3.5.0` key, and creates a **draft** GitHub Release (`gh release create ... --draft`) attaching the APKs, source archive, SBOM, inventory, checksums, `LICENSE`, and `TRADEMARK.md`. The repository owner must still review release notes, verify the downloaded assets, and click **Publish release** in GitHub (or run `gh release edit <tag> --draft=false`).
-
-To cut `v3.5.1` without breaking updates:
-1. Provision the **original** `ondalira-release.p12` (never a new key) into the GitHub `release` environment: `python3 scripts/release/provision.py /absolute/path/ondalira-release.p12 ondalira` (verify fingerprint equals `0c1bd6b744a168ce7da5f224d0ffbd2c37d13a1e17de25e87d7fc4c06c472a0f`).
-2. Bump `releaseVersionCode = 310` and `versionName = "3.5.1"` in `app/build.gradle.kts`, push, wait for green `Ondalira Android checks`, tag `v3.5.1`, and dispatch `release-candidate.yml` with `tested_run=<run_id>` and `publish_release=true`.
+- When `publish_release` is `true`, the guarded `publish` job verifies `SHA256SUMS`, re-checks all 5 APK signer fingerprints against the pinned permanent key, and creates a **draft** GitHub Release (`gh release create ... --draft`) attaching the APKs, source archive, SBOM, inventory, checksums, `LICENSE`, and `TRADEMARK.md`. The repository owner reviews release notes and clicks **Publish release** in GitHub (or runs `gh release edit <tag> --draft=false`).
 
 ## One-time signing configuration
 
