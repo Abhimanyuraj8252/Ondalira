@@ -55,6 +55,7 @@ import app.gyrolet.mpvrx.ui.preferences.components.AppListPreference as ListPref
 internal fun YtdlpManagerSections(modifier: Modifier = Modifier) {
   if (!app.gyrolet.mpvrx.BuildConfig.ENABLE_YTDLP) return
   val context = LocalContext.current
+  val resources = androidx.compose.ui.platform.LocalResources.current
   val scope = rememberCoroutineScope()
   var isRunning by remember { mutableStateOf(false) }
   var operationError by remember { mutableStateOf<String?>(null) }
@@ -84,12 +85,12 @@ internal fun YtdlpManagerSections(modifier: Modifier = Modifier) {
             if (output.length > 8_192) output.delete(0, output.length - 8_192)
           }
         if (!succeeded) {
-          operationError = output.toString().trim().ifBlank { context.getString(R.string.generic_unknown_error) }
+          operationError = output.toString().trim().ifBlank { resources.getString(R.string.generic_unknown_error) }
         }
       } catch (cancelled: CancellationException) {
         throw cancelled
       } catch (error: Exception) {
-        operationError = error.message ?: context.getString(R.string.generic_unknown_error)
+        operationError = error.message ?: resources.getString(R.string.generic_unknown_error)
       } finally {
         isRunning = false
       }

@@ -228,6 +228,7 @@ class YtdlpDownloadEngine(
     }
   }
 
+  @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
   private suspend fun runJobInternal(
     id: Int,
     onJobUpdate: (Job) -> Unit,

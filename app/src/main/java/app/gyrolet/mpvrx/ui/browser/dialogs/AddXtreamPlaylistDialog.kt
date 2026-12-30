@@ -63,6 +63,7 @@ fun AddXtreamPlaylistDialog(
   if (!isOpen) return
 
   val context = LocalContext.current
+  val resources = androidx.compose.ui.platform.LocalResources.current
   val coroutineScope = rememberCoroutineScope()
   var serverUrl by remember { mutableStateOf("") }
   var username by remember { mutableStateOf("") }
@@ -91,12 +92,12 @@ fun AddXtreamPlaylistDialog(
         onCreateXtreamPlaylist(requireNotNull(parsedServerUrl).serverUrl, username, password)
           .onSuccess {
             Toast
-              .makeText(context, context.getString(R.string.playlist_xtream_import_success), Toast.LENGTH_SHORT)
+              .makeText(context, resources.getString(R.string.playlist_xtream_import_success), Toast.LENGTH_SHORT)
               .show()
             password = ""
             onImported()
           }.onFailure { error ->
-            errorMessage = error.message ?: context.getString(R.string.generic_unknown_error)
+            errorMessage = error.message ?: resources.getString(R.string.generic_unknown_error)
           }
         isLoading = false
       }

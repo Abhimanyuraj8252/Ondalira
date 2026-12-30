@@ -84,6 +84,7 @@ internal fun SettingsTopAppBar(
   titleModifier: Modifier = Modifier,
   onClose: (() -> Unit)? = null,
   windowInsets: WindowInsets = TopAppBarDefaults.windowInsets,
+  extraActions: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {},
 ) {
   if (LocalPlayerSettingsPanel.current) return
   TopAppBar(
@@ -110,6 +111,7 @@ internal fun SettingsTopAppBar(
       }
     },
     actions = {
+      extraActions()
       val stack = LocalBackStack.current
       if (onClose == null && stack.lastOrNull() != SettingsSearchScreen && LocalShowSettingsBackArrow.current) {
         IconButton(onClick = { stack.navigateTo(SettingsSearchScreen) }) {

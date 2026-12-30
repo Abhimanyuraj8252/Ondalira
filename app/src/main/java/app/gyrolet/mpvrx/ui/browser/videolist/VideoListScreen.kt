@@ -161,6 +161,7 @@ data class VideoListScreen(
   @Composable
   override fun Content() {
     val context = LocalContext.current
+    val resources = androidx.compose.ui.platform.LocalResources.current
     val coroutineScope = rememberCoroutineScope()
     val backstack = LocalBackStack.current
     val browserPreferences = koinInject<BrowserPreferences>()
@@ -239,8 +240,7 @@ data class VideoListScreen(
 
     val playingSource =
       if (isAudio) {
-        val sourceFlow = remember { PlaybackSession.state.map { it.currentItem?.originalUri } }
-        sourceFlow.collectAsStateWithLifecycle(initialValue = PlaybackSession.state.value.currentItem?.originalUri).value
+        PlaybackSession.state.collectAsStateWithLifecycle().value.currentItem?.originalUri
       } else {
         null
       }
@@ -384,17 +384,17 @@ data class VideoListScreen(
           .onSuccess { batch ->
             val message =
               if (batch.failedIds.isEmpty()) {
-                context.getString(R.string.secure_folder_moved_success, batch.succeededIds.size)
+                resources.getString(R.string.secure_folder_moved_success, batch.succeededIds.size)
               } else {
-                context.getString(R.string.secure_folder_moved_partial, batch.succeededIds.size, batch.failedIds.size)
+                resources.getString(R.string.secure_folder_moved_partial, batch.succeededIds.size, batch.failedIds.size)
               }
             Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
           }.onFailure { error ->
             Toast.error(
               context,
-              context.getString(
+              resources.getString(
                 R.string.secure_folder_move_failed_details,
-                error.localizedMessage ?: context.getString(R.string.generic_unknown_error),
+                error.localizedMessage ?: resources.getString(R.string.generic_unknown_error),
               ),
             )
           }

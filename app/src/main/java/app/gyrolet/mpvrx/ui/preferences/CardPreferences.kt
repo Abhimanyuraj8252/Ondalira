@@ -411,8 +411,9 @@ fun PreferenceSectionHeader(
           .background(cs.primary, RoundedCornerShape(2.dp)),
     )
     Spacer(modifier = Modifier.width(8.dp))
+    val activeLocale = androidx.compose.ui.platform.LocalLocale.current.platformLocale
     Text(
-      text = title.uppercase(java.util.Locale.getDefault()),
+      text = title.uppercase(activeLocale),
       modifier = Modifier.semantics { heading() },
       style = MaterialTheme.typography.labelLarge,
       fontWeight = FontWeight.ExtraBold,

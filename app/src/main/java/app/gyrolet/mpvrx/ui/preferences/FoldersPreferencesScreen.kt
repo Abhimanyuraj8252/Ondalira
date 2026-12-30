@@ -260,8 +260,10 @@ object FoldersPreferencesScreen : ScrollableSettingsScreen {
               withContext(Dispatchers.IO) {
                 runCatching {
                   val flags =
-                    (result.data?.flags ?: 0) and
-                      (Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+                    ((result.data?.flags ?: 0) and
+                      (Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION))
+                      .takeIf { it != 0 } ?: Intent.FLAG_GRANT_READ_URI_PERMISSION
+                  @Suppress("WrongConstant")
                   context.contentResolver.takePersistableUriPermission(uri, flags)
                   openPersistedTreeDocument(context, uri.toString()) != null
                 }.getOrDefault(false)

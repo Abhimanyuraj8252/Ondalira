@@ -144,6 +144,7 @@ object NetworkStreamingScreen : BottomOverlayAwareScreen {
   override fun Content() {
     val backstack = LocalBackStack.current
     val context = LocalContext.current
+    val resources = androidx.compose.ui.platform.LocalResources.current
     val viewModel: NetworkStreamingViewModel =
       viewModel(factory = NetworkStreamingViewModel.factory(context.applicationContext as android.app.Application))
     val ytdlPreferences = koinInject<YtdlPreferences>()
@@ -624,7 +625,7 @@ object NetworkStreamingScreen : BottomOverlayAwareScreen {
                 pendingYtdlpUrl = null
               } else {
                 // Leave the progress dialog open so the error is visible; Cancel dismisses it.
-                ytdlpInstallError = context.getString(R.string.ytdlp_install_failed)
+                ytdlpInstallError = resources.getString(R.string.ytdlp_install_failed)
               }
             }
         },
@@ -702,6 +703,7 @@ private fun AddMediaDialog(
   if (!isOpen) return
   var inputUrl by remember { mutableStateOf("") }
   val context = LocalContext.current
+  val resources = androidx.compose.ui.platform.LocalResources.current
   val clipboard = androidx.compose.ui.platform.LocalClipboard.current
   val coroutineScope = rememberCoroutineScope()
 
@@ -965,6 +967,7 @@ private fun MediaContent(
   onDeleteMediaGroup: (MediaStreamGroup) -> Unit,
 ) {
   val context = LocalContext.current
+  val resources = androidx.compose.ui.platform.LocalResources.current
   val viewedPreferences =
     remember(context) {
       context.getSharedPreferences(VIEWED_TORRENT_FILES_PREFS, Context.MODE_PRIVATE)
@@ -1214,6 +1217,7 @@ private fun StreamLinkSection(
   onPlayLink: (String) -> Boolean,
 ) {
   val context = LocalContext.current
+  val resources = androidx.compose.ui.platform.LocalResources.current
   val keyboardController = LocalSoftwareKeyboardController.current
   val isTelevision = app.gyrolet.mpvrx.utils.device.DeviceFormFactor.isTelevision(context)
 

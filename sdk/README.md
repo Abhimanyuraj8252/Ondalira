@@ -14,7 +14,18 @@ sdk/vqp verify quick-scene/dev.ondalira.samples.quickscene.vqp --key public.pem
 
 Only run test on your own trusted projects. It runs local Node code with your account privileges. Validation and inspection never execute the module. Pack writes the two root files in fixed order without compression. Signatures cover the sorted JSON dictionary of file SHA-256 values and are stored beside the bundle. Keep private signing material outside the repository.
 
-The Android preview recognizes one exact reference bundle by SHA-256 and maps it to a native Bookmarks action. Select Settings → Plugins, install the sample and grant access. Disable to revoke, or uninstall to retain only your own bookmarks. Arbitrary JS, catalogs and third-party packages remain unavailable pending isolated runtime tests. The Node fake host tests model retries and session revocation. They do not certify Android execution.
+The Android preview recognizes:
+- One exact legacy Quick Scene reference bundle by SHA-256 (maps to the built-in Bookmarks action).
+- V2 packages (`.vqp`) using `recipe-json` (1–4 declarative chapter/bookmark actions).
+- V2 packages (`.vqp`) using `js-module` executed inside an isolated AndroidX `JavaScriptSandbox` (32 MiB heap, 750 ms timeout, 512-byte return cap, zero ambient filesystem/network/DOM bridge). Both `export function onPosition(positionMs) { ... }` and generic `export function onAction(ctx, action) { ... }` (returning either a short plain string or `{"type":"toast"|"bookmark","text":"..."}`, with `bookmark` requiring `markers.write` permission) are supported across 1–4 declared actions.
+
+The following formats are **import/validation-only** today (NOT executed in an in-app runtime):
+- `theme-json` (schema validation only, executes no code).
+- `lua-restricted` (static safety scan only in Plugins V2; host mpv Lua lives separately in the trusted Developer zone).
+- `wasm` (preview contract / manifest validation only; no in-app WASM execution runtime).
+- `aidl-companion` (contract only for external signed companion APKs; no DEX loading into the player).
+
+The Node fake host tests model retries and session revocation. They do not certify Android execution.
 
 ## Bookmark preset
 

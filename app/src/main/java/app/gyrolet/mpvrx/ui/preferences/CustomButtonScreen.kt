@@ -149,6 +149,7 @@ object CustomButtonScreen : ScrollableSettingsScreen {
   @Composable
   override fun Content() {
     val context = LocalContext.current
+    val resources = androidx.compose.ui.platform.LocalResources.current
     val backstack = LocalBackStack.current
     val preferences = koinInject<PlayerPreferences>()
 
@@ -174,16 +175,16 @@ object CustomButtonScreen : ScrollableSettingsScreen {
             Toast
               .makeText(
                 context,
-                context.getString(app.gyrolet.mpvrx.R.string.ui_buttons_exported_successfully),
+                resources.getString(app.gyrolet.mpvrx.R.string.ui_buttons_exported_successfully),
                 Toast.LENGTH_SHORT,
               ).show()
           }.onFailure { e ->
             Toast
               .makeText(
                 context,
-                context.getString(
+                resources.getString(
                   R.string.pref_export_failed_toast,
-                  e.message ?: context.getString(R.string.generic_unknown_error),
+                  e.message ?: resources.getString(R.string.generic_unknown_error),
                 ),
                 Toast.LENGTH_LONG,
               ).show()
@@ -214,9 +215,9 @@ object CustomButtonScreen : ScrollableSettingsScreen {
             Toast
               .makeText(
                 context,
-                context.getString(
+                resources.getString(
                   R.string.toast_failed_to_read_file,
-                  e.message ?: context.getString(R.string.generic_unknown_error),
+                  e.message ?: resources.getString(R.string.generic_unknown_error),
                 ),
                 Toast.LENGTH_LONG,
               ).show()
@@ -495,7 +496,7 @@ object CustomButtonScreen : ScrollableSettingsScreen {
           Toast
             .makeText(
               context,
-              context.getString(R.string.toast_imported_buttons, selectedImportSlots.size),
+              resources.getString(R.string.toast_imported_buttons, selectedImportSlots.size),
               Toast.LENGTH_SHORT,
             ).show()
           showImportDialog = false

@@ -41,6 +41,7 @@ import app.gyrolet.mpvrx.ui.theme.rememberConnectedShape
 @Composable
 internal fun PlayStoreWelcomeDialog(onDismiss: () -> Unit) {
   val context = LocalContext.current
+  val resources = androidx.compose.ui.platform.LocalResources.current
   val colors = MaterialTheme.colorScheme
   val githubUrl = stringResource(R.string.github_repo_url)
   val telegramUrl = stringResource(R.string.telegram_group_url)
@@ -50,7 +51,7 @@ internal fun PlayStoreWelcomeDialog(onDismiss: () -> Unit) {
     try {
       context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
     } catch (_: ActivityNotFoundException) {
-      AppToast.warning(context, context.getString(R.string.no_app_for_action))
+      AppToast.warning(context, resources.getString(R.string.no_app_for_action))
     }
   }
 

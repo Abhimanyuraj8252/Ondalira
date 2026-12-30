@@ -59,6 +59,7 @@ fun DecodersSheet(
   val mediaCodecEmbed = currentOutput == MediaCodecEmbed.VO
   val preferences = koinInject<DecoderPreferences>()
   val context = LocalContext.current
+  val resources = androidx.compose.ui.platform.LocalResources.current
 
   val outputs = listOf("gpu", "gpu-next", MediaCodecEmbed.VO)
   val showOutput = liveOutput && currentOutput in outputs
@@ -112,7 +113,7 @@ fun DecodersSheet(
               } else {
                 R.string.toast_hwplus_requires_vulkan
               }
-            Toast.makeText(context, context.getString(messageRes), Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, resources.getString(messageRes), Toast.LENGTH_SHORT).show()
           } else {
             onSelect(decoder)
           }

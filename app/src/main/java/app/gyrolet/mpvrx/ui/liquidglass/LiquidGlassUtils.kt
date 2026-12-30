@@ -530,7 +530,12 @@ class InteractiveHighlight(
     } else {
       null
     }
-  private val shaderBrush = shader?.let { ShaderBrush(it) }
+  private val shaderBrush =
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+      shader?.let { ShaderBrush(it) }
+    } else {
+      null
+    }
 
   val modifier: Modifier =
     Modifier.drawWithContent {

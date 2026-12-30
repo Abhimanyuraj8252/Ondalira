@@ -42,6 +42,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
@@ -79,6 +80,15 @@ internal object CommandCatalog {
       CommandAction("Profiles & Guest Mode", "Privacy", "profile guest kids anime study history-free", Icons.RoundedFilled.AccountCircle, UserProfilesScreen),
       CommandAction("Secure Folder Vault", "Privacy", "hidden pin biometric vault lock", Icons.RoundedFilled.Lock, SecureFolderSettingsScreen),
       CommandAction("Appearance & Liquid Glass", "Appearance", "theme amoled colors font glass", Icons.RoundedFilled.Palette, AppearancePreferencesScreen),
+      CommandAction("Audio Settings", "Settings", "volume boost delay equalizer pitch track language", Icons.RoundedFilled.VolumeUp, AudioPreferencesScreen),
+      CommandAction("Subtitles Settings", "Settings", "font style scale delay outline secondary srt ass", Icons.RoundedFilled.Subtitles, SubtitlesPreferencesScreen),
+      CommandAction("Decoder & Rendering", "Settings", "hwdec gpu vo vulkan opengl yuv", Icons.RoundedFilled.Memory, DecoderPreferencesScreen),
+      CommandAction("Player Settings", "Settings", "seek resume speed rotation pip background", Icons.RoundedFilled.PlayArrow, PlayerPreferencesScreen),
+      CommandAction("Player Layout & Controls", "Settings", "buttons overlay bar theme chips", Icons.RoundedFilled.Tune, PlayerControlsPreferencesScreen),
+      CommandAction("Gestures & Controls", "Settings", "swipe brightness volume double tap seek", Icons.RoundedFilled.Tune, GesturePreferencesScreen),
+      CommandAction("Folders & Hidden Filters", "Settings", "blacklist whitelist nomedia dot folder scan", Icons.RoundedFilled.Folder, FoldersPreferencesScreen),
+      CommandAction("Advanced & Logs", "Settings", "mpv conf cache crash log debug", Icons.RoundedFilled.Settings, AdvancedPreferencesScreen),
+      CommandAction("Search All Settings", "Settings", "find preference option toggle", Icons.RoundedFilled.Search, SettingsSearchScreen),
       CommandAction("About & Auto-Updater", "App", "version github update changelog", Icons.RoundedFilled.Info, AboutScreen),
     )
 
@@ -103,21 +113,32 @@ object CommandHubScreen : ScrollableSettingsScreen {
     val db = koinInject<app.gyrolet.mpvrx.database.MpvRxDatabase>()
     val prefs = remember { context.getSharedPreferences("ondalira_search_scope", android.content.Context.MODE_PRIVATE) }
     var folders by remember { mutableStateOf(prefs.getStringSet("folders", null).orEmpty()) }
-    var hits by remember(query, folders) { mutableStateOf(emptyList<CommandHit>()) }
-    LaunchedEffect(query, folders) {
+    val profileVersion by UserProfileStore.changes.collectAsState()
+    var hits by remember(query, folders, profileVersion) { mutableStateOf(emptyList<CommandHit>()) }
+    LaunchedEffect(query, folders, profileVersion) {
       val term = query.trim()
-      if (term.length < 2 || UserProfileStore.getActive(context).kidSafeDefault) return@LaunchedEffect
-      kotlinx.coroutines.delay(300)
       val activeProfile = UserProfileStore.getActive(context)
+      if (term.length < 2 || activeProfile.kidSafeDefault) {
+        hits = emptyList()
+        return@LaunchedEffect
+      }
+      kotlinx.coroutines.delay(300)
       val kidsFolders = UserProfileStore.getKidsAllowedFolders(context)
-      hits = withContext(Dispatchers.IO) { LocalCommandSearch.find(db, term, folders, activeProfile, kidsFolders) }
+      val notes = runCatching { SceneNotebookStore.loadNotes(context) }.getOrDefault(emptyList())
+      val settingHits =
+        CommandCatalog.all.map {
+          CommandHit(path = "", label = it.title, kind = CommandHitKind.SETTING, detail = "${it.category} ${it.keywords}")
+        }
+      hits = withContext(Dispatchers.IO) {
+        LocalCommandSearch.find(db, term, folders, activeProfile, kidsFolders, notes, settingHits)
+      }
     }
     val results = remember(query) { CommandCatalog.filter(query) }
 
     Scaffold(
       topBar = {
         SettingsTopAppBar(
-          title = "Command Search Hub",
+          title = androidx.compose.ui.res.stringResource(app.gyrolet.mpvrx.R.string.ond_title_command_hub),
           onBack = { backstack.popSafely() },
         )
       },
@@ -140,24 +161,45 @@ object CommandHubScreen : ScrollableSettingsScreen {
         if (hits.isNotEmpty()) {
           item { PreferenceSectionHeader(title = "Local matches · ${hits.size}", topPadding = 4.dp) }
           items(hits) { hit ->
-            val file = java.io.File(hit.path)
-            val folder = file.parent.orEmpty()
+            val hasPath = hit.path.isNotBlank()
+            val file = if (hasPath) java.io.File(hit.path) else null
+            val folder = file?.parent.orEmpty()
             Column(Modifier.fillMaxWidth().padding(horizontal = SettingsLayout.horizontalMargin)) {
               androidx.compose.material3.TextButton(onClick = {
-                scope.launch {
-                  if (!UserProfileStore.getActive(context).kidSafeDefault &&
-                    withContext(Dispatchers.IO) { LocalCommandSearch.visible(hit.path) }) {
-                    app.gyrolet.mpvrx.utils.media.MediaUtils.playFile(hit.path, context, startPositionSeconds = hit.seconds)
+                when {
+                  hit.kind == CommandHitKind.SETTING -> {
+                    CommandCatalog.all.firstOrNull { it.title == hit.label }?.let { backstack.navigateTo(it.target) }
+                  }
+                  hasPath -> {
+                    scope.launch {
+                      val profile = UserProfileStore.getActive(context)
+                      val allowed = UserProfileStore.getKidsAllowedFolders(context)
+                      if (UserProfileStore.isPathAllowedForProfile(profile, hit.path, allowed) &&
+                        withContext(Dispatchers.IO) { LocalCommandSearch.visible(hit.path) }) {
+                        app.gyrolet.mpvrx.utils.media.MediaUtils.playFile(hit.path, context, startPositionSeconds = hit.seconds)
+                      }
+                    }
+                  }
+                  else -> {
+                    val target = if (hit.kind == CommandHitKind.SCENE_NOTE) SceneNotebookScreen else null
+                    if (target != null) backstack.navigateTo(target)
                   }
                 }
               }) {
-                Text(hit.label + (hit.seconds?.let { " · ${it.toInt()}s" } ?: ""))
+                Text("[${hit.kind.name}] ${hit.label}" + (hit.seconds?.let { " · ${it.toInt()}s" } ?: ""))
               }
-              Text(hit.path, style = MaterialTheme.typography.bodySmall, maxLines = 2)
-              androidx.compose.material3.TextButton(onClick = {
-                folders = if (folder in folders) folders - folder else folders + folder
-                prefs.edit().putStringSet("folders", folders).apply()
-              }) { Text(if (folder in folders) "Stop searching subtitles in this folder" else "Search SRT/VTT in this folder") }
+              if (hasPath) {
+                Text(hit.path, style = MaterialTheme.typography.bodySmall, maxLines = 2)
+                if (folder.isNotBlank()) {
+                  androidx.compose.material3.TextButton(onClick = {
+                    folders = if (folder in folders) folders - folder else folders + folder
+                    if (folder !in folders) CommandSearchIndex.removeFolder(folder)
+                    prefs.edit().putStringSet("folders", folders).apply()
+                  }) { Text(if (folder in folders) "Stop searching subtitles in this folder" else "Search SRT/VTT in this folder") }
+                }
+              } else if (hit.detail.isNotBlank()) {
+                Text(hit.detail, style = MaterialTheme.typography.bodySmall, maxLines = 1)
+              }
             }
           }
         }

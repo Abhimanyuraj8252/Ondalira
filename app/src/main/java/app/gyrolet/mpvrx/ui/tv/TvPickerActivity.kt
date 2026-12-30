@@ -340,6 +340,7 @@ private fun SaveDocumentDialog(
   onSaved: (File) -> Unit,
 ) {
   val context = LocalContext.current
+  val resources = androidx.compose.ui.platform.LocalResources.current
   val scope = rememberCoroutineScope()
   var name by rememberSaveable(directory, suggestedName) { mutableStateOf(suggestedName) }
   var error by rememberSaveable(directory) { mutableStateOf<String?>(null) }
@@ -375,7 +376,7 @@ private fun SaveDocumentDialog(
             '\\' in filename ||
             '\u0000' in filename
           ) {
-            error = context.getString(R.string.pref_folders_marker_invalid)
+            error = resources.getString(R.string.pref_folders_marker_invalid)
           } else {
             saving = true
             scope.launch {
@@ -394,9 +395,9 @@ private fun SaveDocumentDialog(
               result.onSuccess(onSaved).onFailure { failure ->
                 error =
                   if (failure is java.nio.file.FileAlreadyExistsException) {
-                    context.getString(R.string.tv_picker_file_exists)
+                    resources.getString(R.string.tv_picker_file_exists)
                   } else {
-                    context.getString(R.string.pref_export_failed, failure.localizedMessage.orEmpty())
+                    resources.getString(R.string.pref_export_failed, failure.localizedMessage.orEmpty())
                   }
               }
             }

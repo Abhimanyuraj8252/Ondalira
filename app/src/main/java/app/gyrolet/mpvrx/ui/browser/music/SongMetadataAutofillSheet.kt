@@ -60,6 +60,7 @@ internal fun SongMetadataAutofillSheet(
   onApply: suspend (SongMetadataMatch) -> Unit,
 ) {
   val context = LocalContext.current
+  val resources = androidx.compose.ui.platform.LocalResources.current
   val scope = rememberCoroutineScope()
   val applyMatch by rememberUpdatedState(onApply)
   val dismiss by rememberUpdatedState(onDismissRequest)
@@ -237,7 +238,7 @@ internal fun SongMetadataAutofillSheet(
             scope.launch {
               try {
                 applyMatch(match)
-                AppToast.success(context, context.getString(R.string.music_metadata_saved))
+                AppToast.success(context, resources.getString(R.string.music_metadata_saved))
                 dismiss()
               } catch (failure: IOException) {
                 Log.w(TAG, "Could not save song metadata", failure)

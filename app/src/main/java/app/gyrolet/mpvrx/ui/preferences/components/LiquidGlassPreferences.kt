@@ -198,7 +198,7 @@ private fun LiquidGlassSlider(
 ) {
   val savedValue by preference.collectAsState()
   val value = if (savedValue.isFinite()) savedValue.coerceIn(range) else preference.defaultValue()
-  val locale = ConfigurationCompat.getLocales(LocalConfiguration.current)[0] ?: Locale.getDefault()
+  val locale = androidx.compose.ui.platform.LocalLocale.current.platformLocale
   SliderPreference(
     value = value,
     onValueChange = preference::set,

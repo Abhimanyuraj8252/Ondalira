@@ -65,6 +65,7 @@ object LuaScriptsScreen : ScrollableSettingsScreen {
   @Composable
   override fun Content() {
     val context = LocalContext.current
+    val resources = androidx.compose.ui.platform.LocalResources.current
     val backStack = LocalBackStack.current
     val editorBackStack = LocalRootBackStack.current ?: backStack
     val preferences = koinInject<AdvancedPreferences>()
@@ -86,7 +87,7 @@ object LuaScriptsScreen : ScrollableSettingsScreen {
         Toast
           .makeText(
             context,
-            context.getString(R.string.ui_no_storage_location_configured),
+            resources.getString(R.string.ui_no_storage_location_configured),
             Toast.LENGTH_SHORT,
           ).show()
         return
@@ -108,7 +109,7 @@ object LuaScriptsScreen : ScrollableSettingsScreen {
           Toast
             .makeText(
               context,
-              context.getString(R.string.ui_script_file_not_found),
+              resources.getString(R.string.ui_script_file_not_found),
               Toast.LENGTH_SHORT,
             ).show()
         }
@@ -116,9 +117,9 @@ object LuaScriptsScreen : ScrollableSettingsScreen {
         Toast
           .makeText(
             context,
-            context.getString(
+            resources.getString(
               R.string.toast_error_sharing_script,
-              error.message ?: context.getString(R.string.generic_unknown_error),
+              error.message ?: resources.getString(R.string.generic_unknown_error),
             ),
             Toast.LENGTH_LONG,
           ).show()

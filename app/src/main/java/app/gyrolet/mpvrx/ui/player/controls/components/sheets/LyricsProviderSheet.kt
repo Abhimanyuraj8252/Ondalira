@@ -90,6 +90,7 @@ fun LyricsProviderSheet(
   val state by viewModel.lyricsUiState.collectAsState()
   val playback by PlaybackSession.state.collectAsState()
   val context = LocalContext.current
+  val resources = androidx.compose.ui.platform.LocalResources.current
   val scope = rememberCoroutineScope()
 
   PlayerSheet(
@@ -121,14 +122,14 @@ fun LyricsProviderSheet(
                       Toast
                         .makeText(
                           context,
-                          context.getString(R.string.lyrics_save_sidecar_success, file.name),
+                          resources.getString(R.string.lyrics_save_sidecar_success, file.name),
                           Toast.LENGTH_SHORT,
                         ).show()
                     }.onFailure { error ->
                       Toast
                         .makeText(
                           context,
-                          context.getString(R.string.lyrics_save_sidecar_failed, error.message ?: "error"),
+                          resources.getString(R.string.lyrics_save_sidecar_failed, error.message ?: "error"),
                           Toast.LENGTH_SHORT,
                         ).show()
                     }
@@ -149,14 +150,14 @@ fun LyricsProviderSheet(
                       Toast
                         .makeText(
                           context,
-                          context.getString(R.string.lyrics_embed_success, summary),
+                          resources.getString(R.string.lyrics_embed_success, summary),
                           Toast.LENGTH_SHORT,
                         ).show()
                     }.onFailure { error ->
                       Toast
                         .makeText(
                           context,
-                          context.getString(R.string.lyrics_embed_failed, error.message ?: "error"),
+                          resources.getString(R.string.lyrics_embed_failed, error.message ?: "error"),
                           Toast.LENGTH_SHORT,
                         ).show()
                     }

@@ -62,6 +62,7 @@ internal fun MediaArtworkPanel(
   fileName: String,
 ) {
   val context = LocalContext.current
+  val resources = androidx.compose.ui.platform.LocalResources.current
   val scope = rememberCoroutineScope()
   var saving by remember(artwork) { mutableStateOf(false) }
   val preview by produceState<Result<ImageBitmap>?>(null, artwork) {
@@ -84,13 +85,13 @@ internal fun MediaArtworkPanel(
         scope.launch {
           try {
             MediaArtworkOps.save(context, target, artwork)
-            Toast.success(context, context.getString(R.string.media_info_artwork_saved))
+            Toast.success(context, resources.getString(R.string.media_info_artwork_saved))
           } catch (error: IOException) {
             Log.w(TAG, "Could not save artwork", error)
-            Toast.error(context, context.getString(R.string.media_info_artwork_save_failed))
+            Toast.error(context, resources.getString(R.string.media_info_artwork_save_failed))
           } catch (error: SecurityException) {
             Log.w(TAG, "Permission to save artwork was denied", error)
-            Toast.error(context, context.getString(R.string.media_info_artwork_save_failed))
+            Toast.error(context, resources.getString(R.string.media_info_artwork_save_failed))
           } finally {
             saving = false
           }
@@ -138,7 +139,7 @@ internal fun MediaArtworkPanel(
           saveImage.launch(artwork.downloadName(fileName))
         } catch (error: ActivityNotFoundException) {
           Log.w(TAG, "No document picker is available to save artwork", error)
-          Toast.error(context, context.getString(R.string.media_info_artwork_save_failed))
+          Toast.error(context, resources.getString(R.string.media_info_artwork_save_failed))
         }
       },
       enabled = !saving,

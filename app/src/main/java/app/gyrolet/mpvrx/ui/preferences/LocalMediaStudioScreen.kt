@@ -147,10 +147,41 @@ object LocalMediaStudioScreen : ScrollableSettingsScreen {
         }
       }
 
+    val exportCompressed =
+      rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("video/mp4")) { destUri: Uri? ->
+        val src = sourceUriString.takeIf { it.isNotBlank() }?.let(Uri::parse) ?: return@rememberLauncherForActivityResult
+        if (destUri == null) return@rememberLauncherForActivityResult
+        busy = true
+        statusText = "Compressing with Media3 Transformer (${selectedPreset.label})…"
+        scope.launch {
+          val ext = if (selectedPreset == CompressionPreset.AUDIO_ONLY) "m4a" else "mp4"
+          val tempOut = File(context.cacheDir, "studio_comp_${System.currentTimeMillis()}.$ext")
+          val result =
+            LocalMediaStudioEngine.compressMedia(context, src, tempOut, selectedPreset).mapCatching { file ->
+              withContext(Dispatchers.IO) {
+                context.contentResolver.openOutputStream(destUri, "wt")?.use { out ->
+                  file.inputStream().use { input -> input.copyTo(out) }
+                } ?: error("Cannot write destination")
+                file.length()
+              }
+            }
+          if (tempOut.exists()) tempOut.delete()
+          busy = false
+          statusText =
+            result.fold(
+              onSuccess = { bytes -> "Compressed cleanly (${formatBytes(bytes)}). Original untouched." },
+              onFailure = { err -> "Compression failed: ${err.message ?: "unsupported codec"}" },
+            )
+        }
+      }
+
     Scaffold(
       contentWindowInsets = settingsContentWindowInsets(),
       topBar = {
-        SettingsTopAppBar(title = "Local Media Studio", onBack = { backstack.popSafely() })
+        SettingsTopAppBar(
+          title = androidx.compose.ui.res.stringResource(app.gyrolet.mpvrx.R.string.ond_title_local_media_studio),
+          onBack = { backstack.popSafely() },
+        )
       },
     ) { padding ->
       Column(
@@ -383,6 +414,19 @@ object LocalMediaStudioScreen : ScrollableSettingsScreen {
                 color = cs.primary,
                 fontWeight = FontWeight.Bold,
               )
+              OutlinedButton(onClick = { pickMedia.launch(arrayOf("video/*", "audio/*")) }, modifier = Modifier.fillMaxWidth()) {
+                Text(if (sourceUriString.isBlank()) "Pick source video to compress" else "Change source video")
+              }
+              Button(
+                onClick = {
+                  val ext = if (selectedPreset == CompressionPreset.AUDIO_ONLY) "m4a" else "mp4"
+                  exportCompressed.launch("ondalira_${selectedPreset.name.lowercase()}_${System.currentTimeMillis()}.$ext")
+                },
+                enabled = sourceUriString.isNotBlank() && !busy,
+                modifier = Modifier.fillMaxWidth(),
+              ) {
+                Text("Compress & Export (${selectedPreset.label})")
+              }
             }
           }
         }

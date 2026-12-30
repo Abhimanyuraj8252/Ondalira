@@ -51,6 +51,7 @@ import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.player.ytdlp.YtdlPlaylistMode
 import app.gyrolet.mpvrx.ui.utils.LocalBackStack
 import app.gyrolet.mpvrx.ui.utils.popSafely
+import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
@@ -167,6 +168,9 @@ object DownloadTemplatesScreen : ScrollableSettingsScreen {
     var subUrl by remember { mutableStateOf("") }
     var subLabel by remember { mutableStateOf("") }
     var subPreset by remember { mutableStateOf("best_video") }
+    var subEnqueueFirst by remember { mutableStateOf(false) }
+    var pollingSubs by remember { mutableStateOf(false) }
+    val subScope = androidx.compose.runtime.rememberCoroutineScope()
 
     fun saveCustom(list: List<DownloadTemplate>) {
       customTemplates = list
@@ -188,7 +192,7 @@ object DownloadTemplatesScreen : ScrollableSettingsScreen {
     Scaffold(
       topBar = {
         SettingsTopAppBar(
-          title = "Download Templates (Seal)",
+          title = androidx.compose.ui.res.stringResource(app.gyrolet.mpvrx.R.string.ond_title_download_templates),
           onBack = { backstack.popSafely() },
         )
       },
@@ -329,6 +333,17 @@ object DownloadTemplatesScreen : ScrollableSettingsScreen {
                   }
                   Spacer(Modifier.width(8.dp))
                 }
+                Row(
+                  modifier = Modifier.fillMaxWidth(),
+                  verticalAlignment = Alignment.CenterVertically,
+                  horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                  Text("Queue existing items on first poll", style = MaterialTheme.typography.bodySmall)
+                  app.gyrolet.mpvrx.ui.components.IconSwitch(
+                    checked = subEnqueueFirst,
+                    onCheckedChange = { subEnqueueFirst = it },
+                  )
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                   Button(
                     onClick = {
@@ -345,6 +360,7 @@ object DownloadTemplatesScreen : ScrollableSettingsScreen {
                             label = subLabel.trim().ifBlank { safeUrl.substringAfter("://").substringBefore('/') },
                             formatPresetId = subPreset,
                             wifiOnly = subWifiOnly,
+                            enqueueOnFirstPoll = subEnqueueFirst,
                           )
                       subscriptions = next
                       DownloadSubscriptionStore.save(context, next)
@@ -357,15 +373,36 @@ object DownloadTemplatesScreen : ScrollableSettingsScreen {
                   ) { Text("Add Source") }
                   OutlinedButton(
                     onClick = {
-                      val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                      cm.setPrimaryClip(ClipData.newPlainText("Ondalira subscriptions", DownloadSubscriptionStore.exportCredentialFreeJson(subscriptions)))
-                      AppToast.makeText(context, "Copied credential-free JSON", AppToast.LENGTH_SHORT).show()
+                      if (pollingSubs) return@OutlinedButton
+                      pollingSubs = true
+                      subScope.launch {
+                        val res = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                          runCatching { DownloadSubscriptionStore.pollAllNow(context) }
+                        }
+                        pollingSubs = false
+                        res.onSuccess { (updated, queued) ->
+                          subscriptions = updated
+                          AppToast.makeText(context, "Polled ${updated.size} source(s) · $queued new queued", AppToast.LENGTH_SHORT).show()
+                        }.onFailure { err ->
+                          AppToast.makeText(context, "Poll failed: ${err.message}", AppToast.LENGTH_LONG).show()
+                        }
+                      }
                     },
-                    enabled = subscriptions.isNotEmpty(),
+                    enabled = subscriptions.isNotEmpty() && !pollingSubs,
                     shape = RoundedCornerShape(50),
                     modifier = Modifier.weight(1f),
-                  ) { Text("Export JSON") }
+                  ) { Text(if (pollingSubs) "Polling…" else "Poll Now") }
                 }
+                OutlinedButton(
+                  onClick = {
+                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                    cm.setPrimaryClip(ClipData.newPlainText("Ondalira subscriptions", DownloadSubscriptionStore.exportCredentialFreeJson(subscriptions)))
+                    AppToast.makeText(context, "Copied credential-free JSON", AppToast.LENGTH_SHORT).show()
+                  },
+                  enabled = subscriptions.isNotEmpty(),
+                  shape = RoundedCornerShape(50),
+                  modifier = Modifier.fillMaxWidth(),
+                ) { Text("Export Credential-Free JSON") }
                 subscriptions.forEach { sub ->
                   Surface(
                     shape = RoundedCornerShape(14.dp),

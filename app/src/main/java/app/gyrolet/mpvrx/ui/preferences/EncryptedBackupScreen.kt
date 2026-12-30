@@ -42,6 +42,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.room.withTransaction
 import app.gyrolet.mpvrx.database.MpvRxDatabase
 import app.gyrolet.mpvrx.database.entities.PlaybackBookmarkEntity
 import app.gyrolet.mpvrx.database.entities.PlaybackStateEntity
@@ -196,42 +197,38 @@ object EncryptedBackupScreen : ScrollableSettingsScreen {
 
     suspend fun buildExportPayload(): BackupPayloadV2 =
       withContext(Dispatchers.IO) {
+        val activePid = UserProfileStore.getActiveId(context)
         val raw = collectRawPreferences()
         val (safePrefs, redacted) = EncryptedBackupV2Codec.filterSafePreferences(raw, selectedCategories, excludeSecrets)
+        // Propagate DAO failures explicitly instead of silently writing empty lists (T-05).
         val bookmarks =
           if (BackupCategory.BOOKMARKS in selectedCategories) {
-            runCatching {
-              db.playbackBookmarkDao().getAllForSync().map {
-                BackupBookmarkRecord(it.mediaId, it.positionMs, it.title, it.createdAt)
-              }
-            }.getOrDefault(emptyList())
+            db.playbackBookmarkDao().getAllForSync(activePid).map {
+              BackupBookmarkRecord(it.mediaId, it.positionMs, it.title, it.createdAt)
+            }
           } else {
             emptyList()
           }
         val playlists =
           if (BackupCategory.PLAYLISTS in selectedCategories) {
-            runCatching {
-              val dao = db.playlistDao()
-              dao.getAllPlaylists()
-                .filterNot { it.isXtreamPlaylist || it.isM3uPlaylist }
-                .map { pl ->
-                  val items =
-                    dao.getPlaylistItems(pl.id).map { item ->
-                      BackupPlaylistItemRecord(item.filePath, item.fileName, item.position, item.addedAt, item.isFavorite)
-                    }
-                  BackupPlaylistRecord(pl.name, pl.isAudio, pl.createdAt, pl.updatedAt, items)
-                }
-            }.getOrDefault(emptyList())
+            val dao = db.playlistDao()
+            dao.getAllPlaylists(activePid)
+              .filterNot { it.isXtreamPlaylist || it.isM3uPlaylist }
+              .map { pl ->
+                val items =
+                  dao.getPlaylistItems(pl.id).map { item ->
+                    BackupPlaylistItemRecord(item.filePath, item.fileName, item.position, item.addedAt, item.isFavorite)
+                  }
+                BackupPlaylistRecord(pl.name, pl.isAudio, pl.createdAt, pl.updatedAt, items)
+              }
           } else {
             emptyList()
           }
         val watchStates =
           if (BackupCategory.WATCH_STATE in selectedCategories) {
-            runCatching {
-              db.videoDataDao().getAllPlaybackStates().map { st ->
-                BackupWatchStateRecord(st.mediaTitle, st.lastPosition, st.timeRemaining, st.hasBeenWatched, st.newLabelOverride)
-              }
-            }.getOrDefault(emptyList())
+            db.videoDataDao().getAllPlaybackStates(activePid).map { st ->
+              BackupWatchStateRecord(st.mediaTitle, st.lastPosition, st.timeRemaining, st.hasBeenWatched, st.newLabelOverride)
+            }
           } else {
             emptyList()
           }
@@ -286,12 +283,19 @@ object EncryptedBackupScreen : ScrollableSettingsScreen {
       mode: BackupRestoreMode,
     ): Pair<Int, Int> =
       withContext(Dispatchers.IO) {
+        val activePid = UserProfileStore.getActiveId(context)
         val current = collectRawPreferences()
         val (safeIncoming, _) =
           EncryptedBackupV2Codec.filterSafePreferences(payload.preferences, BackupCategory.entries.toSet(), excludeSecrets = true)
+        val categoryFiles =
+          payload.categories
+            .mapNotNull { catId -> BackupCategory.entries.firstOrNull { it.id == catId }?.prefFile }
+            .toSet()
         val targetFiles =
           if (mode == BackupRestoreMode.REPLACE) {
-            safeIncoming.keys.map { it.substringBefore("::") }.toSet()
+            (safeIncoming.keys.map { it.substringBefore("::") }.toSet() + categoryFiles)
+              .filter { it in EncryptedBackupV2Codec.allowedPrefFiles }
+              .toSet()
           } else {
             emptySet()
           }
@@ -301,7 +305,57 @@ object EncryptedBackupScreen : ScrollableSettingsScreen {
         }
         safeIncoming.keys.forEach { key -> original.putIfAbsent(key, current[key] ?: "X:") }
 
-        val rollbackBytes = EncryptedBackupCrypto.encrypt(json.encodeToString(codec, original).encodeToByteArray(), password)
+        val touchesBookmarks = payload.bookmarks.isNotEmpty() || (mode == BackupRestoreMode.REPLACE && BackupCategory.BOOKMARKS.id in payload.categories)
+        val touchesPlaylists = payload.playlists.isNotEmpty() || (mode == BackupRestoreMode.REPLACE && BackupCategory.PLAYLISTS.id in payload.categories)
+        val touchesWatchStates = payload.watchStates.isNotEmpty() || (mode == BackupRestoreMode.REPLACE && BackupCategory.WATCH_STATE.id in payload.categories)
+
+        // Snapshot full pre-restore Room state for the active profile so Rollback reverts DB + prefs (T-06).
+        val preBookmarks =
+          if (touchesBookmarks) {
+            db.playbackBookmarkDao().getAllForSync(activePid).map {
+              BackupBookmarkRecord(it.mediaId, it.positionMs, it.title, it.createdAt)
+            }
+          } else {
+            emptyList()
+          }
+        val prePlaylists =
+          if (touchesPlaylists) {
+            val pDao = db.playlistDao()
+            pDao.getAllPlaylists(activePid)
+              .filterNot { it.isXtreamPlaylist || it.isM3uPlaylist }
+              .map { pl ->
+                val items =
+                  pDao.getPlaylistItems(pl.id).map { item ->
+                    BackupPlaylistItemRecord(item.filePath, item.fileName, item.position, item.addedAt, item.isFavorite)
+                  }
+                BackupFullPlaylistSnapshot(pl.name, pl.isAudio, pl.createdAt, pl.updatedAt, items)
+              }
+          } else {
+            emptyList()
+          }
+        val preWatchStates =
+          if (touchesWatchStates) {
+            db.videoDataDao().getAllPlaybackStates(activePid).map { st ->
+              BackupWatchStateRecord(st.mediaTitle, st.lastPosition, st.timeRemaining, st.hasBeenWatched, st.newLabelOverride)
+            }
+          } else {
+            emptyList()
+          }
+
+        val rollbackSnapshot =
+          BackupRollbackSnapshot(
+            schemaVersion = BackupRollbackSnapshot.CURRENT_ROLLBACK_SCHEMA,
+            profileId = activePid,
+            preferences = original,
+            affectedPrefFiles = targetFiles.toList(),
+            bookmarks = preBookmarks,
+            playlists = prePlaylists,
+            watchStates = preWatchStates,
+            restoreBookmarks = touchesBookmarks,
+            restorePlaylists = touchesPlaylists,
+            restoreWatchStates = touchesWatchStates,
+          )
+        val rollbackBytes = EncryptedBackupCrypto.encrypt(EncryptedBackupV2Codec.encodeRollback(rollbackSnapshot), password)
         require(rollbackBytes.size <= MAX_BACKUP_BYTES)
         val stream = rollbackFile.startWrite()
         try {
@@ -314,64 +368,164 @@ object EncryptedBackupScreen : ScrollableSettingsScreen {
         check(rollbackFile.readFully().contentEquals(rollbackBytes))
 
         val editors = prepareEditors(safeIncoming, undo = false, clearFiles = targetFiles)
-        val recovery = prepareEditors(original, undo = true)
+        val recovery = prepareEditors(original, undo = true, clearFiles = targetFiles)
         if (!editors.all { it.commit() }) {
           val recovered = recovery.all { it.commit() }
           error(if (recovered) "Write failed. Changes reverted." else "Write failed. Retry rollback.")
         }
 
-        var restoredBookmarks = 0
-        if (payload.bookmarks.isNotEmpty()) {
-          val dao = db.playbackBookmarkDao()
-          for (bm in payload.bookmarks.take(2_000)) {
-            if (dao.countMatching(bm.mediaId, bm.positionMs, bm.title) == 0) {
-              dao.add(
+        // Execute all Room writes inside one atomic transaction; revert prefs if DB transaction fails.
+        val dbRestoredCount =
+          try {
+            db.withTransaction {
+              var restoredBookmarks = 0
+              if (touchesBookmarks) {
+                val dao = db.playbackBookmarkDao()
+                if (mode == BackupRestoreMode.REPLACE) dao.deleteAllPlainForProfile(activePid)
+                for (bm in payload.bookmarks) {
+                  if (dao.countMatching(bm.mediaId, bm.positionMs, bm.title, activePid) == 0) {
+                    dao.add(
+                      PlaybackBookmarkEntity(
+                        mediaId = bm.mediaId,
+                        positionMs = bm.positionMs,
+                        title = bm.title,
+                        createdAt = bm.createdAt,
+                        profileId = activePid,
+                      ),
+                    )
+                    restoredBookmarks++
+                  }
+                }
+              }
+              var restoredPlaylists = 0
+              if (touchesPlaylists) {
+                val pDao = db.playlistDao()
+                if (mode == BackupRestoreMode.REPLACE) pDao.deleteLocalPlaylistsForProfile(activePid)
+                val existingNames = pDao.getAllPlaylists(activePid).map { it.name.lowercase() to it.isAudio }.toSet()
+                for (pl in payload.playlists) {
+                  if ((pl.name.lowercase() to pl.isAudio) in existingNames) continue
+                  val items =
+                    pl.items.map { item ->
+                      PlaylistItemEntity(
+                        playlistId = 0,
+                        filePath = item.filePath,
+                        fileName = item.fileName,
+                        position = item.position,
+                        addedAt = item.addedAt,
+                        isFavorite = item.isFavorite,
+                      )
+                    }
+                  pDao.insertPlaylistWithItems(
+                    PlaylistEntity(
+                      name = pl.name,
+                      createdAt = pl.createdAt,
+                      updatedAt = pl.updatedAt,
+                      isAudio = pl.isAudio,
+                      profileId = activePid,
+                    ),
+                    items,
+                  )
+                  restoredPlaylists++
+                }
+              }
+              var restoredWatchStates = 0
+              if (touchesWatchStates) {
+                val wDao = db.videoDataDao()
+                if (mode == BackupRestoreMode.REPLACE) wDao.clearAllPlaybackStates(activePid)
+                for (ws in payload.watchStates) {
+                  val existing = wDao.getVideoDataByTitle(ws.mediaTitle, activePid)
+                  if (existing == null) {
+                    wDao.upsert(
+                      PlaybackStateEntity(
+                        mediaTitle = ws.mediaTitle,
+                        lastPosition = ws.lastPosition,
+                        playbackSpeed = 1.0,
+                        sid = -1,
+                        subDelay = 0,
+                        subSpeed = 1.0,
+                        aid = -1,
+                        audioDelay = 0,
+                        timeRemaining = ws.timeRemaining,
+                        hasBeenWatched = ws.hasBeenWatched,
+                        newLabelOverride = ws.newLabelOverride,
+                        profileId = activePid,
+                      ),
+                    )
+                    restoredWatchStates++
+                  } else if (mode == BackupRestoreMode.REPLACE) {
+                    wDao.upsert(
+                      existing.copy(
+                        lastPosition = ws.lastPosition,
+                        timeRemaining = ws.timeRemaining,
+                        hasBeenWatched = ws.hasBeenWatched,
+                        newLabelOverride = ws.newLabelOverride,
+                      ),
+                    )
+                    restoredWatchStates++
+                  }
+                }
+              }
+              restoredBookmarks + restoredPlaylists + restoredWatchStates
+            }
+          } catch (dbErr: Exception) {
+            val _ = recovery.all { it.commit() }
+            throw IllegalStateException("Database restore rolled back atomically: ${dbErr.message}", dbErr)
+          }
+        safeIncoming.size to dbRestoredCount
+      }
+
+    suspend fun applyRollback(password: String): String =
+      withContext(Dispatchers.IO) {
+        val raw = EncryptedBackupCrypto.decrypt(rollbackFile.readFully(), password)
+        val snapshot = EncryptedBackupV2Codec.decodeRollbackAny(raw)
+        val pid = snapshot.profileId.ifBlank { UserProfileStore.getActiveId(context) }
+        db.withTransaction {
+          if (snapshot.restoreBookmarks) {
+            val bDao = db.playbackBookmarkDao()
+            bDao.deleteAllPlainForProfile(pid)
+            snapshot.bookmarks.forEach { bm ->
+              bDao.add(
                 PlaybackBookmarkEntity(
                   mediaId = bm.mediaId,
                   positionMs = bm.positionMs,
                   title = bm.title,
                   createdAt = bm.createdAt,
+                  profileId = pid,
                 ),
               )
-              restoredBookmarks++
             }
           }
-        }
-        var restoredPlaylists = 0
-        if (payload.playlists.isNotEmpty()) {
-          val pDao = db.playlistDao()
-          val existingNames = pDao.getAllPlaylists().map { it.name.lowercase() to it.isAudio }.toSet()
-          for (pl in payload.playlists.take(200)) {
-            if ((pl.name.lowercase() to pl.isAudio) in existingNames) continue
-            val items =
-              pl.items.take(500).map { item ->
-                PlaylistItemEntity(
-                  playlistId = 0,
-                  filePath = item.filePath,
-                  fileName = item.fileName,
-                  position = item.position,
-                  addedAt = item.addedAt,
-                  isFavorite = item.isFavorite,
-                )
-              }
-            pDao.insertPlaylistWithItems(
-              PlaylistEntity(
-                name = pl.name,
-                createdAt = pl.createdAt,
-                updatedAt = pl.updatedAt,
-                isAudio = pl.isAudio,
-              ),
-              items,
-            )
-            restoredPlaylists++
+          if (snapshot.restorePlaylists) {
+            val pDao = db.playlistDao()
+            pDao.deleteLocalPlaylistsForProfile(pid)
+            snapshot.playlists.forEach { pl ->
+              val items =
+                pl.items.map { item ->
+                  PlaylistItemEntity(
+                    playlistId = 0,
+                    filePath = item.filePath,
+                    fileName = item.fileName,
+                    position = item.position,
+                    addedAt = item.addedAt,
+                    isFavorite = item.isFavorite,
+                  )
+                }
+              pDao.insertPlaylistWithItems(
+                PlaylistEntity(
+                  name = pl.name,
+                  createdAt = pl.createdAt,
+                  updatedAt = pl.updatedAt,
+                  isAudio = pl.isAudio,
+                  profileId = pid,
+                ),
+                items,
+              )
+            }
           }
-        }
-        var restoredWatchStates = 0
-        if (payload.watchStates.isNotEmpty()) {
-          val wDao = db.videoDataDao()
-          for (ws in payload.watchStates.take(5_000)) {
-            val existing = wDao.getVideoDataByTitle(ws.mediaTitle)
-            if (existing == null) {
+          if (snapshot.restoreWatchStates) {
+            val wDao = db.videoDataDao()
+            wDao.clearAllPlaybackStates(pid)
+            snapshot.watchStates.forEach { ws ->
               wDao.upsert(
                 PlaybackStateEntity(
                   mediaTitle = ws.mediaTitle,
@@ -385,33 +539,24 @@ object EncryptedBackupScreen : ScrollableSettingsScreen {
                   timeRemaining = ws.timeRemaining,
                   hasBeenWatched = ws.hasBeenWatched,
                   newLabelOverride = ws.newLabelOverride,
+                  profileId = pid,
                 ),
               )
-              restoredWatchStates++
-            } else if (mode == BackupRestoreMode.REPLACE) {
-              wDao.upsert(
-                existing.copy(
-                  lastPosition = ws.lastPosition,
-                  timeRemaining = ws.timeRemaining,
-                  hasBeenWatched = ws.hasBeenWatched,
-                  newLabelOverride = ws.newLabelOverride,
-                ),
-              )
-              restoredWatchStates++
             }
           }
         }
-        safeIncoming.size to (restoredBookmarks + restoredPlaylists + restoredWatchStates)
+        val clearFiles = snapshot.affectedPrefFiles.filter { it in EncryptedBackupV2Codec.allowedPrefFiles }.toSet()
+        val editors = prepareEditors(snapshot.preferences, undo = true, clearFiles = clearFiles)
+        if (!editors.all { it.commit() }) error("Rollback write failed")
+        rollbackFile.delete()
+        val dbSummary = buildList {
+          if (snapshot.restoreBookmarks) add("${snapshot.bookmarks.size} bookmarks")
+          if (snapshot.restorePlaylists) add("${snapshot.playlists.size} playlists")
+          if (snapshot.restoreWatchStates) add("${snapshot.watchStates.size} watch states")
+        }.joinToString(", ")
+        if (dbSummary.isBlank()) "${snapshot.preferences.size} settings"
+        else "${snapshot.preferences.size} settings & $dbSummary"
       }
-
-    fun applyRollback(password: String): Int {
-      val raw = EncryptedBackupCrypto.decrypt(rollbackFile.readFully(), password).decodeToString(throwOnInvalidSequence = true)
-      val original = json.decodeFromString(codec, raw)
-      val editors = prepareEditors(original, undo = true)
-      if (!editors.all { it.commit() }) error("Rollback write failed")
-      rollbackFile.delete()
-      return original.size
-    }
 
     val exportLauncher =
       rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri: Uri? ->
@@ -420,7 +565,12 @@ object EncryptedBackupScreen : ScrollableSettingsScreen {
           val result =
             runCatching {
               val payload = buildExportPayload()
-              require(payload.preferences.isNotEmpty() || payload.bookmarks.isNotEmpty()) { "Select at least one non-empty category" }
+              require(
+                payload.preferences.isNotEmpty() ||
+                  payload.bookmarks.isNotEmpty() ||
+                  payload.playlists.isNotEmpty() ||
+                  payload.watchStates.isNotEmpty(),
+              ) { "Select at least one non-empty category" }
               val blob =
                 withContext(Dispatchers.IO) {
                   val bytes = EncryptedBackupV2Codec.encodeV2(payload)
@@ -429,10 +579,11 @@ object EncryptedBackupScreen : ScrollableSettingsScreen {
                   checkNotNull(context.contentResolver.openOutputStream(uri, "wt")).use { it.write(encrypted) }
                   encrypted.size
                 }
-              Triple(blob, payload.preferences.size, payload.bookmarks.size to payload.redactedCount)
+              Triple(blob, payload.preferences.size, Triple(payload.bookmarks.size, payload.playlists.size, payload.watchStates.size) to payload.redactedCount)
             }
           result.onSuccess { (bytes, prefsCount, meta) ->
-            statusText = "Exported v2 backup (${formatBytes(bytes.toLong())}) · $prefsCount settings, ${meta.first} bookmarks, ${meta.second} secrets redacted"
+            val (counts, redacted) = meta
+            statusText = "Exported v2 backup (${formatBytes(bytes.toLong())}) · $prefsCount settings, ${counts.first} bookmarks, ${counts.second} playlists, ${counts.third} watch states, $redacted secrets redacted"
             AppToast.makeText(context, statusText, AppToast.LENGTH_SHORT).show()
           }.onFailure { err ->
             statusText = "Export failed: ${err.message}"
@@ -469,7 +620,7 @@ object EncryptedBackupScreen : ScrollableSettingsScreen {
     Scaffold(
       topBar = {
         SettingsTopAppBar(
-          title = "Encrypted Backup & Rollback",
+          title = androidx.compose.ui.res.stringResource(app.gyrolet.mpvrx.R.string.ond_title_encrypted_backup),
           onBack = { backstack.popSafely() },
         )
       },
@@ -575,7 +726,7 @@ object EncryptedBackupScreen : ScrollableSettingsScreen {
                           hasRollback = rollbackFile.baseFile.exists()
                           statusText =
                             res.fold(
-                              onSuccess = { (p, b) -> "Restored $p settings & $b new bookmarks (${mode.name.lowercase()}) · Rollback saved" },
+                              onSuccess = { (p, b) -> "Restored $p settings & $b library records (${mode.name.lowercase()}) · Full rollback saved" },
                               onFailure = { err -> "Restore failed: ${err.message}" },
                             )
                           AppToast.makeText(context, statusText, AppToast.LENGTH_LONG).show()
@@ -647,7 +798,7 @@ object EncryptedBackupScreen : ScrollableSettingsScreen {
                         runCatching { restoreMutex.withLock { applyRollback(password) } }
                       }
                       hasRollback = rollbackFile.baseFile.exists()
-                      statusText = res.fold({ "Rolled back $it settings" }, { "Rollback failed. Check the original passphrase." })
+                      statusText = res.fold({ "Rolled back $it" }, { "Rollback failed. Check the original passphrase." })
                       AppToast.makeText(context, statusText, AppToast.LENGTH_LONG).show()
                     }
                   },

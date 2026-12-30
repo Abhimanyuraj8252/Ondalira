@@ -15,6 +15,7 @@ class LibraryTileService : TileService() {
     if (Build.VERSION.SDK_INT >= 34) {
       startActivityAndCollapse(PendingIntent.getActivity(this, 0, intent, PendingIntent.FLAG_IMMUTABLE))
     } else {
+      @android.annotation.SuppressLint("StartActivityAndCollapseDeprecated")
       startActivityAndCollapse(intent)
     }
   }

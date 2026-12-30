@@ -18,15 +18,18 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -35,9 +38,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -46,14 +51,22 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.gyrolet.mpvrx.R
 import app.gyrolet.mpvrx.database.MpvRxDatabase
 import app.gyrolet.mpvrx.database.entities.PlaybackStateEntity
+import app.gyrolet.mpvrx.domain.playbackstate.repository.PlaybackStateRepository
+import app.gyrolet.mpvrx.presentation.components.AppAlertDialog
+import app.gyrolet.mpvrx.presentation.components.AppDialogTextButton
 import app.gyrolet.mpvrx.presentation.components.AppSingleChoiceDialog
+import app.gyrolet.mpvrx.repository.WatchStatsRepository
+import app.gyrolet.mpvrx.ui.components.AppToast
 import app.gyrolet.mpvrx.ui.icons.AppIcon
 import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
@@ -64,13 +77,20 @@ import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import org.koin.compose.koinInject
 
-private const val INBOX_PREFS = "ondalira_watch_inbox"
-private const val KEY_SNOOZED_LEGACY = "snoozed_keys"
-private const val KEY_INBOX_STATE = "inbox_state_v2"
+private sealed class InboxItemTarget {
+  abstract val key: String
+
+  data class History(override val key: String, val filePath: String?) : InboxItemTarget()
+
+  data class NewItem(override val key: String) : InboxItemTarget()
+
+  data class Download(override val key: String, val downloadId: Long) : InboxItemTarget()
+}
 
 private fun formatInboxClock(totalSeconds: Int): String {
   val safe = totalSeconds.coerceAtLeast(0)
@@ -103,13 +123,25 @@ object WatchInboxScreen : ScrollableSettingsScreen {
 
     val db = koinInject<MpvRxDatabase>()
     val history = koinInject<app.gyrolet.mpvrx.domain.recentlyplayed.repository.RecentlyPlayedRepository>()
+    val playbackStateRepository = koinInject<PlaybackStateRepository>()
+    val watchStatsRepository = koinInject<WatchStatsRepository>()
+    val resources = LocalResources.current
+    val scope = rememberCoroutineScope()
     val playbackStateDao = remember(db) { db.videoDataDao() }
     val downloadDao = remember(db) { db.downloadItemDao() }
-    val recents by remember(history) { history.observeRecentlyPlayed(100) }.collectAsState(initial = emptyList())
-    val downloads by remember(downloadDao) {
-      downloadDao.observeAll().map { entries ->
+    val metadataDao = remember(db) { db.videoMetadataDao() }
+    // Reactively re-read profile and Kids allow-list whenever UserProfileStore emits (T-03, T-11).
+    val profileVersion by UserProfileStore.changes.collectAsState()
+    val activeProfile = remember(profileVersion) { UserProfileStore.getActive(context) }
+    val activeProfileId = activeProfile.id
+    val kidsAllowedFolders = remember(profileVersion) { UserProfileStore.getKidsAllowedFolders(context) }
+
+    var recentsLimit by rememberSaveable { mutableIntStateOf(50) }
+    val recents by remember(history, recentsLimit) { history.observeRecentlyPlayed(recentsLimit) }.collectAsState(initial = emptyList())
+    val downloads by remember(downloadDao, activeProfile, kidsAllowedFolders) {
+      downloadDao.observeAll(activeProfileId).map { entries ->
         val markers = hashMapOf<String, Boolean>()
-        if (UserProfileStore.getActive(context).kidSafeDefault) emptyList()
+        if (activeProfile.kidSafeDefault) emptyList()
         else entries.filterNot { item ->
           app.gyrolet.mpvrx.utils.history.HiddenHistory.privateItem(
             File(item.dirPath, item.fileName).absolutePath, item.fileName, markers,
@@ -118,18 +150,22 @@ object WatchInboxScreen : ScrollableSettingsScreen {
       }.flowOn(Dispatchers.IO)
     }.collectAsState(initial = emptyList())
 
-    val activeProfile = remember { UserProfileStore.getActive(context) }
-    val kidsAllowedFolders = remember { UserProfileStore.getKidsAllowedFolders(context) }
     val profileAllowedRecents =
       remember(recents, activeProfile, kidsAllowedFolders) {
         recents.filter { UserProfileStore.isPathAllowedForProfile(activeProfile, it.filePath, kidsAllowedFolders) }
       }
-    // Resume is strictly a projection of public history. Never enumerate private resume keys or cached paths.
-    var playbackStates by remember(profileAllowedRecents) { mutableStateOf<List<PlaybackStateEntity>>(emptyList()) }
-    var titleLookup by remember(profileAllowedRecents) { mutableStateOf<Map<String, String>>(emptyMap()) }
-    var sourceLookup by remember(profileAllowedRecents) { mutableStateOf<Map<String, String>>(emptyMap()) }
-    LaunchedEffect(profileAllowedRecents) {
-      if (profileAllowedRecents.isEmpty()) return@LaunchedEffect
+    // Resume & New/Unwatched projections respect active profile and HiddenHistory.
+    var playbackStates by remember(profileAllowedRecents, activeProfileId) { mutableStateOf<List<PlaybackStateEntity>>(emptyList()) }
+    var titleLookup by remember(profileAllowedRecents, activeProfileId) { mutableStateOf<Map<String, String>>(emptyMap()) }
+    var sourceLookup by remember(profileAllowedRecents, activeProfileId) { mutableStateOf<Map<String, String>>(emptyMap()) }
+    var newItems by remember(activeProfile, kidsAllowedFolders, recentsLimit) { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
+    LaunchedEffect(profileAllowedRecents, activeProfileId) {
+      if (profileAllowedRecents.isEmpty()) {
+        titleLookup = emptyMap()
+        sourceLookup = emptyMap()
+        playbackStates = emptyList()
+        return@LaunchedEffect
+      }
       val (titles, sources, states) = withContext(Dispatchers.IO) {
         val titles = linkedMapOf<String, String>()
         val sources = linkedMapOf<String, String>()
@@ -139,7 +175,7 @@ object WatchInboxScreen : ScrollableSettingsScreen {
           val sourceName = File(path).parentFile?.name?.takeIf { it.isNotBlank() }.orEmpty()
           Triple(keys, item.fileName.ifBlank { File(path).name }, sourceName)
         }
-        val indexed = playbackStateDao.statesForInbox(candidates.flatMap { it.first }).associateBy { it.mediaTitle }
+        val indexed = playbackStateDao.statesForInbox(candidates.flatMap { it.first }, activeProfileId).associateBy { it.mediaTitle }
         val states = candidates.mapNotNull { (keys, label, sourceName) ->
           val state = keys.firstNotNullOfOrNull { indexed[it] } ?: return@mapNotNull null
           if (label.isBlank() || state.mediaTitle in titles) return@mapNotNull null
@@ -153,29 +189,50 @@ object WatchInboxScreen : ScrollableSettingsScreen {
       sourceLookup = sources
       playbackStates = states
     }
-
-    val prefs = remember { context.getSharedPreferences(INBOX_PREFS, Context.MODE_PRIVATE) }
-    var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    var inboxState by remember {
-      val loaded =
-        WatchInboxStateCodec.decode(
-          raw = prefs.getString(KEY_INBOX_STATE, null),
-          legacySnoozed = prefs.getStringSet(KEY_SNOOZED_LEGACY, emptySet()).orEmpty(),
-        ).pruneExpired(System.currentTimeMillis())
-      mutableStateOf(loaded)
+    var inboxStateVersion by remember { mutableIntStateOf(0) }
+    LaunchedEffect(activeProfile, kidsAllowedFolders, recentsLimit, inboxStateVersion) {
+      newItems = withContext(Dispatchers.IO) {
+        val markers = hashMapOf<String, Boolean>()
+        val allStates = playbackStateDao.getAllPlaybackStates(activeProfileId).associateBy { it.mediaTitle }
+        val results = mutableListOf<Pair<String, String>>()
+        var offset = 0
+        while (results.size < recentsLimit) {
+          val page = metadataDao.searchPage(offset)
+          if (page.isEmpty()) break
+          offset += page.size
+          for (path in page) {
+            if (!UserProfileStore.isPathAllowedForProfile(activeProfile, path, kidsAllowedFolders)) continue
+            val file = File(path)
+            if (app.gyrolet.mpvrx.utils.history.HiddenHistory.privateItem(path, file.name, markers)) continue
+            val key = PlaybackIdentity.forLocalPath(path)
+            val st = allStates[key]
+            val isNew = st == null || (!st.hasBeenWatched && st.lastPosition == 0 && st.newLabelOverride != false)
+            if (isNew) {
+              results += key to path
+              if (results.size >= recentsLimit) break
+            }
+          }
+        }
+        results
+      }
     }
-    var lastUndo by remember { mutableStateOf<Pair<String, WatchInboxUndo>?>(null) }
-    var snoozeTargetKey by remember { mutableStateOf<String?>(null) }
+
+    var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    var inboxState by remember(activeProfileId) {
+      mutableStateOf(WatchInboxStore.load(context, activeProfileId, System.currentTimeMillis()))
+    }
+    var lastUndo by remember(activeProfileId) { mutableStateOf<Pair<String, WatchInboxUndo>?>(null) }
+    var actionTarget by remember { mutableStateOf<InboxItemTarget?>(null) }
+    var showClearDialog by remember { mutableStateOf(false) }
+    var clearHistoryOpt by remember { mutableStateOf(true) }
+    var clearInboxPrefsOpt by remember { mutableStateOf(true) }
+    var clearDownloadsOpt by remember { mutableStateOf(false) }
+    var clearStatsOpt by remember { mutableStateOf(false) }
     var tab by rememberSaveable { mutableStateOf("All") }
 
     fun persist(next: WatchInboxState) {
       nowMs = System.currentTimeMillis()
-      val pruned = next.pruneExpired(nowMs)
-      inboxState = pruned
-      prefs.edit()
-        .putString(KEY_INBOX_STATE, WatchInboxStateCodec.encode(pruned))
-        .remove(KEY_SNOOZED_LEGACY)
-        .apply()
+      inboxState = WatchInboxStore.save(context, activeProfileId, next, nowMs)
     }
 
     fun applySnooze(key: String, duration: SnoozeDuration) {
@@ -227,43 +284,199 @@ object WatchInboxScreen : ScrollableSettingsScreen {
         WatchInboxStateCodec.sortPinnedFirst(visible, { "dl_${it.id}" }, inboxState.pinnedKeys)
       }
 
-    val totalPending = inProgress.size + activeRecents.size + attentionDownloads.size
+    val visibleNewItems =
+      remember(newItems, inboxState, nowMs) {
+        val visible = newItems.filterNot { (key, path) ->
+          val src = File(path).parentFile?.name
+          inboxState.isSnoozed(key, nowMs) || inboxState.isSourceMuted(src)
+        }
+        WatchInboxStateCodec.sortPinnedFirst(visible, { it.first }, inboxState.pinnedKeys)
+      }
+    val totalPending =
+      WatchInboxStateCodec.distinctPendingCount(
+        inProgressKeys = inProgress.map { it.mediaTitle },
+        recentKeys = activeRecents.map { PlaybackIdentity.forLocalPath(it.filePath) },
+        newItemKeys = visibleNewItems.map { it.first },
+        downloadKeys = attentionDownloads.map { "dl_${it.id}" },
+      )
     val pinnedCount =
-      inProgress.count { it.mediaTitle in inboxState.pinnedKeys } +
-        activeRecents.count { it.filePath in inboxState.pinnedKeys } +
-        attentionDownloads.count { "dl_${it.id}" in inboxState.pinnedKeys }
+      (
+        inProgress.filter { it.mediaTitle in inboxState.pinnedKeys }.map { it.mediaTitle } +
+          activeRecents.filter { it.filePath in inboxState.pinnedKeys }.map { PlaybackIdentity.forLocalPath(it.filePath) } +
+          visibleNewItems.filter { it.first in inboxState.pinnedKeys }.map { it.first } +
+          attentionDownloads.filter { "dl_${it.id}" in inboxState.pinnedKeys }.map { "dl_${it.id}" }
+      ).toSet().size
     val activeSnoozedCount = inboxState.activeSnoozedCount(nowMs)
+    val canClearAnything =
+      inProgress.isNotEmpty() ||
+        activeRecents.isNotEmpty() ||
+        attentionDownloads.isNotEmpty() ||
+        activeSnoozedCount > 0 ||
+        inboxState.mutedSources.isNotEmpty() ||
+        inboxState.pinnedKeys.isNotEmpty()
 
-    if (snoozeTargetKey != null) {
-      val key = snoozeTargetKey!!
-      AppSingleChoiceDialog(
-        value = SnoozeDuration.ONE_HOUR,
-        values = SnoozeDuration.entries,
-        onValueChange = { choice ->
-          snoozeTargetKey = null
-          applySnooze(key, choice)
+    if (showClearDialog) {
+      AppAlertDialog(
+        onDismissRequest = { showClearDialog = false },
+        title = { Text(stringResource(R.string.ond_inbox_clear_title)) },
+        text = {
+          Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+              stringResource(R.string.ond_inbox_clear_desc),
+              style = MaterialTheme.typography.bodySmall,
+              color = cs.onSurfaceVariant,
+            )
+            ClearOptionRow(
+              checked = clearHistoryOpt,
+              label = stringResource(R.string.ond_inbox_clear_history),
+              onToggle = { clearHistoryOpt = it },
+            )
+            ClearOptionRow(
+              checked = clearInboxPrefsOpt,
+              label = stringResource(R.string.ond_inbox_clear_prefs),
+              onToggle = { clearInboxPrefsOpt = it },
+            )
+            ClearOptionRow(
+              checked = clearDownloadsOpt,
+              label = stringResource(R.string.ond_inbox_clear_downloads),
+              onToggle = { clearDownloadsOpt = it },
+            )
+            if (!activeProfile.historyFree) {
+              ClearOptionRow(
+                checked = clearStatsOpt,
+                label = stringResource(R.string.ond_inbox_clear_stats),
+                onToggle = { clearStatsOpt = it },
+              )
+            }
+          }
         },
-        onDismissRequest = { snoozeTargetKey = null },
-        title = { Text("Snooze item") },
-        valueToText = { AnnotatedString(it.label) },
+        confirmButton = {
+          AppDialogTextButton(
+            onClick = {
+              val options =
+                WatchInboxClearOptions(
+                  clearHistory = clearHistoryOpt,
+                  clearInboxPrefs = clearInboxPrefsOpt,
+                  clearUnfinishedDownloads = clearDownloadsOpt,
+                  clearWatchStats = clearStatsOpt && !activeProfile.historyFree,
+                )
+              if (!options.clearHistory && !options.clearInboxPrefs && !options.clearUnfinishedDownloads && !options.clearWatchStats) {
+                AppToast.makeText(context, resources.getString(R.string.ond_inbox_clear_select_one), AppToast.LENGTH_SHORT).show()
+                return@AppDialogTextButton
+              }
+              showClearDialog = false
+              scope.launch {
+                WatchInboxClearHelper.clear(
+                  context = context,
+                  db = db,
+                  playbackStateRepository = playbackStateRepository,
+                  watchStatsRepository = watchStatsRepository,
+                  profileId = activeProfileId,
+                  options = options,
+                )
+                nowMs = System.currentTimeMillis()
+                inboxState = WatchInboxStore.load(context, activeProfileId, nowMs)
+                lastUndo = null
+                inboxStateVersion++
+                AppToast.makeText(context, resources.getString(R.string.ond_inbox_cleared_toast), AppToast.LENGTH_SHORT).show()
+              }
+            },
+          ) {
+            Text(stringResource(R.string.ond_inbox_clear_confirm), color = cs.error, fontWeight = FontWeight.Bold)
+          }
+        },
+        dismissButton = {
+          AppDialogTextButton(onClick = { showClearDialog = false }) {
+            Text(stringResource(R.string.ond_cancel))
+          }
+        },
+      )
+    }
+
+    actionTarget?.let { target ->
+      val removeLabel =
+        when (target) {
+          is InboxItemTarget.History -> stringResource(R.string.ond_inbox_remove_history)
+          is InboxItemTarget.Download -> stringResource(R.string.ond_inbox_remove_queue)
+          is InboxItemTarget.NewItem -> null
+        }
+      val choices =
+        buildList {
+          addAll(SnoozeDuration.entries.map { it.label })
+          if (removeLabel != null) add(removeLabel)
+        }
+      AppSingleChoiceDialog(
+        value = choices.first(),
+        values = choices,
+        onValueChange = { choice ->
+          actionTarget = null
+          val duration = SnoozeDuration.entries.firstOrNull { it.label == choice }
+          if (duration != null) {
+            applySnooze(target.key, duration)
+          } else {
+            scope.launch {
+              when (target) {
+                is InboxItemTarget.History ->
+                  WatchInboxClearHelper.removeSingleHistoryItem(
+                    context = context,
+                    db = db,
+                    playbackStateRepository = playbackStateRepository,
+                    profileId = activeProfileId,
+                    mediaKey = target.key,
+                    filePath = target.filePath,
+                  )
+                is InboxItemTarget.Download ->
+                  WatchInboxClearHelper.removeSingleDownloadItem(
+                    context = context,
+                    db = db,
+                    profileId = activeProfileId,
+                    downloadId = target.downloadId,
+                  )
+                is InboxItemTarget.NewItem -> Unit
+              }
+              nowMs = System.currentTimeMillis()
+              inboxState = WatchInboxStore.load(context, activeProfileId, nowMs)
+              lastUndo = null
+              inboxStateVersion++
+              AppToast.makeText(context, resources.getString(R.string.ond_inbox_removed_toast), AppToast.LENGTH_SHORT).show()
+            }
+          }
+        },
+        onDismissRequest = { actionTarget = null },
+        title = { Text(stringResource(R.string.ond_inbox_item_actions)) },
+        valueToText = { AnnotatedString(it) },
       )
     }
 
     Scaffold(
       contentWindowInsets = settingsContentWindowInsets(),
       topBar = {
-        SettingsTopAppBar(title = "Watch Inbox", onBack = { backstack.popSafely() })
+        SettingsTopAppBar(
+          title = stringResource(R.string.ond_title_watch_inbox),
+          onBack = { backstack.popSafely() },
+          extraActions = {
+            IconButton(
+              onClick = { showClearDialog = true },
+            ) {
+              Icon(
+                Icons.RoundedFilled.Delete,
+                contentDescription = stringResource(R.string.ond_inbox_clear_title),
+                tint = if (canClearAnything) cs.error else cs.onSurfaceVariant,
+              )
+            }
+          },
+        )
       },
     ) { padding ->
-      Column(
+      LazyColumn(
         modifier =
           Modifier
             .fillMaxSize()
-            .settingsScaffoldPadding(padding)
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 14.dp),
+            .settingsScaffoldPadding(padding),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
       ) {
+        item(key = "hero") {
         // Sculpted Hero Overview Card
         Surface(
           shape = RoundedCornerShape(24.dp),
@@ -320,6 +533,28 @@ object WatchInboxScreen : ScrollableSettingsScreen {
                   color = cs.onSurface,
                 )
               }
+              Surface(
+                shape = CircleShape,
+                color = cs.errorContainer.copy(alpha = 0.72f),
+                border = BorderStroke(0.75.dp, cs.error.copy(alpha = 0.35f)),
+                modifier = Modifier.clip(CircleShape).clickable { showClearDialog = true },
+              ) {
+                Row(
+                  modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
+                  verticalAlignment = Alignment.CenterVertically,
+                  horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                  Icon(Icons.RoundedFilled.Delete, contentDescription = null, modifier = Modifier.size(14.dp), tint = cs.error)
+                  Text(
+                    stringResource(R.string.ond_inbox_clear_action),
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = cs.error,
+                    maxLines = 1,
+                    softWrap = false,
+                  )
+                }
+              }
             }
 
             Row(
@@ -332,14 +567,19 @@ object WatchInboxScreen : ScrollableSettingsScreen {
               InboxMetricPill("Recent", activeRecents.size, cs.secondary, tab == "Recent", Modifier.weight(1f)) {
                 tab = if (tab == "Recent") "All" else "Recent"
               }
+              InboxMetricPill("New", visibleNewItems.size, cs.tertiary, tab == "New", Modifier.weight(1f)) {
+                tab = if (tab == "New") "All" else "New"
+              }
               InboxMetricPill("Transfers", attentionDownloads.size, cs.tertiary, tab == "Downloads", Modifier.weight(1f)) {
                 tab = if (tab == "Downloads") "All" else "Downloads"
               }
             }
           }
         }
+        }
 
         // Scrollable Filter Chips
+        item(key = "chips") {
         Row(
           modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
           horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -347,6 +587,7 @@ object WatchInboxScreen : ScrollableSettingsScreen {
           listOf(
             "All" to totalPending,
             "Resume" to inProgress.size,
+            "New" to visibleNewItems.size,
             "Recent" to activeRecents.size,
             "Downloads" to attentionDownloads.size,
           ).forEach { (label, count) ->
@@ -358,7 +599,9 @@ object WatchInboxScreen : ScrollableSettingsScreen {
           }
           Spacer(modifier = Modifier.width(8.dp))
         }
+        }
 
+        item(key = "undo") {
         AnimatedVisibility(visible = lastUndo != null) {
           val message = lastUndo?.first.orEmpty()
           Surface(
@@ -396,8 +639,10 @@ object WatchInboxScreen : ScrollableSettingsScreen {
             }
           }
         }
+        }
 
         if (tab == "All" || tab == "Resume") {
+          item(key = "sec_resume") {
           InboxSection(
             title = "In Progress",
             count = inProgress.size,
@@ -422,6 +667,12 @@ object WatchInboxScreen : ScrollableSettingsScreen {
                   }
                   if (!sourceName.isNullOrBlank()) append(" · $sourceName")
                 }
+              val matchedPath =
+                profileAllowedRecents.firstOrNull { item ->
+                  PlaybackIdentity.forLocalPath(item.filePath) == state.mediaTitle ||
+                    PlaybackIdentity.forUri(item.filePath) == state.mediaTitle ||
+                    item.filePath == state.mediaTitle
+                }?.filePath
               InboxItemCard(
                 icon = Icons.RoundedFilled.PlayArrow,
                 accent = cs.primary,
@@ -431,14 +682,52 @@ object WatchInboxScreen : ScrollableSettingsScreen {
                 pinned = state.mediaTitle in inboxState.pinnedKeys,
                 onTogglePin = { persist(inboxState.togglePin(state.mediaTitle)) },
                 onMuteSource = sourceName?.takeIf { it.isNotBlank() }?.let { src -> { muteFolder(src) } },
-                actionLabel = "Snooze",
-                onAction = { snoozeTargetKey = state.mediaTitle },
+                actionLabel = "Options",
+                onAction = { actionTarget = InboxItemTarget.History(state.mediaTitle, matchedPath) },
               )
+            }
+          }
+          }
+        }
+
+        if (tab == "All" || tab == "New") {
+          item(key = "sec_new") {
+            InboxSection(
+              title = "New & Unwatched",
+              count = visibleNewItems.size,
+              accent = cs.primary,
+              emptyIcon = Icons.RoundedFilled.AutoAwesome,
+              emptyText = "No unwatched items indexed yet.",
+              isEmpty = visibleNewItems.isEmpty(),
+            ) {
+              Text(
+                stringResource(R.string.ond_inbox_new_note),
+                style = MaterialTheme.typography.labelSmall,
+                color = cs.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 4.dp),
+              )
+              visibleNewItems.forEach { (key, path) ->
+                val file = File(path)
+                val sourceName = file.parentFile?.name?.takeIf { it.isNotBlank() }
+                InboxItemCard(
+                  icon = Icons.RoundedFilled.AutoAwesome,
+                  accent = cs.primary,
+                  title = cleanDisplayTitle(file.name),
+                  subtitle = sourceName ?: "New item",
+                  progress = null,
+                  pinned = key in inboxState.pinnedKeys,
+                  onTogglePin = { persist(inboxState.togglePin(key)) },
+                  onMuteSource = sourceName?.let { src -> { muteFolder(src) } },
+                  actionLabel = "Snooze",
+                  onAction = { actionTarget = InboxItemTarget.NewItem(key) },
+                )
+              }
             }
           }
         }
 
         if (tab == "All" || tab == "Recent") {
+          item(key = "sec_recent") {
           InboxSection(
             title = "Recently Played",
             count = activeRecents.size,
@@ -459,14 +748,16 @@ object WatchInboxScreen : ScrollableSettingsScreen {
                 pinned = item.filePath in inboxState.pinnedKeys,
                 onTogglePin = { persist(inboxState.togglePin(item.filePath)) },
                 onMuteSource = sourceName?.let { src -> { muteFolder(src) } },
-                actionLabel = "Snooze",
-                onAction = { snoozeTargetKey = item.filePath },
+                actionLabel = "Options",
+                onAction = { actionTarget = InboxItemTarget.History(item.filePath, item.filePath) },
               )
             }
+          }
           }
         }
 
         if (tab == "All" || tab == "Downloads") {
+          item(key = "sec_downloads") {
           InboxSection(
             title = "Unfinished Transfers",
             count = attentionDownloads.size,
@@ -487,14 +778,28 @@ object WatchInboxScreen : ScrollableSettingsScreen {
                 pinned = key in inboxState.pinnedKeys,
                 onTogglePin = { persist(inboxState.togglePin(key)) },
                 onMuteSource = sourceName?.let { src -> { muteFolder(src) } },
-                actionLabel = "Dismiss",
-                onAction = { snoozeTargetKey = key },
+                actionLabel = "Options",
+                onAction = { actionTarget = InboxItemTarget.Download(key, dl.id) },
               )
+            }
+          }
+          }
+        }
+
+        if (recents.size >= recentsLimit || newItems.size >= recentsLimit) {
+          item(key = "load_more") {
+            OutlinedButton(
+              onClick = { recentsLimit += 50 },
+              shape = RoundedCornerShape(50),
+              modifier = Modifier.fillMaxWidth(),
+            ) {
+              Text("Load more items (showing up to $recentsLimit)")
             }
           }
         }
 
         if (activeSnoozedCount > 0 || inboxState.mutedSources.isNotEmpty()) {
+          item(key = "restore_footer") {
           Surface(
             shape = RoundedCornerShape(18.dp),
             color = cs.surfaceContainer,
@@ -529,6 +834,7 @@ object WatchInboxScreen : ScrollableSettingsScreen {
                 }
               }
             }
+          }
           }
         }
       }
@@ -743,5 +1049,31 @@ private fun InboxItemCard(
         )
       }
     }
+  }
+}
+
+@Composable
+private fun ClearOptionRow(
+  checked: Boolean,
+  label: String,
+  onToggle: (Boolean) -> Unit,
+) {
+  Row(
+    modifier =
+      Modifier
+        .fillMaxWidth()
+        .clip(RoundedCornerShape(12.dp))
+        .clickable { onToggle(!checked) }
+        .padding(vertical = 4.dp),
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(8.dp),
+  ) {
+    Checkbox(checked = checked, onCheckedChange = onToggle)
+    Text(
+      label,
+      style = MaterialTheme.typography.bodySmall,
+      color = MaterialTheme.colorScheme.onSurface,
+      modifier = Modifier.weight(1f),
+    )
   }
 }

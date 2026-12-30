@@ -133,6 +133,7 @@ object AiIntegrationScreen : ScrollableSettingsScreen {
   @Composable
   override fun Content() {
     val context = LocalContext.current
+    val resources = androidx.compose.ui.platform.LocalResources.current
     val backstack = LocalBackStack.current
     val preferences = koinInject<AiPreferences>()
     val aiService = koinInject<AiService>()
@@ -241,7 +242,7 @@ object AiIntegrationScreen : ScrollableSettingsScreen {
             if (requestId == modelLoadRequestId &&
               isCurrentRequest(revision, requestedProvider, requestedBaseUrl, requestedApiKey)
             ) {
-              modelLoadError = e.message ?: context.getString(R.string.generic_unknown_error)
+              modelLoadError = e.message ?: resources.getString(R.string.generic_unknown_error)
             }
           }
         if (requestId == modelLoadRequestId &&
@@ -275,7 +276,7 @@ object AiIntegrationScreen : ScrollableSettingsScreen {
                 stored,
               )
           } catch (_: SerializationException) {
-            modelLoadError = context.getString(R.string.pref_ai_cached_models_invalid)
+            modelLoadError = resources.getString(R.string.pref_ai_cached_models_invalid)
           }
         }
       }
@@ -434,8 +435,8 @@ object AiIntegrationScreen : ScrollableSettingsScreen {
                   )
                 AiProvider.CUSTOM_OPENAI ->
                   ApiKeyInfo(
-                    context.getString(R.string.pref_custom_openai_key_title),
-                    context.getString(R.string.pref_custom_openai_key_summary),
+                    resources.getString(R.string.pref_custom_openai_key_title),
+                    resources.getString(R.string.pref_custom_openai_key_summary),
                     "...",
                     customOpenAiKey,
                     preferences.customOpenAiApiKey::set,
@@ -1492,6 +1493,7 @@ object AiIntegrationScreen : ScrollableSettingsScreen {
     val preferences = koinInject<AiPreferences>()
     val json = koinInject<Json>()
     val context = LocalContext.current
+    val resources = androidx.compose.ui.platform.LocalResources.current
     var showDialog by remember { mutableStateOf(false) }
     var sttModels by remember { mutableStateOf<List<AiModelInfo>>(emptyList()) }
     var isLoadingStt by remember { mutableStateOf(false) }
@@ -1543,9 +1545,9 @@ object AiIntegrationScreen : ScrollableSettingsScreen {
               Toast
                 .makeText(
                   context,
-                  context.getString(
+                  resources.getString(
                     R.string.toast_failed_to_load_models,
-                    error.message ?: context.getString(R.string.generic_unknown_error),
+                    error.message ?: resources.getString(R.string.generic_unknown_error),
                   ),
                   Toast.LENGTH_SHORT,
                 ).show()

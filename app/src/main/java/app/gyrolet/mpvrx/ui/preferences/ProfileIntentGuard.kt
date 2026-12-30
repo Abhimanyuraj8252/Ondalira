@@ -8,7 +8,7 @@ import app.gyrolet.mpvrx.utils.history.HiddenHistory
 object ProfileIntentGuard {
   /**
    * Returns true if [resolvedPath] may be opened under [profile].
-   * For Kids mode with an allow-list configured, local file paths outside the allow-list are blocked.
+   * For Kids mode, local file paths fail closed when the allow-list is empty or when outside it.
    */
   fun isExternalPathAllowed(
     profile: AppUserProfile,
@@ -16,9 +16,9 @@ object ProfileIntentGuard {
     kidsAllowedFolders: Set<String>,
   ): Boolean {
     if (profile != AppUserProfile.KIDS) return true
-    if (kidsAllowedFolders.isEmpty()) return true
     val isLocal = resolvedPath.startsWith("/") || resolvedPath.startsWith("file://")
-    if (!isLocal) return true
+    if (!isLocal) return kidsAllowedFolders.isNotEmpty() || resolvedPath.startsWith("https://", true) || resolvedPath.startsWith("http://", true)
+    if (kidsAllowedFolders.isEmpty()) return false
     val path = resolvedPath.removePrefix("file://")
     if (HiddenHistory.privateItem(path, path.substringAfterLast('/'))) return false
     return UserProfileStore.isPathAllowedForProfile(profile, path, kidsAllowedFolders)

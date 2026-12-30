@@ -74,6 +74,8 @@ data class PodcastEpisode(
   val pubDate: String = "",
   val duration: String = "",
   val played: Boolean = false,
+  val localPath: String = "",
+  val bookmarksMs: List<Long> = emptyList(),
 )
 
 @Serializable
@@ -180,6 +182,9 @@ object PodcastLibraryScreen : ScrollableSettingsScreen {
     val httpClient = koinInject<OkHttpClient>()
     val json = koinInject<Json>()
     val downloadPrefs = koinInject<DownloadPreferences>()
+    val downloadCoordinator = koinInject<app.gyrolet.mpvrx.domain.download.LinkDownloadCoordinator>()
+    val downloadLocations = koinInject<app.gyrolet.mpvrx.domain.download.DownloadLocations>()
+    val downloadDb = koinInject<app.gyrolet.mpvrx.database.MpvRxDatabase>()
     val scope = rememberCoroutineScope()
     val prefs = remember { context.getSharedPreferences("ondalira_podcasts", Context.MODE_PRIVATE) }
     var refreshSchedule by remember { mutableStateOf(PodcastRefreshScheduler.getSchedule(context)) }
@@ -294,7 +299,7 @@ object PodcastLibraryScreen : ScrollableSettingsScreen {
     Scaffold(
       topBar = {
         SettingsTopAppBar(
-          title = "Podcasts & Lectures",
+          title = androidx.compose.ui.res.stringResource(app.gyrolet.mpvrx.R.string.ond_title_podcasts),
           onBack = { backstack.popSafely() },
         )
       },
@@ -399,6 +404,36 @@ object PodcastLibraryScreen : ScrollableSettingsScreen {
                     color = cs.onSurfaceVariant,
                   )
                   Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    Button(
+                      onClick = {
+                        val urls = plan.flatMap { rec -> rec.episodesToQueue }.distinctBy { it.audioUrl }
+                        if (urls.isEmpty()) return@Button
+                        scope.launch {
+                          val pid = UserProfileStore.getActiveId(context)
+                          val (queued, skipped) = withContext(Dispatchers.IO) {
+                            val existing = downloadDb.downloadItemDao().getAll(pid).mapNotNull { it.sourceUrl ?: it.url }.toSet()
+                            var q = 0
+                            var s = 0
+                            urls.forEach { ep ->
+                              if (ep.audioUrl in existing || ep.localPath.isNotBlank()) {
+                                s++
+                              } else if (downloadCoordinator.enqueue(ep.audioUrl, ep.title, app.gyrolet.mpvrx.domain.download.LinkDownloadCoordinator.Format.AUDIO) != app.gyrolet.mpvrx.domain.download.LinkDownloadCoordinator.Route.UNSUPPORTED) {
+                                q++
+                              } else {
+                                s++
+                              }
+                            }
+                            q to s
+                          }
+                          AppToast.makeText(context, "Queued $queued episodes ($skipped already saved/unsupported)", AppToast.LENGTH_SHORT).show()
+                        }
+                      },
+                      enabled = queuedCount > 0,
+                      shape = RoundedCornerShape(50),
+                      modifier = Modifier.weight(1f),
+                    ) {
+                      Text("Queue Planned ($queuedCount)")
+                    }
                     OutlinedButton(
                       onClick = {
                         val urls = plan.flatMap { rec -> rec.episodesToQueue.map { it.audioUrl } }.distinct()
@@ -408,8 +443,45 @@ object PodcastLibraryScreen : ScrollableSettingsScreen {
                       shape = RoundedCornerShape(50),
                       modifier = Modifier.weight(1f),
                     ) {
-                      Text("Queue Planned ($queuedCount)")
+                      Text("Review Batch")
                     }
+                  }
+                  Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    OutlinedButton(
+                      onClick = {
+                        scope.launch {
+                          val relinked = withContext(Dispatchers.IO) {
+                            val dirs = listOf(downloadLocations.linksDir(), context.filesDir)
+                            val files = dirs.flatMap { it.listFiles()?.toList().orEmpty() }.filter { it.isFile }
+                            var count = 0
+                            val updatedFeeds = feeds.map { f ->
+                              f.copy(
+                                episodes = f.episodes.map { ep ->
+                                  if (ep.localPath.isNotBlank() && java.io.File(ep.localPath).isFile) ep
+                                  else {
+                                    val cleanTitle = app.gyrolet.mpvrx.domain.download.DownloadLocations.sanitizeName(ep.title).lowercase()
+                                    val hit = files.firstOrNull { file ->
+                                      val base = file.nameWithoutExtension.lowercase()
+                                      base == cleanTitle || (cleanTitle.length >= 6 && base.contains(cleanTitle))
+                                    }
+                                    if (hit != null) { count++; ep.copy(localPath = hit.absolutePath) } else ep
+                                  }
+                                },
+                              )
+                            }
+                            if (count > 0) updatedFeeds to count else null
+                          }
+                          if (relinked != null) {
+                            saveFeeds(relinked.first)
+                            AppToast.makeText(context, "Relinked ${relinked.second} offline episode(s)", AppToast.LENGTH_SHORT).show()
+                          } else {
+                            AppToast.makeText(context, "No matching offline episode files found", AppToast.LENGTH_SHORT).show()
+                          }
+                        }
+                      },
+                      shape = RoundedCornerShape(50),
+                      modifier = Modifier.weight(1f),
+                    ) { Text("Relink Offline") }
                     Button(
                       onClick = { feeds.forEach { f -> addFeedUrl(f.url) } },
                       enabled = !isLoading,
@@ -508,7 +580,13 @@ object PodcastLibraryScreen : ScrollableSettingsScreen {
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                       )
-                      val meta = listOf(ep.pubDate, ep.duration, if (ep.played) "Played" else "").filter { it.isNotBlank() }.joinToString(" · ")
+                      val meta = listOf(
+                        ep.pubDate,
+                        ep.duration,
+                        if (ep.localPath.isNotBlank() && java.io.File(ep.localPath).isFile) "Offline" else "",
+                        if (ep.bookmarksMs.isNotEmpty()) "${ep.bookmarksMs.size} marks" else "",
+                        if (ep.played) "Played" else "",
+                      ).filter { it.isNotBlank() }.joinToString(" · ")
                       if (meta.isNotBlank()) {
                         Text(meta, style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
                       }
@@ -531,8 +609,21 @@ object PodcastLibraryScreen : ScrollableSettingsScreen {
                       )
                     }
                     IconButton(onClick = {
+                      val marked =
+                        feeds.map { f ->
+                          if (f.url != feed.url) f
+                          else f.copy(episodes = f.episodes.map { if (it.id == ep.id) it.copy(bookmarksMs = (it.bookmarksMs + System.currentTimeMillis()).takeLast(10)) else it })
+                        }
+                      saveFeeds(marked)
+                      AppToast.makeText(context, "Saved episode bookmark", AppToast.LENGTH_SHORT).show()
+                    }) {
+                      Icon(Icons.RoundedFilled.Bookmark, "Bookmark episode", tint = if (ep.bookmarksMs.isNotEmpty()) cs.primary else cs.onSurfaceVariant)
+                    }
+                    IconButton(onClick = {
                       runCatching {
-                        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(ep.audioUrl)).apply {
+                        val offline = ep.localPath.takeIf { it.isNotBlank() && java.io.File(it).isFile }
+                        val targetUri = if (offline != null) Uri.fromFile(java.io.File(offline)) else Uri.parse(ep.audioUrl)
+                        val intent = Intent(Intent.ACTION_VIEW, targetUri).apply {
                           setPackage(context.packageName)
                         }
                         context.startActivity(intent)

@@ -71,6 +71,7 @@ private const val TAG = "AudioInfoAnalysis"
 @Composable
 internal fun AudioInfoAnalysis(input: AudioAnalysisInput) {
   val context = LocalContext.current
+  val resources = androidx.compose.ui.platform.LocalResources.current
   val scope = rememberCoroutineScope()
   var result by remember { mutableStateOf<AudioFileAnalysis?>(null) }
   var comparison by remember { mutableStateOf<AudioFileAnalysis?>(null) }
@@ -237,6 +238,7 @@ internal fun AudioInfoAnalysis(input: AudioAnalysisInput) {
 @Composable
 private fun AudioScanFacts(result: AudioFileAnalysis) {
   val context = LocalContext.current
+  val resources = androidx.compose.ui.platform.LocalResources.current
   val analyzedFacts =
     listOfNotNull(
       AudioInfoFact(R.string.media_info_stat_sample_rate, context.audioInfoKhz(result.format.sampleRate.toDouble())),
@@ -265,6 +267,7 @@ private fun AudioScanFacts(result: AudioFileAnalysis) {
 @Composable
 private fun AudioSpectrogramCard(result: AudioFileAnalysis) {
   val context = LocalContext.current
+  val resources = androidx.compose.ui.platform.LocalResources.current
   val scope = rememberCoroutineScope()
   var channel by remember(result) { mutableIntStateOf(0) }
   var saving by remember { mutableStateOf(false) }
@@ -286,13 +289,13 @@ private fun AudioSpectrogramCard(result: AudioFileAnalysis) {
                 if (!bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) throw IOException("PNG encoding failed")
               }
             }
-            AppToast.success(context, context.getString(R.string.audio_info_spectrogram_saved))
+            AppToast.success(context, resources.getString(R.string.audio_info_spectrogram_saved))
           } catch (error: IOException) {
             Log.w(TAG, "Could not save spectrogram", error)
-            AppToast.error(context, context.getString(R.string.audio_info_spectrogram_save_failed))
+            AppToast.error(context, resources.getString(R.string.audio_info_spectrogram_save_failed))
           } catch (error: SecurityException) {
             Log.w(TAG, "No permission to write spectrogram", error)
-            AppToast.error(context, context.getString(R.string.audio_info_spectrogram_save_failed))
+            AppToast.error(context, resources.getString(R.string.audio_info_spectrogram_save_failed))
           } finally {
             saving = false
           }
@@ -349,6 +352,7 @@ private fun AudioComparisonCard(
   other: AudioFileAnalysis,
 ) {
   val context = LocalContext.current
+  val resources = androidx.compose.ui.platform.LocalResources.current
   Column(Modifier.fillMaxWidth()) {
     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
       Text(stringResource(R.string.audio_info_compare_title), style = MaterialTheme.typography.titleMedium)

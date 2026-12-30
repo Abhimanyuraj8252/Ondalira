@@ -32,11 +32,17 @@ interface PlaylistDao {
   @Delete
   suspend fun deletePlaylist(playlist: PlaylistEntity)
 
-  @Query("SELECT * FROM PlaylistEntity ORDER BY updatedAt DESC")
-  fun observeAllPlaylists(): Flow<List<PlaylistEntity>>
+  @Query("SELECT * FROM PlaylistEntity WHERE profileId = :profileId ORDER BY updatedAt DESC")
+  fun observeAllPlaylists(profileId: String = "default"): Flow<List<PlaylistEntity>>
 
-  @Query("SELECT * FROM PlaylistEntity ORDER BY updatedAt DESC")
-  suspend fun getAllPlaylists(): List<PlaylistEntity>
+  @Query("SELECT * FROM PlaylistEntity WHERE profileId = :profileId ORDER BY updatedAt DESC")
+  suspend fun getAllPlaylists(profileId: String = "default"): List<PlaylistEntity>
+
+  @Query("DELETE FROM PlaylistEntity WHERE isXtreamPlaylist = 0 AND isM3uPlaylist = 0 AND profileId = :profileId")
+  suspend fun deleteLocalPlaylistsForProfile(profileId: String)
+
+  @Query("DELETE FROM PlaylistEntity WHERE profileId = :profileId")
+  suspend fun deleteAllPlaylistsForProfile(profileId: String)
 
   @Query("SELECT * FROM PlaylistEntity WHERE id = :playlistId")
   suspend fun getPlaylistById(playlistId: Int): PlaylistEntity?

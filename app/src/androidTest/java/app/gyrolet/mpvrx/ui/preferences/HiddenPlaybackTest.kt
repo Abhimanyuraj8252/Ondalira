@@ -27,7 +27,7 @@ class HiddenPlaybackTest {
     try {
       val stats = WatchStatsRepository(isolated)
       var guest = false
-      val history = RecentlyPlayedRepositoryImpl(db.recentlyPlayedDao()) { guest }
+      val history = RecentlyPlayedRepositoryImpl(db.recentlyPlayedDao(), guest = { guest })
       val ordinary = File(root, "sample.mp4")
       val marked = File(root, "album").apply { mkdirs() }
       val audio = File(marked, "song.mp3")

@@ -17,12 +17,12 @@ data class SandboxScanResult(
 object PluginRuntimeSandbox {
   val compatibilityMatrix: List<RuntimeCompatEntry> =
     listOf(
-      RuntimeCompatEntry("recipe-json", "Visual Recipe (JSON)", "Active", true, "Runs authorized chapter/bookmark recipes in Chapters."),
-      RuntimeCompatEntry("js-module", "JS / TS Module (.mjs)", "Bounded", true, "Constrained onPosition/action host; Node/DOM/reflection blocked."),
-      RuntimeCompatEntry("theme-json", "Theme Tokens (JSON)", "Import/Validate", true, "Schema-validated semantic colors & layout presets."),
-      RuntimeCompatEntry("lua-restricted", "Lua Restricted SDK", "Legacy / Separate", false, "Static-checked on import; host mpv Lua lives in Developer trust zone."),
-      RuntimeCompatEntry("wasm", "WebAssembly (.wasm)", "Preview Contract", false, "Manifest validated; requires companion/runtime build for live execution."),
-      RuntimeCompatEntry("aidl-companion", "Android Companion APK", "Contract Only", false, "Separate APK signed & paired externally; never loads DEX into player."),
+      RuntimeCompatEntry("recipe-json", "Visual Recipe (JSON)", "Active", true, "Runs authorized chapter/bookmark recipes (1–4 actions) in Chapters."),
+      RuntimeCompatEntry("js-module", "JS Module (.mjs)", "Bounded (Sandbox)", true, "Isolated AndroidX JavaScriptSandbox supporting onPosition(positionMs) & onAction(ctx, action); 32 MiB heap, 750 ms cap, no network/FS bridge."),
+      RuntimeCompatEntry("theme-json", "Theme Tokens (JSON)", "Import / Validate Only", true, "Schema-validated semantic colors & layout presets. Executes no code."),
+      RuntimeCompatEntry("lua-restricted", "Lua Restricted SDK", "Import / Static-Check Only", false, "Static-checked on import; host mpv Lua runs only in the trusted Developer zone."),
+      RuntimeCompatEntry("wasm", "WebAssembly (.wasm)", "Preview Contract Only", false, "Manifest validated only; no in-app WASM execution runtime."),
+      RuntimeCompatEntry("aidl-companion", "Android Companion APK", "Contract Only", false, "External signed companion APK contract; never loads DEX into player."),
     )
 
   private val forbiddenJsPatterns =

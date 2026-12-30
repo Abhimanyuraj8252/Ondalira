@@ -2185,7 +2185,7 @@
     <item quantity="other">प्लेलिस्ट से %1$d वीडियो हटाएँ?</item>
   </plurals>
   <plurals name="playlist_remove_dialog_message">
-    <item quantity="one">चुना गया वीडियो इस प्लेलिस्ट से हटा दिया जाएगा। मूल फ़ाइल नहीं हटाई जाएगी।</item>
+    <item quantity="one">चुना गया वीडियो (%1$d) इस प्लेलिस्ट से हटा दिया जाएगा। मूल फ़ाइल नहीं हटाई जाएगी।</item>
     <item quantity="other">चुने गए वीडियो इस प्लेलिस्ट से हटा दिए जाएंगे। मूल फ़ाइलें नहीं हटाई जाएंगी।</item>
   </plurals>
   <string name="playlist_connect_source_title">कोई जुड़ा हुआ स्रोत नहीं</string>
@@ -3438,4 +3438,43 @@
   <string name="popup_play_next">अगला वीडियो</string>
   <string name="popup_play_toggle_controls">पॉपअप नियंत्रण दिखाएँ या छिपाएँ</string>
   <string name="popup_play_seek">प्लेबैक में आगे-पीछे जाएँ</string>
+  <string name="ond_title_watch_inbox">वॉच इनबॉक्स</string>
+  <string name="ond_title_local_media_studio">लोकल मीडिया स्टूडियो</string>
+  <string name="ond_title_profiles">प्रोफ़ाइल और गेस्ट गोपनीयता</string>
+  <string name="ond_title_local_sharing">लोकल शेयरिंग (LAN)</string>
+  <string name="ond_title_encrypted_backup">एन्क्रिप्टेड बैकअप और रोलबैक</string>
+  <string name="ond_title_download_templates">डाउनलोड टेम्प्लेट्स (Seal)</string>
+  <string name="ond_title_link_analyzer">सुरक्षित लिंक विश्लेषक</string>
+  <string name="ond_title_short_video_feed">शॉर्ट-वीडियो फ़ीड</string>
+  <string name="ond_title_podcasts">पॉडकास्ट और लेक्चर्स</string>
+  <string name="ond_title_playback_profiles">प्लेबैक प्रोफ़ाइल</string>
+  <string name="ond_title_command_hub">कमांड खोज हब</string>
+  <string name="ond_action_start_sharing">शेयरिंग शुरू करें</string>
+  <string name="ond_action_revoke_stop">रद्द करें और रोकें</string>
+  <string name="ond_action_copy_link">लिंक कॉपी करें</string>
+  <string name="ond_action_choose_files">फ़ाइलें चुनें</string>
+  <string name="ond_action_select_folder">फ़ोल्डर चुनें</string>
+  <string name="ond_action_select_videos">वीडियो चुनें</string>
+  <string name="ond_action_poll_now">अभी जाँचें</string>
+  <string name="ond_action_analyze_streams">स्ट्रीम / ट्रैक विश्लेषित करें</string>
+  <string name="ond_action_relink_offline">ऑफ़लाइन रीलिंक करें</string>
+  <string name="ond_action_rollback_last">पिछला रिस्टोर वापस लें</string>
+  <string name="ond_action_export_backup">.ondbak एक्सपोर्ट करें</string>
+  <string name="ond_action_confirm_restore">रिस्टोर की पुष्टि करें</string>
+  <string name="ond_action_cancel">रद्द करें</string>
+  <string name="pref_nav_tools_title">टूल्स टैब दिखाएँ</string>
+  <string name="pref_nav_tools_summary">मीडिया स्टूडियो, स्टडी मोड, डायग्नोस्टिक्स, बैकअप और प्लगइन्स हब</string>
+  <string name="decoder_gpu_detail">क्लासिक mpv रेंडरर</string>
+  <string name="decoder_gpu_next_detail">libplacebo के साथ उन्नत HDR टोन मैपिंग</string>
+  <string name="player_decoding_method">डिकोडिंग विधि</string>
+  <string name="decoder_software_detail">CPU का उपयोग करके डिकोड करें</string>
+  <string name="decoder_hw_copy_detail">फ़्रेम कॉपी के साथ हार्डवेयर डिकोडिंग</string>
+  <string name="decoder_hw_direct_detail">डायरेक्ट हार्डवेयर डिकोडिंग</string>
+  <string name="decoder_auto_detail">संगत डिकोडर चुनें</string>
+  <string name="player_video_output">वीडियो आउटपुट</string>
+  <string name="ai_custom_stt_summary">%1$s · Custom OpenAI-compatible से बेस URL और वैकल्पिक कुंजी का उपयोग करता है। ऑडियो उसके audio/transcriptions एंडपॉइंट पर भेजा जाता है।</string>
+  <string name="ui_tools">टूल्स</string>
+  <string name="dynamic_crop">डायनेमिक क्रॉप</string>
+  <string name="dynamic_crop_summary">लैंडस्केप में लेटरबॉक्स दृश्यों को बड़ा करें और पूर्ण फ़्रेम के लिए फ़िट पर लौटें।</string>
+  <string name="dynamic_crop_config">वीडियो ज्यामिति mpv.conf द्वारा नियंत्रित है।</string>
 </resources>

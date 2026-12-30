@@ -406,7 +406,9 @@ internal class FloatingLyricsController(
                     it.rgb to
                       it.population
                   }
-                Score.score(colors).firstOrNull()
+                @android.annotation.SuppressLint("RestrictedApi")
+                val scored = Score.score(colors).firstOrNull()
+                scored
               }
             }
           if (isCurrent(track)) pill.update { it.copy(artwork = copy, artworkAccent = accent ?: it.artworkAccent) }

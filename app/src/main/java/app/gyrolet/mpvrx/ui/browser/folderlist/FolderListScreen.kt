@@ -214,6 +214,7 @@ object FolderListScreen : Screen {
     onSongLocationHandled: (Boolean) -> Unit = {},
   ) {
     val context = LocalContext.current
+    val resources = androidx.compose.ui.platform.LocalResources.current
     val isTelevision =
       app.gyrolet.mpvrx.utils.device.DeviceFormFactor
         .isTelevision(context)
@@ -625,17 +626,17 @@ object FolderListScreen : Screen {
             .onSuccess { batch ->
               val message =
                 if (batch.failedIds.isEmpty()) {
-                  context.getString(R.string.secure_folder_moved_success, batch.succeededIds.size)
+                  resources.getString(R.string.secure_folder_moved_success, batch.succeededIds.size)
                 } else {
-                  context.getString(R.string.secure_folder_moved_partial, batch.succeededIds.size, batch.failedIds.size)
+                  resources.getString(R.string.secure_folder_moved_partial, batch.succeededIds.size, batch.failedIds.size)
                 }
               Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
             }.onFailure { error ->
               Toast.error(
                 context,
-                context.getString(
+                resources.getString(
                   R.string.secure_folder_move_failed_details,
-                  error.localizedMessage ?: context.getString(R.string.generic_unknown_error),
+                  error.localizedMessage ?: resources.getString(R.string.generic_unknown_error),
                 ),
               )
             }
@@ -1550,7 +1551,7 @@ object FolderListScreen : Screen {
                 app.gyrolet.mpvrx.ui.components.AppToast
                   .makeText(
                     context,
-                    context.getString(app.gyrolet.mpvrx.R.string.ui_rename_failed),
+                    resources.getString(app.gyrolet.mpvrx.R.string.ui_rename_failed),
                     app.gyrolet.mpvrx.ui.components.AppToast.LENGTH_SHORT,
                   ).show()
               }
@@ -1613,14 +1614,14 @@ object FolderListScreen : Screen {
                 app.gyrolet.mpvrx.ui.components.AppToast
                   .makeText(
                     context,
-                    context.getString(app.gyrolet.mpvrx.R.string.ui_deleted_successfully),
+                    resources.getString(app.gyrolet.mpvrx.R.string.ui_deleted_successfully),
                     app.gyrolet.mpvrx.ui.components.AppToast.LENGTH_SHORT,
                   ).show()
               } else if (result.failed > 0) {
                 app.gyrolet.mpvrx.ui.components.AppToast
                   .makeText(
                     context,
-                    context.getString(app.gyrolet.mpvrx.R.string.ui_failed_to_delete),
+                    resources.getString(app.gyrolet.mpvrx.R.string.ui_failed_to_delete),
                     app.gyrolet.mpvrx.ui.components.AppToast.LENGTH_SHORT,
                   ).show()
               }
@@ -1634,9 +1635,9 @@ object FolderListScreen : Screen {
               app.gyrolet.mpvrx.ui.components.AppToast
                 .makeText(
                   context,
-                  context.getString(
+                  resources.getString(
                     R.string.toast_failed_to_delete_reason,
-                    error.message ?: context.getString(R.string.generic_unknown_error),
+                    error.message ?: resources.getString(R.string.generic_unknown_error),
                   ),
                   app.gyrolet.mpvrx.ui.components.AppToast.LENGTH_SHORT,
                 ).show()

@@ -166,6 +166,7 @@ fun OnlineSubtitleSearchSheet(
     Column(modifier.fillMaxHeight()) {
       val keyboardController = LocalSoftwareKeyboardController.current
       val context = LocalContext.current
+      val resources = androidx.compose.ui.platform.LocalResources.current
       val mediaInfo = remember(mediaTitle) { MediaInfoParser.parse(mediaTitle) }
       var searchQuery by rememberSaveable(mediaTitle) { mutableStateOf(mediaInfo.title) }
       var submittedQuery by rememberSaveable(mediaTitle) { mutableStateOf(mediaInfo.title) }
@@ -209,7 +210,7 @@ fun OnlineSubtitleSearchSheet(
           Toast
             .makeText(
               context,
-              context.getString(app.gyrolet.mpvrx.R.string.ui_search_query_is_empty),
+              resources.getString(app.gyrolet.mpvrx.R.string.ui_search_query_is_empty),
               Toast.LENGTH_SHORT,
             ).show()
           return
@@ -227,9 +228,9 @@ fun OnlineSubtitleSearchSheet(
               Toast
                 .makeText(
                   context,
-                  context.getString(
+                  resources.getString(
                     R.string.toast_ai_format_failed,
-                    e.message ?: context.getString(R.string.generic_unknown_error),
+                    e.message ?: resources.getString(R.string.generic_unknown_error),
                   ),
                   Toast.LENGTH_SHORT,
                 ).show()

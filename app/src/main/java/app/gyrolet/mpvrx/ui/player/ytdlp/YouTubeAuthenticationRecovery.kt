@@ -91,6 +91,7 @@ internal fun YtdlpCookieControls(
   onImported: () -> Unit = {},
 ) {
   val context = LocalContext.current
+  val resources = androidx.compose.ui.platform.LocalResources.current
   val scope = rememberCoroutineScope()
   val preferences = koinInject<YtdlPreferences>()
   val configuredFile by preferences.cookiesFile.collectAsState()
@@ -106,13 +107,13 @@ internal fun YtdlpCookieControls(
       try {
         operation()
       } catch (error: InvalidYtdlpCookiesException) {
-        operationError = context.getString(R.string.ytdlp_cookies_invalid)
+        operationError = resources.getString(R.string.ytdlp_cookies_invalid)
       } catch (error: IOException) {
         Log.w("YtdlpCookies", "Could not update the private cookie file", error)
-        operationError = context.getString(R.string.ytdlp_cookies_import_failed)
+        operationError = resources.getString(R.string.ytdlp_cookies_import_failed)
       } catch (error: SecurityException) {
         Log.w("YtdlpCookies", "Cookie document access was denied", error)
-        operationError = context.getString(R.string.ytdlp_cookies_import_failed)
+        operationError = resources.getString(R.string.ytdlp_cookies_import_failed)
       } finally {
         busy = false
         onBusyChanged(false)
@@ -152,7 +153,7 @@ internal fun YtdlpCookieControls(
           picker.launch(arrayOf("text/*", "application/octet-stream"))
         } catch (error: ActivityNotFoundException) {
           Log.w("YtdlpCookies", "No document picker is available", error)
-          operationError = context.getString(R.string.ytdlp_cookies_import_failed)
+          operationError = resources.getString(R.string.ytdlp_cookies_import_failed)
         }
       },
     ) {
@@ -174,7 +175,7 @@ internal fun YtdlpCookieControls(
           )
         } catch (error: ActivityNotFoundException) {
           Log.w("YtdlpCookies", "No browser is available for cookie export instructions", error)
-          operationError = context.getString(R.string.ytdlp_cookies_help_failed)
+          operationError = resources.getString(R.string.ytdlp_cookies_help_failed)
         }
       },
     ) {

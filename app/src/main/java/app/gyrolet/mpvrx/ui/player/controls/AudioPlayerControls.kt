@@ -1028,7 +1028,7 @@ private fun CoverArtCardImage(
     }
     // Motion layers sit above the still cover; until the first decoded frame, the
     // embedded/folder artwork underneath remains visible.
-    if (animatedDrawable != null) {
+    if (animatedDrawable != null && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
       MotionArtworkImage(
         drawable = animatedDrawable,
         isPlaying = isPlaying,

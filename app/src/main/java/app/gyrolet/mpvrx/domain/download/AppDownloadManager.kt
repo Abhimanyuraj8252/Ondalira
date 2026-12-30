@@ -38,6 +38,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -111,11 +113,13 @@ class AppDownloadManager(
   /** Snapshot of the currently transferring item (speed for the Downloads screen). */
   val activeSnapshot: StateFlow<ActiveSnapshot?> = _activeSnapshot.asStateFlow()
 
-  /** All registry rows, newest first. */
+  /** All registry rows for the active profile, newest first. */
+  @OptIn(ExperimentalCoroutinesApi::class)
   val downloads: StateFlow<List<AppDownload>> =
-    dao
-      .observeAll()
-      .map { entities -> entities.map(::AppDownload) }
+    app.gyrolet.mpvrx.ui.preferences.UserProfileStore.activeProfileFlow
+      .flatMapLatest { profile ->
+        dao.observeAll(profile.id).map { entities -> entities.map(::AppDownload) }
+      }
       .stateIn(scope, SharingStarted.Eagerly, emptyList())
 
   private val queueRecovery = scope.async { dao.requeueInterrupted() }
@@ -160,6 +164,7 @@ class AppDownloadManager(
                 episodeNumber = meta.episodeNumber,
                 isAudio = meta.isAudio,
                 timeQueued = queuedAt,
+                profileId = app.gyrolet.mpvrx.ui.preferences.UserProfileStore.getActiveId(context),
               ),
             )
           enqueueSubtitleSidecars(directory, reservation.fileName, subtitles, id, queuedAt)
@@ -220,6 +225,7 @@ class AppDownloadManager(
                   title = fileName,
                   posterUrl = posterUrl,
                   isAudio = fileName.substringAfterLast('.', "").lowercase() in FileTypeUtils.AUDIO_EXTENSIONS,
+                  profileId = app.gyrolet.mpvrx.ui.preferences.UserProfileStore.getActiveId(context),
                 ),
               )
             } finally {

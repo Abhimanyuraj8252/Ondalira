@@ -132,6 +132,7 @@ object RecentlyPlayedScreen : Screen {
   @Composable
   override fun Content() {
     val context = LocalContext.current
+    val resources = androidx.compose.ui.platform.LocalResources.current
     val backStack = LocalBackStack.current
     val viewModel: RecentlyPlayedViewModel =
       viewModel(factory = RecentlyPlayedViewModel.factory(context.applicationContext as android.app.Application))
@@ -426,7 +427,7 @@ object RecentlyPlayedScreen : Screen {
                             Toast
                               .makeText(
                                 context,
-                                context.getString(app.gyrolet.mpvrx.R.string.ui_recent_file_no_longer_exists),
+                                resources.getString(app.gyrolet.mpvrx.R.string.ui_recent_file_no_longer_exists),
                                 Toast.LENGTH_SHORT,
                               ).show()
                           }

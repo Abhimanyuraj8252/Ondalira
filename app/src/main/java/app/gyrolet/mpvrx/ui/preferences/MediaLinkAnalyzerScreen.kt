@@ -21,8 +21,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -30,20 +32,33 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.gyrolet.mpvrx.database.MpvRxDatabase
+import app.gyrolet.mpvrx.domain.download.LinkDownloadCoordinator
 import app.gyrolet.mpvrx.domain.download.LinkDownloadCoordinator.Format
+import app.gyrolet.mpvrx.domain.download.ResolvedMediaInfo
+import app.gyrolet.mpvrx.preferences.YtdlPreferences
 import app.gyrolet.mpvrx.presentation.components.AppTextField
 import app.gyrolet.mpvrx.ui.components.AppToast
+import app.gyrolet.mpvrx.ui.player.ytdlp.YtdlpManager
 import app.gyrolet.mpvrx.ui.utils.LocalBackStack
 import app.gyrolet.mpvrx.ui.utils.popSafely
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
+import org.koin.compose.koinInject
 
 internal data class AnalyzedLink(
   val original: String,
@@ -107,10 +122,26 @@ object MediaLinkAnalyzerScreen : ScrollableSettingsScreen {
   override fun Content() {
     val context = LocalContext.current
     val backstack = LocalBackStack.current
+    val scope = rememberCoroutineScope()
+    val coordinator = koinInject<LinkDownloadCoordinator>()
+    val ytdlPrefs = koinInject<YtdlPreferences>()
+    val db = koinInject<MpvRxDatabase>()
     var downloadInput by remember { mutableStateOf("") }
+    var downloadSelectors by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
 
     var batchInput by remember { mutableStateOf("") }
     var selectedPresetId by remember { mutableStateOf("best_video") }
+    var probingUrl by remember { mutableStateOf<String?>(null) }
+    val probedMap = remember { mutableStateMapOf<String, ResolvedMediaInfo>() }
+    val chosenSelectors = remember { mutableStateMapOf<String, String>() }
+    val selectedPlaylistChildren = remember { mutableStateMapOf<String, Set<String>>() }
+    var existingDownloadUrls by remember { mutableStateOf<Set<String>>(emptySet()) }
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+      val pid = UserProfileStore.getActiveId(context)
+      existingDownloadUrls = withContext(Dispatchers.IO) {
+        db.downloadItemDao().getAll(pid).mapNotNull { it.sourceUrl ?: it.url }.toSet()
+      }
+    }
     val analyzed = remember(batchInput) { MediaLinkUtils.analyzeBatch(batchInput) }
     val format = when (selectedPresetId) {
       "data_saver" -> Format.MOBILE
@@ -123,7 +154,8 @@ object MediaLinkAnalyzerScreen : ScrollableSettingsScreen {
         singleVideo = !downloadInput.contains('\n'),
         initialInput = downloadInput,
         initialFormat = format,
-        onDismiss = { downloadInput = "" },
+        initialCustomSelectors = downloadSelectors,
+        onDismiss = { downloadInput = ""; downloadSelectors = emptyMap() },
         onQueued = { count -> AppToast.makeText(context, "Queued $count downloads", AppToast.LENGTH_SHORT).show() },
       )
     }
@@ -131,7 +163,7 @@ object MediaLinkAnalyzerScreen : ScrollableSettingsScreen {
     Scaffold(
       topBar = {
         SettingsTopAppBar(
-          title = "Safe Link Analyzer",
+          title = androidx.compose.ui.res.stringResource(app.gyrolet.mpvrx.R.string.ond_title_link_analyzer),
           onBack = { backstack.popSafely() },
         )
       },
@@ -165,19 +197,25 @@ object MediaLinkAnalyzerScreen : ScrollableSettingsScreen {
                 listOf("best_video" to "Best", "data_saver" to "480p", "audio_only" to "Audio", "compat_mp4" to "MP4").forEach { (id, label) ->
                   FilterChip(
                     selected = selectedPresetId == id,
-                    onClick = {
-                      selectedPresetId = id
-                    },
+                    onClick = { selectedPresetId = id },
                     label = { Text(label, maxLines = 1, softWrap = false) },
                   )
                 }
                 Spacer(modifier = Modifier.width(8.dp))
               }
-              Text("Extractor preference · " + format.label + ". Direct links keep the original file.",
-                style = MaterialTheme.typography.bodySmall)
+              Text(
+                "Fallback preset · ${format.label}. Tap Analyze Streams on any link to inspect real provider tracks or playlist items.",
+                style = MaterialTheme.typography.bodySmall,
+              )
               val valid = analyzed.filter { it.valid }.map { it.cleaned }.distinct()
               if (valid.size > 1) {
-                Button(onClick = { downloadInput = valid.joinToString("\n") }, modifier = Modifier.fillMaxWidth()) {
+                Button(
+                  onClick = {
+                    downloadSelectors = chosenSelectors.toMap()
+                    downloadInput = valid.joinToString("\n")
+                  },
+                  modifier = Modifier.fillMaxWidth(),
+                ) {
                   Text("Review ${valid.size} downloads")
                 }
               }
@@ -185,22 +223,117 @@ object MediaLinkAnalyzerScreen : ScrollableSettingsScreen {
           }
         }
 
+        if (probingUrl != null) {
+          item { LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = SettingsLayout.horizontalMargin)) }
+        }
+
         if (analyzed.isNotEmpty()) {
           item { PreferenceSectionHeader(title = "Validated Links (${analyzed.size})", topPadding = 0.dp) }
           items(analyzed, key = { it.original }) { link ->
+            val info = probedMap[link.cleaned]
+            val duplicate = link.cleaned in existingDownloadUrls
             Surface(
               shape = RoundedCornerShape(18.dp),
               color = cs.surfaceContainer,
               border = BorderStroke(0.95.dp, (if (link.valid) cs.primary else cs.error).copy(alpha = 0.4f)),
               modifier = Modifier.fillMaxWidth().padding(horizontal = SettingsLayout.horizontalMargin),
             ) {
-              Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(link.kind, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = if (link.valid) cs.primary else cs.error)
+              Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                  buildString {
+                    append(link.kind)
+                    if (duplicate) append(" · Already queued/downloaded")
+                  },
+                  style = MaterialTheme.typography.labelMedium,
+                  fontWeight = FontWeight.Bold,
+                  color = if (link.valid) cs.primary else cs.error,
+                )
                 Text(link.cleaned, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
                 if (link.valid) {
-                  Button(onClick = { downloadInput = link.cleaned }, modifier = Modifier.fillMaxWidth()) {
-                    Text("Review download")
+                  OutlinedButton(
+                    onClick = {
+                      probingUrl = link.cleaned
+                      scope.launch {
+                        val res = withContext(Dispatchers.IO) {
+                          val route = coordinator.routeFor(link.cleaned)
+                          if (route == LinkDownloadCoordinator.Route.DIRECT) {
+                            coordinator.probeDirectLink(link.cleaned)
+                          } else {
+                            YtdlpManager.probeMedia(context, link.cleaned, ytdlPrefs)
+                          }
+                        }
+                        probingUrl = null
+                        res.onSuccess { resolved ->
+                          probedMap[link.cleaned] = resolved
+                          if (resolved.isPlaylist) {
+                            selectedPlaylistChildren[link.cleaned] = resolved.entries.map { it.url }.toSet()
+                          }
+                        }.onFailure { err ->
+                          AppToast.makeText(context, err.message ?: "Could not probe streams", AppToast.LENGTH_LONG).show()
+                        }
+                      }
+                    },
+                    enabled = probingUrl == null,
+                    shape = RoundedCornerShape(50),
+                    modifier = Modifier.fillMaxWidth(),
+                  ) { Text(if (probingUrl == link.cleaned) "Analyzing streams…" else "Analyze Streams / Tracks") }
+
+                  if (info != null) {
+                    Text("${info.title} · ${info.note}", style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
+                    if (info.isPlaylist && info.entries.isNotEmpty()) {
+                      val checked = selectedPlaylistChildren[link.cleaned].orEmpty()
+                      info.entries.take(50).forEach { entry ->
+                        val isConflict = entry.url in existingDownloadUrls
+                        Row(
+                          verticalAlignment = Alignment.CenterVertically,
+                          modifier = Modifier.fillMaxWidth(),
+                        ) {
+                          Checkbox(
+                            checked = entry.url in checked,
+                            onCheckedChange = { on ->
+                              selectedPlaylistChildren[link.cleaned] = if (on) checked + entry.url else checked - entry.url
+                            },
+                          )
+                          Column(Modifier.weight(1f)) {
+                            Text(entry.title, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            if (isConflict) {
+                              Text("Conflict: already in downloads", style = MaterialTheme.typography.labelSmall, color = cs.error)
+                            }
+                          }
+                        }
+                      }
+                      Button(
+                        onClick = {
+                          val chosenUrls = checked.toList()
+                          if (chosenUrls.isNotEmpty()) {
+                            downloadSelectors = chosenSelectors.toMap()
+                            downloadInput = chosenUrls.joinToString("\n")
+                          }
+                        },
+                        enabled = checked.isNotEmpty(),
+                        modifier = Modifier.fillMaxWidth(),
+                      ) { Text("Review ${checked.size} playlist items") }
+                    } else if (info.formats.isNotEmpty()) {
+                      val selectedSel = chosenSelectors[link.cleaned]
+                      Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        info.formats.take(12).forEach { fmt ->
+                          FilterChip(
+                            selected = selectedSel == fmt.selector,
+                            onClick = { chosenSelectors[link.cleaned] = fmt.selector },
+                            label = { Text(fmt.summaryLine(), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                          )
+                        }
+                      }
+                    }
                   }
+
+                  Button(
+                    onClick = {
+                      downloadSelectors = chosenSelectors.toMap()
+                      downloadInput = link.cleaned
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                  ) { Text("Review download") }
                   Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(
                       onClick = {

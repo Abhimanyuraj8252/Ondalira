@@ -9,6 +9,7 @@
 
 package app.gyrolet.mpvrx.database.entities
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -21,6 +22,7 @@ import kotlinx.serialization.Serializable
   indices = [
     Index(value = ["filePath"]),
     Index(value = ["timestamp"]),
+    Index(value = ["profileId"]),
   ],
 )
 data class RecentlyPlayedEntity(
@@ -36,4 +38,6 @@ data class RecentlyPlayedEntity(
   val launchSource: String? = null,
   val playlistId: Int? = null,
   val artworkUrl: String? = null,
+  @ColumnInfo(defaultValue = "'default'")
+  val profileId: String = "default",
 )

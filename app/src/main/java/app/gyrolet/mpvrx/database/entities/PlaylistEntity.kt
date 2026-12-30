@@ -9,6 +9,7 @@
 
 package app.gyrolet.mpvrx.database.entities
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Ignore
 import androidx.room.Index
@@ -20,6 +21,7 @@ import kotlinx.serialization.Serializable
   indices = [
     Index(value = ["xtreamAccountKey"], unique = true),
     Index(value = ["xtreamServerUrl", "xtreamUsername"]),
+    Index(value = ["profileId"]),
   ],
 )
 data class PlaylistEntity(
@@ -36,6 +38,8 @@ data class PlaylistEntity(
   val xtreamServerUrl: String? = null,
   val xtreamUsername: String? = null,
   val xtreamEncryptedPassword: String? = null,
+  @ColumnInfo(defaultValue = "'default'")
+  val profileId: String = "default",
 ) {
   @get:Ignore
   val isZipPlaylist: Boolean

@@ -533,12 +533,26 @@ internal class PopupPlayerWindow(
     placeWindow()
   }
 
+  private fun eventRawX(event: MotionEvent, index: Int): Float =
+    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+      event.getRawX(index)
+    } else {
+      event.getX(index) + (event.rawX - event.x)
+    }
+
+  private fun eventRawY(event: MotionEvent, index: Int): Float =
+    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+      event.getRawY(index)
+    } else {
+      event.getY(index) + (event.rawY - event.y)
+    }
+
   private fun startPinch(event: MotionEvent) {
     if (pinch != null || event.pointerCount < 2) return
     val startDistance =
       hypot(
-        event.getRawX(0) - event.getRawX(1),
-        event.getRawY(0) - event.getRawY(1),
+        eventRawX(event, 0) - eventRawX(event, 1),
+        eventRawY(event, 0) - eventRawY(event, 1),
       )
     if (startDistance < slop) return
     if (interceptingResize) {
@@ -553,8 +567,8 @@ internal class PopupPlayerWindow(
     draggingWindow = false
     val start = PopupWindowBounds(params.x, params.y, params.width, params.height)
     val screen = PopupWindowBounds(safeBounds.left, safeBounds.top, safeBounds.width(), safeBounds.height())
-    val centerX = (event.getRawX(0) + event.getRawX(1)) / 2f
-    val centerY = (event.getRawY(0) + event.getRawY(1)) / 2f
+    val centerX = (eventRawX(event, 0) + eventRawX(event, 1)) / 2f
+    val centerY = (eventRawY(event, 0) + eventRawY(event, 1)) / 2f
     pinch =
       PinchTouch(
         firstId = event.getPointerId(0),
@@ -578,12 +592,12 @@ internal class PopupPlayerWindow(
     if (first < 0 || second < 0) return
     val distance =
       hypot(
-        event.getRawX(first) - event.getRawX(second),
-        event.getRawY(first) - event.getRawY(second),
+        eventRawX(event, first) - eventRawX(event, second),
+        eventRawY(event, first) - eventRawY(event, second),
       )
     val scale = distance / touch.startDistance
-    val centerX = (event.getRawX(first) + event.getRawX(second)) / 2f
-    val centerY = (event.getRawY(first) + event.getRawY(second)) / 2f
+    val centerX = (eventRawX(event, first) + eventRawX(event, second)) / 2f
+    val centerY = (eventRawY(event, first) + eventRawY(event, second)) / 2f
 
     // Keep the gesture centre anchored even when the fingers drift or the popup
     // is already touching a screen edge, then let placeWindow() do final clamping.
@@ -631,8 +645,8 @@ internal class PopupPlayerWindow(
       val remainingId = if (liftedId == touch.firstId) touch.secondId else touch.firstId
       val index = event.findPointerIndex(remainingId)
       if (index >= 0) {
-        downRawX = event.getRawX(index)
-        downRawY = event.getRawY(index)
+        downRawX = eventRawX(event, index)
+        downRawY = eventRawY(event, index)
         startX = params.x
         startY = params.y
       }

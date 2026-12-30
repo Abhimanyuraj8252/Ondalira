@@ -1187,9 +1187,12 @@ class PlayerViewModel(
 
   @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
   val playbackBookmarks: StateFlow<List<app.gyrolet.mpvrx.database.entities.PlaybackBookmarkEntity>> =
-    bookmarkMediaId
-      .flatMapLatest { mediaId ->
-        if (mediaId == null) flowOf(emptyList()) else playbackBookmarkDao.observe(mediaId).onStart { emit(emptyList()) }
+    combine(
+      bookmarkMediaId,
+      app.gyrolet.mpvrx.ui.preferences.UserProfileStore.activeProfileFlow,
+    ) { mediaId, profile -> mediaId to profile.id }
+      .flatMapLatest { (mediaId, profileId) ->
+        if (mediaId == null) flowOf(emptyList()) else playbackBookmarkDao.observe(mediaId, profileId).onStart { emit(emptyList()) }
       }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
   /**
@@ -2434,7 +2437,8 @@ class PlayerViewModel(
     if (bookmark.id ==
       0L
     ) {
-      playbackBookmarkDao.add(bookmark.copy(title = title.trim()))
+      val profileId = app.gyrolet.mpvrx.ui.preferences.UserProfileStore.currentProfileId
+      playbackBookmarkDao.add(bookmark.copy(title = title.trim(), profileId = profileId))
     } else {
       playbackBookmarkDao.rename(bookmark.id, title.trim())
     }

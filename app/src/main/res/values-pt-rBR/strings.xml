@@ -2269,7 +2269,7 @@ Reinicie o aplicativo para que todas as alterações entrem em vigor.</string>
     <item quantity="other">Remover %1$d vídeos da playlist?</item>
   </plurals>
   <plurals name="playlist_remove_dialog_message">
-    <item quantity="one">O vídeo selecionado será removido desta playlist. O arquivo original não será excluído.</item>
+    <item quantity="one">O vídeo selecionado (%1$d) será removido desta playlist. O arquivo original não será excluído.</item>
     <item quantity="other">Os vídeos selecionados serão removidos desta playlist. Os arquivos originais não serão excluídos.</item>
   </plurals>
   <string name="playlist_connect_source_title">Nenhuma fonte conectada</string>
@@ -3519,4 +3519,43 @@ Reinicie o aplicativo para que todas as alterações entrem em vigor.</string>
   <string name="popup_play_next">Próximo vídeo</string>
   <string name="popup_play_toggle_controls">Mostrar ou ocultar controles da janela flutuante</string>
   <string name="popup_play_seek">Alterar posição de reprodução</string>
+  <string name="pref_nav_tools_title">Mostrar aba Ferramentas</string>
+  <string name="pref_nav_tools_summary">Estúdio de mídia, Modo estudo, Diagnóstico, Backup e Plugins</string>
+  <string name="decoder_gpu_detail">Renderizador mpv clássico</string>
+  <string name="decoder_gpu_next_detail">Mapeamento de tons HDR avançado com libplacebo</string>
+  <string name="player_decoding_method">Método de decodificação</string>
+  <string name="decoder_software_detail">Decodificar usando a CPU</string>
+  <string name="decoder_hw_copy_detail">Decodificação por hardware com cópia de quadros</string>
+  <string name="decoder_hw_direct_detail">Decodificação direta por hardware</string>
+  <string name="decoder_auto_detail">Escolher um decodificador compatível</string>
+  <string name="player_video_output">Saída de vídeo</string>
+  <string name="ai_custom_stt_summary">%1$s · Usa a URL base e chave opcional de Custom OpenAI-compatible. O áudio é enviado para audio/transcriptions.</string>
+  <string name="ui_tools">Ferramentas</string>
+  <string name="dynamic_crop">Recorte dinâmico</string>
+  <string name="dynamic_crop_summary">Amplia cenas com barras na horizontal e retorna para Ajustar em tela cheia.</string>
+  <string name="dynamic_crop_config">A geometria do vídeo é controlada pelo mpv.conf.</string>
+  <string name="ond_title_watch_inbox">Caixa de reprodução</string>
+  <string name="ond_title_local_media_studio">Estúdio de mídia local</string>
+  <string name="ond_title_profiles">Perfis e privacidade de convidado</string>
+  <string name="ond_title_local_sharing">Compartilhamento local (LAN)</string>
+  <string name="ond_title_encrypted_backup">Backup criptografado e reversão</string>
+  <string name="ond_title_download_templates">Modelos de download (Seal)</string>
+  <string name="ond_title_link_analyzer">Analisador seguro de links</string>
+  <string name="ond_title_short_video_feed">Feed de vídeos curtos</string>
+  <string name="ond_title_podcasts">Podcasts e palestras</string>
+  <string name="ond_title_playback_profiles">Perfis de reprodução</string>
+  <string name="ond_title_command_hub">Central de busca e comandos</string>
+  <string name="ond_action_start_sharing">Iniciar compartilhamento</string>
+  <string name="ond_action_revoke_stop">Revogar e parar</string>
+  <string name="ond_action_copy_link">Copiar link</string>
+  <string name="ond_action_choose_files">Escolher arquivos</string>
+  <string name="ond_action_select_folder">Selecionar pasta</string>
+  <string name="ond_action_select_videos">Selecionar vídeos</string>
+  <string name="ond_action_poll_now">Verificar agora</string>
+  <string name="ond_action_analyze_streams">Analisar streams / faixas</string>
+  <string name="ond_action_relink_offline">Revincular offline</string>
+  <string name="ond_action_rollback_last">Reverter última restauração</string>
+  <string name="ond_action_export_backup">Exportar .ondbak</string>
+  <string name="ond_action_confirm_restore">Confirmar restauração</string>
+  <string name="ond_action_cancel">Cancelar</string>
 </resources>

@@ -16,35 +16,36 @@ import app.gyrolet.mpvrx.database.entities.PlaybackStateEntity
 
 @Dao
 interface PlaybackStateDao {
-  @Query("SELECT * FROM PlaybackStateEntity WHERE mediaTitle IN (:keys)")
-  suspend fun statesForInbox(keys: List<String>): List<PlaybackStateEntity>
+  @Query("SELECT * FROM PlaybackStateEntity WHERE mediaTitle IN (:keys) AND profileId = :profileId")
+  suspend fun statesForInbox(keys: List<String>, profileId: String = "default"): List<PlaybackStateEntity>
 
   @Upsert
   suspend fun upsert(playbackStateEntity: PlaybackStateEntity)
 
-  @Query("SELECT * FROM PlaybackStateEntity WHERE mediaTitle = :mediaTitle LIMIT 1")
-  suspend fun getVideoDataByTitle(mediaTitle: String): PlaybackStateEntity?
+  @Query("SELECT * FROM PlaybackStateEntity WHERE mediaTitle = :mediaTitle AND profileId = :profileId LIMIT 1")
+  suspend fun getVideoDataByTitle(mediaTitle: String, profileId: String = "default"): PlaybackStateEntity?
 
-  @Query("DELETE FROM PlaybackStateEntity")
-  suspend fun clearAllPlaybackStates()
+  @Query("DELETE FROM PlaybackStateEntity WHERE profileId = :profileId")
+  suspend fun clearAllPlaybackStates(profileId: String = "default")
 
-  @Query("DELETE FROM PlaybackStateEntity WHERE mediaTitle = :mediaTitle")
-  suspend fun deleteByTitle(mediaTitle: String)
+  @Query("DELETE FROM PlaybackStateEntity WHERE mediaTitle = :mediaTitle AND profileId = :profileId")
+  suspend fun deleteByTitle(mediaTitle: String, profileId: String = "default")
 
   @Query(
     """
     UPDATE PlaybackStateEntity 
     SET mediaTitle = :newTitle 
-    WHERE mediaTitle = :oldTitle
+    WHERE mediaTitle = :oldTitle AND profileId = :profileId
   """,
   )
   suspend fun updateMediaTitle(
     oldTitle: String,
     newTitle: String,
+    profileId: String = "default",
   )
 
-  @Query("SELECT * FROM PlaybackStateEntity")
-  suspend fun getAllPlaybackStates(): List<PlaybackStateEntity>
+  @Query("SELECT * FROM PlaybackStateEntity WHERE profileId = :profileId")
+  suspend fun getAllPlaybackStates(profileId: String = "default"): List<PlaybackStateEntity>
 
   @Upsert
   suspend fun upsertAll(playbackStates: List<PlaybackStateEntity>)

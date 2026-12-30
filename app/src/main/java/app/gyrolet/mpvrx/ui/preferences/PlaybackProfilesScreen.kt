@@ -302,7 +302,7 @@ object PlaybackProfilesScreen : ScrollableSettingsScreen {
     Scaffold(
       topBar = {
         SettingsTopAppBar(
-          title = "Playback Profiles",
+          title = androidx.compose.ui.res.stringResource(app.gyrolet.mpvrx.R.string.ond_title_playback_profiles),
           onBack = { backstack.popSafely() },
         )
       },
@@ -371,12 +371,26 @@ object PlaybackProfilesScreen : ScrollableSettingsScreen {
           session.currentItem?.takeUnless { UserProfileStore.getActive(context).historyFree }?.let { media ->
             val keys = ScopedPlayback.keys(media)
             if (keys.isNotEmpty()) item {
-              val resolved = remember(media, revision) { ScopedPlayback.resolve(context, media) }
-              Column(Modifier.fillMaxWidth().padding(horizontal = SettingsLayout.horizontalMargin)) {
-                Text("On next open · " + (resolved?.let { it.first + " · " + it.second.label } ?: "Global · $activeLabel"),
-                  style = MaterialTheme.typography.titleMedium)
-                Text("Override speed, pitch correction and caption styling for the active media. File wins over folder. mpv.conf keeps its selected options.",
-                  style = MaterialTheme.typography.bodySmall)
+              val inspection = remember(media, revision) { ScopedPlayback.inspectEffective(context, media) }
+              Column(
+                Modifier.fillMaxWidth().padding(horizontal = SettingsLayout.horizontalMargin, vertical = 6.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+              ) {
+                Text(
+                  "Effective source · " + (inspection?.let { "${it.scope} (${it.profile.label})" } ?: "Global ($activeLabel)"),
+                  style = MaterialTheme.typography.titleMedium,
+                )
+                Text(
+                  "Precedence: File > Folder > Device > Global. Overrides decoder, renderer, audio filters, seeking, speed, and subtitles. Options owned by mpv.conf stay untouched.",
+                  style = MaterialTheme.typography.bodySmall,
+                )
+                if (inspection != null && inspection.skippedMpvConfOptions.isNotEmpty()) {
+                  Text(
+                    "Controlled by mpv.conf: ${inspection.skippedMpvConfOptions.joinToString(", ")}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.secondary,
+                  )
+                }
                 keys.forEach { (scope, key) ->
                   var expanded by remember(media, key) { mutableStateOf(false) }
                   androidx.compose.foundation.layout.Box {

@@ -191,6 +191,7 @@ data class FileSystemDirectoryScreen(
 @Composable
 fun FileSystemBrowserScreen(path: String? = null) {
   val context = LocalContext.current
+  val resources = androidx.compose.ui.platform.LocalResources.current
   val backstack = LocalBackStack.current
   val coroutineScope = rememberCoroutineScope()
   val browserPreferences = koinInject<BrowserPreferences>()
@@ -372,15 +373,15 @@ fun FileSystemBrowserScreen(path: String? = null) {
         val videos = withContext(Dispatchers.IO) { selectedPlayableVideos() }
         if (cancelSecureMove) return@launch
         if (videos.isEmpty()) {
-          Toast.makeText(context, context.getString(R.string.ui_no_videos_found), Toast.LENGTH_SHORT).show()
+          Toast.makeText(context, resources.getString(R.string.ui_no_videos_found), Toast.LENGTH_SHORT).show()
           return@launch
         }
         val batch = secureRepository.moveIn(context, videos).getOrThrow()
         val message =
           if (batch.failedIds.isEmpty()) {
-            context.getString(R.string.secure_folder_moved_success, batch.succeededIds.size)
+            resources.getString(R.string.secure_folder_moved_success, batch.succeededIds.size)
           } else {
-            context.getString(R.string.secure_folder_moved_partial, batch.succeededIds.size, batch.failedIds.size)
+            resources.getString(R.string.secure_folder_moved_partial, batch.succeededIds.size, batch.failedIds.size)
           }
         Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
         if (batch.succeededIds.isNotEmpty()) selectionManager.clear()
@@ -389,9 +390,9 @@ fun FileSystemBrowserScreen(path: String? = null) {
       } catch (e: Exception) {
         Toast.error(
           context,
-          context.getString(
+          resources.getString(
             R.string.secure_folder_move_failed_details,
-            e.localizedMessage ?: context.getString(R.string.generic_unknown_error),
+            e.localizedMessage ?: resources.getString(R.string.generic_unknown_error),
           ),
         )
       } finally {
@@ -1368,7 +1369,7 @@ fun FileSystemBrowserScreen(path: String? = null) {
             } catch (cancelled: CancellationException) {
               throw cancelled
             } catch (error: Exception) {
-              transferError = error.message ?: context.getString(R.string.generic_unknown_error)
+              transferError = error.message ?: resources.getString(R.string.generic_unknown_error)
               Log.w("FileSystemBrowser", "File transfer did not finish", error)
             } finally {
               transferRunning = false

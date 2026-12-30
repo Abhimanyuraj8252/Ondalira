@@ -38,6 +38,14 @@ object YtdlpManager {
     launchSource: String,
   ) = Unit
 
+  suspend fun probeMedia(
+    context: Context,
+    source: String,
+    preferences: YtdlPreferences,
+    onLog: (String) -> Unit = {},
+  ): Result<app.gyrolet.mpvrx.domain.download.ResolvedMediaInfo> =
+    Result.failure(UnsupportedOperationException("Web extraction is unavailable in this distribution"))
+
   suspend fun extractPlaylist(
     context: Context,
     source: String,

@@ -19,11 +19,17 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface DownloadItemDao {
-  @Query("SELECT * FROM download_items ORDER BY timeQueued DESC")
-  fun observeAll(): Flow<List<DownloadItemEntity>>
+  @Query("SELECT * FROM download_items WHERE profileId = :profileId ORDER BY timeQueued DESC")
+  fun observeAll(profileId: String = "default"): Flow<List<DownloadItemEntity>>
 
-  @Query("SELECT * FROM download_items")
-  suspend fun getAll(): List<DownloadItemEntity>
+  @Query("SELECT * FROM download_items WHERE profileId = :profileId")
+  suspend fun getAll(profileId: String = "default"): List<DownloadItemEntity>
+
+  @Query("DELETE FROM download_items WHERE profileId = :profileId")
+  suspend fun deleteAllForProfile(profileId: String)
+
+  @Query("DELETE FROM download_items WHERE profileId = :profileId AND status IN ('FAILED', 'PAUSED', 'QUEUED', 'CANCELLED')")
+  suspend fun deleteUnfinishedForProfile(profileId: String): Int
 
   @Query("SELECT * FROM download_items WHERE id = :id LIMIT 1")
   suspend fun findById(id: Long): DownloadItemEntity?

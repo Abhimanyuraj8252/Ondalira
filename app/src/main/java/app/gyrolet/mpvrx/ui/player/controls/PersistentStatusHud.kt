@@ -203,6 +203,7 @@ internal fun rememberHudClock(): Long {
 @Composable
 private fun rememberHudBatteryLevel(): Int {
   val context = LocalContext.current
+  val resources = androidx.compose.ui.platform.LocalResources.current
   var level by remember { mutableIntStateOf(100) }
   DisposableEffect(context) {
     val filter = IntentFilter(Intent.ACTION_BATTERY_CHANGED)
@@ -242,6 +243,7 @@ internal fun PersistentStatusHudRow(
   modifier: Modifier = Modifier,
 ) {
   val context = LocalContext.current
+  val resources = androidx.compose.ui.platform.LocalResources.current
   val wallTime = remember(nowMillis, clockFormat) { formatClock(context, clockFormat, nowMillis) }
   val validDuration = durationSeconds.isFinite() && durationSeconds > 0f
   val remainingSeconds =
@@ -253,13 +255,13 @@ internal fun PersistentStatusHudRow(
   val validSpeed = playbackSpeed.isFinite() && playbackSpeed > 0.01f
   val progressText =
     if (!validDuration) {
-      context.getString(R.string.pref_persistent_status_time_unknown)
+      resources.getString(R.string.pref_persistent_status_time_unknown)
     } else if (preferFinishTime && validSpeed) {
       val extraMillis =
         ((remainingSeconds / playbackSpeed) * 1000.0)
           .toLong()
           .coerceIn(0L, 30L * 24 * 60 * 60 * 1000)
-      context.getString(R.string.pref_persistent_status_est_prefix) +
+      resources.getString(R.string.pref_persistent_status_est_prefix) +
         " " + formatClock(context, clockFormat, nowMillis + extraMillis)
     } else {
       DateUtils.formatElapsedTime(positionSeconds.coerceAtLeast(0f).toLong()) +

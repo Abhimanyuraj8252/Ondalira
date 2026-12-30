@@ -79,6 +79,7 @@ data class SnapshotDetailScreen(
   @Composable
   override fun Content() {
     val context = LocalContext.current
+    val resources = androidx.compose.ui.platform.LocalResources.current
     val backStack = LocalBackStack.current
     val scope = rememberCoroutineScope()
 
@@ -200,7 +201,7 @@ data class SnapshotDetailScreen(
               Toast
                 .makeText(
                   context,
-                  context.getString(R.string.playlist_item_unavailable, subject, reason),
+                  resources.getString(R.string.playlist_item_unavailable, subject, reason),
                   Toast.LENGTH_LONG,
                 ).show()
             }

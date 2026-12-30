@@ -20,8 +20,8 @@ data class HistoryIdentity(val id: Int, val filePath: String, val fileName: Stri
 
 @Dao
 interface RecentlyPlayedDao {
-  @Query("SELECT id, filePath, fileName FROM RecentlyPlayedEntity WHERE id > :after ORDER BY id LIMIT 200")
-  suspend fun historyIdentities(after: Int): List<HistoryIdentity>
+  @Query("SELECT id, filePath, fileName FROM RecentlyPlayedEntity WHERE id > :after AND profileId = :profileId ORDER BY id LIMIT 200")
+  suspend fun historyIdentities(after: Int, profileId: String = "default"): List<HistoryIdentity>
 
   @Query("DELETE FROM RecentlyPlayedEntity WHERE id IN (:ids)")
   suspend fun removeHistoryIds(ids: List<Int>)
@@ -30,70 +30,73 @@ interface RecentlyPlayedDao {
   @Insert(onConflict = OnConflictStrategy.REPLACE)
   suspend fun insert(recentlyPlayed: RecentlyPlayedEntity)
 
-  @Query("SELECT * FROM RecentlyPlayedEntity WHERE filePath = :filePath LIMIT 1")
-  suspend fun getByFilePath(filePath: String): RecentlyPlayedEntity?
+  @Query("SELECT * FROM RecentlyPlayedEntity WHERE filePath = :filePath AND profileId = :profileId LIMIT 1")
+  suspend fun getByFilePath(filePath: String, profileId: String = "default"): RecentlyPlayedEntity?
 
-  @Query("UPDATE RecentlyPlayedEntity SET timestamp = :timestamp, launchSource = 'normal' WHERE filePath = :filePath")
+  @Query("UPDATE RecentlyPlayedEntity SET timestamp = :timestamp, launchSource = 'normal' WHERE filePath = :filePath AND profileId = :profileId")
   suspend fun markLastPlayed(
     filePath: String,
     timestamp: Long,
+    profileId: String = "default",
   )
 
-  // Existing history rows keep their id when they are replayed, while timestamp is refreshed.
-  // Recency must therefore be ordered by timestamp (with id only as a deterministic tie-breaker)
-  // or the browser can keep highlighting an older row as the current/recently played video.
-  @Query("SELECT * FROM RecentlyPlayedEntity ORDER BY timestamp DESC, id DESC LIMIT 1")
-  suspend fun getLastPlayed(): RecentlyPlayedEntity?
+  @Query("SELECT * FROM RecentlyPlayedEntity WHERE profileId = :profileId ORDER BY timestamp DESC, id DESC LIMIT 1")
+  suspend fun getLastPlayed(profileId: String = "default"): RecentlyPlayedEntity?
 
-  @Query("SELECT * FROM RecentlyPlayedEntity ORDER BY timestamp DESC, id DESC LIMIT 1")
-  fun observeLastPlayed(): Flow<RecentlyPlayedEntity?>
+  @Query("SELECT * FROM RecentlyPlayedEntity WHERE profileId = :profileId ORDER BY timestamp DESC, id DESC LIMIT 1")
+  fun observeLastPlayed(profileId: String = "default"): Flow<RecentlyPlayedEntity?>
 
   @Query(
     """
     SELECT * FROM RecentlyPlayedEntity
-    WHERE (launchSource IS NULL OR launchSource = '' OR launchSource = 'normal' OR launchSource = 'playlist' OR launchSource = 'video_list')
+    WHERE profileId = :profileId
+    AND (launchSource IS NULL OR launchSource = '' OR launchSource = 'normal' OR launchSource = 'playlist' OR launchSource = 'video_list')
     AND (NOT (filePath LIKE '%.m3u%' OR filePath LIKE '%.m3u8%'))
     ORDER BY timestamp DESC, id DESC
     LIMIT 1
   """,
   )
-  suspend fun getLastPlayedForHighlight(): RecentlyPlayedEntity?
+  suspend fun getLastPlayedForHighlight(profileId: String = "default"): RecentlyPlayedEntity?
 
   @Query(
     """
     SELECT * FROM RecentlyPlayedEntity
-    WHERE (launchSource IS NULL OR launchSource = '' OR launchSource = 'normal' OR launchSource = 'playlist' OR launchSource = 'video_list')
+    WHERE profileId = :profileId
+    AND (launchSource IS NULL OR launchSource = '' OR launchSource = 'normal' OR launchSource = 'playlist' OR launchSource = 'video_list')
     AND (NOT (filePath LIKE '%.m3u%' OR filePath LIKE '%.m3u8%'))
     ORDER BY timestamp DESC, id DESC
     LIMIT 1
   """,
   )
-  fun observeLastPlayedForHighlight(): Flow<RecentlyPlayedEntity?>
+  fun observeLastPlayedForHighlight(profileId: String = "default"): Flow<RecentlyPlayedEntity?>
 
   @Query(
     """
     SELECT * FROM RecentlyPlayedEntity
-    WHERE (NOT (filePath LIKE '%.m3u%' OR filePath LIKE '%.m3u8%'))
+    WHERE profileId = :profileId
+    AND (NOT (filePath LIKE '%.m3u%' OR filePath LIKE '%.m3u8%'))
     ORDER BY timestamp DESC, id DESC
     LIMIT :limit
   """,
   )
-  suspend fun getRecentlyPlayed(limit: Int = 10): List<RecentlyPlayedEntity>
+  suspend fun getRecentlyPlayed(limit: Int = 10, profileId: String = "default"): List<RecentlyPlayedEntity>
 
   @Query(
     """
     SELECT * FROM RecentlyPlayedEntity
-    WHERE (NOT (filePath LIKE '%.m3u%' OR filePath LIKE '%.m3u8%'))
+    WHERE profileId = :profileId
+    AND (NOT (filePath LIKE '%.m3u%' OR filePath LIKE '%.m3u8%'))
     ORDER BY timestamp DESC, id DESC
     LIMIT :limit
   """,
   )
-  fun observeRecentlyPlayed(limit: Int = 50): Flow<List<RecentlyPlayedEntity>>
+  fun observeRecentlyPlayed(limit: Int = 50, profileId: String = "default"): Flow<List<RecentlyPlayedEntity>>
 
   @Query(
     """
     SELECT * FROM RecentlyPlayedEntity
-    WHERE launchSource = :launchSource
+    WHERE profileId = :profileId
+    AND launchSource = :launchSource
     AND (NOT (filePath LIKE '%.m3u%' OR filePath LIKE '%.m3u8%'))
     ORDER BY timestamp DESC, id DESC
     LIMIT :limit
@@ -102,13 +105,14 @@ interface RecentlyPlayedDao {
   suspend fun getRecentlyPlayedBySource(
     launchSource: String,
     limit: Int = 10,
+    profileId: String = "default",
   ): List<RecentlyPlayedEntity>
 
-  @Query("DELETE FROM RecentlyPlayedEntity")
-  suspend fun clearAll()
+  @Query("DELETE FROM RecentlyPlayedEntity WHERE profileId = :profileId")
+  suspend fun clearAll(profileId: String = "default")
 
-  @Query("DELETE FROM RecentlyPlayedEntity WHERE filePath = :filePath")
-  suspend fun deleteByFilePath(filePath: String)
+  @Query("DELETE FROM RecentlyPlayedEntity WHERE filePath = :filePath AND profileId = :profileId")
+  suspend fun deleteByFilePath(filePath: String, profileId: String = "default")
 
   @Query("DELETE FROM RecentlyPlayedEntity WHERE playlistId = :playlistId")
   suspend fun deleteByPlaylistId(playlistId: Int)
@@ -138,16 +142,16 @@ interface RecentlyPlayedDao {
     height: Int,
   )
 
-  @Query("SELECT COUNT(*) FROM RecentlyPlayedEntity")
-  suspend fun getRecentlyPlayedCount(): Int
+  @Query("SELECT COUNT(*) FROM RecentlyPlayedEntity WHERE profileId = :profileId")
+  suspend fun getRecentlyPlayedCount(profileId: String = "default"): Int
 
   @Insert(onConflict = OnConflictStrategy.REPLACE)
   suspend fun insertAll(items: List<RecentlyPlayedEntity>)
 
   /** Newest-first history rows for device sync, capped so a huge history cannot flood the link. */
-  @Query("SELECT * FROM RecentlyPlayedEntity ORDER BY timestamp DESC, id DESC LIMIT :limit")
-  suspend fun getForSync(limit: Int): List<RecentlyPlayedEntity>
+  @Query("SELECT * FROM RecentlyPlayedEntity WHERE profileId = :profileId ORDER BY timestamp DESC, id DESC LIMIT :limit")
+  suspend fun getForSync(limit: Int, profileId: String = "default"): List<RecentlyPlayedEntity>
 
-  @Query("SELECT * FROM RecentlyPlayedEntity WHERE fileName = :fileName ORDER BY timestamp DESC, id DESC LIMIT 1")
-  suspend fun getNewestByFileName(fileName: String): RecentlyPlayedEntity?
+  @Query("SELECT * FROM RecentlyPlayedEntity WHERE fileName = :fileName AND profileId = :profileId ORDER BY timestamp DESC, id DESC LIMIT 1")
+  suspend fun getNewestByFileName(fileName: String, profileId: String = "default"): RecentlyPlayedEntity?
 }

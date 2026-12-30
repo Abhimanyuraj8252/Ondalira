@@ -139,6 +139,7 @@ fun PermissionDeniedState(
   onNext: (() -> Unit)? = null,
 ) {
   val context = LocalContext.current
+  val resources = androidx.compose.ui.platform.LocalResources.current
   val lifecycleOwner = LocalLifecycleOwner.current
   val isTelevision = DeviceFormFactor.isTelevision(context)
   val scope = androidx.compose.runtime.rememberCoroutineScope()
@@ -237,7 +238,7 @@ fun PermissionDeniedState(
           )
         }
       configuringFolder = true
-      configurationMessage = context.getString(R.string.onboarding_configuration_restoring)
+      configurationMessage = resources.getString(R.string.onboarding_configuration_restoring)
       scope.launch {
         val uriString = uri.toString()
         try {
@@ -273,7 +274,7 @@ fun PermissionDeniedState(
             restored.fold(
               onSuccess = { result ->
                 if (result == null) {
-                  context.getString(R.string.onboarding_configuration_no_backup)
+                  resources.getString(R.string.onboarding_configuration_no_backup)
                 } else {
                   restoredSettings = true
                   val skipped = result.importStats.failed
@@ -285,14 +286,14 @@ fun PermissionDeniedState(
                       skipped,
                     )
                   } else {
-                    context.getString(R.string.onboarding_configuration_restored, result.fileName)
+                    resources.getString(R.string.onboarding_configuration_restored, result.fileName)
                   }
                 }
               },
               onFailure = { error ->
-                context.getString(
+                resources.getString(
                   R.string.onboarding_configuration_restore_failed,
-                  error.message ?: context.getString(R.string.generic_unknown_error),
+                  error.message ?: resources.getString(R.string.generic_unknown_error),
                 )
               },
             )
@@ -300,9 +301,9 @@ fun PermissionDeniedState(
           throw cancelled
         } catch (error: Exception) {
           configurationMessage =
-            context.getString(
+            resources.getString(
               R.string.onboarding_configuration_restore_failed,
-              error.message ?: context.getString(R.string.generic_unknown_error),
+              error.message ?: resources.getString(R.string.generic_unknown_error),
             )
         } finally {
           configuringFolder = false
@@ -1133,6 +1134,7 @@ fun StoragePermissionPrompt(
   modifier: Modifier = Modifier,
 ) {
   val context = LocalContext.current
+  val resources = androidx.compose.ui.platform.LocalResources.current
   val isPlayStoreBuild = remember { BuildConfig.SCOPED_STORAGE_ONLY }
   var isFileGranted by remember { mutableStateOf(checkFilePermission(context)) }
   val lifecycleOwner = LocalLifecycleOwner.current

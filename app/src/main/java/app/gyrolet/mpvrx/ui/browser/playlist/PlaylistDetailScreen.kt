@@ -157,6 +157,7 @@ data class PlaylistDetailScreen(
   @Composable
   override fun Content() {
     val context = LocalContext.current
+    val resources = androidx.compose.ui.platform.LocalResources.current
     val backStack = LocalBackStack.current
     val coroutineScope = rememberCoroutineScope()
     val density = LocalDensity.current
@@ -401,10 +402,10 @@ data class PlaylistDetailScreen(
       @androidx.annotation.StringRes reasonRes: Int,
     ) {
       showToast(
-        context.getString(
+        resources.getString(
           R.string.playlist_item_unavailable,
           item.video.displayName,
-          context.getString(reasonRes),
+          resources.getString(reasonRes),
         ),
       )
     }
@@ -440,7 +441,7 @@ data class PlaylistDetailScreen(
           delay(NETWORK_HINT_DELAY_MS)
           hint =
             Toast
-              .makeText(context, context.getString(R.string.playlist_connecting_network), Toast.LENGTH_SHORT)
+              .makeText(context, resources.getString(R.string.playlist_connecting_network), Toast.LENGTH_SHORT)
               .also { it.show() }
         }
       val result = viewModel.probeIfNetwork(item)
@@ -700,16 +701,16 @@ data class PlaylistDetailScreen(
                       Toast
                         .makeText(
                           context,
-                          context.getString(app.gyrolet.mpvrx.R.string.playlist_refresh_success),
+                          resources.getString(app.gyrolet.mpvrx.R.string.playlist_refresh_success),
                           Toast.LENGTH_SHORT,
                         ).show()
                     }.onFailure { error ->
                       Toast
                         .makeText(
                           context,
-                          context.getString(
+                          resources.getString(
                             R.string.toast_failed_to_refresh,
-                            error.message ?: context.getString(R.string.generic_unknown_error),
+                            error.message ?: resources.getString(R.string.generic_unknown_error),
                           ),
                           Toast.LENGTH_LONG,
                         ).show()
@@ -752,7 +753,7 @@ data class PlaylistDetailScreen(
                       !item.isAvailable ->
                         reportUnavailable(item, item.unavailableReasonRes ?: R.string.playlist_unavailable_file)
                       item.isSourceDisconnected(connectionStatuses) ->
-                        showToast(context.getString(R.string.playlist_source_not_connected))
+                        showToast(resources.getString(R.string.playlist_source_not_connected))
                       else -> coroutineScope.launch { playWithNetworkCheck(item) }
                     }
                   },
@@ -894,7 +895,7 @@ data class PlaylistDetailScreen(
                       } catch (cancelled: kotlinx.coroutines.CancellationException) {
                         throw cancelled
                       } catch (_: Exception) {
-                        showToast(context.getString(R.string.playback_bookmark_update_failed))
+                        showToast(resources.getString(R.string.playback_bookmark_update_failed))
                       }
                     }
                   },

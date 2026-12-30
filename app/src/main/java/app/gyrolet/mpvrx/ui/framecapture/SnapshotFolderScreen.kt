@@ -87,6 +87,7 @@ data class SnapshotFolderScreen(
   @Composable
   override fun Content() {
     val context = LocalContext.current
+    val resources = androidx.compose.ui.platform.LocalResources.current
     val backStack = LocalBackStack.current
     val browserPreferences = koinInject<BrowserPreferences>()
     val viewModel: SnapshotViewModel =
@@ -201,8 +202,8 @@ data class SnapshotFolderScreen(
                 selection = selection.clear()
                 nameDialogOpen = false
               }
-              FolderWriteResult.BlankName -> nameError = context.getString(R.string.snapshot_folder_name_blank)
-              FolderWriteResult.DuplicateName -> nameError = context.getString(R.string.snapshot_folder_name_taken)
+              FolderWriteResult.BlankName -> nameError = resources.getString(R.string.snapshot_folder_name_blank)
+              FolderWriteResult.DuplicateName -> nameError = resources.getString(R.string.snapshot_folder_name_taken)
             }
           }
         },

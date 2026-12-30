@@ -1120,6 +1120,76 @@ val MIGRATION_34_35 =
     }
   }
 
+/**
+ * Adds profileId partitioning to profile-sensitive user tables while preserving every pre-profile
+ * row under the 'default' profile.
+ */
+val MIGRATION_35_36 =
+  object : Migration(35, 36) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+      db.execSQL(
+        """
+        CREATE TABLE IF NOT EXISTS `PlaybackStateEntity_new` (
+          `mediaTitle` TEXT NOT NULL,
+          `lastPosition` INTEGER NOT NULL,
+          `playbackSpeed` REAL NOT NULL,
+          `videoZoom` REAL NOT NULL,
+          `sid` INTEGER NOT NULL,
+          `secondarySid` INTEGER NOT NULL,
+          `subDelay` INTEGER NOT NULL,
+          `subSpeed` REAL NOT NULL,
+          `aid` INTEGER NOT NULL,
+          `audioDelay` INTEGER NOT NULL,
+          `timeRemaining` INTEGER NOT NULL,
+          `externalSubtitles` TEXT NOT NULL,
+          `hasBeenWatched` INTEGER NOT NULL,
+          `newLabelOverride` INTEGER,
+          `hasManualAudioSelection` INTEGER NOT NULL,
+          `manualAudioId` INTEGER NOT NULL,
+          `externalAudio` TEXT NOT NULL,
+          `hasManualSubtitleSelection` INTEGER NOT NULL,
+          `manualSid` INTEGER NOT NULL,
+          `manualSecondarySid` INTEGER NOT NULL,
+          `profileId` TEXT NOT NULL DEFAULT 'default',
+          PRIMARY KEY(`profileId`, `mediaTitle`)
+        )
+        """.trimIndent(),
+      )
+      db.execSQL(
+        """
+        INSERT INTO `PlaybackStateEntity_new` (
+          `mediaTitle`, `lastPosition`, `playbackSpeed`, `videoZoom`, `sid`, `secondarySid`,
+          `subDelay`, `subSpeed`, `aid`, `audioDelay`, `timeRemaining`, `externalSubtitles`,
+          `hasBeenWatched`, `newLabelOverride`, `hasManualAudioSelection`, `manualAudioId`,
+          `externalAudio`, `hasManualSubtitleSelection`, `manualSid`, `manualSecondarySid`,
+          `profileId`
+        )
+        SELECT
+          `mediaTitle`, `lastPosition`, `playbackSpeed`, `videoZoom`, `sid`, `secondarySid`,
+          `subDelay`, `subSpeed`, `aid`, `audioDelay`, `timeRemaining`, `externalSubtitles`,
+          `hasBeenWatched`, `newLabelOverride`, `hasManualAudioSelection`, `manualAudioId`,
+          `externalAudio`, `hasManualSubtitleSelection`, `manualSid`, `manualSecondarySid`,
+          'default'
+        FROM `PlaybackStateEntity`
+        """.trimIndent(),
+      )
+      db.execSQL("DROP TABLE `PlaybackStateEntity`")
+      db.execSQL("ALTER TABLE `PlaybackStateEntity_new` RENAME TO `PlaybackStateEntity`")
+
+      db.execSQL("ALTER TABLE `RecentlyPlayedEntity` ADD COLUMN `profileId` TEXT NOT NULL DEFAULT 'default'")
+      db.execSQL("CREATE INDEX IF NOT EXISTS `index_RecentlyPlayedEntity_profileId` ON `RecentlyPlayedEntity` (`profileId`)")
+
+      db.execSQL("ALTER TABLE `PlaylistEntity` ADD COLUMN `profileId` TEXT NOT NULL DEFAULT 'default'")
+      db.execSQL("CREATE INDEX IF NOT EXISTS `index_PlaylistEntity_profileId` ON `PlaylistEntity` (`profileId`)")
+
+      db.execSQL("ALTER TABLE `playback_bookmarks` ADD COLUMN `profileId` TEXT NOT NULL DEFAULT 'default'")
+      db.execSQL("CREATE INDEX IF NOT EXISTS `index_playback_bookmarks_profileId` ON `playback_bookmarks` (`profileId`)")
+
+      db.execSQL("ALTER TABLE `download_items` ADD COLUMN `profileId` TEXT NOT NULL DEFAULT 'default'")
+      db.execSQL("CREATE INDEX IF NOT EXISTS `index_download_items_profileId` ON `download_items` (`profileId`)")
+    }
+  }
+
 val MIGRATION_24_25 =
   object : Migration(24, 25) {
     override fun migrate(db: SupportSQLiteDatabase) {
@@ -1195,21 +1265,27 @@ val DatabaseModule =
           MIGRATION_32_34,
           MIGRATION_33_34,
           MIGRATION_34_35,
+          MIGRATION_35_36,
         ).build()
     }
 
     single<PlaybackStateRepository> {
       val context = androidContext()
-      PlaybackStateRepositoryImpl(get<MpvRxDatabase>()) {
-        app.gyrolet.mpvrx.ui.preferences.UserProfileStore.getActive(context).historyFree
-      }
+      val db = get<MpvRxDatabase>()
+      PlaybackStateRepositoryImpl(
+        database = db,
+        guest = { app.gyrolet.mpvrx.ui.preferences.UserProfileStore.getActive(context).historyFree },
+        activeProfileId = { app.gyrolet.mpvrx.ui.preferences.UserProfileStore.getActiveId(context) },
+      )
     }
 
     single<RecentlyPlayedRepository> {
       val context = androidContext()
-      RecentlyPlayedRepositoryImpl(get<MpvRxDatabase>().recentlyPlayedDao()) {
-        app.gyrolet.mpvrx.ui.preferences.UserProfileStore.getActive(context).historyFree
-      }
+      RecentlyPlayedRepositoryImpl(
+        recentlyPlayedDao = get<MpvRxDatabase>().recentlyPlayedDao(),
+        guest = { app.gyrolet.mpvrx.ui.preferences.UserProfileStore.getActive(context).historyFree },
+        activeProfileId = { app.gyrolet.mpvrx.ui.preferences.UserProfileStore.getActiveId(context) },
+      )
     }
 
     single { ThumbnailRepository(androidContext()) }

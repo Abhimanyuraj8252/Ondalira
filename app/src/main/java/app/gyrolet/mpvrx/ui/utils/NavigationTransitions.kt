@@ -414,15 +414,15 @@ internal fun Modifier.backNavigationCard(
       }
 
     fun radius(position: Int): Float {
-      val corner =
+      val cornerRadius =
         if (insets != null &&
           Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
         ) {
-          insets.getRoundedCorner(position)
+          insets.getRoundedCorner(position)?.radius?.toFloat()
         } else {
           null
         }
-      return (corner?.radius?.toFloat() ?: fallbackRadiusPx) * amount
+      return (cornerRadius ?: fallbackRadiusPx) * amount
     }
     shape =
       AbsoluteRoundedCornerShape(

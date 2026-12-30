@@ -130,6 +130,7 @@ object AdvancedPreferencesScreen : ScrollableSettingsScreen {
   @Composable
   override fun Content() {
     val context = LocalContext.current
+    val resources = androidx.compose.ui.platform.LocalResources.current
     val backStack = LocalBackStack.current
     val preferences = koinInject<AdvancedPreferences>()
     val mpvConfigCache = koinInject<MpvConfigCache>()
@@ -178,9 +179,9 @@ object AdvancedPreferencesScreen : ScrollableSettingsScreen {
                 Toast
                   .makeText(
                     context,
-                    context.getString(
+                    resources.getString(
                       R.string.pref_export_failed,
-                      error.message ?: context.getString(R.string.generic_unknown_error),
+                      error.message ?: resources.getString(R.string.generic_unknown_error),
                     ),
                     Toast.LENGTH_LONG,
                   ).show()
@@ -197,7 +198,7 @@ object AdvancedPreferencesScreen : ScrollableSettingsScreen {
     fun showRestoreFailure(error: Throwable) {
       Toast.makeText(
         context,
-        context.getString(R.string.pref_import_failed, error.message ?: unknownError),
+        resources.getString(R.string.pref_import_failed, error.message ?: unknownError),
         Toast.LENGTH_LONG,
       ).show()
     }
@@ -326,7 +327,7 @@ object AdvancedPreferencesScreen : ScrollableSettingsScreen {
           Toast
             .makeText(
               context,
-              context.getString(R.string.onboarding_configuration_restore_failed, unknownError),
+              resources.getString(R.string.onboarding_configuration_restore_failed, unknownError),
               Toast.LENGTH_LONG,
             ).show()
         }
@@ -1023,7 +1024,7 @@ object AdvancedPreferencesScreen : ScrollableSettingsScreen {
                           Toast
                             .makeText(
                               context,
-                              context.getString(R.string.pref_config_cache_cleared_toast),
+                              resources.getString(R.string.pref_config_cache_cleared_toast),
                               Toast.LENGTH_SHORT,
                             ).show()
                         }
@@ -1032,9 +1033,9 @@ object AdvancedPreferencesScreen : ScrollableSettingsScreen {
                           Toast
                             .makeText(
                               context,
-                              context.getString(
+                              resources.getString(
                                 R.string.pref_failed_to_clear,
-                                error.message ?: context.getString(R.string.generic_unknown_error),
+                                error.message ?: resources.getString(R.string.generic_unknown_error),
                               ),
                               Toast.LENGTH_LONG,
                             ).show()
@@ -1085,7 +1086,7 @@ object AdvancedPreferencesScreen : ScrollableSettingsScreen {
                           Toast
                             .makeText(
                               context,
-                              context.getString(R.string.pref_thumbnail_cache_cleared),
+                              resources.getString(R.string.pref_thumbnail_cache_cleared),
                               Toast.LENGTH_SHORT,
                             ).show()
                         }
@@ -1095,9 +1096,9 @@ object AdvancedPreferencesScreen : ScrollableSettingsScreen {
                           Toast
                             .makeText(
                               context,
-                              context.getString(
+                              resources.getString(
                                 R.string.pref_failed_to_clear,
-                                error.message ?: context.getString(R.string.generic_unknown_error),
+                                error.message ?: resources.getString(R.string.generic_unknown_error),
                               ),
                               Toast.LENGTH_LONG,
                             ).show()
@@ -1146,9 +1147,9 @@ object AdvancedPreferencesScreen : ScrollableSettingsScreen {
                           Toast
                             .makeText(
                               context,
-                              context.getString(
+                              resources.getString(
                                 R.string.pref_failed_to_clear,
-                                error.message ?: context.getString(R.string.generic_unknown_error),
+                                error.message ?: resources.getString(R.string.generic_unknown_error),
                               ),
                               Toast.LENGTH_LONG,
                             ).show()

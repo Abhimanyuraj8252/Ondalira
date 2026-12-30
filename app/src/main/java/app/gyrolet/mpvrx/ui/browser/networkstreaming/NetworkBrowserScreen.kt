@@ -131,6 +131,7 @@ data class NetworkBrowserScreen(
   override fun Content() {
     val backstack = LocalBackStack.current
     val context = LocalContext.current
+    val resources = androidx.compose.ui.platform.LocalResources.current
     val scope = rememberCoroutineScope()
     val browserPreferences = koinInject<BrowserPreferences>()
     val bookmarkPreferences = koinInject<NetworkBookmarkPreferences>()
@@ -263,7 +264,7 @@ data class NetworkBrowserScreen(
         Toast
           .makeText(
             context,
-            context.getString(R.string.playlist_add_videos_success, selected.size),
+            resources.getString(R.string.playlist_add_videos_success, selected.size),
             Toast.LENGTH_SHORT,
           ).show()
         // Leave the whole picker flow (this browser plus the source picker that opened it).

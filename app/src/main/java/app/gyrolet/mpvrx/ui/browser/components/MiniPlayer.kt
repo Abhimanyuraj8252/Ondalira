@@ -688,7 +688,7 @@ private fun MiniPlayerContent(
       ) {
         val artworkImageBitmap = remember(coverArt) { coverArt?.asImageBitmap() }
         val animatedDrawable = rememberMotionArtworkDrawable(artwork?.motionArtwork)
-        if (animatedDrawable != null) {
+        if (animatedDrawable != null && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
           MotionArtworkImage(
             drawable = animatedDrawable,
             isPlaying = isPlaying,

@@ -66,4 +66,20 @@
   <string name="ond_resume_download">Resume download</string>
   <string name="ond_pausing">Pausing…</string>
   <string name="ond_paused_download">Paused · %1$d%%</string>
+  <string name="ond_inbox_clear_action">Clear</string>
+  <string name="ond_inbox_clear_title">Clear Watch Inbox</string>
+  <string name="ond_inbox_clear_desc">Permanently remove history so others cannot see what you watched. Local media files on your device are never deleted.</string>
+  <string name="ond_inbox_clear_history">Recent &amp; resume history</string>
+  <string name="ond_inbox_clear_prefs">Pins, snoozed items &amp; muted folders</string>
+  <string name="ond_inbox_clear_downloads">Unfinished download queue items</string>
+  <string name="ond_inbox_clear_stats">Watch time statistics</string>
+  <string name="ond_inbox_clear_confirm">Clear now</string>
+  <string name="ond_inbox_cleared_toast">Watch Inbox cleared</string>
+  <string name="ond_inbox_item_actions">Item options</string>
+  <string name="ond_inbox_remove_history">Remove from history permanently</string>
+  <string name="ond_inbox_remove_queue">Remove from queue</string>
+  <string name="ond_inbox_removed_toast">Removed permanently</string>
+  <string name="ond_cancel">Cancel</string>
+  <string name="ond_inbox_clear_select_one">Select at least one item to clear</string>
+  <string name="ond_inbox_new_note">New lists unplayed files in your library, not watch history.</string>
 </resources>

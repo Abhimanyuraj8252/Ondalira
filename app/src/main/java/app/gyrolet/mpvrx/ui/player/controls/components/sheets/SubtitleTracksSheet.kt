@@ -347,9 +347,10 @@ fun SubtitlesSheet(
       item { TrackSectionTitle(stringResource(R.string.pref_subtitles_search_languages)) }
       items(listOf<String?>(null) + languages, key = { "lang:" + it.orEmpty() }) { code ->
         val active = code == filter
+        val activeLocale = androidx.compose.ui.platform.LocalLocale.current.platformLocale
         val label = if (code == null) stringResource(R.string.track_all_languages) else {
-          remember(code, Locale.getDefault()) {
-            Locale.forLanguageTag(code).displayLanguage.takeIf { it.isNotBlank() } ?: code
+          remember(code, activeLocale) {
+            Locale.forLanguageTag(code).getDisplayLanguage(activeLocale).takeIf { it.isNotBlank() } ?: code
           }
         }
         Text(

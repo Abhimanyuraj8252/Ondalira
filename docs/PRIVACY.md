@@ -15,3 +15,8 @@ Preview 09 adds an opt-in JavaScript formatter separate from Quick Scene. Only e
 The folder inbox stores hashed media identities and mute or snooze deadlines in private preferences. Muting only affects Inbox. The Later list uses current folder visibility. These hashes do not encrypt paths.
 
 Verify and cache or Refresh sends a request to raw.githubusercontent.com for the selected catalog. The server sees the device network address and requested path. There is no automatic refresh. The URL, public key fingerprint and signed payload stay on the device until Remove cache. Installed definitions and signer history are separate. Removing an installed action removes its update history.
+
+
+## Local LAN sharing
+
+Local Sharing starts a temporary NanoHTTPD server bound to the device's LAN IPv4 address using **unencrypted HTTP** (no TLS). Only use it on trusted private Wi-Fi networks, and confirm the in-app warning before starting a session. To avoid leaking the pairing token in query strings or `Referer` headers, the share URL places the one-time token in the URL fragment (`/#token=...`); the pairing page posts it together with the 6-digit one-time PIN to `POST /pair` (max 5 attempts) in exchange for an `HttpOnly; SameSite=Strict` session cookie (or `Authorization: Bearer` header). Only explicitly selected files are exposed, and stopping/expiring immediately invalidates the session.

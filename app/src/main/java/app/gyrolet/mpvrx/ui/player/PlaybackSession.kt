@@ -4118,7 +4118,17 @@ object PlaybackSession : MPVLib.EventObserver {
               val duration = MPVLib.getPropertyDouble("duration")?.toInt() ?: item?.durationSeconds ?: 0
               val video = (MPVLib.getPropertyString("vid")?.toIntOrNull() ?: 0) > 0
               val audio = (MPVLib.getPropertyString("aid")?.toIntOrNull() ?: 0) > 0
-              if (item != null && duration > 0 && (video || (audio && !desiredPaused))) {
+              val voConfigured = MPVLib.getPropertyBoolean("vo-configured") == true
+              val renderedFrames = MPVLib.getPropertyInt("estimated-frame-number") ?: -1
+              val hasRenderedFrame = voConfigured && renderedFrames >= 0
+              if (item != null && app.gyrolet.mpvrx.utils.media.PlaybackStateOps.shouldClearNewOnStart(
+                  isVideo = video,
+                  hasRenderedFrame = hasRenderedFrame,
+                  isAudio = audio,
+                  paused = desiredPaused,
+                  durationSeconds = duration,
+                )
+              ) {
                 nativeEvents.launch(Dispatchers.IO) {
                   try {
                     app.gyrolet.mpvrx.utils.media.PlaybackStateOps.onPlaybackStart(item.stableId, duration)
@@ -4128,6 +4138,9 @@ object PlaybackSession : MPVLib.EventObserver {
                     android.util.Log.w("PlaybackSession", "Could not persist NEW state")
                   }
                 }
+              } else if (item != null && video && !hasRenderedFrame && duration > 0) {
+                // Re-check once video output delivers its first rendered frame instead of clearing prematurely.
+                updateState { it.copy(playbackStartedAtMs = null) }
               }
             }
             if (pendingEofSeekGeneration == current.generation &&

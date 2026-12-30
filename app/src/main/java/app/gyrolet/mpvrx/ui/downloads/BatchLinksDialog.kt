@@ -40,13 +40,24 @@ import org.koin.compose.koinInject
 import java.net.URI
 
 @Composable
-internal fun BatchLinksDialog(singleVideo: Boolean, onDismiss: () -> Unit, onQueued: (Int) -> Unit, initialInput: String = "", initialFormat: Format = Format.AUTO) {
+internal fun BatchLinksDialog(
+  singleVideo: Boolean,
+  onDismiss: () -> Unit,
+  onQueued: (Int) -> Unit,
+  initialInput: String = "",
+  initialFormat: Format = Format.AUTO,
+  initialCustomSelectors: Map<String, String> = emptyMap(),
+) {
   val context = LocalContext.current
   val scope = rememberCoroutineScope()
   val coordinator = koinInject<LinkDownloadCoordinator>()
+  val ytdlPrefs = koinInject<app.gyrolet.mpvrx.preferences.YtdlPreferences>()
   var videoTitle by remember { mutableStateOf("") }
   var input by remember { mutableStateOf(initialInput) }
   var formats by remember { mutableStateOf(emptyMap<String, Format>()) }
+  var customSelectors by remember { mutableStateOf(initialCustomSelectors) }
+  var probedInfo by remember { mutableStateOf<Map<String, app.gyrolet.mpvrx.domain.download.ResolvedMediaInfo>>(emptyMap()) }
+  var probingUrl by remember { mutableStateOf<String?>(null) }
   var showPreview by remember { mutableStateOf(false) }
   var excluded by remember { mutableStateOf(emptySet<String>()) }
   var loading by remember { mutableStateOf(false) }
@@ -123,7 +134,41 @@ internal fun BatchLinksDialog(singleVideo: Boolean, onDismiss: () -> Unit, onQue
               val engine = if (routes[link] == LinkDownloadCoordinator.Route.DIRECT) "Direct file" else "Video extractor"
               Text("$engine · ${URI(link).host}", color = MaterialTheme.colorScheme.primary)
               if (routes[link] == LinkDownloadCoordinator.Route.YTDLP) {
-                TransferFormat(formats[link] ?: initialFormat, !loading) { formats = formats + (link to it) }
+                val info = probedInfo[link]
+                val chosenSelector = customSelectors[link]
+                AppDialogTextButton(
+                  enabled = !loading && probingUrl == null,
+                  onClick = {
+                    probingUrl = link
+                    scope.launch {
+                      val res = withContext(Dispatchers.IO) {
+                        app.gyrolet.mpvrx.ui.player.ytdlp.YtdlpManager.probeMedia(context, link, ytdlPrefs)
+                      }
+                      probingUrl = null
+                      res.onSuccess { probedInfo = probedInfo + (link to it) }
+                    }
+                  },
+                ) { Text(if (probingUrl == link) "Probing streams…" else if (info == null) "Probe provider formats" else "Re-probe (${info.formats.size} tracks)") }
+                if (info != null && info.formats.isNotEmpty()) {
+                  var open by remember { mutableStateOf(false) }
+                  val selectedLabel = info.formats.firstOrNull { it.selector == chosenSelector }?.summaryLine() ?: "Preset · ${(formats[link] ?: initialFormat).label}"
+                  androidx.compose.foundation.layout.Box {
+                    AppDialogTextButton(enabled = !loading, onClick = { open = true }) { Text("Stream · $selectedLabel ▾") }
+                    androidx.compose.material3.DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+                      info.formats.forEach { fmt ->
+                        androidx.compose.material3.DropdownMenuItem(
+                          text = { Text(fmt.summaryLine()) },
+                          onClick = { customSelectors = customSelectors + (link to fmt.selector); open = false },
+                        )
+                      }
+                    }
+                  }
+                } else {
+                  TransferFormat(formats[link] ?: initialFormat, !loading) {
+                    formats = formats + (link to it)
+                    customSelectors = customSelectors - link
+                  }
+                }
               }
             }
           }
@@ -191,7 +236,14 @@ internal fun BatchLinksDialog(singleVideo: Boolean, onDismiss: () -> Unit, onQue
               try {
                 val failed = withContext(Dispatchers.IO) {
                   selected.filter { url ->
-                    try { coordinator.enqueue(url, videoTitle.trim().takeIf { singleVideo && it.isNotEmpty() }, formats[url] ?: initialFormat) == LinkDownloadCoordinator.Route.UNSUPPORTED }
+                    try {
+                      coordinator.enqueue(
+                        url = url,
+                        title = videoTitle.trim().takeIf { singleVideo && it.isNotEmpty() },
+                        format = formats[url] ?: initialFormat,
+                        customFormatSelector = customSelectors[url],
+                      ) == LinkDownloadCoordinator.Route.UNSUPPORTED
+                    }
                     catch (e: CancellationException) { throw e }
                     catch (_: Exception) { true }
                   }

@@ -97,6 +97,7 @@ object DecoderPreferencesScreen : ScrollableSettingsScreen {
     val mediaCodecEmbedConfigOwned = "vo" in configOwnedOptions || decoderConfigOwned
     val backstack = LocalBackStack.current
     val context = LocalContext.current
+    val resources = androidx.compose.ui.platform.LocalResources.current
     val isDeviceVulkanSupported = remember { VulkanCapabilities.isDeviceSupported(context) }
     val isVulkanSupported = BuildConfig.MPV_SUPPORTS_VULKAN && isDeviceVulkanSupported
     var showGpuNextWarning by remember { mutableStateOf(false) }
@@ -483,7 +484,7 @@ object DecoderPreferencesScreen : ScrollableSettingsScreen {
                       value = anime4kQuality,
                       onValueChange = { preferences.anime4kQuality.set(it) },
                       values = Anime4KManager.Quality.entries,
-                      valueToText = { AnnotatedString(context.getString(it.titleRes)) },
+                      valueToText = { AnnotatedString(resources.getString(it.titleRes)) },
                       title = { Text(stringResource(R.string.pref_anime4k_quality_title)) },
                       summary = {
                         Text(

@@ -82,6 +82,7 @@ data class MpvHelpScreen(
   override fun Content() {
     val backstack = LocalBackStack.current
     val context = LocalContext.current
+    val resources = androidx.compose.ui.platform.LocalResources.current
     val documentation by MpvDocumentationRepository.state.collectAsState()
     val keyboardController = LocalSoftwareKeyboardController.current
     val focusRequester = remember { FocusRequester() }
@@ -302,7 +303,7 @@ data class MpvHelpScreen(
               Text(
                 text =
                   if (searchQuery.isNotBlank()) {
-                    context.getString(app.gyrolet.mpvrx.R.string.ui_no_results_found)
+                    resources.getString(app.gyrolet.mpvrx.R.string.ui_no_results_found)
                   } else {
                     documentation.error ?: "Loading official mpv documentation…"
                   },

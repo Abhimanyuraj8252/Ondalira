@@ -110,6 +110,7 @@ object SubtitlesPreferencesScreen : ScrollableSettingsScreen {
   @Composable
   override fun Content() {
     val context = LocalContext.current
+    val resources = androidx.compose.ui.platform.LocalResources.current
     val backstack = LocalBackStack.current
     val playerPanel = LocalPlayerSettingsPanel.current
     val preferences = koinInject<SubtitlesPreferences>()
@@ -131,9 +132,9 @@ object SubtitlesPreferencesScreen : ScrollableSettingsScreen {
             .makeText(
               context,
               if (copiedFonts > 0) {
-                context.getString(R.string.fonts_loaded, copiedFonts)
+                resources.getString(R.string.fonts_loaded, copiedFonts)
               } else {
-                context.getString(R.string.pref_subtitles_font_no_custom)
+                resources.getString(R.string.pref_subtitles_font_no_custom)
               },
               Toast.LENGTH_SHORT,
             ).show()
@@ -156,7 +157,7 @@ object SubtitlesPreferencesScreen : ScrollableSettingsScreen {
           Toast
             .makeText(
               context,
-              context.getString(R.string.pref_subtitles_font_copy_failed, error.message ?: "Unknown error"),
+              resources.getString(R.string.pref_subtitles_font_copy_failed, error.message ?: "Unknown error"),
               Toast.LENGTH_SHORT,
             ).show()
         }
@@ -512,7 +513,7 @@ object SubtitlesPreferencesScreen : ScrollableSettingsScreen {
                     },
                     values = fontValues,
                     valueToText = {
-                      AnnotatedString(it.ifBlank { context.getString(R.string.pref_subtitles_font_default) })
+                      AnnotatedString(it.ifBlank { resources.getString(R.string.pref_subtitles_font_default) })
                     },
                     title = { Text(stringResource(R.string.pref_subtitles_font_title)) },
                     summary = {
@@ -1196,9 +1197,9 @@ object SubtitlesPreferencesScreen : ScrollableSettingsScreen {
                               app.gyrolet.mpvrx.ui.components.AppToast
                                 .makeText(
                                   context,
-                                  context.getString(
+                                  resources.getString(
                                     R.string.pref_subtitle_search_error,
-                                    e.message ?: context.getString(R.string.generic_unknown_error),
+                                    e.message ?: resources.getString(R.string.generic_unknown_error),
                                   ),
                                   app.gyrolet.mpvrx.ui.components.AppToast.LENGTH_SHORT,
                                 ).show()
@@ -1411,6 +1412,7 @@ private fun SubtitleApiKeyPreference(
   modifier: Modifier = Modifier,
 ) {
   val context = LocalContext.current
+  val resources = androidx.compose.ui.platform.LocalResources.current
   var showApiKey by rememberSaveable(spec.sourceKey) { mutableStateOf(false) }
 
   ExpressivePreferenceItem {

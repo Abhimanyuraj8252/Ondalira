@@ -210,6 +210,35 @@ class App :
         .collect { LogcatTap.setEnabled(it) }
     }
     UiDiagnostics.init(this, applicationScope, advancedPreferences)
+    // Hydrate profile store, attach persistent plugin broker, and wire live profile invalidation.
+    app.gyrolet.mpvrx.ui.preferences.PluginInvocationBroker.attach(this)
+    app.gyrolet.mpvrx.ui.preferences.UserProfileStore.getActive(this)
+    app.gyrolet.mpvrx.ui.preferences.UserProfileStore.registerSwitchListener { prev, next ->
+      // Clear in-memory bitmap caches and stop active playback when entering restricted profiles.
+      @Suppress("DEPRECATION")
+      BitmapMemoryCaches.trimMemory(ComponentCallbacks2.TRIM_MEMORY_COMPLETE)
+      if (next.kidSafeDefault || (prev == app.gyrolet.mpvrx.ui.preferences.AppUserProfile.GUEST && next != prev)) {
+        val _ = runCatching { PlaybackSession.setPropertyBoolean("pause", true) }
+      }
+      if (next == app.gyrolet.mpvrx.ui.preferences.AppUserProfile.KIDS) {
+        val current = PlaybackSession.state.value.currentItem
+        if (current != null && !app.gyrolet.mpvrx.ui.preferences.ProfileIntentGuard.isExternalPathAllowed(this, current.originalUri)) {
+          val _ = runCatching { PlaybackSession.command("stop") }
+        }
+      }
+    }
+    app.gyrolet.mpvrx.ui.preferences.UserProfileStore.registerGuestCleanupListener {
+      applicationScope.launch(Dispatchers.IO) {
+        val db = getKoin().get<app.gyrolet.mpvrx.database.MpvRxDatabase>()
+        runCatching {
+          db.videoDataDao().clearAllPlaybackStates("guest")
+          db.recentlyPlayedDao().clearAll("guest")
+          db.playlistDao().deleteAllPlaylistsForProfile("guest")
+          db.playbackBookmarkDao().deleteAllPlainForProfile("guest")
+          db.downloadItemDao().deleteAllForProfile("guest")
+        }.onFailure { Log.w(TAG, "Guest session DB cleanup failed", it) }
+      }
+    }
     registerActivityLifecycleCallbacks(this)
     if (BuildConfig.ENABLE_UPDATE_FEATURE) {
       applicationScope.launch(Dispatchers.IO) {

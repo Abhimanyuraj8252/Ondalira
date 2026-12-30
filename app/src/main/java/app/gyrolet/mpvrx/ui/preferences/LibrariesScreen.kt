@@ -55,6 +55,7 @@ object LibrariesScreen : ScrollableSettingsScreen {
   @Composable
   override fun Content() {
     val context = LocalContext.current
+    val resources = androidx.compose.ui.platform.LocalResources.current
     val backStack = LocalBackStack.current
     var query by rememberSaveable { mutableStateOf("") }
     val search = query.trim()
@@ -63,7 +64,7 @@ object LibrariesScreen : ScrollableSettingsScreen {
         library.name.contains(search, ignoreCase = true) ||
           library.artifact.contains(search, ignoreCase = true) ||
           library.license.contains(search, ignoreCase = true) ||
-          context.getString(library.descriptionRes).contains(search, ignoreCase = true)
+          resources.getString(library.descriptionRes).contains(search, ignoreCase = true)
       }
 
     Scaffold(

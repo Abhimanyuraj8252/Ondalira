@@ -1127,26 +1127,42 @@ private fun ChaptersSheetWithBookmarks(
             }) { androidx.compose.material3.Text(if (replay == null) "Replay current line" else "Stop replay") }
           }
           bundleActions.forEach { bundle ->
-            androidx.compose.material3.TextButton(enabled = !saving, onClick = {
-              saving = true
-              scope.launch {
-                try {
-                  check(viewModel.preparePlaybackBookmark())
-                  val draft = checkNotNull(viewModel.bookmarkDraft.value)
-                  check(draft.mediaId == mediaId && draft.mediaId == viewModel.bookmarkMediaId.value)
-                  val (writes, text) = BundleActions.execute(context, bundle, draft.positionMs)
-                  check(draft.mediaId == viewModel.bookmarkMediaId.value)
-                  if (writes) viewModel.savePlaybackBookmark(draft, text)
-                  Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
-                } catch (e: kotlinx.coroutines.CancellationException) {
-                  throw e
-                } catch (_: Exception) {
-                  Toast.makeText(context, "Action unavailable. Check Plugins.", Toast.LENGTH_SHORT).show()
-                } finally {
-                  saving = false
+            bundle.manifest.actions.forEach { actionSpec ->
+              androidx.compose.material3.TextButton(enabled = !saving, onClick = {
+                saving = true
+                val invocationId = java.util.UUID.randomUUID().toString()
+                val snapshotSession = app.gyrolet.mpvrx.ui.player.PlaybackSession.state.value.generation.toString()
+                scope.launch {
+                  try {
+                    check(viewModel.preparePlaybackBookmark())
+                    val draft = checkNotNull(viewModel.bookmarkDraft.value)
+                    check(draft.mediaId == mediaId && draft.mediaId == viewModel.bookmarkMediaId.value)
+                    val currentSession = app.gyrolet.mpvrx.ui.player.PlaybackSession.state.value.generation.toString()
+                    val currentItem = app.gyrolet.mpvrx.ui.player.PlaybackSession.state.value.currentItem
+                    val (writes, text) = BundleActions.execute(
+                      context = context,
+                      bundle = bundle,
+                      position = draft.positionMs,
+                      invocationId = invocationId,
+                      actionId = actionSpec.id,
+                      snapshotSessionId = snapshotSession,
+                      activeSessionId = currentSession,
+                      durationMs = (currentItem?.durationSeconds ?: 0).toLong() * 1000L,
+                      mediaTitle = currentItem?.title.orEmpty(),
+                    )
+                    check(draft.mediaId == viewModel.bookmarkMediaId.value)
+                    if (writes) viewModel.savePlaybackBookmark(draft, text)
+                    Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
+                  } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                  } catch (_: Exception) {
+                    Toast.makeText(context, "Action unavailable. Check Plugins.", Toast.LENGTH_SHORT).show()
+                  } finally {
+                    saving = false
+                  }
                 }
-              }
-            }) { androidx.compose.material3.Text(bundle.manifest.actions.single().title) }
+              }) { androidx.compose.material3.Text(actionSpec.title) }
+            }
           }
           val buttons: List<app.gyrolet.mpvrx.ui.preferences.PlayerAction?> = if (builtin) listOf(null) + actions else actions
           buttons.forEach { action ->

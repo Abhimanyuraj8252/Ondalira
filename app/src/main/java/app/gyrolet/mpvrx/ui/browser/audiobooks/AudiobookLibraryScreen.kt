@@ -150,6 +150,7 @@ fun AudiobookLibraryContent(isMusicTabMode: Boolean = false) {
   val error by model.error.collectAsStateWithLifecycle()
   val backStack = LocalBackStack.current
   val context = LocalContext.current
+  val resources = androidx.compose.ui.platform.LocalResources.current
   val scope = rememberCoroutineScope()
   val haptics = rememberAppHaptics()
 
@@ -264,7 +265,7 @@ fun AudiobookLibraryContent(isMusicTabMode: Boolean = false) {
       } catch (cancelled: CancellationException) {
         throw cancelled
       } catch (failure: Exception) {
-        playbackError = context.getString(R.string.audiobook_play_failed)
+        playbackError = resources.getString(R.string.audiobook_play_failed)
       } finally {
         opening = false
       }
@@ -290,7 +291,7 @@ fun AudiobookLibraryContent(isMusicTabMode: Boolean = false) {
       } catch (cancelled: CancellationException) {
         throw cancelled
       } catch (failure: Exception) {
-        playbackError = context.getString(R.string.audiobook_play_failed)
+        playbackError = resources.getString(R.string.audiobook_play_failed)
       } finally {
         opening = false
       }
@@ -780,6 +781,7 @@ fun AudiobookLibraryContent(isMusicTabMode: Boolean = false) {
 
   // Local Book Details Bottom Sheet
   books?.firstOrNull { it.book.id == detailsId }?.let { book ->
+    val playbackState by PlaybackSession.state.collectAsState()
     AudiobookDetailsBottomSheet(
       coverUri = book.book.coverUri,
       sourceUri = book.orderedTracks.firstOrNull()?.uri,
@@ -818,7 +820,7 @@ fun AudiobookLibraryContent(isMusicTabMode: Boolean = false) {
         detailsId = null
       },
       toggleFinishedEnabled =
-        PlaybackSession.state.value.currentItem
+        playbackState.currentItem
           ?.audiobook
           ?.bookId != book.book.id,
       extraActions = {
@@ -1506,6 +1508,7 @@ internal fun AudiobookArtwork(
   sourceUri: String? = null,
 ) {
   val context = LocalContext.current
+  val resources = androidx.compose.ui.platform.LocalResources.current
   val client = org.koin.compose.koinInject<okhttp3.OkHttpClient>()
   val repository = koinInject<app.gyrolet.mpvrx.domain.thumbnail.ThumbnailRepository>()
   val revision by repository.cacheRevision.collectAsState()

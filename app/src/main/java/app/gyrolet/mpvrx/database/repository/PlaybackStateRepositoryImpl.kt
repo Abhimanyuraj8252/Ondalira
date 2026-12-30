@@ -13,6 +13,7 @@ import androidx.room.withTransaction
 import app.gyrolet.mpvrx.database.MpvRxDatabase
 import app.gyrolet.mpvrx.database.entities.PlaybackStateEntity
 import app.gyrolet.mpvrx.domain.playbackstate.repository.PlaybackStateRepository
+import app.gyrolet.mpvrx.ui.preferences.UserProfileStore
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.util.concurrent.ConcurrentHashMap
@@ -21,13 +22,38 @@ import java.util.concurrent.atomic.AtomicBoolean
 class PlaybackStateRepositoryImpl(
   private val database: MpvRxDatabase,
   private val guest: () -> Boolean = { false },
+  private val activeProfileId: () -> String = { UserProfileStore.currentProfileId },
 ) : PlaybackStateRepository {
   // Library screens can ask for the complete playback-state set several times while navigating or
-  // refreshing. Keep one process-local snapshot after the first unavoidable Room load and maintain
-  // it incrementally on writes instead of allocating/querying the full table on every request.
+  // refreshing. Keep one process-local snapshot per active profile and invalidate immediately on
+  // profile switch so stale state from profile A is never visible in profile B.
   private val stateCache = ConcurrentHashMap<String, PlaybackStateEntity>()
   private val allStatesLoaded = AtomicBoolean(false)
   private val cacheMutex = Mutex()
+  @Volatile
+  private var cachedProfileId: String = activeProfileId()
+
+  init {
+    UserProfileStore.registerSwitchListener { _, _ ->
+      invalidateCache()
+    }
+  }
+
+  fun invalidateCache() {
+    stateCache.clear()
+    allStatesLoaded.set(false)
+    cachedProfileId = activeProfileId()
+  }
+
+  private fun ensureProfileCache(): String {
+    val pid = activeProfileId()
+    if (cachedProfileId != pid) {
+      stateCache.clear()
+      allStatesLoaded.set(false)
+      cachedProfileId = pid
+    }
+    return pid
+  }
 
   override suspend fun editBatch(
     keys: Set<String>,
@@ -35,15 +61,16 @@ class PlaybackStateRepositoryImpl(
   ) {
     if (guest()) return
     cacheMutex.withLock {
+      val pid = ensureProfileCache()
       val dao = database.videoDataDao()
       val changes = database.withTransaction {
-        val result = keys.associateWith { key -> transform(key, dao.getVideoDataByTitle(key)) }
+        val result = keys.associateWith { key -> transform(key, dao.getVideoDataByTitle(key, pid)) }
         result.forEach { (key, value) ->
           require(value == null || value.mediaTitle == key)
-          if (value == null) dao.deleteByTitle(key)
+          if (value == null) dao.deleteByTitle(key, pid)
         }
-        dao.upsertAll(result.values.filterNotNull())
-        result
+        dao.upsertAll(result.values.filterNotNull().map { it.copy(profileId = pid) })
+        result.mapValues { (_, v) -> v?.copy(profileId = pid) }
       }
       changes.forEach { (key, value) ->
         if (value == null) stateCache.remove(key) else stateCache[key] = value
@@ -55,20 +82,26 @@ class PlaybackStateRepositoryImpl(
     // A library refresh must not refill the cache with a pre-EOF row after this write.
     if (guest()) return
     cacheMutex.withLock {
-      database.videoDataDao().upsert(playbackState)
-      stateCache[playbackState.mediaTitle] = playbackState
+      val pid = ensureProfileCache()
+      val scoped = playbackState.copy(profileId = pid)
+      database.videoDataDao().upsert(scoped)
+      stateCache[scoped.mediaTitle] = scoped
     }
   }
 
   override suspend fun getVideoDataByTitle(mediaTitle: String): PlaybackStateEntity? {
     if (guest()) return null
-    stateCache[mediaTitle]?.let { return it }
+    val currentPid = activeProfileId()
+    if (cachedProfileId == currentPid) {
+      stateCache[mediaTitle]?.let { return it }
+    }
     return cacheMutex.withLock {
+      val pid = ensureProfileCache()
       stateCache[mediaTitle]?.let { return@withLock it }
       // Once the full table is cached a miss is authoritative. Recheck under the lock
       // because a concurrent initial library refresh may just have populated this key.
       if (allStatesLoaded.get()) return@withLock null
-      database.videoDataDao().getVideoDataByTitle(mediaTitle)?.also { state ->
+      database.videoDataDao().getVideoDataByTitle(mediaTitle, pid)?.also { state ->
         stateCache[state.mediaTitle] = state
       }
     }
@@ -76,11 +109,13 @@ class PlaybackStateRepositoryImpl(
 
   override suspend fun getAllPlaybackStates(): List<PlaybackStateEntity> {
     if (guest()) return emptyList()
-    if (allStatesLoaded.get()) return stateCache.values.toList()
+    val currentPid = activeProfileId()
+    if (cachedProfileId == currentPid && allStatesLoaded.get()) return stateCache.values.toList()
 
     return cacheMutex.withLock {
+      val pid = ensureProfileCache()
       if (!allStatesLoaded.get()) {
-        val loaded = database.videoDataDao().getAllPlaybackStates()
+        val loaded = database.videoDataDao().getAllPlaybackStates(pid)
         stateCache.clear()
         loaded.forEach { state -> stateCache[state.mediaTitle] = state }
         allStatesLoaded.set(true)
@@ -92,7 +127,8 @@ class PlaybackStateRepositoryImpl(
   override suspend fun clearAllPlaybackStates() {
     if (guest()) return
     cacheMutex.withLock {
-      database.videoDataDao().clearAllPlaybackStates()
+      val pid = ensureProfileCache()
+      database.videoDataDao().clearAllPlaybackStates(pid)
       stateCache.clear()
       allStatesLoaded.set(true)
     }
@@ -101,7 +137,8 @@ class PlaybackStateRepositoryImpl(
   override suspend fun deleteByTitle(mediaTitle: String) {
     if (guest()) return
     cacheMutex.withLock {
-      database.videoDataDao().deleteByTitle(mediaTitle)
+      val pid = ensureProfileCache()
+      database.videoDataDao().deleteByTitle(mediaTitle, pid)
       stateCache.remove(mediaTitle)
     }
   }
@@ -112,9 +149,10 @@ class PlaybackStateRepositoryImpl(
   ) {
     if (guest()) return
     cacheMutex.withLock {
-      database.videoDataDao().updateMediaTitle(oldTitle, newTitle)
+      val pid = ensureProfileCache()
+      database.videoDataDao().updateMediaTitle(oldTitle, newTitle, pid)
       stateCache.remove(oldTitle)?.let { state ->
-        stateCache[newTitle] = state.copy(mediaTitle = newTitle)
+        stateCache[newTitle] = state.copy(mediaTitle = newTitle, profileId = pid)
       }
     }
   }

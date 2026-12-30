@@ -243,8 +243,9 @@ private fun WatchTimeBentoCard(stats: WatchStatsSnapshot) {
             }
           }
           Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+            val activeLocale = androidx.compose.ui.platform.LocalLocale.current.platformLocale
             Text(
-              text = stringResource(R.string.watch_stats_total_time).uppercase(Locale.getDefault()),
+              text = stringResource(R.string.watch_stats_total_time).uppercase(activeLocale),
               style = MaterialTheme.typography.labelSmall,
               fontWeight = FontWeight.Bold,
               color = cs.primary,
@@ -676,21 +677,23 @@ private fun WeeklyActivityBentoCard(days: Map<String, Long>) {
                 contentColor = MaterialTheme.colorScheme.onPrimary,
                 modifier = Modifier.size(20.dp),
               ) {
+                val activeLocale = androidx.compose.ui.platform.LocalLocale.current.platformLocale
                 Box(contentAlignment = Alignment.Center) {
                   Text(
-                    text = date.dayOfWeek.getDisplayName(TextStyle.NARROW, Locale.getDefault()),
+                    text = date.dayOfWeek.getDisplayName(TextStyle.NARROW, activeLocale),
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.Bold,
                   )
                 }
               }
             } else {
+              val activeLocale = androidx.compose.ui.platform.LocalLocale.current.platformLocale
               Box(
                 modifier = Modifier.size(20.dp),
                 contentAlignment = Alignment.Center,
               ) {
                 Text(
-                  text = date.dayOfWeek.getDisplayName(TextStyle.NARROW, Locale.getDefault()),
+                  text = date.dayOfWeek.getDisplayName(TextStyle.NARROW, activeLocale),
                   style = MaterialTheme.typography.labelSmall,
                   fontWeight = FontWeight.Medium,
                   color = MaterialTheme.colorScheme.onSurfaceVariant,

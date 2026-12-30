@@ -94,6 +94,7 @@ object SnapshotScreen : BottomOverlayAwareScreen {
   @Composable
   override fun Content() {
     val context = LocalContext.current
+    val resources = androidx.compose.ui.platform.LocalResources.current
     val backStack = LocalBackStack.current
     val isMainTabPage = app.gyrolet.mpvrx.ui.browser.LocalIsMainTabPage.current
     val browserPreferences = koinInject<BrowserPreferences>()
@@ -216,8 +217,8 @@ object SnapshotScreen : BottomOverlayAwareScreen {
                 if (state.pendingMoveIds != null) captureSelection = captureSelection.clear()
                 nameDialog = null
               }
-              FolderWriteResult.BlankName -> nameError = context.getString(R.string.snapshot_folder_name_blank)
-              FolderWriteResult.DuplicateName -> nameError = context.getString(R.string.snapshot_folder_name_taken)
+              FolderWriteResult.BlankName -> nameError = resources.getString(R.string.snapshot_folder_name_blank)
+              FolderWriteResult.DuplicateName -> nameError = resources.getString(R.string.snapshot_folder_name_taken)
             }
           }
           if (state.folderId == null) {

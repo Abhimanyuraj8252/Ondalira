@@ -117,6 +117,7 @@ fun FrameNavigationSheet(
   modifier: Modifier = Modifier,
 ) {
   val context = LocalContext.current
+  val resources = androidx.compose.ui.platform.LocalResources.current
   val coroutineScope = rememberCoroutineScope()
   var isSnapshotLoading by remember { mutableStateOf(false) }
   var isSaveSnapshotLoading by remember { mutableStateOf(false) }
@@ -199,19 +200,19 @@ fun FrameNavigationSheet(
 
             val message =
               if (written) {
-                context.getString(R.string.snapshot_saved)
+                resources.getString(R.string.snapshot_saved)
               } else {
-                context.getString(R.string.snapshot_database_write_failed)
+                resources.getString(R.string.snapshot_database_write_failed)
               }
             Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
           }.onFailure { error ->
             val failureMessage =
               if (error is FrameCaptureUnavailableException) {
-                context.getString(R.string.snapshot_no_frame)
+                resources.getString(R.string.snapshot_no_frame)
               } else {
-                context.getString(
+                resources.getString(
                   R.string.toast_failed_to_save_snapshot,
-                  error.message ?: context.getString(R.string.generic_unknown_error),
+                  error.message ?: resources.getString(R.string.generic_unknown_error),
                 )
               }
             Toast.makeText(context, failureMessage, Toast.LENGTH_LONG).show()
@@ -229,7 +230,8 @@ fun FrameNavigationSheet(
 
   // Use the same logic as PlayerControls for pause state
   val paused by PlaybackSession.propBoolean["pause"].collectAsState()
-  val isPaused = paused ?: PlaybackSession.state.value.paused
+  val sessionState by PlaybackSession.state.collectAsState()
+  val isPaused = paused ?: sessionState.paused
 
   // Remember the initial pause state when the sheet opens
   val wasPausedInitially = remember { isPaused }
@@ -344,16 +346,16 @@ fun FrameNavigationSheet(
                 Toast
                   .makeText(
                     context,
-                    context.getString(R.string.player_sheets_frame_navigation_snapshot_saved),
+                    resources.getString(R.string.player_sheets_frame_navigation_snapshot_saved),
                     Toast.LENGTH_SHORT,
                   ).show()
               }.onFailure { error ->
                 Toast
                   .makeText(
                     context,
-                    context.getString(
+                    resources.getString(
                       R.string.toast_failed_to_save_snapshot,
-                      error.message ?: context.getString(R.string.generic_unknown_error),
+                      error.message ?: resources.getString(R.string.generic_unknown_error),
                     ),
                     Toast.LENGTH_LONG,
                   ).show()
@@ -435,9 +437,9 @@ fun FrameNavigationSheet(
               saveSnapshotTo(result.id)
             }
             FolderWriteResult.BlankName ->
-              saveFolderNameError = context.getString(R.string.snapshot_folder_name_blank)
+              saveFolderNameError = resources.getString(R.string.snapshot_folder_name_blank)
             FolderWriteResult.DuplicateName ->
-              saveFolderNameError = context.getString(R.string.snapshot_folder_name_taken)
+              saveFolderNameError = resources.getString(R.string.snapshot_folder_name_taken)
           }
         }
       },

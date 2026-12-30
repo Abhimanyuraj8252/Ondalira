@@ -216,10 +216,10 @@ object AudioPreferencesScreen : ScrollableSettingsScreen {
                     valueToText = { source ->
                       AnnotatedString(
                         when (source) {
-                          MusicSourceProvider.LOCAL -> context.getString(R.string.music_source_local)
-                          MusicSourceProvider.JELLYFIN -> context.getString(R.string.music_source_jellyfin)
-                          MusicSourceProvider.NAVIDROME -> context.getString(R.string.music_source_navidrome)
-                          MusicSourceProvider.AUDIOBOOKS -> context.getString(R.string.audiobooks_title)
+                          MusicSourceProvider.LOCAL -> resources.getString(R.string.music_source_local)
+                          MusicSourceProvider.JELLYFIN -> resources.getString(R.string.music_source_jellyfin)
+                          MusicSourceProvider.NAVIDROME -> resources.getString(R.string.music_source_navidrome)
+                          MusicSourceProvider.AUDIOBOOKS -> resources.getString(R.string.audiobooks_title)
                         },
                       )
                     },

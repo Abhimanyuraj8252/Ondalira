@@ -118,6 +118,7 @@ data class PlaylistAddVideosScreen(
   @Composable
   override fun Content() {
     val context = LocalContext.current
+    val resources = androidx.compose.ui.platform.LocalResources.current
     val application = context.applicationContext as Application
     val backstack = LocalBackStack.current
     val scope = rememberCoroutineScope()
@@ -248,7 +249,7 @@ data class PlaylistAddVideosScreen(
           Toast
             .makeText(
               context,
-              context.getString(
+              resources.getString(
                 if (isAudio) R.string.playlist_add_songs_success else R.string.playlist_add_videos_success,
                 videos.size,
               ),

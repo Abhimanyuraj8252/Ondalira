@@ -44,7 +44,7 @@ class PlayerActionTest {
       { sample.copy(api = 2) }, { sample.copy(operation = "shell") },
       { sample.copy(title = "A\u202eB") }, { sample.copy(id = "../file") },
       { sample.copy(label = "x".repeat(41)) },
-      { Json.decodeFromString<PlayerAction>(Json.encodeToString(InstalledAction(sample, true))) },
+      { val _ = Json.decodeFromString<PlayerAction>(Json.encodeToString(InstalledAction(sample, true))) },
     ).forEach { assertTrue(runCatching(it).isFailure) }
   }
 

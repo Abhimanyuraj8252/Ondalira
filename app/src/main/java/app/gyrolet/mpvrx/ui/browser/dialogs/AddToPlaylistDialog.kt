@@ -85,6 +85,7 @@ fun AddToPlaylistDialog(
   var query by rememberSaveable(isOpen) { mutableStateOf("") }
   var submittingId by rememberSaveable(isOpen) { mutableStateOf<String?>(null) }
   val context = LocalContext.current
+  val resources = androidx.compose.ui.platform.LocalResources.current
   val resolvedCandidates =
     remember(candidates, videos) {
       if (candidates.isNotEmpty()) candidates else videos.toPlaylistCandidates()
@@ -130,7 +131,7 @@ fun AddToPlaylistDialog(
           try {
             viewModel.createAndAdd(name, compatibleCandidates, isJellyfin = isJellyfin).getOrThrow()
             val message =
-              context.getString(
+              resources.getString(
                 if (isAudio) R.string.playlist_add_songs_success else R.string.playlist_add_videos_success,
                 compatibleCandidates.size,
               )
@@ -245,7 +246,7 @@ fun AddToPlaylistDialog(
                     try {
                       viewModel.addToPlaylist(option, compatibleCandidates, isJellyfin = isJellyfin).getOrThrow()
                       val message =
-                        context.getString(
+                        resources.getString(
                           if (isAudio) R.string.playlist_add_songs_success else R.string.playlist_add_videos_success,
                           compatibleCandidates.size,
                         )

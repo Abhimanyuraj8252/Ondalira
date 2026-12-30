@@ -33,8 +33,10 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
@@ -82,6 +84,9 @@ class PlaylistRepository(
     )
 
   // Playlist operations
+  private fun activeProfileId(): String =
+    app.gyrolet.mpvrx.ui.preferences.UserProfileStore.getActiveId(applicationContext)
+
   suspend fun createPlaylist(
     name: String,
     isAudio: Boolean = false,
@@ -93,6 +98,7 @@ class PlaylistRepository(
         createdAt = now,
         updatedAt = now,
         isAudio = isAudio,
+        profileId = activeProfileId(),
       ),
     )
   }
@@ -290,19 +296,22 @@ class PlaylistRepository(
         .thenBy { it.name.lowercase() },
     )
 
+  @OptIn(ExperimentalCoroutinesApi::class)
   fun observeAllPlaylists(isAudio: Boolean? = null): Flow<List<PlaylistEntity>> =
-    playlistDao.observeAllPlaylists().map { playlists ->
-      val filtered =
-        if (isAudio == null) {
-          playlists
-        } else {
-          classifyAndFilterPlaylists(playlists, isAudio)
-        }
-      prioritizeUserPlaylists(filtered)
+    app.gyrolet.mpvrx.ui.preferences.UserProfileStore.activeProfileFlow.flatMapLatest { profile ->
+      playlistDao.observeAllPlaylists(profile.id).map { playlists ->
+        val filtered =
+          if (isAudio == null) {
+            playlists
+          } else {
+            classifyAndFilterPlaylists(playlists, isAudio)
+          }
+        prioritizeUserPlaylists(filtered)
+      }
     }
 
   suspend fun getAllPlaylists(isAudio: Boolean? = null): List<PlaylistEntity> {
-    val playlists = playlistDao.getAllPlaylists()
+    val playlists = playlistDao.getAllPlaylists(activeProfileId())
     val filtered =
       if (isAudio == null) {
         playlists

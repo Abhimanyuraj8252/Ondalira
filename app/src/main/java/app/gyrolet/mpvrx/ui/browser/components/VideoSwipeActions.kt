@@ -140,6 +140,7 @@ internal fun rememberVideoSwipeActions(
   onChanged: () -> Unit,
 ): VideoSwipeActions {
   val context = LocalContext.current
+  val resources = androidx.compose.ui.platform.LocalResources.current
   val scope = rememberCoroutineScope()
   val haptics = rememberAppHaptics()
   val metadataCache = koinInject<VideoMetadataCacheRepository>()
@@ -218,7 +219,7 @@ internal fun rememberVideoSwipeActions(
                     haptics.confirm()
                     currentOnChanged()
                   }
-                  val message = context.getString(R.string.video_swipe_delete_result, deleted, failed)
+                  val message = resources.getString(R.string.video_swipe_delete_result, deleted, failed)
                   Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
                 } catch (cancelled: CancellationException) {
                   throw cancelled

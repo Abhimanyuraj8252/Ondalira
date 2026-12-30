@@ -175,6 +175,75 @@ object YtdlpManager {
     )
   }
 
+  /**
+   * Probes provider-reported streams (codecs, resolution, fps, HDR, bitrate, language, size) or
+   * flat playlist children without downloading media bytes.
+   */
+  suspend fun probeMedia(
+    context: Context,
+    source: String,
+    preferences: YtdlPreferences,
+    onLog: (String) -> Unit = {},
+  ): Result<app.gyrolet.mpvrx.domain.download.ResolvedMediaInfo> =
+    withContext(Dispatchers.IO) {
+      try {
+        installMutex.withLock {
+          if (!prepareRuntimeAssets(context, onLog)) {
+            return@withLock Result.failure(IllegalStateException("yt-dlp runtime assets are unavailable"))
+          }
+          if (!isPlaybackRuntimeReady(context) && !installYtdlp(context, onLog)) {
+            return@withLock Result.failure(IllegalStateException("yt-dlp is not installed"))
+          }
+          val isPlaylist = isPotentialPlaylistUrl(source)
+          val command =
+            buildList {
+              add(getExecutablePath(context))
+              add(File(getYtdlDir(context), "yt-dlp").absolutePath)
+              add("--ignore-config")
+              if (isPlaylist) {
+                add("--flat-playlist")
+                add("--yes-playlist")
+                add("--playlist-end")
+                add("200")
+              } else {
+                add("--no-playlist")
+              }
+              add("--dump-single-json")
+              add("--skip-download")
+              add("--no-warnings")
+              add("--no-progress")
+              preferences.customUserAgent.get().takeIf(String::isNotBlank)?.let {
+                add("--user-agent"); add(it)
+              }
+              preferences.proxy.get().takeIf(String::isNotBlank)?.let {
+                add("--proxy"); add(it)
+              }
+              File(context.applicationInfo.nativeLibraryDir, "libqjs.so")
+                .takeIf(File::isFile)
+                ?.let { quickJs ->
+                  add("--js-runtimes")
+                  add("quickjs:${quickJs.absolutePath}")
+                }
+              add("--")
+              add(source.trim())
+            }
+          val output = StringBuilder()
+          val completed = executePlaylistExtractionProcess(command, context) { chunk -> output.append(chunk) }
+          if (!completed || output.isBlank()) {
+            return@withLock Result.failure(IllegalStateException("Provider did not return format metadata"))
+          }
+          val raw = output.toString()
+          val jsonStart = raw.indexOf('{')
+          require(jsonStart >= 0) { "Unexpected probe response" }
+          Result.success(app.gyrolet.mpvrx.domain.download.MediaProbeParser.parseYtdlpJson(raw.substring(jsonStart), source))
+        }
+      } catch (e: CancellationException) {
+        throw e
+      } catch (e: Exception) {
+        Result.failure(e)
+      }
+    }
+
   suspend fun extractPlaylist(
     context: Context,
     source: String,

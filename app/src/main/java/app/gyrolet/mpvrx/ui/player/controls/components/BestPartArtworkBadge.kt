@@ -31,6 +31,7 @@ internal fun BestPartArtworkBadge(
   modifier: Modifier = Modifier,
 ) {
   val context = LocalContext.current
+  val resources = androidx.compose.ui.platform.LocalResources.current
   val scope = rememberCoroutineScope()
   val haptics = rememberAppHaptics()
   var resolving by remember(generation) { mutableStateOf(false) }
@@ -44,7 +45,7 @@ internal fun BestPartArtworkBadge(
         val part = replay ?: viewModel.resolveMusicBestPart(generation, durationMs)
         if (PlaybackSession.state.value.generation != generation) return@launch
         if (part == null || !viewModel.jumpToBestPart(generation, part)) {
-          AppToast.warning(context, context.getString(R.string.music_best_part_unavailable))
+          AppToast.warning(context, resources.getString(R.string.music_best_part_unavailable))
           return@launch
         }
         if (part.source == BestPartSource.REPLAY) replay = part
@@ -55,7 +56,7 @@ internal fun BestPartArtworkBadge(
             BestPartSource.ESTIMATE -> R.string.music_best_part_estimate
           }
         haptics.confirm()
-        AppToast.success(context, context.getString(message, viewModel.formatTimestamp(part.timeMs / 1_000.0)))
+        AppToast.success(context, resources.getString(message, viewModel.formatTimestamp(part.timeMs / 1_000.0)))
       } finally {
         resolving = false
       }

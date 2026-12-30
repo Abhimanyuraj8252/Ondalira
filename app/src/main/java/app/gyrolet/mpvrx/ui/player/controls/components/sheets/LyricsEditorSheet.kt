@@ -276,6 +276,7 @@ fun LyricsEditorSheet(
   val speed by PlaybackSession.propFloat["speed"].collectAsState()
   val seekable by PlaybackSession.propBoolean["seekable"].collectAsState()
   val context = LocalContext.current
+  val resources = androidx.compose.ui.platform.LocalResources.current
   val lyricsState by viewModel.lyricsUiState.collectAsState()
   val scope = androidx.compose.runtime.rememberCoroutineScope()
   val density = LocalDensity.current
@@ -424,14 +425,14 @@ fun LyricsEditorSheet(
                         android.widget.Toast
                           .makeText(
                             context,
-                            context.getString(R.string.lyrics_save_sidecar_success, file.name),
+                            resources.getString(R.string.lyrics_save_sidecar_success, file.name),
                             android.widget.Toast.LENGTH_SHORT,
                           ).show()
                       }.onFailure { error ->
                         android.widget.Toast
                           .makeText(
                             context,
-                            context.getString(R.string.lyrics_save_sidecar_failed, error.message ?: "error"),
+                            resources.getString(R.string.lyrics_save_sidecar_failed, error.message ?: "error"),
                             android.widget.Toast.LENGTH_SHORT,
                           ).show()
                       }
@@ -452,14 +453,14 @@ fun LyricsEditorSheet(
                         android.widget.Toast
                           .makeText(
                             context,
-                            context.getString(R.string.lyrics_embed_success, summary),
+                            resources.getString(R.string.lyrics_embed_success, summary),
                             android.widget.Toast.LENGTH_SHORT,
                           ).show()
                       }.onFailure { error ->
                         android.widget.Toast
                           .makeText(
                             context,
-                            context.getString(R.string.lyrics_embed_failed, error.message ?: "error"),
+                            resources.getString(R.string.lyrics_embed_failed, error.message ?: "error"),
                             android.widget.Toast.LENGTH_SHORT,
                           ).show()
                       }

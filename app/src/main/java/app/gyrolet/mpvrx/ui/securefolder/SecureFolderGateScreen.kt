@@ -137,6 +137,7 @@ data object SecureFolderGateScreen : Screen {
   @Composable
   override fun Content() {
     val context = LocalContext.current
+    val resources = androidx.compose.ui.platform.LocalResources.current
     val backstack = LocalBackStack.current
     val viewModel: SecureFolderViewModel =
       viewModel(factory = SecureFolderViewModel.factory(context.applicationContext as android.app.Application))
@@ -214,15 +215,15 @@ data object SecureFolderGateScreen : Screen {
       val promptInfoBuilder =
         BiometricPrompt.PromptInfo
           .Builder()
-          .setTitle(context.getString(R.string.secure_folder_title))
-          .setSubtitle(context.getString(R.string.secure_folder_enter_pin))
+          .setTitle(resources.getString(R.string.secure_folder_title))
+          .setSubtitle(resources.getString(R.string.secure_folder_enter_pin))
       if (canAuthenticateBiometric && canAuthenticateDeviceCredential) {
         promptInfoBuilder.setAllowedAuthenticators(
           BiometricManager.Authenticators.BIOMETRIC_STRONG or BiometricManager.Authenticators.DEVICE_CREDENTIAL,
         )
       } else if (canAuthenticateBiometric) {
         promptInfoBuilder.setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
-        promptInfoBuilder.setNegativeButtonText(context.getString(R.string.secure_folder_enter_pin))
+        promptInfoBuilder.setNegativeButtonText(resources.getString(R.string.secure_folder_enter_pin))
       } else {
         promptInfoBuilder.setAllowedAuthenticators(BiometricManager.Authenticators.DEVICE_CREDENTIAL)
       }

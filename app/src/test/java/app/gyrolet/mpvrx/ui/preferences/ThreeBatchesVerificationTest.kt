@@ -15,7 +15,7 @@ class ThreeBatchesVerificationTest {
     assertFalse(UserProfileStore.isPathAllowedForProfile(AppUserProfile.KIDS, "/storage/emulated/0/KidsExtra/show.mp4", rules))
     assertFalse(UserProfileStore.isPathAllowedForProfile(AppUserProfile.KIDS, "/storage/emulated/0/Movies/Thriller.mp4", rules))
     assertTrue(UserProfileStore.isPathAllowedForProfile(AppUserProfile.DEFAULT, "/storage/emulated/0/Movies/Thriller.mp4", rules))
-    assertTrue(UserProfileStore.isPathAllowedForProfile(AppUserProfile.KIDS, "/storage/emulated/0/Movies/Any.mp4", emptySet()))
+    assertFalse(UserProfileStore.isPathAllowedForProfile(AppUserProfile.KIDS, "/storage/emulated/0/Movies/Any.mp4", emptySet()))
   }
 
   @Test

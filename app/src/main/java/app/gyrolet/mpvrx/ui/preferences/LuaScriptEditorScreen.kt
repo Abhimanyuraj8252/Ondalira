@@ -135,6 +135,7 @@ data class LuaScriptEditorScreen(
   @Composable
   override fun Content() {
     val context = LocalContext.current
+    val resources = androidx.compose.ui.platform.LocalResources.current
     val activity = LocalActivity.current
     val view = LocalView.current
     val backStack = LocalBackStack.current
@@ -261,7 +262,7 @@ data class LuaScriptEditorScreen(
         Toast
           .makeText(
             context,
-            context.getString(R.string.ui_please_enter_a_file_name),
+            resources.getString(R.string.ui_please_enter_a_file_name),
             Toast.LENGTH_SHORT,
           ).show()
         // The filename field may not be in the composition yet; focusing then is a no-op.
@@ -281,7 +282,7 @@ data class LuaScriptEditorScreen(
                 Toast
                   .makeText(
                     context,
-                    context.getString(R.string.ui_no_storage_location_set),
+                    resources.getString(R.string.ui_no_storage_location_set),
                     Toast.LENGTH_LONG,
                   ).show()
               }
@@ -302,7 +303,7 @@ data class LuaScriptEditorScreen(
                 Toast
                   .makeText(
                     context,
-                    context.getString(R.string.ui_failed_to_create_file),
+                    resources.getString(R.string.ui_failed_to_create_file),
                     Toast.LENGTH_LONG,
                   ).show()
               }
@@ -317,7 +318,7 @@ data class LuaScriptEditorScreen(
               Toast
                 .makeText(
                   context,
-                  context.getString(R.string.ui_failed_to_open_output_stream),
+                  resources.getString(R.string.ui_failed_to_open_output_stream),
                   Toast.LENGTH_LONG,
                 ).show()
             }
@@ -347,7 +348,7 @@ data class LuaScriptEditorScreen(
             Toast
               .makeText(
                 context,
-                context.getString(R.string.toast_file_saved, finalFileName),
+                resources.getString(R.string.toast_file_saved, finalFileName),
                 Toast.LENGTH_SHORT,
               ).show()
             backStack.popSafely()
@@ -357,9 +358,9 @@ data class LuaScriptEditorScreen(
             Toast
               .makeText(
                 context,
-                context.getString(
+                resources.getString(
                   R.string.toast_failed_to_save_reason,
-                  e.message ?: context.getString(R.string.generic_unknown_error),
+                  e.message ?: resources.getString(R.string.generic_unknown_error),
                 ),
                 Toast.LENGTH_LONG,
               ).show()
@@ -374,7 +375,7 @@ data class LuaScriptEditorScreen(
         Toast
           .makeText(
             context,
-            context.getString(R.string.ui_save_the_script_first_before_sharing),
+            resources.getString(R.string.ui_save_the_script_first_before_sharing),
             Toast.LENGTH_SHORT,
           ).show()
         return
@@ -393,9 +394,9 @@ data class LuaScriptEditorScreen(
             Toast
               .makeText(
                 context,
-                context.getString(
+                resources.getString(
                   R.string.toast_error_sharing_script,
-                  e.message ?: context.getString(R.string.generic_unknown_error),
+                  e.message ?: resources.getString(R.string.generic_unknown_error),
                 ),
                 Toast.LENGTH_LONG,
               ).show()
@@ -427,7 +428,7 @@ data class LuaScriptEditorScreen(
               Toast
                 .makeText(
                   context,
-                  context.getString(R.string.toast_file_deleted, targetName),
+                  resources.getString(R.string.toast_file_deleted, targetName),
                   Toast.LENGTH_SHORT,
                 ).show()
               backStack.popSafely()

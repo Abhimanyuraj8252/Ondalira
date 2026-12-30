@@ -2089,11 +2089,13 @@ fun PlayerControls(
                       // mpv only reports a fill target while it is actually holding playback for cache.
                       isMpvBuffering && cachePercent != null && cachePercent in 1..99 ->
                         stringResource(R.string.player_buffering_percent, cachePercent)
-                      isMpvBuffering && cacheSeconds != null ->
+                      isMpvBuffering && cacheSeconds != null -> {
+                        val activeLocale = androidx.compose.ui.platform.LocalLocale.current.platformLocale
                         stringResource(
                           R.string.player_buffering_seconds,
-                          String.format(java.util.Locale.getDefault(), "%.1f", cacheSeconds),
+                          String.format(activeLocale, "%.1f", cacheSeconds),
                         )
+                      }
                       bufferingState.phase == BufferingPhase.OPENING -> stringResource(R.string.player_opening_stream)
                       else -> stringResource(R.string.ui_buffering)
                     }

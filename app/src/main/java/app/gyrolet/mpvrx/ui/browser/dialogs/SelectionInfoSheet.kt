@@ -132,6 +132,7 @@ fun rememberSelectionInfoAction(
   loadFolderVideos: (suspend (VideoFolder) -> List<Video>)? = null,
 ): () -> Unit {
   val context = LocalContext.current
+  val resources = androidx.compose.ui.platform.LocalResources.current
   var request by remember { mutableStateOf<SelectionInfoRequest?>(null) }
 
   request?.let { selection ->
@@ -173,6 +174,7 @@ private fun SelectionInfoPage(
   var scannedFolders by remember(selection) { mutableStateOf(0) }
   var scanError by remember(selection) { mutableStateOf<String?>(null) }
   val context = LocalContext.current
+  val resources = androidx.compose.ui.platform.LocalResources.current
   val errorMessage = stringResource(R.string.selection_info_scan_failed)
 
   LaunchedEffect(selection) {
@@ -183,7 +185,7 @@ private fun SelectionInfoPage(
       for (folder in selection.folders) {
         val files = withContext(Dispatchers.IO) { loader(folder) }
         if (files.isEmpty() && folder.videoCount > 0) {
-          throw IOException(context.getString(R.string.selection_info_folder_unreadable, folder.name))
+          throw IOException(resources.getString(R.string.selection_info_folder_unreadable, folder.name))
         }
         contents[folder.path] = summarizeSelection(files).videos
         scannedFolders++
@@ -450,9 +452,9 @@ private fun SelectionInfoPage(
                         Toast
                           .makeText(
                             context,
-                            context.getString(
+                            resources.getString(
                               R.string.pref_export_failed_toast,
-                              error.localizedMessage ?: context.getString(R.string.generic_unknown_error),
+                              error.localizedMessage ?: resources.getString(R.string.generic_unknown_error),
                             ),
                             Toast.LENGTH_LONG,
                           ).show()
@@ -1078,6 +1080,7 @@ private fun SelectionInfoValueDialog(
   onDismiss: () -> Unit,
 ) {
   val context = LocalContext.current
+  val resources = androidx.compose.ui.platform.LocalResources.current
   AppAlertDialog(
     onDismissRequest = onDismiss,
     title = { Text(label, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) },

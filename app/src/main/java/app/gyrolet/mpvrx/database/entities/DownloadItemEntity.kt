@@ -9,6 +9,7 @@
 
 package app.gyrolet.mpvrx.database.entities
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -19,7 +20,7 @@ import androidx.room.PrimaryKey
  */
 @Entity(
   tableName = "download_items",
-  indices = [Index("systemDownloadId"), Index("jellyfinItemId")],
+  indices = [Index("systemDownloadId"), Index("jellyfinItemId"), Index("profileId")],
 )
 data class DownloadItemEntity(
   @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -46,4 +47,6 @@ data class DownloadItemEntity(
   val seasonNumber: Int? = null,
   val episodeNumber: Int? = null,
   val isAudio: Boolean = false,
+  @ColumnInfo(defaultValue = "'default'")
+  val profileId: String = "default",
 )

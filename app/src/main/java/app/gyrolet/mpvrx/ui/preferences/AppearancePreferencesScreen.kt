@@ -90,6 +90,7 @@ object AppearancePreferencesScreen : ScrollableSettingsScreen {
   @Composable
   override fun Content() {
     val context = LocalContext.current
+    val resources = androidx.compose.ui.platform.LocalResources.current
     val preferences = koinInject<AppearancePreferences>()
     val browserPreferences = koinInject<BrowserPreferences>()
     val gesturePreferences = koinInject<GesturePreferences>()
@@ -718,7 +719,7 @@ object AppearancePreferencesScreen : ScrollableSettingsScreen {
                       val progressToast =
                         Toast.loading(
                           context,
-                          context.getString(R.string.toast_updating_thumbnail_generator),
+                          resources.getString(R.string.toast_updating_thumbnail_generator),
                         )
                       scope.launch {
                         try {
@@ -733,7 +734,7 @@ object AppearancePreferencesScreen : ScrollableSettingsScreen {
                           throw cancelled
                         } catch (error: Exception) {
                           progressToast.update(
-                            context.getString(
+                            resources.getString(
                               R.string.pref_thumbnail_cache_clear_failed,
                               error.message ?: "Unknown error",
                             ),
@@ -748,7 +749,7 @@ object AppearancePreferencesScreen : ScrollableSettingsScreen {
                   values = ThumbnailGenerator.entries,
                   valueToText = {
                     AnnotatedString(
-                      context.getString(
+                      resources.getString(
                         when (it) {
                           ThumbnailGenerator.Auto -> R.string.pref_thumbnail_generator_auto
                           ThumbnailGenerator.Native -> R.string.pref_thumbnail_generator_native

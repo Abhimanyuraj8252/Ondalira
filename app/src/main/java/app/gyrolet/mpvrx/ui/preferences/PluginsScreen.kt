@@ -899,8 +899,10 @@ object PluginsScreen : ScrollableSettingsScreen {
             dismiss = { selectedBundle = null },
           ) {
             val executable = BundleActions.supported(b.manifest)
-            Text(if (executable) "Player → Chapters · " + b.manifest.actions.single().title
-              else "Inspection only · This runtime or permission set cannot run in Chapters.")
+            Text(
+              if (executable) "Player → Chapters · " + b.manifest.actions.joinToString(" · ") { it.title }
+              else "Inspection only · This runtime or permission set cannot run in Chapters.",
+            )
             PluginGroup("Permission Grant Scope") {
               Row(
                 modifier = Modifier.horizontalScroll(rememberScrollState()).padding(12.dp),

@@ -94,6 +94,9 @@ internal object LocalShareManager {
     private set
   var approvedFiles: List<SharedFileEntry> = emptyList()
     private set
+  val activeTransfers = java.util.concurrent.atomic.AtomicInteger(0)
+  val bytesTransferred = java.util.concurrent.atomic.AtomicLong(0L)
+  val cancelEpoch = java.util.concurrent.atomic.AtomicInteger(0)
   var isRunning: Boolean
     get() = server != null && (expiresAtMs == 0L || System.currentTimeMillis() < expiresAtMs)
     private set(_) = Unit
@@ -145,14 +148,22 @@ internal object LocalShareManager {
       expiresAtMs = expiry
       sharePort = created.listeningPort
       approvedFiles = files.toList()
-      "http://$ip:$sharePort/?token=$token"
+      activeTransfers.set(0)
+      bytesTransferred.set(0L)
+      // Token stays in the URL fragment (#token=...), never in the HTTP query string or Referer headers.
+      "http://$ip:$sharePort/#token=$token"
     }.onFailure {
       created.stop()
       stop()
     }
   }
 
+  fun cancelActiveTransfers() {
+    cancelEpoch.incrementAndGet()
+  }
+
   fun stop() {
+    cancelEpoch.incrementAndGet()
     val previous = server
     server = null
     try {
@@ -164,6 +175,7 @@ internal object LocalShareManager {
     expiresAtMs = 0L
     sharePort = 0
     approvedFiles = emptyList()
+    activeTransfers.set(0)
   }
 
   private class OndaliraShareServer(
@@ -187,26 +199,49 @@ internal object LocalShareManager {
       if (!client.matches(Regex("[0-9.]{7,15}")) ||
         !runCatching { java.net.InetAddress.getByName(client).isSiteLocalAddress }.getOrDefault(false)) return denied()
       if (!isTokenAuthorized(session.cookies.read(cookieName), access, now, expiryMs)) {
-        if (uri != "/" || !isTokenAuthorized(session.parameters["token"]?.singleOrNull(), token, now, expiryMs)) return denied()
-        if (session.method == Method.GET) {
-          return newFixedLengthResponse(Response.Status.OK, "text/html; charset=utf-8",
-            """<meta name="viewport" content="width=device-width"><title>Ondalira</title>
-            <form method="post"><h2>Pair with Ondalira</h2><label>One-time PIN
-            <input name="pin" type="password" inputmode="numeric" required maxlength="6" pattern="[0-9]{6}"></label>
-            <button>Pair</button></form>""").apply {
+        val bearer = session.headers["authorization"]
+          ?.takeIf { it.startsWith("Bearer ", ignoreCase = true) }
+          ?.removePrefix("Bearer ")
+          ?.removePrefix("bearer ")
+          ?.trim()
+        val bearerOk = isTokenAuthorized(bearer, access, now, expiryMs)
+        if (!bearerOk) {
+          if (uri == "/" && session.method == Method.GET) {
+            return newFixedLengthResponse(
+              Response.Status.OK,
+              "text/html; charset=utf-8",
+              """<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>Ondalira</title>
+              <style>body{margin:0;padding:24px;background:#070A12;color:#E2E8F0;font-family:system-ui,sans-serif}
+              h2{color:#22D3EE}input,button{width:100%;padding:12px;margin-top:10px;border-radius:12px;border:1px solid #334155;box-sizing:border-box}
+              button{background:#22D3EE;color:#070A12;font-weight:700;border:none}</style></head>
+              <body><form method="post" action="/pair" id="pf"><h2>Pair with Ondalira</h2>
+              <p>Unencrypted local Wi-Fi transfer — use only on a trusted private network.</p>
+              <input type="hidden" name="token" id="tok">
+              <label>One-time 6-digit PIN<input name="pin" type="password" inputmode="numeric" required maxlength="6" pattern="[0-9]{6}"></label>
+              <button type="submit">Pair</button></form>
+              <script>var m=/token=([0-9a-f]+)/i.exec(location.hash||'');if(m){document.getElementById('tok').value=m[1];history.replaceState(null,'','/');}</script>
+              </body></html>""",
+            ).apply {
+              addHeader("Cache-Control", "no-store")
+              addHeader("Referrer-Policy", "no-referrer")
+              addHeader("X-Frame-Options", "DENY")
+              addHeader("X-Content-Type-Options", "nosniff")
+            }
+          }
+          if (uri != "/pair" || session.method != Method.POST ||
+            (session.headers["content-length"]?.toIntOrNull() ?: 0) !in 1..128 ||
+            session.headers["content-type"]?.startsWith("application/x-www-form-urlencoded") != true
+          ) return denied()
+          session.parseBody(hashMapOf())
+          val postedToken = session.parameters["token"]?.singleOrNull()
+          if (!isTokenAuthorized(postedToken, token, now, expiryMs)) return denied()
+          if (!pairing.accept(session.parameters["pin"]?.singleOrNull().orEmpty())) return denied()
+          return newFixedLengthResponse(Response.Status.REDIRECT_SEE_OTHER, "text/plain", "Paired").apply {
+            addHeader("Location", "/")
             addHeader("Cache-Control", "no-store")
             addHeader("Referrer-Policy", "no-referrer")
-            addHeader("X-Frame-Options", "DENY")
+            addHeader("Set-Cookie", "$cookieName=$access; Path=/; HttpOnly; SameSite=Strict")
           }
-        }
-        if (session.method != Method.POST || (session.headers["content-length"]?.toIntOrNull() ?: 0) !in 1..32 ||
-          session.headers["content-type"] != "application/x-www-form-urlencoded") return denied()
-        session.parseBody(hashMapOf())
-        if (!pairing.accept(session.parameters["pin"]?.singleOrNull().orEmpty())) return denied()
-        return newFixedLengthResponse(Response.Status.REDIRECT_SEE_OTHER, "text/plain", "Paired").apply {
-          addHeader("Location", "/")
-          addHeader("Cache-Control", "no-store")
-          addHeader("Set-Cookie", "$cookieName=$access; Path=/; HttpOnly; SameSite=Strict")
         }
       }
       if (session.method != Method.GET && session.method != Method.HEAD) return denied()
@@ -214,10 +249,44 @@ internal object LocalShareManager {
         val fileId = uri.removePrefix("/file/")
         val entry = files.firstOrNull { it.id == fileId }
           ?: return newFixedLengthResponse(Response.Status.NOT_FOUND, "text/plain", "File not shared.")
-        val stream = runCatching { context.contentResolver.openInputStream(entry.uri) }.getOrNull()
+        val rawStream = runCatching { context.contentResolver.openInputStream(entry.uri) }.getOrNull()
           ?: return newFixedLengthResponse(Response.Status.NOT_FOUND, "text/plain", "File unavailable.")
+        val startEpoch = cancelEpoch.get()
+        activeTransfers.incrementAndGet()
+        val tracked =
+          object : java.io.FilterInputStream(rawStream) {
+            private var closed = false
+
+            private fun checkActive() {
+              if (server !== this@OndaliraShareServer || cancelEpoch.get() != startEpoch) {
+                throw java.io.IOException("Transfer cancelled")
+              }
+            }
+
+            override fun read(): Int {
+              checkActive()
+              val b = super.read()
+              if (b >= 0) bytesTransferred.addAndGet(1L)
+              return b
+            }
+
+            override fun read(b: ByteArray, off: Int, len: Int): Int {
+              checkActive()
+              val n = super.read(b, off, len)
+              if (n > 0) bytesTransferred.addAndGet(n.toLong())
+              return n
+            }
+
+            override fun close() {
+              if (!closed) {
+                closed = true
+                activeTransfers.decrementAndGet()
+              }
+              super.close()
+            }
+          }
         val safeName = entry.name.map { if (it.isISOControl() || it in "\"/\\") '_' else it }.joinToString("")
-        return newChunkedResponse(Response.Status.OK, "application/octet-stream", stream).apply {
+        return newChunkedResponse(Response.Status.OK, "application/octet-stream", tracked).apply {
           addHeader("Content-Disposition", "attachment; filename=\"$safeName\"")
           addHeader("Cache-Control", "no-store")
         }
@@ -272,7 +341,7 @@ object LocalSharingScreen : ScrollableSettingsScreen {
       mutableStateOf(
         if (LocalShareManager.isRunning) {
           val ip = LocalShareManager.localLanIp() ?: "127.0.0.1"
-          "http://$ip:${LocalShareManager.sharePort}/?token=${LocalShareManager.activeToken}"
+          "http://$ip:${LocalShareManager.sharePort}/#token=${LocalShareManager.activeToken}"
         } else {
           ""
         },
@@ -281,6 +350,25 @@ object LocalSharingScreen : ScrollableSettingsScreen {
     var running by remember { mutableStateOf(LocalShareManager.isRunning) }
     var pairingPin by remember { mutableStateOf(LocalShareManager.pairingCode) }
     var expiresAt by remember { mutableLongStateOf(LocalShareManager.expiresAtMs) }
+    var activeTransfers by remember { mutableIntStateOf(LocalShareManager.activeTransfers.get()) }
+    var transferredBytes by remember { mutableLongStateOf(LocalShareManager.bytesTransferred.get()) }
+    var showSecurityWarning by remember { mutableStateOf(false) }
+
+    androidx.compose.runtime.LaunchedEffect(running) {
+      while (running) {
+        if (!LocalShareManager.isRunning) {
+          running = false
+          shareUrl = ""
+          pairingPin = ""
+          expiresAt = 0L
+          activeTransfers = 0
+          break
+        }
+        activeTransfers = LocalShareManager.activeTransfers.get()
+        transferredBytes = LocalShareManager.bytesTransferred.get()
+        kotlinx.coroutines.delay(500L)
+      }
+    }
 
     androidx.compose.runtime.LaunchedEffect(expiresAt, running) {
       if (running) {
@@ -307,10 +395,44 @@ object LocalSharingScreen : ScrollableSettingsScreen {
         }
       }
 
+    if (showSecurityWarning) {
+      app.gyrolet.mpvrx.presentation.components.AppAlertDialog(
+        onDismissRequest = { showSecurityWarning = false },
+        title = { Text("Trusted Wi-Fi Only (Unencrypted HTTP)") },
+        text = {
+          Text(
+            "Local LAN sharing uses unencrypted HTTP over your Wi-Fi network. Anyone able to sniff traffic on an untrusted public network could intercept shared files. The pairing token is kept in the URL fragment (#token=…) and exchanged via POST /pair for an HttpOnly session cookie, never sent in query strings.\n\nContinue only on a private, trusted network.",
+          )
+        },
+        confirmButton = {
+          app.gyrolet.mpvrx.presentation.components.AppDialogTextButton(
+            onClick = {
+              showSecurityWarning = false
+              LocalShareManager.start(context, selected, expiryMinutes)
+                .onSuccess { url ->
+                  shareUrl = url
+                  pairingPin = LocalShareManager.pairingCode
+                  expiresAt = LocalShareManager.expiresAtMs
+                  running = true
+                  AppToast.makeText(context, "Sharing started on local Wi-Fi", AppToast.LENGTH_SHORT).show()
+                }.onFailure { err ->
+                  AppToast.makeText(context, err.message ?: "Failed to start share server", AppToast.LENGTH_LONG).show()
+                }
+            },
+          ) { Text("I Trust This Network") }
+        },
+        dismissButton = {
+          app.gyrolet.mpvrx.presentation.components.AppDialogTextButton(
+            onClick = { showSecurityWarning = false },
+          ) { Text("Cancel") }
+        },
+      )
+    }
+
     Scaffold(
       topBar = {
         SettingsTopAppBar(
-          title = "Local Sharing (LAN)",
+          title = androidx.compose.ui.res.stringResource(app.gyrolet.mpvrx.R.string.ond_title_local_sharing),
           onBack = { backstack.popSafely() },
         )
       },
@@ -363,6 +485,25 @@ object LocalSharingScreen : ScrollableSettingsScreen {
                     style = MaterialTheme.typography.bodySmall,
                     color = cs.onSurfaceVariant,
                   )
+                  Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                  ) {
+                    Text(
+                      text = "Transferred: ${formatBytes(transferredBytes)} · $activeTransfers active",
+                      style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                      color = cs.onSurfaceVariant,
+                    )
+                    if (activeTransfers > 0) {
+                      androidx.compose.material3.TextButton(
+                        onClick = {
+                          LocalShareManager.cancelActiveTransfers()
+                          AppToast.makeText(context, "Active transfer cancelled", AppToast.LENGTH_SHORT).show()
+                        },
+                      ) { Text("Cancel transfer", color = cs.error) }
+                    }
+                  }
                   Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedButton(
                       onClick = {
@@ -372,7 +513,7 @@ object LocalSharingScreen : ScrollableSettingsScreen {
                       },
                       shape = RoundedCornerShape(50),
                       modifier = Modifier.weight(1f),
-                    ) { Text("Copy Link") }
+                    ) { Text(androidx.compose.ui.res.stringResource(app.gyrolet.mpvrx.R.string.ond_action_copy_link)) }
                     Button(
                       onClick = {
                         LocalShareManager.stop()
@@ -385,7 +526,7 @@ object LocalSharingScreen : ScrollableSettingsScreen {
                       shape = RoundedCornerShape(50),
                       colors = ButtonDefaults.buttonColors(containerColor = cs.error),
                       modifier = Modifier.weight(1f),
-                    ) { Text("Revoke & Stop") }
+                    ) { Text(androidx.compose.ui.res.stringResource(app.gyrolet.mpvrx.R.string.ond_action_revoke_stop)) }
                   }
                 } else {
                   Text("Private Wi-Fi File Transfer", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
@@ -414,25 +555,14 @@ object LocalSharingScreen : ScrollableSettingsScreen {
                 ) {
                   Icon(Icons.RoundedFilled.Add, null, Modifier.size(18.dp))
                   Spacer(Modifier.width(6.dp))
-                  Text("Choose Files")
+                  Text(androidx.compose.ui.res.stringResource(app.gyrolet.mpvrx.R.string.ond_action_choose_files))
                 }
                 Button(
-                  onClick = {
-                    LocalShareManager.start(context, selected, expiryMinutes)
-                      .onSuccess { url ->
-                        shareUrl = url
-                        pairingPin = LocalShareManager.pairingCode
-                        expiresAt = LocalShareManager.expiresAtMs
-                        running = true
-                        AppToast.makeText(context, "Sharing started on local Wi-Fi", AppToast.LENGTH_SHORT).show()
-                      }.onFailure { err ->
-                        AppToast.makeText(context, err.message ?: "Failed to start share server", AppToast.LENGTH_LONG).show()
-                      }
-                  },
+                  onClick = { showSecurityWarning = true },
                   enabled = selected.isNotEmpty() && !running,
                   shape = RoundedCornerShape(50),
                   modifier = Modifier.weight(1f),
-                ) { Text("Start Sharing") }
+                ) { Text(androidx.compose.ui.res.stringResource(app.gyrolet.mpvrx.R.string.ond_action_start_sharing)) }
               }
 
               if (selected.isEmpty()) {

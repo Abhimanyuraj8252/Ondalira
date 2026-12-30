@@ -263,7 +263,10 @@ object LocalMediaStudioEngine {
             bufferInfo.offset = 0
             bufferInfo.size = sampleSize
             bufferInfo.presentationTimeUs = (sampleTime - startUs).coerceAtLeast(0L)
-            bufferInfo.flags = extractor.sampleFlags
+            val sampleFlags = extractor.sampleFlags
+            bufferInfo.flags =
+              (if ((sampleFlags and MediaExtractor.SAMPLE_FLAG_SYNC) != 0) MediaCodec.BUFFER_FLAG_KEY_FRAME else 0) or
+                (if ((sampleFlags and MediaExtractor.SAMPLE_FLAG_PARTIAL_FRAME) != 0) MediaCodec.BUFFER_FLAG_PARTIAL_FRAME else 0)
             muxer.writeSampleData(muxerTrack, buffer, bufferInfo)
           }
           extractor.advance()
@@ -352,6 +355,104 @@ object LocalMediaStudioEngine {
         outputFile
       } finally {
         retriever.release()
+      }
+    }
+
+  /**
+   * Transcodes a media URI using Media3 Transformer targeting the selected [CompressionPreset]
+   * bitrate and resolution cap (or audio-only M4A when [CompressionPreset.AUDIO_ONLY] is chosen).
+   */
+  @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+  suspend fun compressMedia(
+    context: Context,
+    sourceUri: Uri,
+    outputFile: File,
+    preset: CompressionPreset,
+  ): Result<File> =
+    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main.immediate) {
+      runCatching {
+        kotlinx.coroutines.suspendCancellableCoroutine<File> { continuation ->
+          val tempFile = File(outputFile.parentFile ?: context.cacheDir, ".tmp_enc_${outputFile.name}")
+          tempFile.delete()
+          val builder =
+            androidx.media3.transformer.EditedMediaItem.Builder(
+              androidx.media3.common.MediaItem.fromUri(sourceUri),
+            )
+          if (preset == CompressionPreset.AUDIO_ONLY) {
+            builder.setRemoveVideo(true)
+          } else {
+            val targetHeight =
+              when (preset) {
+                CompressionPreset.WHATSAPP -> 480
+                CompressionPreset.BALANCED -> 720
+                CompressionPreset.HIGH -> 1080
+                CompressionPreset.AUDIO_ONLY -> 0
+              }
+            builder.setEffects(
+              androidx.media3.transformer.Effects(
+                emptyList(),
+                listOf(androidx.media3.effect.Presentation.createForHeight(targetHeight)),
+              ),
+            )
+          }
+          val encoderFactory =
+            androidx.media3.transformer.DefaultEncoderFactory.Builder(context.applicationContext)
+              .setRequestedVideoEncoderSettings(
+                androidx.media3.transformer.VideoEncoderSettings.Builder()
+                  .setBitrate((preset.videoBitrateKbps.coerceAtLeast(100)) * 1000)
+                  .build(),
+              )
+              .setRequestedAudioEncoderSettings(
+                androidx.media3.transformer.AudioEncoderSettings.Builder()
+                  .setBitrate((preset.audioBitrateKbps.coerceAtLeast(64)) * 1000)
+                  .build(),
+              )
+              .build()
+          lateinit var transformer: androidx.media3.transformer.Transformer
+          transformer =
+            androidx.media3.transformer.Transformer.Builder(context.applicationContext)
+              .setEncoderFactory(encoderFactory)
+              .apply {
+                if (preset != CompressionPreset.AUDIO_ONLY) {
+                  setVideoMimeType(androidx.media3.common.MimeTypes.VIDEO_H264)
+                }
+                setAudioMimeType(androidx.media3.common.MimeTypes.AUDIO_AAC)
+              }
+              .addListener(
+                object : androidx.media3.transformer.Transformer.Listener {
+                  override fun onCompleted(
+                    composition: androidx.media3.transformer.Composition,
+                    exportResult: androidx.media3.transformer.ExportResult,
+                  ) {
+                    if (outputFile.exists()) outputFile.delete()
+                    val ok = tempFile.renameTo(outputFile)
+                    if (ok && continuation.isActive) {
+                      continuation.resumeWith(Result.success(outputFile))
+                    } else if (continuation.isActive) {
+                      tempFile.delete()
+                      continuation.resumeWith(Result.failure(IllegalStateException("Failed to publish encoded file")))
+                    }
+                  }
+
+                  override fun onError(
+                    composition: androidx.media3.transformer.Composition,
+                    exportResult: androidx.media3.transformer.ExportResult,
+                    exportException: androidx.media3.transformer.ExportException,
+                  ) {
+                    tempFile.delete()
+                    if (continuation.isActive) continuation.resumeWith(Result.failure(exportException))
+                  }
+                },
+              )
+              .build()
+          continuation.invokeOnCancellation {
+            android.os.Handler(android.os.Looper.getMainLooper()).post {
+              transformer.cancel()
+              tempFile.delete()
+            }
+          }
+          transformer.start(builder.build(), tempFile.absolutePath)
+        }
       }
     }
 }

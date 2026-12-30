@@ -97,6 +97,7 @@ private const val CONFIG_LOG_DIR_NAME = "logs"
 @Composable
 internal fun DebugLogsScreen(onNavigateBack: () -> Unit) {
   val context = LocalContext.current
+  val resources = androidx.compose.ui.platform.LocalResources.current
   val scope = rememberCoroutineScope()
   val listState = rememberLazyListState()
   val preferences = koinInject<AdvancedPreferences>()
@@ -283,9 +284,9 @@ internal fun DebugLogsScreen(onNavigateBack: () -> Unit) {
                     val saved = withContext(Dispatchers.IO) { saveDebugLogsToConfigDir(context, configUri, text) }
                     val message =
                       if (saved != null) {
-                        context.getString(R.string.debug_logs_config_saved, "$CONFIG_LOG_DIR_NAME/${saved.name}")
+                        resources.getString(R.string.debug_logs_config_saved, "$CONFIG_LOG_DIR_NAME/${saved.name}")
                       } else {
-                        context.getString(R.string.debug_logs_config_save_failed)
+                        resources.getString(R.string.debug_logs_config_save_failed)
                       }
                     withContext(Dispatchers.Main) {
                       Toast.makeText(context, message, Toast.LENGTH_LONG).show()

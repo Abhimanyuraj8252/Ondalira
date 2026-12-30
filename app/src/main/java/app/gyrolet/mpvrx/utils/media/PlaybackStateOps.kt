@@ -35,6 +35,22 @@ object PlaybackStateOps {
     app.gyrolet.mpvrx.preferences.BrowserPreferences::class.java,
   )
 
+  /**
+   * Pure gate verifying NEW-label clearing semantics:
+   * - Video clears only once a frame has actually been rendered (not just playback restart)
+   * - Audio-only clears when playing unpaused
+   */
+  internal fun shouldClearNewOnStart(
+    isVideo: Boolean,
+    hasRenderedFrame: Boolean,
+    isAudio: Boolean,
+    paused: Boolean,
+    durationSeconds: Int,
+  ): Boolean {
+    if (durationSeconds <= 0) return false
+    return (isVideo && hasRenderedFrame) || (!isVideo && isAudio && !paused)
+  }
+
   suspend fun onPlaybackStart(key: String, duration: Int) {
     if (browser.clearNewMode.get() != 0 || key.isBlank()) return
     repository.editBatch(setOf(key)) { _, row -> WatchEdit.CLEAR.applyTo(key, duration, row) }

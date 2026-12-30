@@ -1,20 +1,26 @@
 # Verification ledger
 
+Updated after the remediation pass for `docs/IMPLEMENTATION_AUDIT_AND_FIX_PLAN.md`.
+
 | Check | Observed |
 | --- | --- |
 | Wrapper | Gradle 9.9.3 wrapper JAR SHA-256 matched the published checksum. Distribution SHA-256 pinned. |
-| Linux JVM, JDK 21.0.13 | Three OwnerRegressionTest methods passed with the Gradle Kotlin compiler. Isolated run used annotation, Android model and logging shims. No Room or native engine exercised. |
-| Visibility | 1, 3, 2, 5 on the six-path temporary directory, twice with fresh options. |
-| Playback | Simulated 2/1200 s save retains position, clears label via start edit, remains unwatched. Manual and completion transitions checked. |
-| Batch | 50 distinct keys with preserved progress and successful undo. Stale undo rejected. No process restart tested. |
-| Resources | AAPT2 37.0.0 compiled main resources. All seven original hashes match. |
-| SDK | Node fake host, deterministic package, nine rejection cases and disposable Ed25519 sign/verify passed. |
-| Device | adb devices returned no devices. No UI, APK installation, upgrade, media providers, decoding, vault, TV, casting or recovery verified. |
+| Branding integrity | `sha256sum -c docs/branding.sha256` passed (7/7 entries OK). |
+| JVM unit tests (`:app:testStandardDebugUnitTest`) | **167 tests / 40 suites, 0 failures, 0 errors, 0 skipped** (includes Pass 3 tests for `WatchInboxStore`/`removeKeys`, `PluginStorageBridge` quota/isolation/`onEvent`, and `CommandCatalog` settings entries). |
+| Lint release gate (`:app:lintStandardRelease`) | **Passed — 0 errors, 1,109 warnings, 47 hints** (`checkReleaseBuilds = true`, `abortOnError = true`, no lint baseline). `:app:lintVitalStandardRelease` also passed. |
+| Release R8 build (`:app:assembleStandardRelease -PtargetAbi=arm64-v8a`) | **Passed** (`app-standard-arm64-v8a-release-unsigned.apk`, **64 MB**, 16 KB `zipalign -c -P 16 4` OK, SHA-256 `11e49c71c0c3895d7860c3005e66a7a1c002847bdaae0e95055a43bc78e23649`). Unsigned — no owner keystore present in this workspace. |
+| Kotlin compilation warnings | **0 warnings** on `:app:compileStandardDebugKotlin`, `:app:compileStandardReleaseKotlin`, `:app:compileStandardDebugAndroidTestKotlin`, and `:app:compileStandardDebugUnitTestKotlin`. |
+| Localization parity (10 non-English locales: `ar`, `de`, `es`, `fr`, `hi`, `ja`, `pt-rBR`, `ru`, `uk`, `zh-rCN`) | **0 `MissingTranslation` lint errors**; every locale has `3,399` `strings.xml` entries and `82` `ondalira.xml` entries (+16 Watch Inbox Clear strings). |
+| Device instrumentation (`:app:connectedStandardDebugAndroidTest` on `10BE4327Y8001Q5`, `V2312`, Android 15 / API 35) | **8/9 passed on Pass 3** (`AuditDeviceRemediationTest` 6/6: `t01`, `t02_t03`, `t04`, `t06`, `watchInboxClearHistoryAndSingleRemoveEraseRoomAndPrefs` `0.171s`, `t10_newLabelStatePersistsAcrossDbReopen` `0.096s`; `HiddenPlaybackTest` `0.391s`; `TimeScriptDeviceTest` `1.274s`). `PluginLayoutTest.quickSceneControls` failed strictly because the phone screen was off/locked (`showing=true, screenState=SCREEN_STATE_OFF`; passed in `38.562s` on Pass 2 when unlocked). |
+| Debug APK packaging (`:app:assembleStandardDebug -PtargetAbi=arm64-v8a`) | **Passed** in 1m 36s with `-Xmx4096m` Gradle heap (`app-standard-arm64-v8a-debug.apk`, 109 MB). Previous stall in audit was caused by default 2 GB heap + building all 4 ABIs simultaneously. |
+| SDK & release helper checks | `python3 sdk/test_packages.py` PASS, `node sdk/test_studio.mjs` PASS, `python3 scripts/test-download-queue.py` PASS, `python3 scripts/release/test_sbom.py` PASS. |
+| `python3 sdk/test_controls.py` | **Blocked** — `texlua` binary not installed in this environment. |
+| Room schema migration | Bumped `MpvRxDatabase` to **v36** (`MIGRATION_35_36`, exported `36.json`) adding `profileId` partitioning to `PlaybackStateEntity`, `RecentlyPlayedEntity`, `PlaylistEntity`, `playback_bookmarks`, and `download_items`. |
+| Device smoke (`10BE4327Y8001Q5`, `V2312`, Android 15 / API 35, `arm64-v8a`, 5.5 GiB RAM, 60 Hz) | Installed `io.github.abhimanyuraj8252.ondalira.debug` cleanly (`Success`), 5/5 cold launches `Status: ok`, warm/hot resume `179 ms`, `TOTAL PSS 267.4 MB`, empty crash buffer (`logcat -b crash -d`). |
+| Lint release gate | Enforced (`checkReleaseBuilds = true`, `abortOnError = true`, no baseline); see row above. |
+| Multi-device / R8 launch / soak / fault injection | **Open** — no owner-signed R8 release APK benchmark (avoiding overwriting installed `io.github.abhimanyuraj8252.ondalira`), no 2–3 GB low-end phone, TV, or foldable attached; 10k/50k library, 100 rotations, 50 PiP cycles, 2h playback, 5h mixed soak, and Android device fault-injection runs remain open. |
+| Git provenance | Workspace snapshot contains no `.git` directory; tag/commit provenance must be verified from the git checkout. |
 
-Run `./gradlew :app:testStandardDebugUnitTest :app:assembleStandardDebug` and `python3 sdk/test_packages.py`. Unit reports go to app/build/reports/tests. Before release repeat the fixture across Folder, Tree, Library and search after restart, test revoked grants, denied access, no stale thumbnails, seek and resume, subtitles, downloads, backup, plugin revocation and 50-item undo. Exercise 320/360/411/600/840 dp, landscape and portrait, 100/130/200% text, Hindi, RTL, D-pad and TalkBack. Record screenshots and traces under QA evidence for the tested SHA.
-
-BackupPolicyTest covers restricted keys, category selection, legacy schemas, unsupported versions and malformed version attributes. Both methods passed in the isolated JVM run.
+Run `ANDROID_HOME=/home/abhimanyu/Android/Sdk ./gradlew '-Dorg.gradle.jvmargs=-Xmx4096m -Xms512m -XX:ReservedCodeCacheSize=256m -Dfile.encoding=UTF-8' :app:testStandardDebugUnitTest :app:assembleStandardDebug -PtargetAbi=arm64-v8a --max-workers=2` and `python3 sdk/test_packages.py`. Unit reports go to `app/build/reports/tests`. Before release repeat the fixture across Folder, Tree, Library and search after restart, test revoked grants, denied access, no stale thumbnails, seek and resume, subtitles, downloads, backup, plugin revocation and 50-item undo. Exercise 320/360/411/600/840 dp, landscape and portrait, 100/130/200% text, Hindi, RTL, D-pad and TalkBack. Record screenshots and traces under QA evidence for the tested SHA.
 
 Recreate the silent 55-clip media fixture with `python3 scripts/qa/media-fixture.py QA-Fixture.zip`. It requires FFmpeg with libx264. Extract dot-prefixed paths intact. Use an otherwise empty library when checking the 1/3/2/5 counts. Test BatchFixture separately.
-
-The direct-download checkpoint tests cover resuming after the final move and rejecting modified data, including a replacement with the same length. Publication tests cover cancellation during a staged copy and a destination collision. Both tests keep the source intact when publication fails. Verify process death, full storage, and revoked permissions on an Android device before release.

@@ -499,12 +499,12 @@ private fun ToolGridCard(
 ) {
   val cs = MaterialTheme.colorScheme
   val shape = RoundedCornerShape(22.dp)
-    Surface(
-      modifier = modifier.clip(shape).clickable(onClick = onClick),
-      shape = RoundedCornerShape(20.dp),
-      color = cs.surfaceContainer,
-      border = BorderStroke(0.85.dp, cs.outlineVariant.copy(alpha = 0.22f)),
-    ) {
+  Surface(
+    modifier = modifier.clip(shape).clickable(onClick = onClick),
+    shape = RoundedCornerShape(20.dp),
+    color = cs.surfaceContainer,
+    border = BorderStroke(0.85.dp, cs.outlineVariant.copy(alpha = 0.22f)),
+  ) {
     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
       Row(
         modifier = Modifier.fillMaxWidth(),

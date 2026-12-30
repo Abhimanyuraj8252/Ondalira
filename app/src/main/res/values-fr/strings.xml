@@ -2262,7 +2262,7 @@ Veuillez redémarrer l’application pour appliquer toutes les modifications.</s
     <item quantity="other">Retirer %1$d vidéos de la liste de lecture ?</item>
   </plurals>
   <plurals name="playlist_remove_dialog_message">
-    <item quantity="one">La vidéo sélectionnée sera retirée de cette liste de lecture. Le fichier d\'origine ne sera pas supprimé.</item>
+    <item quantity="one">La vidéo sélectionnée (%1$d) sera retirée de cette liste de lecture. Le fichier d\'origine ne sera pas supprimé.</item>
     <item quantity="other">Les vidéos sélectionnées seront retirées de cette liste de lecture. Les fichiers d\'origine ne seront pas supprimés.</item>
   </plurals>
   <string name="playlist_connect_source_title">Aucune source connectée</string>
@@ -3538,4 +3538,43 @@ Veuillez redémarrer l’application pour appliquer toutes les modifications.</s
   <string name="popup_play_next">Vidéo suivante</string>
   <string name="popup_play_toggle_controls">Afficher ou masquer les commandes flottantes</string>
   <string name="popup_play_seek">Se déplacer dans la lecture</string>
+  <string name="pref_nav_tools_title">Afficher l\'onglet Outils</string>
+  <string name="pref_nav_tools_summary">Studio média, Mode étude, Diagnostics, Sauvegarde et Plugins</string>
+  <string name="decoder_gpu_detail">Moteur de rendu mpv classique</string>
+  <string name="decoder_gpu_next_detail">Mappage de tons HDR avancé avec libplacebo</string>
+  <string name="player_decoding_method">Méthode de décodage</string>
+  <string name="decoder_software_detail">Décoder via le processeur</string>
+  <string name="decoder_hw_copy_detail">Décodage matériel avec copie de trame</string>
+  <string name="decoder_hw_direct_detail">Décodage matériel direct</string>
+  <string name="decoder_auto_detail">Choisir un décodeur compatible</string>
+  <string name="player_video_output">Sortie vidéo</string>
+  <string name="ai_custom_stt_summary">%1$s · Utilise l\'URL de base et la clé optionnelle de Custom OpenAI-compatible. L\'audio est envoyé à audio/transcriptions.</string>
+  <string name="ui_tools">Outils</string>
+  <string name="dynamic_crop">Recadrage dynamique</string>
+  <string name="dynamic_crop_summary">Agrandit les scènes en letterbox en paysage et revient à Ajuster en plein cadre.</string>
+  <string name="dynamic_crop_config">La géométrie vidéo est contrôlée par mpv.conf.</string>
+  <string name="ond_title_watch_inbox">Boîte de lecture</string>
+  <string name="ond_title_local_media_studio">Studio média local</string>
+  <string name="ond_title_profiles">Profils et confidentialité invité</string>
+  <string name="ond_title_local_sharing">Partage local (LAN)</string>
+  <string name="ond_title_encrypted_backup">Sauvegarde chiffrée et retour arrière</string>
+  <string name="ond_title_download_templates">Modèles de téléchargement (Seal)</string>
+  <string name="ond_title_link_analyzer">Analyseur de liens sécurisé</string>
+  <string name="ond_title_short_video_feed">Fil de vidéos courtes</string>
+  <string name="ond_title_podcasts">Podcasts et cours</string>
+  <string name="ond_title_playback_profiles">Profils de lecture</string>
+  <string name="ond_title_command_hub">Centre de recherche et commandes</string>
+  <string name="ond_action_start_sharing">Démarrer le partage</string>
+  <string name="ond_action_revoke_stop">Révoquer et arrêter</string>
+  <string name="ond_action_copy_link">Copier le lien</string>
+  <string name="ond_action_choose_files">Choisir des fichiers</string>
+  <string name="ond_action_select_folder">Sélectionner un dossier</string>
+  <string name="ond_action_select_videos">Sélectionner des vidéos</string>
+  <string name="ond_action_poll_now">Vérifier maintenant</string>
+  <string name="ond_action_analyze_streams">Analyser les flux / pistes</string>
+  <string name="ond_action_relink_offline">Relier hors ligne</string>
+  <string name="ond_action_rollback_last">Annuler la dernière restauration</string>
+  <string name="ond_action_export_backup">Exporter .ondbak</string>
+  <string name="ond_action_confirm_restore">Confirmer la restauration</string>
+  <string name="ond_action_cancel">Annuler</string>
 </resources>

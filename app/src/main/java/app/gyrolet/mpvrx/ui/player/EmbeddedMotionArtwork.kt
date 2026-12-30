@@ -79,6 +79,7 @@ internal fun rememberMotionArtworkDrawable(bytes: ByteArray?): AnimatedImageDraw
 }
 
 /** Animation follows audio playback and the visible lifecycle. */
+@androidx.annotation.RequiresApi(android.os.Build.VERSION_CODES.P)
 @Composable
 internal fun MotionArtworkImage(
   drawable: AnimatedImageDrawable,

@@ -238,7 +238,7 @@ object MainScreen : Screen, TvEdgeToEdgeScreen {
     NavigationBarState.updateBottomBarVisibility(shouldShow)
   }
 
-  @SuppressLint("ComposableNaming")
+  @SuppressLint("ComposableNaming", "UnusedMaterial3ScaffoldPaddingParameter")
   @Composable
   override fun Content() {
     val backStack = LocalBackStack.current
@@ -678,11 +678,11 @@ object MainScreen : Screen, TvEdgeToEdgeScreen {
             context.applicationContext as android.app.Application,
           ),
       )
-    // Scaffold with bottom navigation bar
+    // Scaffold with bottom navigation bar (nested tabs apply their own system-bar/nav padding).
     Scaffold(
       modifier = Modifier.fillMaxSize(),
       containerColor = wallpaperAwareBackgroundColor(),
-    ) { paddingValues ->
+    ) { _ ->
       Box(
         modifier =
           Modifier

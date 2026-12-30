@@ -6,6 +6,11 @@ on:
         description: Successful push check ID for the exact tagged SHA
         type: string
         required: true
+      publish_release:
+        description: Publish verified signed-candidate assets to GitHub Releases
+        type: boolean
+        required: false
+        default: false
 permissions:
   contents: read
   actions: read
@@ -91,3 +96,32 @@ jobs:
           name: signed-candidate
           retention-days: 7
           path: signed/
+  publish:
+    needs: [candidate, sign]
+    if: inputs.publish_release == true && github.repository == 'Abhimanyuraj8252/Ondalira' && startsWith(github.ref, 'refs/tags/v')
+    environment: release
+    permissions:
+      contents: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: signed-candidate
+          path: signed
+      - name: Publish verified GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd signed
+          sha256sum -c SHA256SUMS
+          # Double-check all 5 signed APK certs match the pinned v3.5.0 key before drafting a release.
+          PINNED="0c1bd6b744a168ce7da5f224d0ffbd2c37d13a1e17de25e87d7fc4c06c472a0f"
+          certs=( *.apk.certificate )
+          test "${#certs[@]}" -eq 5
+          for cert in "${certs[@]}"; do
+            actual=$(awk '/certificate SHA-256 digest:/{print $NF}' "$cert" | sort -u)
+            [[ "$actual" == "$PINNED" ]] || { echo "Key mismatch in $cert!" >&2; exit 1; }
+          done
+          gh release create "$GITHUB_REF_NAME" --title "Ondalira $GITHUB_REF_NAME" --generate-notes --draft *.apk source.tar.gz SHA256SUMS runtime.cdx.json apk-inventory.json LICENSE TRADEMARK.md

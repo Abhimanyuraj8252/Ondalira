@@ -78,6 +78,7 @@ internal fun AudioPropertiesSheet(
   onOpenOutput: () -> Unit,
 ) {
   val context = LocalContext.current
+  val resources = androidx.compose.ui.platform.LocalResources.current
   val lifecycle = LocalLifecycleOwner.current.lifecycle
   val playback by PlaybackSession.state.collectAsStateWithLifecycle()
   val selectedTrackId by PlaybackSession.propInt["current-tracks/audio/id"].collectAsStateWithLifecycle()
@@ -145,8 +146,8 @@ internal fun AudioPropertiesSheet(
                 subtitle?.let { appendLine(it) }
                 for (section in sections) {
                   appendLine()
-                  appendLine(context.getString(section.title))
-                  section.facts.forEach { appendLine("${context.getString(it.label)}: ${it.value}") }
+                  appendLine(resources.getString(section.title))
+                  section.facts.forEach { appendLine("${resources.getString(it.label)}: ${it.value}") }
                 }
               }.trimEnd()
             try {
@@ -154,7 +155,7 @@ internal fun AudioPropertiesSheet(
               copyCount++
             } catch (error: RuntimeException) {
               Log.w(TAG, "Could not copy audio report", error)
-              AppToast.error(context, context.getString(R.string.audio_info_copy_failed))
+              AppToast.error(context, resources.getString(R.string.audio_info_copy_failed))
             }
           },
         )

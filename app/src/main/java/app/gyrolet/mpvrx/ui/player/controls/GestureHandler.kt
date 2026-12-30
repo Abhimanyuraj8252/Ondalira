@@ -120,9 +120,9 @@ fun GestureHandler(
   val gesturePreferences = koinInject<GesturePreferences>()
   val subtitlesPreferences = koinInject<SubtitlesPreferences>()
   val context = LocalContext.current
-  val mediaGeneration by remember {
-    PlaybackSession.state.map { it.generation }.distinctUntilChanged()
-  }.collectAsState(initial = PlaybackSession.state.value.generation)
+  val resources = androidx.compose.ui.platform.LocalResources.current
+  val sessionState by PlaybackSession.state.collectAsState()
+  val mediaGeneration = sessionState.generation
   val currentOnLockedTouchSideChanged by rememberUpdatedState(onLockedTouchSideChanged)
   val currentOnSeekRipple by rememberUpdatedState(onSeekRipple)
   val subtitleTracks by viewModel.subtitleTracks.collectAsState(emptyList())
@@ -150,7 +150,7 @@ fun GestureHandler(
     PlaybackSession.propString["sub-ass-override"]
     PlaybackSession.propString["secondary-sub-ass-override"]
     PlaybackSession.propString["sub-use-margins"]
-    Unit
+    true
   }
   // Pointer handlers outlive recomposition; always resolve against the current tracks.
   val subtitleRegions by rememberUpdatedState<(Float, Float) -> List<SubtitleGestureRegion>> { width, height ->
@@ -847,7 +847,7 @@ fun GestureHandler(
                     actionHaptics.pickup()
                     viewModel.playerUpdate.update {
                       PlayerUpdates.ShowText(
-                        context.getString(
+                        resources.getString(
                           if (pinchToZoomSubtitles) {
                             R.string.player_move_resize_subtitles_hint
                           } else {
@@ -1140,7 +1140,7 @@ fun GestureHandler(
                             lockedSpeedValue = lastAppliedSpeed
                             actionHaptics.pickup()
                             viewModel.playerUpdate.update {
-                              PlayerUpdates.ShowText(context.getString(R.string.player_speed_gesture_locked))
+                              PlayerUpdates.ShowText(resources.getString(R.string.player_speed_gesture_locked))
                             }
                           } else if (deltaY > speedLockThreshold && isSpeedLocked) {
                             isSpeedLocked = false
@@ -1154,7 +1154,7 @@ fun GestureHandler(
                             viewModel.setGesturePlaybackSpeed(originalSpeed, subtitleGestureGeneration)
                             actionHaptics.pickup()
                             viewModel.playerUpdate.update {
-                              PlayerUpdates.ShowText(context.getString(R.string.player_speed_gesture_restored))
+                              PlayerUpdates.ShowText(resources.getString(R.string.player_speed_gesture_restored))
                             }
                             return@forEach
                           }
@@ -1744,7 +1744,7 @@ fun GestureHandler(
                       PlaybackSession.command("sub-seek", direction)
                       viewModel.playerUpdate.update {
                         PlayerUpdates.ShowText(
-                          context.getString(
+                          resources.getString(
                             if (isForward) R.string.player_next_dialog else R.string.player_previous_dialog,
                           ),
                         )

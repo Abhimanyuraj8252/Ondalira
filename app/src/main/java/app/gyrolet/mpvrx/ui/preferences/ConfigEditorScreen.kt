@@ -78,6 +78,7 @@ data class ConfigEditorScreen(
   @Composable
   override fun Content() {
     val context = LocalContext.current
+    val resources = androidx.compose.ui.platform.LocalResources.current
     val backStack = LocalBackStack.current
     val preferences = koinInject<AdvancedPreferences>()
     val mpvConfigCache = koinInject<MpvConfigCache>()
@@ -188,7 +189,7 @@ data class ConfigEditorScreen(
                 Toast
                   .makeText(
                     context,
-                    context.getString(app.gyrolet.mpvrx.R.string.ui_no_storage_location_set),
+                    resources.getString(app.gyrolet.mpvrx.R.string.ui_no_storage_location_set),
                     Toast.LENGTH_LONG,
                   ).show()
               }
@@ -202,7 +203,7 @@ data class ConfigEditorScreen(
                   Toast
                     .makeText(
                       context,
-                      context.getString(app.gyrolet.mpvrx.R.string.ui_failed_to_create_file),
+                      resources.getString(app.gyrolet.mpvrx.R.string.ui_failed_to_create_file),
                       Toast.LENGTH_LONG,
                     ).show()
                 }
@@ -210,7 +211,7 @@ data class ConfigEditorScreen(
               }
             val output =
               checkNotNull(context.contentResolver.openOutputStream(uri, "wt")) {
-                context.getString(R.string.ui_failed_to_open_output_stream)
+                resources.getString(R.string.ui_failed_to_open_output_stream)
               }
             output.use { out ->
               out.write(contentToSave.toByteArray(Charsets.UTF_8))
@@ -242,9 +243,9 @@ data class ConfigEditorScreen(
             Toast
               .makeText(
                 context,
-                context.getString(
+                resources.getString(
                   R.string.toast_failed_to_save_reason,
-                  e.message ?: context.getString(R.string.generic_unknown_error),
+                  e.message ?: resources.getString(R.string.generic_unknown_error),
                 ),
                 Toast.LENGTH_LONG,
               ).show()

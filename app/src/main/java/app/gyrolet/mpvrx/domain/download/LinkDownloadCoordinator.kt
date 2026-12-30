@@ -57,6 +57,7 @@ class LinkDownloadCoordinator(
     url: String,
     title: String?,
     format: Format = Format.AUTO,
+    customFormatSelector: String? = null,
   ): Route {
     val route = routeFor(url)
     val directory = downloadManager.locations.linksDir()
@@ -79,18 +80,58 @@ class LinkDownloadCoordinator(
       }
       Route.YTDLP -> {
         val isYouTube = runCatching { HttpUtils.isYouTubeUrl(Uri.parse(url)) }.getOrDefault(false)
+        val effectiveSelector =
+          customFormatSelector?.takeIf { it.isNotBlank() }
+            ?: format.selector
+            ?: YOUTUBE_DOWNLOAD_FORMAT.takeIf { isYouTube }
         ytdlpEngine.enqueue(
           url = url,
           title = displayTitle,
           directory = directory,
-          formatSelector = format.selector ?: YOUTUBE_DOWNLOAD_FORMAT.takeIf { isYouTube },
-          mergeSeparateStreams = isYouTube && format == Format.AUTO,
+          formatSelector = effectiveSelector,
+          mergeSeparateStreams = customFormatSelector.isNullOrBlank() && isYouTube && format == Format.AUTO,
         )
       }
       Route.UNSUPPORTED -> {}
     }
     return route
   }
+
+  /** Probes a direct HTTP(S) media link via HEAD to report real content type and size. */
+  fun probeDirectLink(url: String): Result<ResolvedMediaInfo> =
+    runCatching {
+      val client =
+        okhttp3.OkHttpClient.Builder()
+          .callTimeout(10, java.util.concurrent.TimeUnit.SECONDS)
+          .followRedirects(true)
+          .build()
+      val req = okhttp3.Request.Builder().url(url).head().build()
+      client.newCall(req).execute().use { res ->
+        require(res.isSuccessful) { "HTTP ${res.code}" }
+        val mime = res.header("Content-Type").orEmpty().substringBefore(';').trim()
+        val length = res.header("Content-Length")?.toLongOrNull() ?: 0L
+        val acceptRanges = res.header("Accept-Ranges").equals("bytes", ignoreCase = true)
+        val container = fileNameFromUrl(url).substringAfterLast('.', mime.substringAfter('/', "bin"))
+        val fmt =
+          ResolvedMediaFormat(
+            formatId = "direct",
+            label = "Original ($container)",
+            container = container,
+            filesizeBytes = length,
+            selector = "direct",
+          )
+        ResolvedMediaInfo(
+          title = fileNameFromUrl(url).substringBeforeLast('.'),
+          url = res.request.url.toString(),
+          isPlaylist = false,
+          formats = listOf(fmt),
+          note = buildString {
+            append(if (mime.isBlank()) "Direct file" else mime)
+            if (acceptRanges) append(" · Resumable")
+          },
+        )
+      }
+    }
 
   companion object {
     private const val YOUTUBE_DOWNLOAD_FORMAT =

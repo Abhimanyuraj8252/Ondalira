@@ -9,14 +9,14 @@
 
 package app.gyrolet.mpvrx.database.entities
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
-import androidx.room.PrimaryKey
 import kotlinx.serialization.Serializable
 
 @Serializable
-@Entity
+@Entity(primaryKeys = ["profileId", "mediaTitle"])
 data class PlaybackStateEntity(
-  @PrimaryKey val mediaTitle: String,
+  val mediaTitle: String,
   val lastPosition: Int, // in seconds
   val playbackSpeed: Double,
   val videoZoom: Float = 0f,
@@ -53,4 +53,6 @@ data class PlaybackStateEntity(
   // The hand-picked secondary subtitle track paired with [manualSid]: >0 is an mpv track id,
   // 0 is no secondary track in the manual choice, -1 is no manual record.
   val manualSecondarySid: Int = -1,
+  @ColumnInfo(defaultValue = "'default'")
+  val profileId: String = "default",
 )

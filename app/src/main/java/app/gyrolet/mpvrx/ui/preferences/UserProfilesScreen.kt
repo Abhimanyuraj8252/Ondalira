@@ -58,26 +58,66 @@ enum class AppUserProfile(
 }
 
 object UserProfileStore {
+  const val DEFAULT_PROFILE_ID = "default"
   private const val PREFS = "ondalira_user_profiles"
   private const val KEY_ACTIVE = "active_profile"
   private const val KEY_PIN_LOCK = "pin_lock_switch"
   private const val KEY_KIDS_FOLDERS = "kids_allowed_folders"
 
-  fun getActive(context: Context): AppUserProfile {
-    val id = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_ACTIVE, null)
-    return AppUserProfile.entries.firstOrNull { it.id == id } ?: AppUserProfile.DEFAULT
-  }
+  @Volatile
+  var currentProfileId: String = DEFAULT_PROFILE_ID
+    private set
+
+  private val _activeProfileFlow = kotlinx.coroutines.flow.MutableStateFlow(AppUserProfile.DEFAULT)
+  val activeProfileFlow: kotlinx.coroutines.flow.StateFlow<AppUserProfile> = _activeProfileFlow
+
+  private val switchListeners =
+    java.util.concurrent.CopyOnWriteArrayList<(previous: AppUserProfile, next: AppUserProfile) -> Unit>()
+  private val guestCleanupListeners = java.util.concurrent.CopyOnWriteArrayList<() -> Unit>()
 
   internal val changes = kotlinx.coroutines.flow.MutableStateFlow(0)
+
+  fun registerSwitchListener(listener: (previous: AppUserProfile, next: AppUserProfile) -> Unit) {
+    if (listener !in switchListeners) switchListeners.add(listener)
+  }
+
+  fun registerGuestCleanupListener(listener: () -> Unit) {
+    if (listener !in guestCleanupListeners) guestCleanupListeners.add(listener)
+  }
+
+  fun getActive(context: Context): AppUserProfile {
+    val id = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_ACTIVE, null)
+    val resolved = AppUserProfile.entries.firstOrNull { it.id == id } ?: AppUserProfile.DEFAULT
+    if (currentProfileId != resolved.id) currentProfileId = resolved.id
+    if (_activeProfileFlow.value != resolved) _activeProfileFlow.value = resolved
+    return resolved
+  }
+
+  fun getActiveId(context: Context): String = getActive(context).id
 
   fun setActive(context: Context, profile: AppUserProfile) {
     val prev = getActive(context)
     context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
       .edit()
       .putString(KEY_ACTIVE, profile.id)
-      .apply()
+      .commit()
+    currentProfileId = profile.id
+    _activeProfileFlow.value = profile
     if (prev == AppUserProfile.GUEST && profile != AppUserProfile.GUEST) {
       clearGuestSession(context)
+    }
+    if (prev != profile) {
+      // Clear ephemeral caches tied to the previous profile before observers rebind.
+      val _ = runCatching {
+        context.noBackupFilesDir.resolve("video_list_cache").deleteRecursively()
+        context.getSharedPreferences("media_library_cache", Context.MODE_PRIVATE).edit().clear().apply()
+      }
+      if (profile.kidSafeDefault) {
+        val _ = runCatching {
+          context.getSharedPreferences("ondalira_short_feed", Context.MODE_PRIVATE).edit().clear().apply()
+        }
+      }
+      switchListeners.forEach { listener -> val _ = runCatching { listener(prev, profile) } }
     }
     changes.value++
   }
@@ -111,17 +151,36 @@ object UserProfileStore {
 
   fun shouldRecordHistory(profile: AppUserProfile): Boolean = !profile.historyFree
 
-  /** Clears transient guest session markers so nothing leaks back into the owner profile. */
+  /** Clears transient guest session markers and notifies listeners to purge guest-scoped rows/caches. */
   fun clearGuestSession(context: Context) {
     context.getSharedPreferences("ondalira_guest_session", Context.MODE_PRIVATE)
       .edit()
       .clear()
+      .commit()
+    context.getSharedPreferences("ondalira_short_feed", Context.MODE_PRIVATE)
+      .edit()
+      .clear()
       .apply()
+    WatchInboxStore.clearProfile(context, AppUserProfile.GUEST.id)
+    val _ = runCatching {
+      java.io.File(context.filesDir, "ondalira_plugin_storage/${AppUserProfile.GUEST.id}").deleteRecursively()
+    }
+    guestCleanupListeners.forEach { listener -> val _ = runCatching { listener() } }
+  }
+
+  /** Reset in-memory state for isolated JVM unit tests. */
+  internal fun resetForTests(profile: AppUserProfile = AppUserProfile.DEFAULT) {
+    currentProfileId = profile.id
+    _activeProfileFlow.value = profile
+    switchListeners.clear()
+    guestCleanupListeners.clear()
+    changes.value = 0
   }
 
   /**
-   * Pure isolation check for Kids / Guest surfaces.
-   * For Kids, when allow-listed folder names/paths are configured, only matching paths are visible.
+   * Pure fail-closed isolation check for Kids / Guest surfaces.
+   * For Kids, an empty allow-list denies all local/media paths (fail closed), and hidden/vault paths
+   * are always denied regardless of allow-list rules.
    */
   fun isPathAllowedForProfile(
     profile: AppUserProfile,
@@ -129,8 +188,10 @@ object UserProfileStore {
     kidsAllowedFolders: Set<String>,
   ): Boolean {
     if (profile != AppUserProfile.KIDS) return true
-    if (kidsAllowedFolders.isEmpty()) return true
+    if (kidsAllowedFolders.isEmpty()) return false
     val normalizedPath = path.replace('\\', '/').lowercase()
+    if (app.gyrolet.mpvrx.utils.history.HiddenPath.isSecureVaultPath(normalizedPath)) return false
+    if (app.gyrolet.mpvrx.utils.history.HiddenPath.hasDotComponent(normalizedPath)) return false
     return kidsAllowedFolders.any { rule ->
       val clean = rule.replace('\\', '/').trim().trimEnd('/').lowercase()
       if (clean.isEmpty()) return@any false
@@ -164,6 +225,10 @@ object UserProfilesScreen : ScrollableSettingsScreen {
     fun switchTo(profile: AppUserProfile) {
       UserProfileStore.setActive(context, profile)
       active = profile
+      // Pop back to root on profile change so no stale screens from the previous profile remain.
+      while (backstack.size > 1) {
+        backstack.popSafely()
+      }
     }
 
     val authenticate = app.gyrolet.mpvrx.ui.securefolder.rememberDeviceCredentialPrompt(
@@ -210,7 +275,10 @@ object UserProfilesScreen : ScrollableSettingsScreen {
     Scaffold(
       contentWindowInsets = settingsContentWindowInsets(),
       topBar = {
-        SettingsTopAppBar(title = "Profiles & Guest Privacy", onBack = { backstack.popSafely() })
+        SettingsTopAppBar(
+          title = androidx.compose.ui.res.stringResource(app.gyrolet.mpvrx.R.string.ond_title_profiles),
+          onBack = { backstack.popSafely() },
+        )
       },
     ) { padding ->
       Column(
@@ -243,7 +311,7 @@ object UserProfilesScreen : ScrollableSettingsScreen {
                 append(" · ")
                 append(if (active.kidSafeDefault) "Downloads in Inbox: Hidden" else "Downloads in Inbox: Visible")
                 if (active == AppUserProfile.KIDS) {
-                  append(" · Allow-list: ${if (kidsFolders.isEmpty()) "All public folders" else "${kidsFolders.size} allowed"}")
+                  append(" · Allow-list: ${if (kidsFolders.isEmpty()) "None (local folders blocked)" else "${kidsFolders.size} allowed"}")
                 }
               },
               style = MaterialTheme.typography.bodySmall,
@@ -295,7 +363,7 @@ object UserProfilesScreen : ScrollableSettingsScreen {
               Text("Kids Safe Allowed Folders", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
               Surface(shape = CircleShape, color = cs.surfaceContainerHigh) {
                 Text(
-                  if (kidsFolders.isEmpty()) "All" else "${kidsFolders.size}",
+                  if (kidsFolders.isEmpty()) "None" else "${kidsFolders.size}",
                   style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                   color = cs.primary,
                   modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
@@ -303,7 +371,7 @@ object UserProfilesScreen : ScrollableSettingsScreen {
               }
             }
             Text(
-              "Add folder names (e.g. Cartoons) or full paths (e.g. /storage/emulated/0/Kids). When non-empty, Kids mode hides items outside this allow-list from Watch Inbox and Command Search.",
+              "Add folder names (e.g. Cartoons) or full paths (e.g. /storage/emulated/0/Kids). Kids mode fails closed: when empty, all local folders are hidden across Watch Inbox, Command Search, Short-Video Feed, and external intents.",
               style = MaterialTheme.typography.bodySmall,
               color = cs.onSurfaceVariant,
             )

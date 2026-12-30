@@ -68,6 +68,34 @@ data class BackupWatchStateRecord(
 )
 
 @Serializable
+data class BackupFullPlaylistSnapshot(
+  val name: String,
+  val isAudio: Boolean,
+  val createdAt: Long,
+  val updatedAt: Long,
+  val items: List<BackupPlaylistItemRecord> = emptyList(),
+)
+
+/** Full reversible snapshot stored encrypted inside rollback.ondbak before any restore commits. */
+@Serializable
+data class BackupRollbackSnapshot(
+  val schemaVersion: Int = CURRENT_ROLLBACK_SCHEMA,
+  val profileId: String = "default",
+  val preferences: Map<String, String> = emptyMap(),
+  val affectedPrefFiles: List<String> = emptyList(),
+  val bookmarks: List<BackupBookmarkRecord> = emptyList(),
+  val playlists: List<BackupFullPlaylistSnapshot> = emptyList(),
+  val watchStates: List<BackupWatchStateRecord> = emptyList(),
+  val restoreBookmarks: Boolean = false,
+  val restorePlaylists: Boolean = false,
+  val restoreWatchStates: Boolean = false,
+) {
+  companion object {
+    const val CURRENT_ROLLBACK_SCHEMA = 2
+  }
+}
+
+@Serializable
 data class BackupPayloadV2(
   val schemaVersion: Int = CURRENT_SCHEMA_VERSION,
   val createdAtMs: Long = 0L,
@@ -160,6 +188,24 @@ object EncryptedBackupV2Codec {
       estimatedBytes = encodedSizeBytes,
       conflictCount = conflicts,
       categoryCounts = counts,
+    )
+  }
+
+  fun encodeRollback(snapshot: BackupRollbackSnapshot): ByteArray =
+    json.encodeToString(snapshot).encodeToByteArray()
+
+  /** Decodes either v2 structured rollback snapshot or legacy v1 preference-only map. */
+  fun decodeRollbackAny(rawBytes: ByteArray): BackupRollbackSnapshot {
+    val text = rawBytes.decodeToString(throwOnInvalidSequence = true).trim()
+    val v2Attempt = runCatching { json.decodeFromString<BackupRollbackSnapshot>(text) }.getOrNull()
+    if (v2Attempt != null && text.contains("\"schemaVersion\"") && text.contains("\"affectedPrefFiles\"")) {
+      return v2Attempt
+    }
+    val legacyPrefs = json.decodeFromString(legacyMapCodec, text)
+    return BackupRollbackSnapshot(
+      schemaVersion = 1,
+      preferences = legacyPrefs,
+      affectedPrefFiles = legacyPrefs.keys.map { it.substringBefore("::") }.distinct(),
     )
   }
 

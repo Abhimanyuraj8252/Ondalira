@@ -129,6 +129,7 @@ object DownloadsScreen : BottomOverlayAwareScreen {
   @Composable
   override fun Content() {
     val context = LocalContext.current
+    val resources = androidx.compose.ui.platform.LocalResources.current
     val backStack = LocalBackStack.current
     val haptics = rememberAppHaptics()
     val downloadManager = koinInject<AppDownloadManager>()
@@ -152,7 +153,7 @@ object DownloadsScreen : BottomOverlayAwareScreen {
         singleVideo = singleVideo,
         onDismiss = { showBatchLinks = false },
         onQueued = { count ->
-          Toast.makeText(context, context.getString(R.string.ond_batch_queued, count), Toast.LENGTH_SHORT).show()
+          Toast.makeText(context, resources.getString(R.string.ond_batch_queued, count), Toast.LENGTH_SHORT).show()
         },
       )
     }

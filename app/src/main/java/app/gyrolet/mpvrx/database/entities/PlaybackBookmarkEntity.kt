@@ -1,5 +1,6 @@
 package app.gyrolet.mpvrx.database.entities
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -17,7 +18,7 @@ import kotlinx.serialization.Serializable
       onDelete = ForeignKey.CASCADE,
     ),
   ],
-  indices = [Index(value = ["mediaId"]), Index(value = ["bookTrackId"])],
+  indices = [Index(value = ["mediaId"]), Index(value = ["bookTrackId"]), Index(value = ["profileId"])],
 )
 data class PlaybackBookmarkEntity(
   @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -26,6 +27,8 @@ data class PlaybackBookmarkEntity(
   val title: String,
   val createdAt: Long = System.currentTimeMillis(),
   val bookTrackId: Long? = null,
+  @ColumnInfo(defaultValue = "'default'")
+  val profileId: String = "default",
 ) {
   companion object {
     fun audiobookMediaId(bookId: Long): String = "audiobook:$bookId"

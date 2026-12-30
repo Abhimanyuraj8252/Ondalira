@@ -111,6 +111,7 @@ object ClipExportManager {
 
   val state: StateFlow<ClipExportState> = _state.asStateFlow()
 
+  @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
   fun export(
     context: Context,
     request: ClipRequest,

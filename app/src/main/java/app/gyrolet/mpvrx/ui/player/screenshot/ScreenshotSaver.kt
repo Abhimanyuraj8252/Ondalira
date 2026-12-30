@@ -267,20 +267,25 @@ object ScreenshotSaver {
     includeSubtitles: Boolean,
   ): File? {
     val host = context.findPlayerActivity()?.player ?: return null
-    val (width, height) = nativeVideoSize() ?: (host.width to host.height)
+    val videoSize = nativeVideoSize()
+    val hdr = isHdrVideo()
     val bitmap =
-      host.captureDirectVideoFrame(width, height, includeSubtitles, isHdr = isHdrVideo())
-        ?: return null
+      withContext(Dispatchers.Main) {
+        val (width, height) = videoSize ?: (host.width to host.height)
+        host.captureDirectVideoFrame(width, height, includeSubtitles, isHdr = hdr)
+      } ?: return null
     val output = File(context.cacheDir, "mpvrx_snapshot_direct.$extension")
-    output.delete()
-    try {
-      output.outputStream().use { stream ->
-        if (!bitmap.compress(compressFormat, quality, stream)) return null
+    return withContext(Dispatchers.IO) {
+      output.delete()
+      try {
+        output.outputStream().use { stream ->
+          if (!bitmap.compress(compressFormat, quality, stream)) return@withContext null
+        }
+      } finally {
+        bitmap.recycle()
       }
-    } finally {
-      bitmap.recycle()
+      output.takeIf { it.exists() && it.length() > 0L }
     }
-    return output.takeIf { it.exists() && it.length() > 0L }
   }
 
   private fun isDirectOutputActive(): Boolean {

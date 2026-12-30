@@ -111,6 +111,7 @@ fun rememberLuaScriptsCatalog(
   refreshKey: Any? = Unit,
 ): LuaScriptsCatalogState {
   val context = LocalContext.current
+  val resources = androidx.compose.ui.platform.LocalResources.current
   var state by remember(storageUri) { mutableStateOf(LuaScriptsCatalogState()) }
 
   LaunchedEffect(storageUri, refreshKey) {
@@ -150,9 +151,9 @@ fun rememberLuaScriptsCatalog(
         Toast
           .makeText(
             context,
-            context.getString(
+            resources.getString(
               R.string.toast_error_loading_scripts,
-              error.message ?: context.getString(R.string.generic_unknown_error),
+              error.message ?: resources.getString(R.string.generic_unknown_error),
             ),
             Toast.LENGTH_LONG,
           ).show()

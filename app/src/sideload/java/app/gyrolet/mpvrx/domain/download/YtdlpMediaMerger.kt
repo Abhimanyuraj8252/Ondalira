@@ -10,8 +10,10 @@
 package app.gyrolet.mpvrx.domain.download
 
 import android.content.Context
+import android.media.MediaCodec
 import android.media.MediaExtractor
 import android.media.MediaFormat
+import android.media.MediaMuxer
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
@@ -30,11 +32,18 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.nio.ByteBuffer
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
 @UnstableApi
 internal object YtdlpMediaMerger {
+  private val MP4_COMPATIBLE_VIDEO = setOf("video/avc", "video/hevc", "video/mp4v-es", "video/av01")
+  private val MP4_COMPATIBLE_AUDIO = setOf("audio/mp4a-latm", "audio/mp4", "audio/ac3", "audio/eac3")
+
+  fun isStreamCopyCompatible(videoMime: String?, audioMime: String?): Boolean =
+    videoMime?.lowercase() in MP4_COMPATIBLE_VIDEO && audioMime?.lowercase() in MP4_COMPATIBLE_AUDIO
+
   suspend fun merge(
     context: Context,
     candidates: List<File>,
@@ -42,6 +51,20 @@ internal object YtdlpMediaMerger {
   ): File {
     val inputs = withContext(Dispatchers.IO) { findInputs(candidates) }
     val stagingFile = File(outputFile.parentFile, "${outputFile.name}.merging")
+
+    // Prefer lossless stream-copy muxing (no transcoding) whenever source codecs are MP4-compatible (T-15).
+    val streamCopied =
+      withContext(Dispatchers.IO) {
+        if (isStreamCopyCompatible(inputs.videoMime, inputs.audioMime)) {
+          runCatching { streamCopyMux(inputs.video, inputs.audio, stagingFile) }
+            .onSuccess { publish(stagingFile, outputFile) }
+            .onFailure { stagingFile.delete() }
+            .isSuccess
+        } else {
+          false
+        }
+      }
+    if (streamCopied) return outputFile
 
     return withContext(Dispatchers.Main.immediate) {
       suspendCancellableCoroutine { continuation ->
@@ -126,7 +149,61 @@ internal object YtdlpMediaMerger {
       inspected.firstOrNull { it.file != video.file && it.hasAudio && !it.hasVideo }
         ?: inspected.firstOrNull { it.file != video.file && it.hasAudio }
         ?: throw IllegalStateException("Downloaded audio stream was not found")
-    return MergeInputs(video.file, audio.file)
+    return MergeInputs(video.file, audio.file, video.videoMime, audio.audioMime)
+  }
+
+  private fun streamCopyMux(
+    videoFile: File,
+    audioFile: File,
+    stagingFile: File,
+  ) {
+    stagingFile.delete()
+    val videoExtractor = MediaExtractor()
+    val audioExtractor = MediaExtractor()
+    var muxer: MediaMuxer? = null
+    try {
+      videoExtractor.setDataSource(videoFile.absolutePath)
+      audioExtractor.setDataSource(audioFile.absolutePath)
+      val vTrack = (0 until videoExtractor.trackCount).firstOrNull {
+        videoExtractor.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith("video/") == true
+      } ?: error("No video track")
+      val aTrack = (0 until audioExtractor.trackCount).firstOrNull {
+        audioExtractor.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true
+      } ?: error("No audio track")
+      videoExtractor.selectTrack(vTrack)
+      audioExtractor.selectTrack(aTrack)
+      val activeMuxer = MediaMuxer(stagingFile.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+      muxer = activeMuxer
+      val muxVideo = activeMuxer.addTrack(videoExtractor.getTrackFormat(vTrack))
+      val muxAudio = activeMuxer.addTrack(audioExtractor.getTrackFormat(aTrack))
+      activeMuxer.start()
+      val buffer = ByteBuffer.allocate(1024 * 1024)
+      val info = MediaCodec.BufferInfo()
+      fun copyTrack(extractor: MediaExtractor, outTrack: Int) {
+        while (true) {
+          val size = extractor.readSampleData(buffer, 0)
+          if (size < 0) break
+          info.offset = 0
+          info.size = size
+          info.presentationTimeUs = extractor.sampleTime.coerceAtLeast(0L)
+          val sampleFlags = extractor.sampleFlags
+          info.flags =
+            (if ((sampleFlags and MediaExtractor.SAMPLE_FLAG_SYNC) != 0) MediaCodec.BUFFER_FLAG_KEY_FRAME else 0) or
+              (if ((sampleFlags and MediaExtractor.SAMPLE_FLAG_PARTIAL_FRAME) != 0) MediaCodec.BUFFER_FLAG_PARTIAL_FRAME else 0)
+          activeMuxer.writeSampleData(outTrack, buffer, info)
+          extractor.advance()
+        }
+      }
+      copyTrack(videoExtractor, muxVideo)
+      copyTrack(audioExtractor, muxAudio)
+      activeMuxer.stop()
+      activeMuxer.release()
+      muxer = null
+    } finally {
+      val _ = runCatching { muxer?.release() }
+      videoExtractor.release()
+      audioExtractor.release()
+    }
   }
 
   private fun inspect(file: File): InspectedFile? =
@@ -136,17 +213,22 @@ internal object YtdlpMediaMerger {
         extractor.setDataSource(file.absolutePath)
         var hasVideo = false
         var hasAudio = false
+        var videoMime: String? = null
+        var audioMime: String? = null
         repeat(extractor.trackCount) { index ->
+          val mime = extractor.getTrackFormat(index).getString(MediaFormat.KEY_MIME)
           when {
-            extractor.getTrackFormat(index).getString(MediaFormat.KEY_MIME)?.startsWith("video/") == true ->
-              hasVideo =
-                true
-            extractor.getTrackFormat(index).getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true ->
-              hasAudio =
-                true
+            mime?.startsWith("video/") == true -> {
+              hasVideo = true
+              if (videoMime == null) videoMime = mime
+            }
+            mime?.startsWith("audio/") == true -> {
+              hasAudio = true
+              if (audioMime == null) audioMime = mime
+            }
           }
         }
-        InspectedFile(file, hasVideo, hasAudio).takeIf { it.hasVideo || it.hasAudio }
+        InspectedFile(file, hasVideo, hasAudio, videoMime, audioMime).takeIf { it.hasVideo || it.hasAudio }
       } finally {
         extractor.release()
       }
@@ -167,10 +249,14 @@ internal object YtdlpMediaMerger {
     val file: File,
     val hasVideo: Boolean,
     val hasAudio: Boolean,
+    val videoMime: String?,
+    val audioMime: String?,
   )
 
   private data class MergeInputs(
     val video: File,
     val audio: File,
+    val videoMime: String?,
+    val audioMime: String?,
   )
 }
