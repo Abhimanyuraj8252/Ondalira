@@ -1,0 +1,9 @@
+<resources>
+  <string name="pref_appearance_darkmode_gray">رمادي</string>
+  <string name="pref_audio_visualizer_style_orbital">مداري</string>
+  <string name="pref_liquid_glass_mode_auto">تلقائي</string>
+  <string name="pref_liquid_glass_mode_full">كامل</string>
+  <string name="pref_liquid_glass_mode_balanced">متوازن</string>
+  <string name="pref_liquid_glass_mode_solid">معتم</string>
+  <string name="pref_liquid_glass_mode_auto_hint">يختار الوضع التلقائي الأنسب حسب الجهاز والمظهر</string>
+</resources>

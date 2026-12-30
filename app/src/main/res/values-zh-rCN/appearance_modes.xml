@@ -1,0 +1,9 @@
+<resources>
+  <string name="pref_appearance_darkmode_gray">灰色</string>
+  <string name="pref_audio_visualizer_style_orbital">轨道</string>
+  <string name="pref_liquid_glass_mode_auto">自动</string>
+  <string name="pref_liquid_glass_mode_full">完整</string>
+  <string name="pref_liquid_glass_mode_balanced">均衡</string>
+  <string name="pref_liquid_glass_mode_solid">不透明</string>
+  <string name="pref_liquid_glass_mode_auto_hint">自动模式会根据设备和主题选择最合适的模式</string>
+</resources>

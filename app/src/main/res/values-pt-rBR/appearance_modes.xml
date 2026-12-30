@@ -1,0 +1,9 @@
+<resources>
+  <string name="pref_appearance_darkmode_gray">Cinza</string>
+  <string name="pref_audio_visualizer_style_orbital">Orbital</string>
+  <string name="pref_liquid_glass_mode_auto">Automático</string>
+  <string name="pref_liquid_glass_mode_full">Completo</string>
+  <string name="pref_liquid_glass_mode_balanced">Equilibrado</string>
+  <string name="pref_liquid_glass_mode_solid">Opaco</string>
+  <string name="pref_liquid_glass_mode_auto_hint">O modo automático escolhe a melhor opção conforme o dispositivo e o tema</string>
+</resources>
