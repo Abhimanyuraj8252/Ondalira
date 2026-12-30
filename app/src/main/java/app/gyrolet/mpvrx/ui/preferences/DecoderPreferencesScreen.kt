@@ -9,6 +9,8 @@
 
 package app.gyrolet.mpvrx.ui.preferences
 
+import app.gyrolet.mpvrx.ui.theme.OndaliraControls
+import app.gyrolet.mpvrx.ui.theme.AppShapeScale
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.animation.AnimatedVisibility
@@ -246,7 +248,7 @@ object DecoderPreferencesScreen : ScrollableSettingsScreen {
               }
             },
             confirmButton = {
-              Button(onClick = {
+              Button(shape = AppShapeScale.large, onClick = {
                 preferences.gpuNext.set(true)
                 preferences.enableAnime4K.set(false) // Ensure Anime4K is disabled on confirmation
                 showGpuNextWarning = false
@@ -558,6 +560,7 @@ object DecoderPreferencesScreen : ScrollableSettingsScreen {
     }
 
     Scaffold(
+      containerColor = OndaliraControls.pageColor(),
       contentWindowInsets = settingsContentWindowInsets(),
       topBar = {
         SettingsTopAppBar(

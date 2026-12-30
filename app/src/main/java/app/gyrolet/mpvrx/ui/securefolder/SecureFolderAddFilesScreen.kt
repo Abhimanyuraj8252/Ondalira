@@ -246,7 +246,7 @@ data object SecureFolderAddFilesScreen : BottomOverlayAwareScreen {
                 folder = videoFolder,
                 onClick = { selectedFolder = videoFolder },
                 onThumbClick = { selectedFolder = videoFolder },
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
               )
             }
           }
@@ -277,7 +277,7 @@ data object SecureFolderAddFilesScreen : BottomOverlayAwareScreen {
               onLongClick = { selectionManager?.handleLongClick(video) },
               uiConfig = videoCardUiConfig,
               showSubtitleIndicator = showSubtitleIndicator,
-              modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+              modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
             )
           }
         }

@@ -9,6 +9,8 @@
 
 package app.gyrolet.mpvrx.ui.browser.jellyfin
 
+import app.gyrolet.mpvrx.ui.theme.OndaliraControls
+import app.gyrolet.mpvrx.ui.theme.AppShapeScale
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -42,8 +44,8 @@ import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import app.gyrolet.mpvrx.presentation.components.AppDropdownMenu as DropdownMenu
+import app.gyrolet.mpvrx.presentation.components.AppDropdownMenuItem as DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
@@ -425,7 +427,7 @@ fun JellyfinEditMetadataSheet(
               color = MaterialTheme.colorScheme.error,
               style = MaterialTheme.typography.bodyMedium,
             )
-            OutlinedButton(onClick = ::load) {
+            OutlinedButton(shape = AppShapeScale.large, onClick = ::load) {
               Text("Retry")
             }
           }
@@ -905,6 +907,8 @@ fun JellyfinEditMetadataSheet(
                 LOCKABLE_FIELDS.forEach { field ->
                   val isLocked = current.lockedFields.any { it.equals(field, ignoreCase = true) }
                   FilterChip(
+                    colors = OndaliraControls.filterColors(),
+                    shape = AppShapeScale.medium,
                     selected = isLocked,
                     onClick = {
                       val next =
@@ -942,6 +946,7 @@ fun JellyfinEditMetadataSheet(
       text = { Text("You have unsaved metadata edits. Are you sure you want to discard them?") },
       confirmButton = {
         Button(
+          shape = AppShapeScale.large,
           onClick = {
             showDiscardDialog = false
             onDismiss()
@@ -1191,6 +1196,7 @@ private fun PersonEditDialog(
     },
     confirmButton = {
       Button(
+        shape = AppShapeScale.large,
         onClick = {
           if (name.text.isNotBlank()) {
             onConfirm(

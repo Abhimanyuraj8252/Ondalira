@@ -9,6 +9,7 @@
 
 package app.gyrolet.mpvrx.ui.imageviewer
 
+import app.gyrolet.mpvrx.ui.theme.AppShapeScale
 import android.graphics.Bitmap
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -166,7 +167,7 @@ fun ZoomableImage(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
           )
           Spacer(modifier = Modifier.height(12.dp))
-          FilledTonalButton(onClick = onRetry) {
+          FilledTonalButton(shape = AppShapeScale.large, onClick = onRetry) {
             Icon(
               imageVector = Icons.RoundedFilled.Refresh,
               contentDescription = null,

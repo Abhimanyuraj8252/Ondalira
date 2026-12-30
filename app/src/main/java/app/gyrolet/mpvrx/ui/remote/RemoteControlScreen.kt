@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.gyrolet.mpvrx.ui.remote
 
+import app.gyrolet.mpvrx.ui.theme.OndaliraSurface
+import app.gyrolet.mpvrx.ui.theme.OndaliraControls
+import app.gyrolet.mpvrx.ui.theme.AppShapeScale
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -92,6 +95,7 @@ private fun TvRemoteSettings() {
   val phones = remember(revision) { store.pairedPhones() }
 
   Scaffold(
+    containerColor = OndaliraControls.pageColor(),
     topBar = {
       SettingsTopAppBar(title = stringResource(R.string.remote_settings_title_tv), onBack = { backStack.popSafely() })
     },
@@ -102,7 +106,7 @@ private fun TvRemoteSettings() {
       verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
       item {
-        Card(modifier = Modifier.fillMaxWidth()) {
+        Card(colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = OndaliraSurface.cardColor()), border = OndaliraSurface.cardBorder(), shape = AppShapeScale.large, modifier = Modifier.fillMaxWidth()) {
           Row(
             modifier = Modifier.fillMaxWidth().padding(20.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -161,13 +165,14 @@ private fun TvRemoteSettings() {
         }
       }
       items(phones, key = { it.id }) { phone ->
-        Card(modifier = Modifier.fillMaxWidth()) {
+        Card(colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = OndaliraSurface.cardColor()), border = OndaliraSurface.cardBorder(), shape = AppShapeScale.large, modifier = Modifier.fillMaxWidth()) {
           Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
           ) {
             Text(phone.name, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
             OutlinedButton(
+              shape = AppShapeScale.large,
               onClick = { TvRemoteServer.removePairedPhone(context, phone.id) },
               modifier = Modifier.tvFocusHighlight(RoundedCornerShape(50), focusedScale = 1.05f),
             ) {
@@ -188,6 +193,7 @@ private fun PhoneRemoteController() {
   val connection by viewModel.connection.collectAsState()
 
   Scaffold(
+    containerColor = OndaliraControls.pageColor(),
     topBar = {
       SettingsTopAppBar(
         title = stringResource(R.string.remote_settings_title_phone),
@@ -271,7 +277,7 @@ private fun TvPicker(
       }
     }
     items(tvs, key = { "${it.host}:${it.port}" }) { tv ->
-      Card(onClick = { viewModel.connect(tv) }, modifier = Modifier.fillMaxWidth()) {
+      Card(colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = OndaliraSurface.cardColor()), border = OndaliraSurface.cardBorder(), shape = AppShapeScale.large, onClick = { viewModel.connect(tv) }, modifier = Modifier.fillMaxWidth()) {
         Row(
           modifier = Modifier.fillMaxWidth().padding(16.dp),
           verticalAlignment = Alignment.CenterVertically,
@@ -318,7 +324,7 @@ private fun TvPicker(
           keyboardActions = KeyboardActions(onGo = { connectToAddress() }),
           modifier = Modifier.fillMaxWidth(),
         )
-        Button(onClick = connectToAddress, enabled = address.isNotBlank(), modifier = Modifier.fillMaxWidth()) {
+        Button(shape = AppShapeScale.large, onClick = connectToAddress, enabled = address.isNotBlank(), modifier = Modifier.fillMaxWidth()) {
           Text(stringResource(R.string.remote_phone_connect))
         }
       }
@@ -348,7 +354,7 @@ private fun WaitingPanel(
       )
     }
     CircularProgressIndicator()
-    OutlinedButton(onClick = onCancel) {
+    OutlinedButton(shape = AppShapeScale.large, onClick = onCancel) {
       Text(stringResource(R.string.generic_cancel))
     }
   }
@@ -420,17 +426,17 @@ private fun RemotePad(
       keyboardActions = KeyboardActions(onSend = { sendText() }),
       modifier = Modifier.fillMaxWidth(),
     )
-    Button(onClick = sendText, enabled = text.isNotEmpty(), modifier = Modifier.fillMaxWidth()) {
+    Button(shape = AppShapeScale.large, onClick = sendText, enabled = text.isNotEmpty(), modifier = Modifier.fillMaxWidth()) {
       Text(stringResource(R.string.remote_phone_send))
     }
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-      OutlinedButton(onClick = { press(RemoteKey.BACKSPACE) }, modifier = Modifier.weight(1f)) {
+      OutlinedButton(shape = AppShapeScale.large, onClick = { press(RemoteKey.BACKSPACE) }, modifier = Modifier.weight(1f)) {
         Text(stringResource(R.string.remote_phone_backspace))
       }
-      OutlinedButton(onClick = { press(RemoteKey.CLEAR_FIELD) }, modifier = Modifier.weight(1f)) {
+      OutlinedButton(shape = AppShapeScale.large, onClick = { press(RemoteKey.CLEAR_FIELD) }, modifier = Modifier.weight(1f)) {
         Text(stringResource(R.string.remote_phone_clear_field))
       }
-      OutlinedButton(onClick = { press(RemoteKey.ENTER) }, modifier = Modifier.weight(1f)) {
+      OutlinedButton(shape = AppShapeScale.large, onClick = { press(RemoteKey.ENTER) }, modifier = Modifier.weight(1f)) {
         Text(stringResource(R.string.remote_phone_enter))
       }
     }

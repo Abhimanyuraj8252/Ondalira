@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.gyrolet.mpvrx.ui.preferences
 
+import app.gyrolet.mpvrx.ui.theme.OndaliraControls
+import app.gyrolet.mpvrx.ui.theme.AppShapeScale
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -161,6 +163,7 @@ object MediaLinkAnalyzerScreen : ScrollableSettingsScreen {
     }
 
     Scaffold(
+      containerColor = OndaliraControls.pageColor(),
       topBar = {
         SettingsTopAppBar(
           title = androidx.compose.ui.res.stringResource(app.gyrolet.mpvrx.R.string.ond_title_link_analyzer),
@@ -196,6 +199,8 @@ object MediaLinkAnalyzerScreen : ScrollableSettingsScreen {
               ) {
                 listOf("best_video" to "Best", "data_saver" to "480p", "audio_only" to "Audio", "compat_mp4" to "MP4").forEach { (id, label) ->
                   FilterChip(
+                    colors = OndaliraControls.filterColors(),
+                    shape = AppShapeScale.medium,
                     selected = selectedPresetId == id,
                     onClick = { selectedPresetId = id },
                     label = { Text(label, maxLines = 1, softWrap = false) },
@@ -210,6 +215,7 @@ object MediaLinkAnalyzerScreen : ScrollableSettingsScreen {
               val valid = analyzed.filter { it.valid }.map { it.cleaned }.distinct()
               if (valid.size > 1) {
                 Button(
+                  shape = AppShapeScale.large,
                   onClick = {
                     downloadSelectors = chosenSelectors.toMap()
                     downloadInput = valid.joinToString("\n")
@@ -303,6 +309,7 @@ object MediaLinkAnalyzerScreen : ScrollableSettingsScreen {
                         }
                       }
                       Button(
+                        shape = AppShapeScale.large,
                         onClick = {
                           val chosenUrls = checked.toList()
                           if (chosenUrls.isNotEmpty()) {
@@ -328,6 +335,7 @@ object MediaLinkAnalyzerScreen : ScrollableSettingsScreen {
                   }
 
                   Button(
+                    shape = AppShapeScale.large,
                     onClick = {
                       downloadSelectors = chosenSelectors.toMap()
                       downloadInput = link.cleaned

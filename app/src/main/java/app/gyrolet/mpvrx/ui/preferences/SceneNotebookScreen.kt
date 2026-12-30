@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.gyrolet.mpvrx.ui.preferences
 
+import app.gyrolet.mpvrx.ui.theme.OndaliraControls
+import app.gyrolet.mpvrx.ui.theme.AppShapeScale
 import android.content.Context
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -143,6 +145,7 @@ object SceneNotebookScreen : ScrollableSettingsScreen {
       }
 
     Scaffold(
+      containerColor = OndaliraControls.pageColor(),
       contentWindowInsets = settingsContentWindowInsets(),
       topBar = {
         SettingsTopAppBar(title = "Scene Notebook", onBack = { backstack.popSafely() })
@@ -213,6 +216,8 @@ object SceneNotebookScreen : ScrollableSettingsScreen {
             ) {
               listOf("Scene", "Study", "Quote", "Edit").forEach { tag ->
                 FilterChip(
+                  colors = OndaliraControls.filterColors(),
+                  shape = AppShapeScale.medium,
                   selected = selectedTag == tag,
                   onClick = { selectedTag = tag },
                   label = { Text(tag, maxLines = 1, softWrap = false) },
@@ -221,6 +226,7 @@ object SceneNotebookScreen : ScrollableSettingsScreen {
               Spacer(modifier = Modifier.width(8.dp))
             }
             Button(
+              shape = AppShapeScale.large,
               onClick = {
                 val entry =
                   SceneNoteEntry(
@@ -244,14 +250,15 @@ object SceneNotebookScreen : ScrollableSettingsScreen {
               Text("Save Scene Note")
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-              OutlinedButton(onClick = { exportMd.launch("ondalira_notes.md") }, enabled = notes.isNotEmpty(), modifier = Modifier.weight(1f)) {
+              OutlinedButton(shape = AppShapeScale.large, onClick = { exportMd.launch("ondalira_notes.md") }, enabled = notes.isNotEmpty(), modifier = Modifier.weight(1f)) {
                 Text("Export .md")
               }
-              OutlinedButton(onClick = { exportJsonDoc.launch("ondalira_notes.json") }, enabled = notes.isNotEmpty(), modifier = Modifier.weight(1f)) {
+              OutlinedButton(shape = AppShapeScale.large, onClick = { exportJsonDoc.launch("ondalira_notes.json") }, enabled = notes.isNotEmpty(), modifier = Modifier.weight(1f)) {
                 Text("Export .json")
               }
             }
             OutlinedButton(
+              shape = AppShapeScale.large,
               onClick = {
                 scope.launch {
                   val (updated, count) =
@@ -287,6 +294,8 @@ object SceneNotebookScreen : ScrollableSettingsScreen {
         ) {
           listOf("All", "Scene", "Study", "Quote", "Edit").forEach { tag ->
             FilterChip(
+              colors = OndaliraControls.filterColors(),
+              shape = AppShapeScale.medium,
               selected = filterTag == tag,
               onClick = { filterTag = tag },
               label = { Text(tag, maxLines = 1, softWrap = false) },

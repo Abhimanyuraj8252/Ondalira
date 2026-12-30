@@ -9,6 +9,7 @@
 
 package app.gyrolet.mpvrx.ui.preferences
 
+import app.gyrolet.mpvrx.ui.theme.OndaliraControls
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.clickable
@@ -78,6 +79,7 @@ object AudioPreferencesScreen : ScrollableSettingsScreen {
     val playerPreferences = koinInject<PlayerPreferences>()
 
     Scaffold(
+      containerColor = OndaliraControls.pageColor(),
       contentWindowInsets = settingsContentWindowInsets(),
       topBar = {
         SettingsTopAppBar(

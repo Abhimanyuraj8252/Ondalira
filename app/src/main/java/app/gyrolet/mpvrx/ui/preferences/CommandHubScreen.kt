@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.gyrolet.mpvrx.ui.preferences
 
+import app.gyrolet.mpvrx.ui.theme.OndaliraControls
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -136,6 +137,7 @@ object CommandHubScreen : ScrollableSettingsScreen {
     val results = remember(query) { CommandCatalog.filter(query) }
 
     Scaffold(
+      containerColor = OndaliraControls.pageColor(),
       topBar = {
         SettingsTopAppBar(
           title = androidx.compose.ui.res.stringResource(app.gyrolet.mpvrx.R.string.ond_title_command_hub),

@@ -352,7 +352,7 @@ fun PlayerSheet(
           } else {
             BorderStroke(
               1.dp,
-              MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.28f),
+              MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.68f),
             )
           },
       ) {
@@ -487,7 +487,7 @@ fun PlayerSheetDragHandle(
   ) {
     Box(
       Modifier
-        .size(width = 34.dp, height = 4.dp)
+        .size(width = 42.dp, height = 4.dp)
         .background(
           if (visible) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f) else Color.Transparent,
           RoundedCornerShape(2.dp),
@@ -532,7 +532,11 @@ fun PlayerSheetHeader(
   actions: @Composable RowScope.() -> Unit = {},
 ) {
   Column(modifier.fillMaxWidth()) {
-    BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp).background(MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.shapes.large).padding(horizontal = 12.dp)) {
+    BoxWithConstraints(Modifier
+      .fillMaxWidth()
+      .padding(horizontal = 12.dp, vertical = 4.dp)
+      .background(app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardColor(elevated = true), MaterialTheme.shapes.large)
+      .padding(horizontal = 12.dp)) {
       val actionMaxWidth = maxWidth / 2
       Row(
         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),

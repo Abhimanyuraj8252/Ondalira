@@ -9,6 +9,7 @@
 
 package app.gyrolet.mpvrx.ui.preferences
 
+import app.gyrolet.mpvrx.ui.theme.OndaliraControls
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -74,6 +75,7 @@ object GesturePreferencesScreen : ScrollableSettingsScreen {
     var customSeekValue by remember { mutableStateOf("") }
 
     Scaffold(
+      containerColor = OndaliraControls.pageColor(),
       contentWindowInsets = settingsContentWindowInsets(),
       topBar = {
         SettingsTopAppBar(

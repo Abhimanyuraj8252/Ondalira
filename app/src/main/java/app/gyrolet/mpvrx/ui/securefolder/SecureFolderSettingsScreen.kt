@@ -320,7 +320,7 @@ private fun SecureSettingsRow(
   ) {
     Box(modifier = Modifier.padding(end = 16.dp)) { SettingsIcon(icon, iconTint) }
     Column(modifier = Modifier.weight(1f)) {
-      Text(text = title, style = MaterialTheme.typography.bodyLarge, color = titleColor)
+      Text(text = title, style = MaterialTheme.typography.titleMedium, color = titleColor)
       Text(
         text = summary,
         style = MaterialTheme.typography.bodyMedium,

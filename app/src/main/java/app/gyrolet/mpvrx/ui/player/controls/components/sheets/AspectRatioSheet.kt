@@ -9,6 +9,7 @@
 
 package app.gyrolet.mpvrx.ui.player.controls.components.sheets
 
+import app.gyrolet.mpvrx.ui.theme.AppShapeScale
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -285,6 +286,7 @@ fun AspectRatioSheet(
 
         if (videoScaleX != 1f || videoScaleY != 1f || videoPanX != 0f || videoPanY != 0f) {
           Button(
+            shape = AppShapeScale.large,
             onClick = onResetAdvancedZoom,
             modifier =
               Modifier

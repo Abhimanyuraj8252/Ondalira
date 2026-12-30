@@ -9,6 +9,7 @@
 
 package app.gyrolet.mpvrx.ui.browser.jellyfin
 
+import app.gyrolet.mpvrx.ui.theme.AppShapeScale
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -438,7 +439,7 @@ fun JellyfinIdentifySheet(
               color = MaterialTheme.colorScheme.error,
               style = MaterialTheme.typography.bodyMedium,
             )
-            OutlinedButton(onClick = { performSearch() }) {
+            OutlinedButton(shape = AppShapeScale.large, onClick = { performSearch() }) {
               Text("Retry")
             }
           }
@@ -602,6 +603,7 @@ fun JellyfinIdentifySheet(
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
           if (!match.imageUrl.isNullOrBlank()) {
             FilledTonalButton(
+              shape = AppShapeScale.large,
               onClick = { applyCoverImageOnly(match) },
               enabled = !isApplying,
             ) {
@@ -609,6 +611,7 @@ fun JellyfinIdentifySheet(
             }
           }
           Button(
+            shape = AppShapeScale.large,
             onClick = { applyMatch(match) },
             enabled = !isApplying,
           ) {

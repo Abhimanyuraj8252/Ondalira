@@ -9,6 +9,8 @@
 
 package app.gyrolet.mpvrx.ui.browser.jellyfin
 
+import app.gyrolet.mpvrx.ui.theme.OndaliraSurface
+import app.gyrolet.mpvrx.ui.theme.AppShapeScale
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
@@ -409,6 +411,8 @@ fun JellyfinDetailSheet(
           horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
           Card(
+            colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = OndaliraSurface.cardColor()),
+            border = OndaliraSurface.cardBorder(),
             shape = MaterialTheme.shapes.large,
             elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
             modifier =
@@ -966,6 +970,7 @@ fun JellyfinDetailSheet(
                   },
                   confirmButton = {
                     Button(
+                      shape = AppShapeScale.large,
                       modifier = Modifier.tvFocusHighlight(CircleShape, clipToShape = false),
                       onClick = {
                         showDeleteDialog = false

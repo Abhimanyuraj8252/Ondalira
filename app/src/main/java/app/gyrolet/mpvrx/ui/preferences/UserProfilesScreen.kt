@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.gyrolet.mpvrx.ui.preferences
 
+import app.gyrolet.mpvrx.ui.theme.OndaliraControls
+import app.gyrolet.mpvrx.ui.theme.AppShapeScale
 import android.content.Context
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
@@ -273,6 +275,7 @@ object UserProfilesScreen : ScrollableSettingsScreen {
     }
 
     Scaffold(
+      containerColor = OndaliraControls.pageColor(),
       contentWindowInsets = settingsContentWindowInsets(),
       topBar = {
         SettingsTopAppBar(
@@ -444,11 +447,12 @@ object UserProfilesScreen : ScrollableSettingsScreen {
               }
               Text(profile.summary, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
               if (isActive) {
-                OutlinedButton(onClick = {}, enabled = false, modifier = Modifier.fillMaxWidth()) {
+                OutlinedButton(shape = AppShapeScale.large, onClick = {}, enabled = false, modifier = Modifier.fillMaxWidth()) {
                   Text("Active Profile")
                 }
               } else {
                 Button(
+                  shape = AppShapeScale.large,
                   onClick = {
                     if (pinProtected) {
                       changingLock = false

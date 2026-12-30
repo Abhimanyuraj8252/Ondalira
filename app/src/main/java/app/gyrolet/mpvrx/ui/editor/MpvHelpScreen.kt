@@ -9,6 +9,8 @@
 
 package app.gyrolet.mpvrx.ui.editor
 
+import app.gyrolet.mpvrx.ui.theme.OndaliraControls
+import app.gyrolet.mpvrx.ui.theme.AppShapeScale
 import app.gyrolet.mpvrx.ui.theme.ondaliraHeader
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -140,6 +142,7 @@ data class MpvHelpScreen(
     }
 
     Scaffold(
+      containerColor = OndaliraControls.pageColor(),
       topBar = {
         TopAppBar(
           modifier = androidx.compose.ui.Modifier.ondaliraHeader(),
@@ -263,6 +266,7 @@ data class MpvHelpScreen(
           horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
           FilterChip(
+            shape = AppShapeScale.medium,
             selected = selectedKind == null,
             onClick = { selectedKind = null },
             label = {
@@ -275,6 +279,7 @@ data class MpvHelpScreen(
           )
           HelpEntryKind.entries.forEach { kind ->
             FilterChip(
+              shape = AppShapeScale.medium,
               selected = selectedKind == kind,
               onClick = { selectedKind = if (selectedKind == kind) null else kind },
               label = { Text(kind.label) },

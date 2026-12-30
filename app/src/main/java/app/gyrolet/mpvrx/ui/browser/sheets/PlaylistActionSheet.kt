@@ -9,6 +9,7 @@
 
 package app.gyrolet.mpvrx.ui.browser.sheets
 
+import app.gyrolet.mpvrx.ui.theme.AppShapeScale
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -152,6 +153,7 @@ fun PlaylistActionSheet(
       verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
       Card(
+        shape = AppShapeScale.large,
         onClick = {
           zipPickerLauncher.launch(
             arrayOf("application/zip", "application/x-zip-compressed", "application/x-zip", "application/octet-stream"),
@@ -185,6 +187,7 @@ fun PlaylistActionSheet(
 
       // Action cards
       Card(
+        shape = AppShapeScale.large,
         onClick = {
           showCreateDialog = true
         },
@@ -228,6 +231,7 @@ fun PlaylistActionSheet(
       }
 
       Card(
+        shape = AppShapeScale.large,
         onClick = {
           showM3UDialog = true
         },
@@ -272,6 +276,7 @@ fun PlaylistActionSheet(
       }
 
       Card(
+        shape = AppShapeScale.large,
         onClick = { showXtreamDialog = true },
         modifier = Modifier.fillMaxWidth(),
         colors =
@@ -310,6 +315,7 @@ fun PlaylistActionSheet(
       }
 
       Card(
+        shape = AppShapeScale.large,
         onClick = { folderPickerLauncher.launch(null) },
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
@@ -557,6 +563,7 @@ fun PlaylistActionSheet(
 
             // Local file picker button
             OutlinedButton(
+              shape = AppShapeScale.large,
               onClick = {
                 filePickerLauncher.launch(arrayOf("*/*"))
               },

@@ -15,14 +15,14 @@ object HallOfFameScreen : ScrollableSettingsScreen {
   @Composable
   override fun Content() {
     val stack = LocalBackStack.current
-    Scaffold(topBar = { SettingsTopAppBar("Hall of Fame", { stack.popSafely() }) }) { padding ->
+    Scaffold(containerColor = app.gyrolet.mpvrx.ui.theme.OndaliraControls.pageColor(), topBar = { SettingsTopAppBar("Hall of Fame", { stack.popSafely() }) }) { padding ->
       androidx.compose.foundation.lazy.LazyColumn(
         modifier = Modifier.settingsScaffoldPadding(padding),
         contentPadding = settingsContentPadding(PaddingValues(16.dp)),
         verticalArrangement = Arrangement.spacedBy(10.dp),
       ) {
         item {
-          Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = MaterialTheme.shapes.large) {
+          Surface(color = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardColor(), border = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardBorder(), shape = MaterialTheme.shapes.large) {
             Column(Modifier.fillMaxWidth().padding(22.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
               Text("ONDALIRA", style = MaterialTheme.typography.labelLarge)
               Text("Community credits", style = MaterialTheme.typography.headlineSmall)

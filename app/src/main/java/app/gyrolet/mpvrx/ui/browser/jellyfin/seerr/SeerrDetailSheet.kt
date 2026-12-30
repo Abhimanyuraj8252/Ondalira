@@ -9,6 +9,8 @@
 
 package app.gyrolet.mpvrx.ui.browser.jellyfin.seerr
 
+import app.gyrolet.mpvrx.ui.theme.OndaliraSurface
+import app.gyrolet.mpvrx.ui.theme.AppShapeScale
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -321,6 +323,8 @@ fun SeerrDetailSheet(
         ) {
           if (!posterUrl.isNullOrBlank()) {
             Card(
+              colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = OndaliraSurface.cardColor()),
+              border = OndaliraSurface.cardBorder(),
               shape = RoundedCornerShape(12.dp),
               elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
               modifier =
@@ -804,6 +808,7 @@ fun SeerrDetailSheet(
               text = { Text("Are you sure you want to delete and cancel the request for \"$title\"?") },
               confirmButton = {
                 Button(
+                  shape = AppShapeScale.large,
                   modifier = Modifier.tvFocusHighlight(CircleShape, clipToShape = false),
                   onClick = {
                     showDeleteDialog = false

@@ -9,6 +9,7 @@
 
 package app.gyrolet.mpvrx.ui.browser.dialogs
 
+import app.gyrolet.mpvrx.ui.theme.OndaliraControls
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.snap
@@ -552,6 +553,8 @@ private fun ToggleChipRow(toggles: List<VisibilityToggle>) {
   ) {
     toggles.forEach { toggle ->
       FilterChip(
+        colors = OndaliraControls.filterColors(),
+        shape = AppShapeScale.medium,
         selected = toggle.checked,
         onClick = { toggle.onCheckedChange(!toggle.checked) },
         enabled = toggle.enabled,

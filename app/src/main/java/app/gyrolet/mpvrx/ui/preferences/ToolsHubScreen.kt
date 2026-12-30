@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.gyrolet.mpvrx.ui.preferences
 
+import app.gyrolet.mpvrx.ui.theme.OndaliraControls
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -343,6 +344,7 @@ object ToolsHubScreen : Screen {
     }
 
     Scaffold(
+      containerColor = OndaliraControls.pageColor(),
       topBar = {
         BrowserTopBar(
           title = androidx.compose.ui.res.stringResource(app.gyrolet.mpvrx.R.string.app_name),
@@ -628,6 +630,7 @@ object JellyfinHubScreen : Screen {
         factory = JellyfinViewModel.factory(context.applicationContext as android.app.Application),
       )
     Scaffold(
+      containerColor = OndaliraControls.pageColor(),
       topBar = {
         SettingsTopAppBar(
           title = "Jellyfin",

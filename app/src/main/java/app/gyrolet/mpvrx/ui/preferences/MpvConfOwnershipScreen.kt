@@ -9,6 +9,7 @@
 
 package app.gyrolet.mpvrx.ui.preferences
 
+import app.gyrolet.mpvrx.ui.theme.OndaliraControls
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -92,6 +93,7 @@ object MpvConfOwnershipScreen : ScrollableSettingsScreen {
     fun apply(selection: Set<String>) = preferences.mpvConfOverrides.set(selection)
 
     Scaffold(
+      containerColor = OndaliraControls.pageColor(),
       topBar = {
         SettingsTopAppBar(
           title = stringResource(R.string.pref_mpv_conf_overrides_title),

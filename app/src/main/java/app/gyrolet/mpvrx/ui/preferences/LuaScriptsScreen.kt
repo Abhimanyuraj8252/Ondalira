@@ -127,6 +127,7 @@ object LuaScriptsScreen : ScrollableSettingsScreen {
     }
 
     Scaffold(
+      containerColor = app.gyrolet.mpvrx.ui.theme.OndaliraControls.pageColor(),
       contentWindowInsets = FabPlacement.scaffoldInsets(),
       topBar = {
         TopAppBar(
@@ -154,7 +155,7 @@ object LuaScriptsScreen : ScrollableSettingsScreen {
       floatingActionButton = {
         FloatingActionButton(
           onClick = { editorBackStack.navigateTo(LuaScriptEditorScreen(scriptName = null)) },
-          containerColor = MaterialTheme.colorScheme.primaryContainer,
+          containerColor = MaterialTheme.colorScheme.primary,
           modifier = FabPlacement.scaffoldButton(),
         ) {
           Icon(
@@ -163,7 +164,7 @@ object LuaScriptsScreen : ScrollableSettingsScreen {
               androidx.compose.ui.res.stringResource(
                 app.gyrolet.mpvrx.R.string.ui_create_new_script,
               ),
-            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+            tint = MaterialTheme.colorScheme.onPrimary,
           )
         }
       },

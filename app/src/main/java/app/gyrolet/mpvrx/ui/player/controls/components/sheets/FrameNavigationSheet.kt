@@ -9,6 +9,7 @@
 
 package app.gyrolet.mpvrx.ui.player.controls.components.sheets
 
+import app.gyrolet.mpvrx.ui.theme.AppShapeScale
 import app.gyrolet.mpvrx.presentation.components.PlaybackOverlayTheme
 import app.gyrolet.mpvrx.ui.liquidglass.LocalKyantPlayerBackdrop
 import app.gyrolet.mpvrx.ui.liquidglass.LocalPlayerGlassSurfaceActive
@@ -897,6 +898,7 @@ private fun ControlButtons(
     verticalAlignment = Alignment.CenterVertically,
   ) {
     Button(
+      shape = AppShapeScale.large,
       onClick = onPreviousFrame,
       modifier = Modifier.size(56.dp),
       enabled = !isSnapshotLoading,
@@ -911,6 +913,7 @@ private fun ControlButtons(
     }
 
     Button(
+      shape = AppShapeScale.large,
       onClick = onPlayPause,
       modifier = Modifier.size(56.dp),
       enabled = !isSnapshotLoading,
@@ -925,6 +928,7 @@ private fun ControlButtons(
     }
 
     Button(
+      shape = AppShapeScale.large,
       onClick = onNextFrame,
       modifier = Modifier.size(56.dp),
       enabled = !isSnapshotLoading,
@@ -939,6 +943,7 @@ private fun ControlButtons(
     }
 
     Button(
+      shape = AppShapeScale.large,
       onClick = onSnapshot,
       modifier = Modifier.size(56.dp),
       enabled = !isSnapshotLoading && !isSaveSnapshotLoading,
@@ -961,6 +966,7 @@ private fun ControlButtons(
     }
 
     Button(
+      shape = AppShapeScale.large,
       onClick = onSaveSnapshot,
       modifier = Modifier.size(56.dp),
       enabled = !isSnapshotLoading && !isSaveSnapshotLoading,

@@ -9,6 +9,7 @@
 
 package app.gyrolet.mpvrx.ui.player.controls.components.sheets
 
+import app.gyrolet.mpvrx.ui.theme.AppShapeScale
 import app.gyrolet.mpvrx.presentation.components.TrackShape
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.spring
@@ -700,6 +701,7 @@ private fun RowScope.ExpressivePresetButton(
   )
 
   FilledTonalButton(
+    shape = AppShapeScale.large,
     onClick = onClick,
     enabled = enabled,
     modifier =

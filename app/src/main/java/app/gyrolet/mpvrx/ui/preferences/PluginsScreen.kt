@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.gyrolet.mpvrx.ui.preferences
 
+import app.gyrolet.mpvrx.ui.theme.OndaliraControls
+import app.gyrolet.mpvrx.ui.theme.AppShapeScale
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -560,6 +562,7 @@ object PluginsScreen : ScrollableSettingsScreen {
     }
 
     Scaffold(
+      containerColor = OndaliraControls.pageColor(),
       topBar = {
         SettingsTopAppBar(title = stringResource(R.string.ond_plugins), onBack = { stack.popSafely() })
       },
@@ -926,6 +929,8 @@ object PluginsScreen : ScrollableSettingsScreen {
               ) {
                 listOf("Deny", "Allow once", "While enabled", "Always").forEach { scopeOpt ->
                   FilterChip(
+                    colors = OndaliraControls.filterColors(),
+                    shape = AppShapeScale.medium,
                     enabled = scopeOpt == "Deny" || (executable && b.failureCount < 3),
                     selected = b.grantScope == scopeOpt,
                     onClick = {
@@ -988,7 +993,7 @@ object PluginsScreen : ScrollableSettingsScreen {
             )
             if (recipeError) Text(stringResource(R.string.ond_recipe_error), color = cs.error)
             if (state == 0) {
-              Button(modifier = Modifier.fillMaxWidth(), enabled = !busy, onClick = { changeQuickScene(1) }) {
+              Button(shape = AppShapeScale.large, modifier = Modifier.fillMaxWidth(), enabled = !busy, onClick = { changeQuickScene(1) }) {
                 Text(stringResource(if (reviewQuickScene) R.string.ond_confirm else R.string.ond_builtin))
               }
             } else {

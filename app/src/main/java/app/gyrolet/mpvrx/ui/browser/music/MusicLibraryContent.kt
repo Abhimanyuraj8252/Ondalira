@@ -726,7 +726,7 @@ fun MusicLibraryContent(
                   modifier = Modifier.weight(1f),
                 ) {
                   Column(
-                    modifier = Modifier.padding(vertical = 6.dp, horizontal = 2.dp),
+                    modifier = Modifier.padding(vertical = 8.dp, horizontal = 2.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(2.dp),
                   ) {
@@ -739,8 +739,8 @@ fun MusicLibraryContent(
                       text = stringResource(tab.titleRes),
                       style = MaterialTheme.typography.labelSmall,
                       fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                      maxLines = 1,
-                      softWrap = false,
+                      maxLines = 2,
+                      softWrap = true,
                       overflow = TextOverflow.Ellipsis,
                     )
                   }

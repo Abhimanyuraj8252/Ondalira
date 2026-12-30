@@ -9,6 +9,7 @@
 
 package app.gyrolet.mpvrx.ui.browser.dialogs
 
+import app.gyrolet.mpvrx.ui.theme.OndaliraControls
 import app.gyrolet.mpvrx.ui.theme.ondaliraHeader
 import android.app.Application
 import android.content.ClipData
@@ -564,9 +565,12 @@ private fun CompressorConfigSurface(
             CompressorDestinationCard(state = state, onSetSaveMode = onSetSaveMode)
           }
 
-          PrimaryTabRow(selectedTabIndex = pagerState.currentPage) {
+          PrimaryTabRow(selectedTabIndex = pagerState.currentPage, indicator = {}, divider = {}) {
             tabs.forEachIndexed { index, label ->
               Tab(
+                modifier = app.gyrolet.mpvrx.ui.theme.OndaliraControls.tab(pagerState.currentPage == index),
+                selectedContentColor = MaterialTheme.colorScheme.onPrimary,
+                unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                 selected = pagerState.currentPage == index,
                 onClick = { scope.launch { pagerState.animateScrollToPage(index) } },
                 text = { Text(label) },
@@ -646,6 +650,8 @@ private fun CompressorDestinationCard(
         verticalArrangement = Arrangement.spacedBy(8.dp),
       ) {
         FilterChip(
+          colors = OndaliraControls.filterColors(),
+          shape = AppShapeScale.medium,
           selected = state.saveMode == VideoCompressorSaveMode.CURRENT_FOLDER,
           onClick = { onSetSaveMode(VideoCompressorSaveMode.CURRENT_FOLDER) },
           label = {
@@ -656,6 +662,8 @@ private fun CompressorDestinationCard(
           },
         )
         FilterChip(
+          colors = OndaliraControls.filterColors(),
+          shape = AppShapeScale.medium,
           selected = state.saveMode == VideoCompressorSaveMode.MOVIES_COMPRESSOR,
           onClick = { onSetSaveMode(VideoCompressorSaveMode.MOVIES_COMPRESSOR) },
           label = {
@@ -928,6 +936,8 @@ private fun CompressorPresetsTab(
         ) {
           sizePresets.forEach { preset ->
             FilterChip(
+              colors = OndaliraControls.filterColors(),
+              shape = AppShapeScale.medium,
               selected = state.targetSizeMb == preset.sizeMb,
               onClick = { onSetTargetSizePreset(preset.sizeMb) },
               label = {
@@ -1011,6 +1021,8 @@ private fun CompressorVideoTab(
     ) {
       if (state.supportedCodecs.contains(androidx.media3.common.MimeTypes.VIDEO_AV1)) {
         FilterChip(
+          colors = OndaliraControls.filterColors(),
+          shape = AppShapeScale.medium,
           selected = state.videoCodec == androidx.media3.common.MimeTypes.VIDEO_AV1,
           onClick = { onSetVideoCodec(androidx.media3.common.MimeTypes.VIDEO_AV1) },
           label = {
@@ -1023,6 +1035,8 @@ private fun CompressorVideoTab(
       }
       if (state.supportedCodecs.contains(androidx.media3.common.MimeTypes.VIDEO_H265)) {
         FilterChip(
+          colors = OndaliraControls.filterColors(),
+          shape = AppShapeScale.medium,
           selected = state.videoCodec == androidx.media3.common.MimeTypes.VIDEO_H265,
           onClick = { onSetVideoCodec(androidx.media3.common.MimeTypes.VIDEO_H265) },
           label = {
@@ -1034,6 +1048,8 @@ private fun CompressorVideoTab(
         )
       }
       FilterChip(
+        colors = OndaliraControls.filterColors(),
+        shape = AppShapeScale.medium,
         selected = state.videoCodec == androidx.media3.common.MimeTypes.VIDEO_H264,
         onClick = { onSetVideoCodec(androidx.media3.common.MimeTypes.VIDEO_H264) },
         label = {
@@ -1082,6 +1098,8 @@ private fun CompressorVideoTab(
         }
       options.forEach { (value, label) ->
         FilterChip(
+          colors = OndaliraControls.filterColors(),
+          shape = AppShapeScale.medium,
           selected =
             currentShortSide == value || (label == "Original" && state.targetResolutionHeight == state.originalHeight),
           onClick = { onSetResolution(value) },
@@ -1100,6 +1118,8 @@ private fun CompressorVideoTab(
       horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
       FilterChip(
+        colors = OndaliraControls.filterColors(),
+        shape = AppShapeScale.medium,
         selected = state.targetFps == 0,
         onClick = { onSetFps(0) },
         label = {
@@ -1110,6 +1130,8 @@ private fun CompressorVideoTab(
         },
       )
       FilterChip(
+        colors = OndaliraControls.filterColors(),
+        shape = AppShapeScale.medium,
         selected = state.targetFps == 60,
         enabled = state.originalFps >= 50f,
         onClick = { onSetFps(60) },
@@ -1121,6 +1143,8 @@ private fun CompressorVideoTab(
         },
       )
       FilterChip(
+        colors = OndaliraControls.filterColors(),
+        shape = AppShapeScale.medium,
         selected = state.targetFps == 30,
         onClick = { onSetFps(30) },
         label = {
@@ -1131,6 +1155,8 @@ private fun CompressorVideoTab(
         },
       )
       FilterChip(
+        colors = OndaliraControls.filterColors(),
+        shape = AppShapeScale.medium,
         selected = state.targetFps == 24,
         onClick = { onSetFps(24) },
         label = {
@@ -1195,6 +1221,8 @@ private fun CompressorAudioTab(
               val effective = if (state.audioBitrate == 0) state.originalAudioBitrate else state.audioBitrate
               val chipValue = if (bitrate == 0) state.originalAudioBitrate else bitrate
               FilterChip(
+                colors = OndaliraControls.filterColors(),
+                shape = AppShapeScale.medium,
                 selected = effective == chipValue,
                 onClick = { onSetAudioBitrate(bitrate) },
                 label = {
@@ -1635,13 +1663,13 @@ private fun CompressorIssueSurface(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
           ) {
-            OutlinedButton(onClick = onClose, modifier = Modifier.weight(1f)) {
+            OutlinedButton(shape = AppShapeScale.large, onClick = onClose, modifier = Modifier.weight(1f)) {
               Text(
                 androidx.compose.ui.res
                   .stringResource(app.gyrolet.mpvrx.R.string.ui_close),
               )
             }
-            Button(onClick = onAction, modifier = Modifier.weight(1f)) {
+            Button(shape = AppShapeScale.large, onClick = onAction, modifier = Modifier.weight(1f)) {
               Text(actionLabel)
             }
           }
@@ -2144,6 +2172,8 @@ private fun DefaultVideoConfigEditor(
       ) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
           FilterChip(
+            colors = OndaliraControls.filterColors(),
+            shape = AppShapeScale.medium,
             selected = codec == androidx.media3.common.MimeTypes.VIDEO_H265,
             onClick = { codec = androidx.media3.common.MimeTypes.VIDEO_H265 },
             label = {
@@ -2153,6 +2183,8 @@ private fun DefaultVideoConfigEditor(
             },
           )
           FilterChip(
+            colors = OndaliraControls.filterColors(),
+            shape = AppShapeScale.medium,
             selected = codec == androidx.media3.common.MimeTypes.VIDEO_H264,
             onClick = { codec = androidx.media3.common.MimeTypes.VIDEO_H264 },
             label = {

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.gyrolet.mpvrx.ui.player.controls
 
+import app.gyrolet.mpvrx.ui.theme.AppShapeScale
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -86,7 +87,7 @@ internal fun SceneNotebook(snapshot: () -> List<SceneNote>) {
       Text("Export titles and timestamps", style = MaterialTheme.typography.bodyMedium)
       Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         listOf(false, true).forEach { json ->
-          OutlinedButton(modifier = Modifier.weight(1f), contentPadding = PaddingValues(8.dp),
+          OutlinedButton(shape = AppShapeScale.large, modifier = Modifier.weight(1f), contentPadding = PaddingValues(8.dp),
             enabled = pending == null && !busy, onClick = {
               pending = json to snapshot()
               picker.launch(if (json) "scenes.json" else "scenes.md")

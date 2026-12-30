@@ -4,6 +4,7 @@
 
 package app.gyrolet.mpvrx.ui.player.controls.components.sheets
 
+import app.gyrolet.mpvrx.ui.theme.AppShapeScale
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -330,6 +331,7 @@ fun LyricsEditorSheet(
   val requestClose: () -> Unit = { if (confirmClose()) onDismiss() }
   val saveButton: @Composable () -> Unit = {
     Button(
+      shape = AppShapeScale.large,
       enabled = changed && !editState.isSaving,
       onClick = {
         val snapshot = viewModel.lyricsEditDraft.value

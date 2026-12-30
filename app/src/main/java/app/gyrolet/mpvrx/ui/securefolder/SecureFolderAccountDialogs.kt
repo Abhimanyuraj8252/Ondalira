@@ -9,6 +9,7 @@
 
 package app.gyrolet.mpvrx.ui.securefolder
 
+import app.gyrolet.mpvrx.ui.theme.AppShapeScale
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -159,7 +160,7 @@ fun ChangePinDialog(
       }
     },
     confirmButton = {
-      Button(onClick = ::submit) {
+      Button(shape = AppShapeScale.large, onClick = ::submit) {
         Text(
           if (step == AccountDialogStep.VERIFY_CURRENT_PIN) {
             stringResource(R.string.secure_folder_next)
@@ -269,7 +270,7 @@ fun ChangeSecurityQuestionDialog(
       }
     },
     confirmButton = {
-      Button(onClick = ::submit) {
+      Button(shape = AppShapeScale.large, onClick = ::submit) {
         Text(
           if (step == AccountDialogStep.VERIFY_CURRENT_PIN) {
             stringResource(R.string.secure_folder_next)
@@ -409,6 +410,7 @@ fun ForgotPinDialog(
     },
     confirmButton = {
       Button(
+        shape = AppShapeScale.large,
         onClick = ::submit,
         enabled = step != ForgotPinStep.ANSWER_QUESTION || answer.isNotBlank(),
       ) {
@@ -509,7 +511,7 @@ fun VerifyPinDialog(
       }
     },
     confirmButton = {
-      Button(onClick = ::submit, enabled = pin.isNotEmpty()) {
+      Button(shape = AppShapeScale.large, onClick = ::submit, enabled = pin.isNotEmpty()) {
         Text(stringResource(R.string.secure_folder_verify))
       }
     },

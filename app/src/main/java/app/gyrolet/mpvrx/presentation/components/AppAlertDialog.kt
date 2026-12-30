@@ -55,8 +55,8 @@ fun AppAlertDialog(
   icon: (@Composable () -> Unit)? = null,
   title: (@Composable () -> Unit)? = null,
   text: (@Composable () -> Unit)? = null,
-  shape: Shape = MaterialTheme.shapes.extraLargeIncreased,
-  containerColor: Color = AlertDialogDefaults.containerColor,
+  shape: Shape = MaterialTheme.shapes.extraLarge,
+  containerColor: Color = OndaliraSurface.dialogColor(),
   iconContentColor: Color = AlertDialogDefaults.iconContentColor,
   titleContentColor: Color = AlertDialogDefaults.titleContentColor,
   textContentColor: Color = AlertDialogDefaults.textContentColor,
@@ -68,27 +68,27 @@ fun AppAlertDialog(
   val colors = MaterialTheme.colorScheme
   val glass = LocalSoftGlassActive.current
   val configuration = LocalConfiguration.current
-  val compactHeight = configuration.screenHeightDp < 500
+  val compactHeight = configuration.screenHeightDp < 500 || configuration.fontScale >= 1.35f
   val maximumHeight =
     (configuration.screenHeightDp.dp - if (compactHeight) 24.dp else 48.dp).coerceAtLeast(120.dp)
   val sectionPadding = if (compactHeight) 10.dp else 16.dp
   val bodyScrollState = rememberScrollState()
   val hasHeader = title != null || icon != null
-  val unifiedShape = RoundedCornerShape(24.dp)
+  val unifiedShape = shape
   val popupBlur = if (glass) rememberPopupBlur(containerColor, unifiedShape) else null
-  val surfaceColor = popupBlur?.surfaceColor ?: OndaliraSurface.dialogColor(glass)
+  val surfaceColor = popupBlur?.surfaceColor ?: containerColor
   BasicAlertDialog(onDismissRequest = onDismissRequest, modifier = modifier, properties = properties) {
     Surface(
       modifier = Modifier.appDialogEnter().then(popupBlur?.modifier ?: Modifier),
       shape = unifiedShape,
       color = surfaceColor,
       border = OndaliraSurface.cardBorder(selected = false, glass = glass),
-      tonalElevation = if (glass) 0.dp else 4.dp,
+      tonalElevation = if (glass) 0.dp else tonalElevation,
     ) {
       Column(
         modifier =
           Modifier
-            .widthIn(min = 280.dp, max = 560.dp)
+            .widthIn(min = 260.dp, max = 520.dp)
             .heightIn(max = maximumHeight),
       ) {
         if (hasHeader) {

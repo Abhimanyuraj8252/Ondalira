@@ -9,6 +9,7 @@
 
 package app.gyrolet.mpvrx.ui.framecapture
 
+import app.gyrolet.mpvrx.ui.theme.AppShapeScale
 import android.app.Application
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -368,7 +369,7 @@ private fun SnapshotDetailOverlay(
           verticalAlignment = Alignment.CenterVertically,
           horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-          Button(onClick = onJumpToVideo) {
+          Button(shape = AppShapeScale.large, onClick = onJumpToVideo) {
             Icon(Icons.RoundedFilled.PlayArrow, contentDescription = null)
             Spacer(Modifier.padding(horizontal = 4.dp))
             Text(stringResource(R.string.snapshot_jump_to_video))

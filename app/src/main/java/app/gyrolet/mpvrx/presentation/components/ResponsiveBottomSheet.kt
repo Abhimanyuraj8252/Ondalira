@@ -26,6 +26,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.ModalBottomSheetProperties
 import androidx.compose.material3.SheetValue
+import androidx.compose.foundation.border
 import androidx.compose.material3.contentColorFor
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
@@ -263,7 +264,7 @@ internal fun ResponsiveBottomSheet(
   ModalBottomSheet(
     onDismissRequest = { if (canDismiss) onDismiss() },
     modifier =
-      modifier.semantics {
+      modifier.border(app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardBorder(), shape).semantics {
         if (!title.isNullOrBlank()) paneTitle = title
         if (dismissEnabled) {
           dismiss(closeLabel) {

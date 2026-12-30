@@ -9,6 +9,7 @@
 
 package app.gyrolet.mpvrx.ui.browser.sheets
 
+import app.gyrolet.mpvrx.ui.theme.AppShapeScale
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -244,6 +245,7 @@ fun PlayLinkSheet(
         Spacer(modifier = Modifier.width(8.dp))
         val linkDownloadCoordinator = koinInject<app.gyrolet.mpvrx.domain.download.LinkDownloadCoordinator>()
         OutlinedButton(
+          shape = AppShapeScale.large,
           onClick = {
             val url = normalizedInput
             if (url.isNotBlank() && MediaUtils.isURLValid(url)) {
@@ -288,6 +290,7 @@ fun PlayLinkSheet(
         }
         Spacer(modifier = Modifier.width(8.dp))
         Button(
+          shape = AppShapeScale.large,
           onClick = handleConfirm,
           enabled = linkInputUrl.isNotBlank() && isLinkInputUrlValid && !isSubmitting,
           colors =

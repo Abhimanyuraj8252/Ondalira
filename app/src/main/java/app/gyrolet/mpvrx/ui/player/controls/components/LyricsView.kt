@@ -4,6 +4,7 @@
 
 package app.gyrolet.mpvrx.ui.player.controls.components
 
+import app.gyrolet.mpvrx.ui.theme.AppShapeScale
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
@@ -1036,6 +1037,7 @@ fun LyricsView(
                 }
               } else {
                 FilterChip(
+                  shape = AppShapeScale.medium,
                   selected = isEmbeddedSelected,
                   onClick = { viewModel.switchLyricsSource(LyricsSourceType.EMBEDDED) },
                   label = {
@@ -1081,6 +1083,7 @@ fun LyricsView(
                 }
               } else {
                 FilterChip(
+                  shape = AppShapeScale.medium,
                   selected = isOnlineSelected,
                   onClick = { viewModel.switchLyricsSource(LyricsSourceType.ONLINE) },
                   label = {

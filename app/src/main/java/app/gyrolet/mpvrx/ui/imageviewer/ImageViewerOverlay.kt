@@ -109,15 +109,15 @@ fun ImageViewerOverlay(
         Text(
           text = "${currentIndex + 1} / $totalCount",
           style = MaterialTheme.typography.labelLarge,
-          color = Color.White,
+          color = MaterialTheme.colorScheme.onSurface,
           modifier =
             Modifier
               .align(Alignment.BottomCenter)
               .padding(bottom = 24.dp)
               .background(
-                Color(0xDA161C27),
-                RoundedCornerShape(9.dp),
-              ).padding(horizontal = 12.dp, vertical = 6.dp),
+                app.gyrolet.mpvrx.ui.theme.OndaliraSurface.barColor(),
+                MaterialTheme.shapes.large,
+              ).padding(horizontal = 16.dp, vertical = 8.dp),
         )
       }
     }

@@ -9,6 +9,7 @@
 
 package app.gyrolet.mpvrx.ui.browser.cards
 
+import app.gyrolet.mpvrx.ui.theme.AppShapeScale
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -185,6 +186,7 @@ fun NetworkConnectionCard(
             },
         )
         FilledTonalButton(
+          shape = AppShapeScale.large,
           onClick = { if (isConnected) onBrowse(connection) else onConnect(connection) },
           enabled = !isConnecting,
         ) {

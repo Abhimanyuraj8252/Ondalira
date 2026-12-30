@@ -9,6 +9,7 @@
 
 package app.gyrolet.mpvrx.ui.player.controls.components.sheets
 
+import app.gyrolet.mpvrx.ui.theme.AppShapeScale
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.expandVertically
@@ -190,6 +191,7 @@ fun PostProcessingSheet(
       if (preset != PostProcessingPreset.None) {
         Spacer(modifier = Modifier.height(8.dp))
         FilledTonalButton(
+          shape = AppShapeScale.large,
           onClick = { viewModel.resetPostProcessingParams() },
           modifier =
             Modifier

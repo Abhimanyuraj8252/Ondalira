@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.gyrolet.mpvrx.ui.preferences
 
+import app.gyrolet.mpvrx.ui.theme.OndaliraControls
+import app.gyrolet.mpvrx.ui.theme.AppShapeScale
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -117,6 +119,7 @@ object PlayerDiagnosticsScreen : ScrollableSettingsScreen {
       )
 
     Scaffold(
+      containerColor = OndaliraControls.pageColor(),
       contentWindowInsets = settingsContentWindowInsets(),
       topBar = {
         SettingsTopAppBar(title = "Player Diagnostics", onBack = { backstack.popSafely() })
@@ -153,6 +156,7 @@ object PlayerDiagnosticsScreen : ScrollableSettingsScreen {
         }
 
         Button(
+          shape = AppShapeScale.large,
           onClick = {
             val report = rows.joinToString("\n") { (k, v) -> "$k: $v" }
             val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.gyrolet.mpvrx.ui.preferences
 
+import app.gyrolet.mpvrx.ui.theme.OndaliraControls
+import app.gyrolet.mpvrx.ui.theme.AppShapeScale
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -297,6 +299,7 @@ object PodcastLibraryScreen : ScrollableSettingsScreen {
       }
 
     Scaffold(
+      containerColor = OndaliraControls.pageColor(),
       topBar = {
         SettingsTopAppBar(
           title = androidx.compose.ui.res.stringResource(app.gyrolet.mpvrx.R.string.ond_title_podcasts),
@@ -373,6 +376,8 @@ object PodcastLibraryScreen : ScrollableSettingsScreen {
                   ) {
                     PodcastRefreshSchedule.entries.forEach { option ->
                       FilterChip(
+                        colors = OndaliraControls.filterColors(),
+                        shape = AppShapeScale.medium,
                         selected = refreshSchedule == option,
                         onClick = {
                           refreshSchedule = option

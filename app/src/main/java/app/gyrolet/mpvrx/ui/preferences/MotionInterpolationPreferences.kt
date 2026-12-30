@@ -9,6 +9,7 @@
 
 package app.gyrolet.mpvrx.ui.preferences
 
+import app.gyrolet.mpvrx.ui.theme.AppShapeScale
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.FilledTonalButton
@@ -82,6 +83,7 @@ internal fun MotionInterpolationPreferences(
           barrier.messageRes?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.error) }
           if (barrier == MotionAvailability.NEEDS_RENDERER && !rendererConfigOwned) {
             FilledTonalButton(
+              shape = AppShapeScale.large,
               onClick = {
                 preferences.gpuNext.set(true)
                 if (BuildConfig.MPV_SUPPORTS_VULKAN) preferences.useVulkan.set(true)

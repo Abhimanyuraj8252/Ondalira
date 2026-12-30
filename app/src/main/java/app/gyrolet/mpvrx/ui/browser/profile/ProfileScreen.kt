@@ -1585,11 +1585,12 @@ private fun ProfileEditDialog(
           verticalArrangement = Arrangement.spacedBy(8.dp),
           modifier = Modifier.fillMaxWidth(),
         ) {
-          OutlinedButton(onClick = { picker.launch("image/*") }) {
+          OutlinedButton(shape = AppShapeScale.large, onClick = { picker.launch("image/*") }) {
             Text(stringResource(R.string.profile_choose_photo), maxLines = 1)
           }
           if (showsPhoto) {
             OutlinedButton(
+              shape = AppShapeScale.large,
               onClick = {
                 val cropped = pendingPhoto
                 if (cropped != null) {
@@ -1615,6 +1616,7 @@ private fun ProfileEditDialog(
               Text(stringResource(R.string.clip_crop), maxLines = 1)
             }
             OutlinedButton(
+              shape = AppShapeScale.large,
               onClick = {
                 pendingPhoto = null
                 removePhoto = true
@@ -1718,7 +1720,8 @@ private fun ProfileAvatarCropDialog(
           .clip(AppShapeScale.large)
           .then(popupBlur?.modifier ?: Modifier),
       shape = AppShapeScale.large,
-      color = popupBlur?.surfaceColor ?: MaterialTheme.colorScheme.surfaceContainerHigh,
+      color = popupBlur?.surfaceColor ?: app.gyrolet.mpvrx.ui.theme.OndaliraSurface.dialogColor(),
+      border = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardBorder(),
       contentColor =
         popupBlur?.contentColor
           ?: androidx.compose.material3.contentColorFor(MaterialTheme.colorScheme.surfaceContainerHigh),
@@ -1819,6 +1822,7 @@ private fun ProfileAvatarCropDialog(
           verticalAlignment = Alignment.CenterVertically,
         ) {
           FilledTonalButton(
+            shape = AppShapeScale.large,
             onClick = {
               rotation = (rotation - 90 + 360) % 360
               userScale = 1f
@@ -1832,6 +1836,7 @@ private fun ProfileAvatarCropDialog(
           }
 
           FilledTonalButton(
+            shape = AppShapeScale.large,
             onClick = {
               rotation = (rotation + 90) % 360
               userScale = 1f
@@ -1845,6 +1850,7 @@ private fun ProfileAvatarCropDialog(
           }
 
           FilledTonalButton(
+            shape = AppShapeScale.large,
             onClick = {
               rotation = 0
               userScale = 1f
@@ -1868,6 +1874,7 @@ private fun ProfileAvatarCropDialog(
             Text(stringResource(R.string.generic_cancel))
           }
           Button(
+            shape = AppShapeScale.large,
             onClick = {
               val cropped =
                 performCrop(

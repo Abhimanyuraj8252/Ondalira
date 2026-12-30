@@ -38,15 +38,15 @@ internal fun ProvideExpressivePreferenceLocals(
             bottom = SettingsLayout.sectionHeaderBottom,
           ),
         categoryColor = colors.primary,
-        categoryTextStyle = typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+        categoryTextStyle = typography.titleMedium.copy(fontWeight = FontWeight.Bold),
         padding =
           PaddingValues(
             horizontal = SettingsLayout.rowHorizontalPadding,
             vertical = SettingsLayout.rowVerticalPadding,
           ),
         horizontalSpacing = horizontalSpacing,
-        verticalSpacing = 4.dp,
-        iconContainerMinWidth = 52.dp,
+        verticalSpacing = 3.dp,
+        iconContainerMinWidth = 40.dp,
         iconColor = colors.primary,
         titleColor = colors.onSurface,
         // Same title weight as SwitchPreference (bodyLargeEmphasized) so switch, list and
@@ -54,7 +54,7 @@ internal fun ProvideExpressivePreferenceLocals(
         titleTextStyle = typography.bodyLargeEmphasized,
         summaryColor = colors.onSurfaceVariant,
         summaryTextStyle = typography.bodyMedium,
-        dividerHeight = 20.dp,
+        dividerHeight = 14.dp,
       ),
     content = content,
   )

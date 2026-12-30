@@ -1336,6 +1336,7 @@ fun JellyfinContent(
           contentColor = MaterialTheme.colorScheme.onSurface,
           // Tabs pad their labels by 16 dp, so this lines the first label up with the gutter.
           edgePadding = (gutter - 16.dp).coerceAtLeast(0.dp),
+          indicator = {},
           divider = {},
         ) {
           musicTabs.forEachIndexed { index, tab ->
@@ -1343,6 +1344,7 @@ fun JellyfinContent(
               selected = selectedTabIndex == index,
               modifier =
                 Modifier
+                  .then(app.gyrolet.mpvrx.ui.theme.OndaliraControls.tab(selectedTabIndex == index))
                   .padding(vertical = if (isTelevision) 4.dp else 0.dp)
                   .tvFocusHighlight(MaterialTheme.shapes.large, clipToShape = false)
                   .onKeyEvent { event ->
@@ -1365,7 +1367,7 @@ fun JellyfinContent(
                   overflow = TextOverflow.Ellipsis,
                 )
               },
-              selectedContentColor = MaterialTheme.colorScheme.onSurface,
+              selectedContentColor = MaterialTheme.colorScheme.onPrimary,
               unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
             )
           }

@@ -9,6 +9,7 @@
 
 package app.gyrolet.mpvrx.ui.mediainfo
 
+import app.gyrolet.mpvrx.ui.theme.OndaliraControls
 import app.gyrolet.mpvrx.ui.theme.ondaliraHeader
 import android.content.Context
 import android.content.Intent
@@ -213,6 +214,7 @@ class MediaInfoActivity : AppCompatActivity() {
     val loaded = report
     val failure = error
     Scaffold(
+      containerColor = OndaliraControls.pageColor(),
       topBar = {
         TopAppBar(
           modifier = androidx.compose.ui.Modifier.ondaliraHeader(),

@@ -442,7 +442,7 @@ private fun EnterPinContent(
 
     // Header Icon
     Surface(
-      modifier = Modifier.size(72.dp),
+      modifier = Modifier.size(60.dp),
       shape = AppShapeScale.extraLarge,
       color = MaterialTheme.colorScheme.primaryContainer,
       tonalElevation = 2.dp,
@@ -470,7 +470,7 @@ private fun EnterPinContent(
       color = MaterialTheme.colorScheme.onSurface,
     )
 
-    Spacer(modifier = Modifier.height(36.dp))
+    Spacer(modifier = Modifier.height(24.dp))
 
     // Dots are the visible UI; the actual text field is invisible and only exists to drive the
     // system keyboard, so tapping anywhere here (re)focuses it.
@@ -513,7 +513,7 @@ private fun EnterPinContent(
       )
     }
 
-    Spacer(modifier = Modifier.height(36.dp))
+    Spacer(modifier = Modifier.height(24.dp))
 
     if (isBiometricAvailable && isBiometricEnabled) {
       OutlinedButton(
@@ -613,7 +613,7 @@ private fun SetupContent(
     Spacer(modifier = Modifier.height(16.dp))
 
     Surface(
-      modifier = Modifier.size(72.dp),
+      modifier = Modifier.size(60.dp),
       shape = AppShapeScale.extraLarge,
       color = MaterialTheme.colorScheme.primaryContainer,
       tonalElevation = 2.dp,
@@ -762,7 +762,7 @@ private fun ChoosePinContent(
     Spacer(modifier = Modifier.height(16.dp))
 
     Surface(
-      modifier = Modifier.size(72.dp),
+      modifier = Modifier.size(60.dp),
       shape = AppShapeScale.extraLarge,
       color = MaterialTheme.colorScheme.primaryContainer,
       tonalElevation = 2.dp,
@@ -887,7 +887,7 @@ private fun SecurityQuestionAnswerContent(
     Spacer(modifier = Modifier.height(16.dp))
 
     Surface(
-      modifier = Modifier.size(72.dp),
+      modifier = Modifier.size(60.dp),
       shape = AppShapeScale.extraLarge,
       color = MaterialTheme.colorScheme.primaryContainer,
       tonalElevation = 2.dp,

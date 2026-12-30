@@ -267,8 +267,8 @@ data class SnapshotFolderScreen(
                   )
                 }
               },
-              shape = RoundedCornerShape(28.dp),
-              tonalElevation = 6.dp,
+              shape = RoundedCornerShape(16.dp),
+              tonalElevation = 0.dp,
             )
 
           else ->

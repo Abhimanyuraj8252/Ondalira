@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.gyrolet.mpvrx.ui.preferences
 
+import app.gyrolet.mpvrx.ui.theme.OndaliraControls
+import app.gyrolet.mpvrx.ui.theme.AppShapeScale
 import android.content.Context
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
@@ -300,6 +302,7 @@ object PlaybackProfilesScreen : ScrollableSettingsScreen {
     }
 
     Scaffold(
+      containerColor = OndaliraControls.pageColor(),
       topBar = {
         SettingsTopAppBar(
           title = androidx.compose.ui.res.stringResource(app.gyrolet.mpvrx.R.string.ond_title_playback_profiles),
@@ -394,7 +397,7 @@ object PlaybackProfilesScreen : ScrollableSettingsScreen {
                 keys.forEach { (scope, key) ->
                   var expanded by remember(media, key) { mutableStateOf(false) }
                   androidx.compose.foundation.layout.Box {
-                    OutlinedButton(onClick = { expanded = true }) { Text("Choose $scope preset") }
+                    OutlinedButton(shape = AppShapeScale.large, onClick = { expanded = true }) { Text("Choose $scope preset") }
                     androidx.compose.material3.DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
                       allProfiles.forEach { preset ->
                         androidx.compose.material3.DropdownMenuItem(text = { Text(preset.label) }, onClick = {

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.gyrolet.mpvrx.ui.preferences
 
+import app.gyrolet.mpvrx.ui.theme.OndaliraControls
+import app.gyrolet.mpvrx.ui.theme.AppShapeScale
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -190,6 +192,7 @@ object DownloadTemplatesScreen : ScrollableSettingsScreen {
     val allTemplates = remember(customTemplates) { DownloadTemplatePresets.defaults + customTemplates }
 
     Scaffold(
+      containerColor = OndaliraControls.pageColor(),
       topBar = {
         SettingsTopAppBar(
           title = androidx.compose.ui.res.stringResource(app.gyrolet.mpvrx.R.string.ond_title_download_templates),
@@ -228,6 +231,8 @@ object DownloadTemplatesScreen : ScrollableSettingsScreen {
                 ) {
                   DownloadTemplatePresets.safeNamingTokens.take(3).forEach { token ->
                     FilterChip(
+                      colors = OndaliraControls.filterColors(),
+                      shape = AppShapeScale.medium,
                       selected = false,
                       onClick = {
                         namingRule = "$namingRule $token".trim().take(120)
@@ -282,6 +287,8 @@ object DownloadTemplatesScreen : ScrollableSettingsScreen {
                 ) {
                   SubscriptionSchedule.entries.forEach { sched ->
                     FilterChip(
+                      colors = OndaliraControls.filterColors(),
+                      shape = AppShapeScale.medium,
                       selected = subSchedule == sched,
                       onClick = {
                         subSchedule = sched
@@ -326,6 +333,8 @@ object DownloadTemplatesScreen : ScrollableSettingsScreen {
                 ) {
                   listOf("best_video" to "Best", "data_saver" to "480p", "audio_only" to "Audio", "compat_mp4" to "MP4").forEach { (id, label) ->
                     FilterChip(
+                      colors = OndaliraControls.filterColors(),
+                      shape = AppShapeScale.medium,
                       selected = subPreset == id,
                       onClick = { subPreset = id },
                       label = { Text(label, maxLines = 1, softWrap = false) },

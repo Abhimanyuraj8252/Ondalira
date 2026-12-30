@@ -127,6 +127,7 @@ internal fun SongMetadataAutofillSheet(
         modifier = Modifier.fillMaxWidth(),
       )
       FilledTonalButton(
+        shape = AppShapeScale.large,
         enabled = MotionArtworkMatching.cleanTitle(title).isNotBlank() && !searching && !saving,
         onClick = {
           resetResults()
@@ -232,6 +233,7 @@ internal fun SongMetadataAutofillSheet(
           }
         }
         Button(
+          shape = AppShapeScale.large,
           onClick = {
             saving = true
             error = 0
