@@ -549,11 +549,10 @@ fun LyricsView(
                   targetValue =
                     when {
                       isActiveLine -> 1.0f
-                      isPastLine && distanceFromActive == 1 -> 0.24f
-                      isPastLine -> 0.16f
-                      distanceFromActive == 1 -> 0.35f
-                      distanceFromActive == 2 -> 0.26f
-                      else -> 0.18f
+                      distanceFromActive == 1 -> 0.86f
+                      isPastLine -> 0.68f
+                      distanceFromActive == 2 -> 0.78f
+                      else -> 0.72f
                     },
                   animationSpec = tween(durationMillis = if (isActiveLine) 340 else 480, easing = AppleFadeEaseOut),
                   label = "LineAlpha",
@@ -568,7 +567,7 @@ fun LyricsView(
                 )
 
                 val activeColor = MaterialTheme.colorScheme.onSurface
-                val inactiveColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)
+                val inactiveColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.94f)
 
                 val lineColor by animateColorAsState(
                   targetValue = if (leadLit) activeColor else inactiveColor,
@@ -588,7 +587,7 @@ fun LyricsView(
                     app.gyrolet.mpvrx.ui.theme.OndaliraSurface.softAccentPillColor(
                       accent = activeHighlightColor,
                       glass = app.gyrolet.mpvrx.ui.theme.LocalSoftGlassActive.current,
-                    ).copy(alpha = 0.24f)
+                    )
                   } else {
                     Color.Transparent
                   }

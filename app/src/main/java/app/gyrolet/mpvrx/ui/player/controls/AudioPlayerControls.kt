@@ -808,7 +808,7 @@ private fun AudioVisualizerViewport(
       AudioVisualizerStyle.Orbital ->
         app.gyrolet.mpvrx.ui.player.controls.components.OrbitalAudioFallbackVisualizer(
           isPlaying = isPlaying,
-          energy = { features.bass },
+          features = features,
           modifier = rendererModifier.padding(22.dp),
         )
       AudioVisualizerStyle.Galaxy ->
@@ -977,6 +977,7 @@ private fun CoverArtCardImage(
   localMotionArtworkUri: String? = null,
   isPlaying: Boolean = false,
   remoteMotionQuery: MotionArtworkQuery? = null,
+  fallbackFeatures: AudioFeatures? = null,
   modifier: Modifier = Modifier,
 ) {
   val context = LocalContext.current
@@ -1023,6 +1024,7 @@ private fun CoverArtCardImage(
     } else if (animatedDrawable == null && localMotionArtworkUri == null) {
       app.gyrolet.mpvrx.ui.player.controls.components.OrbitalAudioFallbackVisualizer(
         isPlaying = isPlaying,
+        features = fallbackFeatures,
         modifier = Modifier.fillMaxSize().padding(6.dp),
       )
     }
@@ -1554,13 +1556,20 @@ fun AudioPlayerControls(
   val isSheetOpen = sheetShown != Sheets.None || (addToPlaylistDialogOpen && !mediaPath.isNullOrBlank())
   val tvPlayFocusRequester = rememberTvInitialFocusRequester(enabled = !isSheetOpen, requestKey = isSheetOpen)
 
+  // The automatic fallback can use decoded PCM, never request recording access.
+  val analyzeMissingCover =
+    !showVisualizer && !showInPlaceLyrics && !isLyricsFullscreen &&
+      displayAlbumArtBitmap == null && currentArtworkUri.isNullOrBlank() &&
+      currentAudioPresentation?.motionArtwork == null && currentAudioPresentation?.folderMotionArtworkUri == null &&
+      !AppMotion.playerReducedMotion() && !app.gyrolet.mpvrx.ui.theme.rememberLowEndDevice() && MpvPcmCapture.isSupported
+
   AudioSpectrumCaptureEffect(
     enabled =
       isPlaying &&
         inAppSheet?.isVisible != false &&
         !isSheetOpen &&
         (
-          (showVisualizer && !showInPlaceLyrics) ||
+          analyzeMissingCover || (showVisualizer && !showInPlaceLyrics) ||
             (audioWavySeekbar && !isLyricsFullscreen)
         ),
     visualizerOn = showVisualizer,
@@ -2767,6 +2776,7 @@ fun AudioPlayerControls(
                       if (!showImmersiveArtwork) {
                         CoverArtCardImage(
                           bitmap = activeCoverOverride ?: albumArtBitmap,
+                          fallbackFeatures = visualizerFeatures.takeIf { !isSheetOpen && inAppSheet?.isVisible != false },
                           artworkUrl = currentArtworkUri?.takeUnless { isLocalArtworkSource(currentMediaSource) },
                           contentScale = coverScale,
                           motionArtwork =

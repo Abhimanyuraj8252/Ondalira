@@ -643,8 +643,8 @@ private fun SettingsDestinationGroup(
 ) {
   BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
     // Ondalira Bento Dashboard: 2-column sculpted cards on phones (with full-width lone/trailing card).
-    val columns = if (maxWidth >= 300.dp && section.items.size >= 2) 2 else 1
-    val gap = 10.dp
+    val columns = if (maxWidth >= 310.dp * androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceAtLeast(1f) && section.items.size >= 2) 2 else 1
+    val gap = 8.dp
     Column(verticalArrangement = Arrangement.spacedBy(gap)) {
       section.items.chunked(columns).forEachIndexed { rowIndex, rowItems ->
         if (columns == 1 || rowItems.size == 1) {
@@ -687,31 +687,6 @@ private fun SettingsDestinationGroup(
     }
   }
 }
-
-@Composable
-private fun settingsDestinationTint(screen: Screen): Color =
-  when (screen) {
-    AppearancePreferencesScreen -> Color(0xFFE05D4B)
-    LiquidGlassPreferencesScreen -> Color(0xFF1AA3AD)
-    PlayerPreferencesScreen -> Color(0xFF2E86DE)
-    AudioPreferencesScreen -> Color(0xFF7C5CD6)
-    SubtitlesPreferencesScreen -> Color(0xFFD9822B)
-    DecoderPreferencesScreen -> Color(0xFF0E9AA7)
-    PlayerControlsPreferencesScreen -> Color(0xFF4E6EF2)
-    GesturePreferencesScreen -> Color(0xFFD65A7B)
-    FoldersPreferencesScreen -> Color(0xFFC9972E)
-    SecureFolderSettingsScreen -> Color(0xFFD9534F)
-    NetworkConfigurationPreferencesScreen -> Color(0xFF0E918C)
-    MediaServersPreferencesScreen -> Color(0xFF2D87C8)
-    RemoteControlScreen -> Color(0xFF547082)
-    DeviceSyncScreen -> Color(0xFF27A56B)
-    AiIntegrationScreen -> Color(0xFF8B5CF6)
-    AdvancedPreferencesScreen -> Color(0xFF4B6584)
-    CodecCapabilitiesScreen -> Color(0xFF2E9E5B)
-    AboutScreen -> Color(0xFF607D8B)
-    HallOfFameScreen -> Color(0xFFD4A017)
-    else -> MaterialTheme.colorScheme.primary
-  }
 
 private fun settingsDestinationShortTitle(
   screen: Screen,
@@ -775,7 +750,7 @@ private fun SettingsDestinationRow(
   val shape = remember { RoundedCornerShape(16.dp) }
   val cs = MaterialTheme.colorScheme
   val glass = app.gyrolet.mpvrx.ui.theme.LocalSoftGlassActive.current
-  val accentTint = settingsDestinationTint(item.screen)
+  val accentTint = cs.primary
   val iconBg = accentTint.copy(alpha = if (app.gyrolet.mpvrx.ui.theme.OndaliraSurface.isLight) 0.14f else 0.22f)
   val containerColor = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardColor(selected = isSelected, glass = glass)
   val borderStroke = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardBorder(selected = isSelected, glass = glass)
@@ -824,25 +799,25 @@ private fun SettingsDestinationRow(
           text = displayTitle,
           style =
             if (isBentoTile) {
-              MaterialTheme.typography.titleSmall.copy(fontSize = 13.5.sp, lineHeight = 16.5.sp)
+              MaterialTheme.typography.titleSmall.copy(fontSize = 14.sp, lineHeight = 18.sp)
             } else {
               MaterialTheme.typography.titleMedium
             },
           fontWeight = FontWeight.SemiBold,
           color = if (isSelected) cs.primary else cs.onSurface,
-          maxLines = 1,
+          maxLines = 2,
           overflow = TextOverflow.Ellipsis,
         )
         Text(
           text = displaySummary,
           style =
             if (isBentoTile) {
-              MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp, lineHeight = 13.sp)
+              MaterialTheme.typography.labelSmall.copy(fontSize = 11.5.sp, lineHeight = 15.sp)
             } else {
               MaterialTheme.typography.labelSmall
             },
           color = cs.onSurfaceVariant,
-          maxLines = 1,
+          maxLines = 2,
           overflow = TextOverflow.Ellipsis,
         )
       }

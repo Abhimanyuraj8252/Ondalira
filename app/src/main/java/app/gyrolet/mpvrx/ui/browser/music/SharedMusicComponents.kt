@@ -236,7 +236,7 @@ fun SharedMusicTrackListItem(
       Column(modifier = Modifier.weight(1f)) {
         Text(
           text = title,
-          style = if (isPlaying) MaterialTheme.typography.bodyLargeEmphasized else MaterialTheme.typography.bodyLarge,
+          style = if (isPlaying) MaterialTheme.typography.titleMediumEmphasized else MaterialTheme.typography.titleMedium,
           maxLines = 1,
           overflow = TextOverflow.Ellipsis,
           color = if (isPlaying) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
@@ -247,14 +247,7 @@ fun SharedMusicTrackListItem(
             style = MaterialTheme.typography.bodySmall,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            color =
-              if (isPlaying) {
-                MaterialTheme.colorScheme.primary.copy(
-                  alpha = 0.8f,
-                )
-              } else {
-                MaterialTheme.colorScheme.onSurfaceVariant
-              },
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
           )
         }
       }
@@ -437,14 +430,7 @@ fun SharedMusicGridCard(
             style = MaterialTheme.typography.bodySmall,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            color =
-              if (isPlaying) {
-                MaterialTheme.colorScheme.primary.copy(
-                  alpha = 0.8f,
-                )
-              } else {
-                MaterialTheme.colorScheme.onSurfaceVariant
-              },
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = if (isCircular) TextAlign.Center else TextAlign.Start,
             modifier = Modifier.fillMaxWidth(),
           )

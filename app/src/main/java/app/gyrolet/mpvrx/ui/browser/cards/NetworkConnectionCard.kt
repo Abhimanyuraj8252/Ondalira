@@ -66,7 +66,12 @@ fun NetworkConnectionCard(
   Surface(
     modifier = modifier.fillMaxWidth(),
     shape = MaterialTheme.shapes.large,
-    color = MaterialTheme.colorScheme.surfaceContainerLow,
+    color =
+      app.gyrolet.mpvrx.ui.theme.OndaliraSurface
+        .cardColor(elevated = isConnected),
+    border =
+      app.gyrolet.mpvrx.ui.theme.OndaliraSurface
+        .cardBorder(selected = isConnected),
   ) {
     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
       Row(
@@ -74,11 +79,16 @@ fun NetworkConnectionCard(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
       ) {
-        Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.secondaryContainer) {
+        Surface(
+          shape = MaterialTheme.shapes.medium,
+          color =
+            app.gyrolet.mpvrx.ui.theme.OndaliraSurface
+              .softAccentPillColor(),
+        ) {
           Icon(
             imageVector = Icons.RoundedFilled.FolderOpen,
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSecondaryContainer,
+            tint = MaterialTheme.colorScheme.primary,
             modifier = Modifier.padding(10.dp).size(20.dp),
           )
         }

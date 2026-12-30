@@ -323,6 +323,8 @@ object ToolsHubScreen : Screen {
     var showSortDialog by rememberSaveable { mutableStateOf(false) }
     var gridView by rememberSaveable { mutableStateOf(true) }
 
+    val config = androidx.compose.ui.platform.LocalConfiguration.current
+    val columns = (config.screenWidthDp / (174f * config.fontScale.coerceAtLeast(1f))).toInt().coerceIn(1, 4)
     val filtered = remember(query, category, sortMode) { ToolsHubCatalog.filter(query, category, sortMode) }
     val cs = MaterialTheme.colorScheme
 
@@ -512,7 +514,7 @@ object ToolsHubScreen : Screen {
             }
           }
         } else if (gridView) {
-          items(filtered.chunked(2), key = { pair -> pair.joinToString("_") { it.id } }) { pair ->
+          items(filtered.chunked(columns), key = { pair -> pair.joinToString("_") { it.id } }) { pair ->
             Row(
               horizontalArrangement = Arrangement.spacedBy(10.dp),
               modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
@@ -522,7 +524,7 @@ object ToolsHubScreen : Screen {
                   backstack.navigateTo(item.target)
                 }
               }
-              if (pair.size == 1) Spacer(modifier = Modifier.weight(1f))
+              repeat(columns - pair.size) { Spacer(modifier = Modifier.weight(1f)) }
             }
           }
         } else {
@@ -543,8 +545,8 @@ private fun ToolGridCard(
 ) {
   val cs = MaterialTheme.colorScheme
   val glass = app.gyrolet.mpvrx.ui.theme.LocalSoftGlassActive.current
-  val shape = RoundedCornerShape(18.dp)
-  val tint = remember(item.id) { app.gyrolet.mpvrx.ui.theme.OndaliraSurface.folderColorFor(item.id) }
+  val shape = MaterialTheme.shapes.large
+  val tint = cs.primary
   Surface(
     modifier = modifier.heightIn(min = 72.dp).clip(shape).clickable(onClick = onClick),
     shape = shape,
@@ -560,7 +562,7 @@ private fun ToolGridCard(
         shape = RoundedCornerShape(12.dp),
         color = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.softAccentPillColor(tint, glass),
       ) {
-        Box(modifier = Modifier.size(38.dp), contentAlignment = Alignment.Center) {
+        Box(modifier = Modifier.size(34.dp), contentAlignment = Alignment.Center) {
           Icon(item.icon, null, Modifier.size(20.dp), tint = tint)
         }
       }
@@ -569,7 +571,7 @@ private fun ToolGridCard(
         style = MaterialTheme.typography.titleSmall,
         fontWeight = FontWeight.SemiBold,
         color = cs.onSurface,
-        maxLines = 2,
+        maxLines = 3,
         overflow = TextOverflow.Ellipsis,
         modifier = Modifier.weight(1f),
       )
@@ -584,8 +586,8 @@ private fun ToolListCard(
 ) {
   val cs = MaterialTheme.colorScheme
   val glass = app.gyrolet.mpvrx.ui.theme.LocalSoftGlassActive.current
-  val shape = RoundedCornerShape(18.dp)
-  val tint = remember(item.id) { app.gyrolet.mpvrx.ui.theme.OndaliraSurface.folderColorFor(item.id) }
+  val shape = MaterialTheme.shapes.large
+  val tint = cs.primary
   Surface(
     modifier = Modifier.fillMaxWidth().clip(shape).clickable(onClick = onClick),
     shape = shape,

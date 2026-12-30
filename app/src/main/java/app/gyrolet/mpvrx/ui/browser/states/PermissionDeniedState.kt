@@ -367,7 +367,7 @@ fun PermissionDeniedState(
   ) {
     Surface(
       modifier = Modifier.fillMaxSize(),
-      color = MaterialTheme.colorScheme.background,
+      color = app.gyrolet.mpvrx.ui.theme.wallpaperAwareBackgroundColor(),
     ) {
       Box(
         modifier = Modifier.fillMaxSize(),
@@ -395,7 +395,7 @@ fun PermissionDeniedState(
               val isCurrent = index == stepIndex
               val indicatorWidth by
                 animateDpAsState(
-                  targetValue = if (isCurrent) 28.dp else 8.dp,
+                  targetValue = if (isCurrent) 40.dp else 16.dp,
                   animationSpec = if (reduceMotion) AppMotion.ReducedDp else AppMotion.Spatial.SnappyDp,
                   label = "onboarding progress width",
                 )
@@ -415,7 +415,7 @@ fun PermissionDeniedState(
                 color = indicatorColor,
                 modifier =
                   Modifier
-                    .height(8.dp)
+                    .height(5.dp)
                     .width(indicatorWidth),
               ) {}
             }
@@ -538,7 +538,7 @@ fun PermissionDeniedState(
                   color = MaterialTheme.colorScheme.onSurface,
                 )
 
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(5.dp))
 
                 Text(
                   text =
@@ -1020,38 +1020,22 @@ private fun PermissionSectionCard(
 ) {
   val isTelevision = DeviceFormFactor.isTelevision(LocalContext.current)
   val cardBgColor by animateColorAsState(
-    targetValue =
-      if (isGranted) {
-        MaterialTheme.colorScheme.surfaceContainerLowest
-      } else {
-        MaterialTheme.colorScheme.surfaceContainer
-      },
+    targetValue = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardColor(selected = isGranted),
     animationSpec = if (AppMotion.shouldReduceMotion()) snap() else AppMotion.Effect.Color,
     label = "card_bg",
   )
-
-  val borderModifier =
-    if (!isGranted) {
-      Modifier.border(
-        width = 1.dp,
-        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-        shape = AppShapeScale.largeIncreased,
-      )
-    } else {
-      Modifier
-    }
 
   Card(
     modifier =
       modifier
         .fillMaxWidth()
-        .then(borderModifier)
         .tvFocusHighlight(
           AppShapeScale.largeIncreased,
           enabled = !isGranted,
           focusedScale = 1.025f,
         ).clip(AppShapeScale.largeIncreased)
         .clickable(enabled = !isGranted, onClick = onClick),
+    border = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardBorder(selected = isGranted),
     colors = CardDefaults.cardColors(containerColor = cardBgColor),
     shape = AppShapeScale.largeIncreased,
   ) {
@@ -1059,7 +1043,7 @@ private fun PermissionSectionCard(
       modifier =
         Modifier
           .fillMaxWidth()
-          .padding(18.dp),
+          .padding(horizontal = 16.dp, vertical = 14.dp),
       verticalAlignment = Alignment.CenterVertically,
     ) {
       // Left Icon Container

@@ -12,7 +12,6 @@ package app.gyrolet.mpvrx.ui.preferences
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.snap
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -38,12 +37,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawOutline
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.platform.LocalDensity
@@ -92,7 +88,6 @@ fun PreferenceCard(
 ) {
   val colors = MaterialTheme.colorScheme
   val glass = LocalSoftGlassActive.current
-  val isLight = colors.background.luminance() >= 0.5f
   val spacingPx = with(LocalDensity.current) { 1.dp.roundToPx() }
   var tileFrames by remember { mutableStateOf(emptyList<ConnectedPreferenceFrame>()) }
   val reduceMotion = AppMotion.shouldReduceMotion()
@@ -100,14 +95,6 @@ fun PreferenceCard(
   val lowEnd = rememberLowEndDevice()
   val groupShape = remember { RoundedCornerShape(20.dp) }
   val baseFill = OndaliraSurface.cardColor(glass = glass)
-  val borderColor = colors.outlineVariant.copy(alpha = if (isLight) 0.72f else 0.58f)
-  val glassRimBrush =
-    Brush.verticalGradient(
-      listOf(
-        Color.White.copy(alpha = if (isLight) 0.70f else 0.20f),
-        Color.White.copy(alpha = if (isLight) 0.18f else 0.05f),
-      ),
-    )
   val frames = tileFrames
   val tileColors =
     frames.map { frame ->
@@ -115,7 +102,9 @@ fun PreferenceCard(
         selected = frame.selected,
         pressed = frame.pressed,
         containerColor = baseFill,
-        selectedContainerColor = androidx.compose.ui.graphics.lerp(baseFill, colors.primary, 0.10f),
+        selectedContainerColor =
+          androidx.compose.ui.graphics
+            .lerp(baseFill, colors.primary, 0.10f),
         reduceMotion = reduceMotion || lowEnd,
       )
     }
@@ -127,19 +116,13 @@ fun PreferenceCard(
         .padding(
           horizontal = if (playerPanel) SettingsLayout.panelHorizontalMargin else SettingsLayout.horizontalMargin,
           vertical = if (playerPanel) 0.dp else SettingsLayout.cardVerticalPadding,
-        )
-        .then(if (lowEnd || reduceMotion) Modifier else Modifier.animateContentSize(AppMotion.IntSizeSpring)),
+        ).then(if (lowEnd || reduceMotion) Modifier else Modifier.animateContentSize(AppMotion.IntSizeSpring)),
   ) {
     val columnScope = this
     Surface(
       shape = groupShape,
       color = baseFill,
-      border =
-        if (glass) {
-          BorderStroke(0.85.dp, glassRimBrush)
-        } else {
-          BorderStroke(0.85.dp, borderColor)
-        },
+      border = OndaliraSurface.cardBorder(glass = glass),
     ) {
       Layout(
         modifier =
@@ -177,8 +160,12 @@ fun PreferenceCard(
                     val inset = 16.dp.toPx()
                     drawLine(
                       color = dividerColor,
-                      start = androidx.compose.ui.geometry.Offset(inset, lineY),
-                      end = androidx.compose.ui.geometry.Offset(size.width - inset, lineY),
+                      start =
+                        androidx.compose.ui.geometry
+                          .Offset(inset, lineY),
+                      end =
+                        androidx.compose.ui.geometry
+                          .Offset(size.width - inset, lineY),
                       strokeWidth = strokeWidth,
                     )
                   }
@@ -271,7 +258,12 @@ fun ExpressivePreferenceTile(
     animationSpec = AppMotion.spatial(AppMotion.Effect.Color, snap()),
     label = "expressivePreferenceTileColor",
   )
-  val shape = remember { RoundedCornerShape(18.dp) }
+  val shape =
+    remember(index, itemCount) {
+      val top = if (index == 0) 18.dp else 6.dp
+      val bottom = if (index == itemCount - 1) 18.dp else 6.dp
+      RoundedCornerShape(top, top, bottom, bottom)
+    }
   Surface(
     modifier = modifier.fillMaxWidth(),
     shape = shape,
