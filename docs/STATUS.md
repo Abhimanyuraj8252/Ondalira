@@ -398,3 +398,9 @@ See features.csv for the remaining scope. An APK passing CI does not certify all
   - **0 Kotlin compiler warnings** across debug, release, unitTest, and androidTest Kotlin compile tasks.
   - `:app:assembleStandardRelease -PtargetAbi=arm64-v8a`: **PASSED** (`64 MB` unsigned R8 APK, 16 KB `zipalign -c -P 16 4` OK, SHA-256 `11e49c71c0c3895d7860c3005e66a7a1c002847bdaae0e95055a43bc78e23649`).
 - **Still honestly open:** `PluginLayoutTest` re-run while device screen is unlocked, `texlua` (`sdk/test_controls.py`), `.git` metadata, actor/cast extraction in `VideoMetadataEntity`, owner release keystore signing + on-device R8 launch benchmark, multi-device/TV/foldable/10k/50k/soak hardware matrix (`T-19`), pre-existing `1,109` lint warnings & `47` hints, and non-executable preview/contract plugin runtimes (WASM, isolated Lua, AIDL companion APK).
+
+## Device Logcat Fix & Full 9/9 Instrumentation Pass (`UiDiagnostics`)
+
+- **Fixed Android 15 `IllegalAccessException` in `UiDiagnostics.kt`:** Replaced `context.getSystemService(Context.WINDOW_SERVICE) as? WindowManager` (non-visual `Application` context violation logged on every cold start) with `DisplayManager.getDisplay(Display.DEFAULT_DISPLAY)?.refreshRate`.
+- **Verified on `10BE4327Y8001Q5` (`V2312`, Android 15 / API 35, unlocked):** `:app:testStandardDebugUnitTest` + `:app:connectedStandardDebugAndroidTest` **PASSED (`9/9`, 0 failed, 0 skipped)** including `PluginLayoutTest.quickSceneControls` (`36.288s`), `AuditDeviceRemediationTest` (`6/6`), `HiddenPlaybackTest`, and `TimeScriptDeviceTest`. Crash buffer empty and zero `UiDiagnostics`/`IllegalAccessException`/`AndroidRuntime` errors in `logcat`.
+- **Release key pinning:** Hard-pinned `v3.5.0` certificate SHA-256 `0c1bd6b744a168ce7da5f224d0ffbd2c37d13a1e17de25e87d7fc4c06c472a0f` and `versionCode > 30999994` in `scripts/release/sign.sh` and `.github/workflows/release-candidate.yml`.

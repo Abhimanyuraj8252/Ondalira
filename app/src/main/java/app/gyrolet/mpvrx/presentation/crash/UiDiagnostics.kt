@@ -10,9 +10,10 @@
 package app.gyrolet.mpvrx.presentation.crash
 
 import android.content.Context
+import android.hardware.display.DisplayManager
 import android.os.SystemClock
 import android.view.Choreographer
-import android.view.WindowManager
+import android.view.Display
 import app.gyrolet.mpvrx.BuildConfig
 import app.gyrolet.mpvrx.preferences.AdvancedPreferences
 import app.gyrolet.mpvrx.utils.logging.Log
@@ -71,9 +72,8 @@ object UiDiagnostics {
     }
     refreshRateHz =
       runCatching {
-        val windowManager = context.getSystemService(Context.WINDOW_SERVICE) as? WindowManager
-        @Suppress("DEPRECATION")
-        windowManager?.defaultDisplay?.refreshRate
+        val displayManager = context.getSystemService(Context.DISPLAY_SERVICE) as? DisplayManager
+        displayManager?.getDisplay(Display.DEFAULT_DISPLAY)?.refreshRate
       }.getOrNull()?.takeIf { it > 0f } ?: 60f
     scope.launch(Dispatchers.Main.immediate) {
       preferences.uiDiagnosticsEnabled.changes().distinctUntilChanged().collect { setEnabled(it) }
