@@ -305,17 +305,17 @@ object AppearancePreferencesScreen : ScrollableSettingsScreen {
                       val glass = app.gyrolet.mpvrx.ui.theme.LocalSoftGlassActive.current
                       val previewBg =
                         when (mode) {
-                          DarkMode.Light -> androidx.compose.ui.graphics.Color(0xFFFAF5F0)
-                          DarkMode.Dark -> androidx.compose.ui.graphics.Color(0xFF0E1A22)
-                          DarkMode.Gray -> androidx.compose.ui.graphics.Color(0xFF282F35)
-                          DarkMode.System -> androidx.compose.ui.graphics.Color(0xFF1E2B35)
+                          DarkMode.Light -> androidx.compose.ui.graphics.Color(0xFFF4F7FB)
+                          DarkMode.Dark -> androidx.compose.ui.graphics.Color(0xFF0B1726)
+                          DarkMode.Gray -> androidx.compose.ui.graphics.Color(0xFF303A42)
+                          DarkMode.System -> androidx.compose.ui.graphics.Color(0xFF1A3048)
                         }
                       val previewBar =
                         when (mode) {
-                          DarkMode.Light -> androidx.compose.ui.graphics.Color(0xFFE5DCD2)
-                          DarkMode.Dark -> androidx.compose.ui.graphics.Color(0xFF233845)
-                          DarkMode.Gray -> androidx.compose.ui.graphics.Color(0xFF424C54)
-                          DarkMode.System -> androidx.compose.ui.graphics.Color(0xFF394D5C)
+                          DarkMode.Light -> androidx.compose.ui.graphics.Color(0xFFE1EAF3)
+                          DarkMode.Dark -> androidx.compose.ui.graphics.Color(0xFF1A3048)
+                          DarkMode.Gray -> androidx.compose.ui.graphics.Color(0xFF46525B)
+                          DarkMode.System -> androidx.compose.ui.graphics.Color(0xFF3A5870)
                         }
                       androidx.compose.material3.Surface(
                         onClick = {
@@ -368,7 +368,7 @@ object AppearancePreferencesScreen : ScrollableSettingsScreen {
                                   Modifier
                                     .fillMaxWidth(0.5f)
                                     .height(42.dp)
-                                    .background(androidx.compose.ui.graphics.Color(0xFFFAF5F0)),
+                                    .background(androidx.compose.ui.graphics.Color(0xFFF4F7FB)),
                               )
                             }
                             androidx.compose.foundation.layout.Column(

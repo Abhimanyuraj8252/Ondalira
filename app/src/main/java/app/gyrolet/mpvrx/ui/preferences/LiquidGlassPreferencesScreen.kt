@@ -440,9 +440,9 @@ private fun GlassStyleOptionCard(
               if (optical) {
                 androidx.compose.ui.graphics.Brush.linearGradient(
                   listOf(
-                    androidx.compose.ui.graphics.Color(0xFF1D313F),
-                    androidx.compose.ui.graphics.Color(0xFF567486),
-                    androidx.compose.ui.graphics.Color(0xFFC6B3A5),
+                    androidx.compose.ui.graphics.Color(0xFF92B7D3),
+                    androidx.compose.ui.graphics.Color(0xFFD8E8F3),
+                    androidx.compose.ui.graphics.Color(0xFF5E82A5),
                   ),
                 )
               } else {

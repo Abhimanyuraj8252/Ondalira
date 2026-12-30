@@ -296,14 +296,14 @@ enum class AppTheme(
 ) {
   Lavender(
     titleRes = R.string.theme_default,
-    primaryLight = Color(0xFF0E7C86),
-    primaryDark = Color(0xFF52CFD2),
-    secondaryLight = Color(0xFF4B6878),
-    secondaryDark = Color(0xFF9AB2C0),
-    tertiaryLight = Color(0xFFE0624D),
-    tertiaryDark = Color(0xFFF28574),
-    backgroundLight = Color(0xFFFAF5F0),
-    backgroundDark = Color(0xFF0E1A22),
+    primaryLight = Color(0xFF1565C0),
+    primaryDark = Color(0xFF64A7F8),
+    secondaryLight = Color(0xFF4F6B7D),
+    secondaryDark = Color(0xFF9AB4C5),
+    tertiaryLight = Color(0xFFE26A52),
+    tertiaryDark = Color(0xFFF08A72),
+    backgroundLight = Color(0xFFF4F7FB),
+    backgroundDark = Color(0xFF0B1726),
   ),
   Dynamic(
     titleRes = R.string.theme_dynamic,

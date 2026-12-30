@@ -273,7 +273,7 @@ internal fun FolderPlaceholderIcon(
   val semanticTint = remember(name, path, customIcon) {
     if (customIcon == null) app.gyrolet.mpvrx.ui.theme.OndaliraSurface.folderColorFor("$name $path") else tint
   }
-  val emblemColor = Color(0xFF0E1A22).copy(alpha = 0.72f)
+  val emblemColor = Color(0xFF0B1726).copy(alpha = 0.72f)
   val emblemFilter = remember(emblemColor) { ColorFilter.tint(emblemColor) }
   Icon(
     customIcon ?: Icons.RoundedFilled.Folder,

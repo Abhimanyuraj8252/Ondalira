@@ -452,7 +452,7 @@ private fun ColorScheme.ondaliraSurfaces(
       surfaceContainerHigh = ondaliraLightSurfaceHigh,
       surfaceContainerHighest = ondaliraLightSurfaceHighest,
       surfaceVariant = ondaliraLightSurfaceHigh,
-      outline = Color(0xFFB5A99B),
+      outline = ondaliraLightOutline,
       outlineVariant = ondaliraLightOutline,
     )
   } else if (isDefaultPalette && useDarkTheme) {

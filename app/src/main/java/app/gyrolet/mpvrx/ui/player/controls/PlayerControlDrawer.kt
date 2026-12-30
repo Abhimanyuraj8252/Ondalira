@@ -195,8 +195,8 @@ internal fun PlayerControlEdgeHandle(
   val handleBase =
     remember(pullProgress) {
       lerp(
-        Color(0xFF0E1A22).copy(alpha = 0.80f),
-        Color(0xFF162530).copy(alpha = 0.94f),
+        Color(0xFF0B1726).copy(alpha = 0.80f),
+        Color(0xFF122338).copy(alpha = 0.94f),
         pullProgress,
       )
     }

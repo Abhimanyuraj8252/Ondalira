@@ -34,6 +34,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -2553,7 +2554,7 @@ internal fun OndaliraFolderModeBar(
             shape = CircleShape,
             color = if (selected) cs.primary else Color.Transparent,
             contentColor = if (selected) cs.onPrimary else cs.onSurfaceVariant,
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
           ) {
             Row(
               modifier = Modifier.padding(vertical = 7.dp, horizontal = 4.dp),
@@ -2590,7 +2591,7 @@ internal fun OndaliraFolderModeBar(
             color = if (selected) cs.primary else Color.Transparent,
             contentColor = if (selected) cs.onPrimary else cs.onSurfaceVariant,
           ) {
-            Box(modifier = Modifier.size(32.dp), contentAlignment = Alignment.Center) {
+            Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
               Icon(icon, contentDescription = mode.name, modifier = Modifier.size(16.dp))
             }
           }
@@ -2614,7 +2615,7 @@ private fun HomeQuickPill(
     shape = pillShape,
     color = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardColor(elevated = true, glass = glass),
     border = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardBorder(selected = false, glass = glass),
-    modifier = modifier.clickable(onClick = onClick),
+    modifier = modifier.heightIn(min = 48.dp).clickable(onClick = onClick),
   ) {
     Row(
       modifier = Modifier.padding(horizontal = 6.dp, vertical = 7.dp),

@@ -130,7 +130,7 @@ object OndaliraSurface {
     val cs = MaterialTheme.colorScheme
     if (glass) {
       val light = cs.background.luminance() >= 0.5f
-      return if (light) Color(0xDCF7FAFC) else Color(0xDC162530)
+      return if (light) Color(0xDCF7FAFC) else Color(0xDC122338)
     }
     return cs.surfaceContainer
   }
@@ -148,7 +148,7 @@ object OndaliraSurface {
         else -> Color(0x9C13222C)
       }
     }
-    return if (cs.background == Color.Black) Color(0xFF0E1318) else cs.surfaceContainer
+    return if (cs.background == Color.Black) Color(0xFF0B1726) else cs.surfaceContainer
   }
 
   /** Semantic muted folder/icon tint colors matching the approved File Browser & Tools boards. */
