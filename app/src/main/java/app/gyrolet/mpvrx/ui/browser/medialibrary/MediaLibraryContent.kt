@@ -535,6 +535,13 @@ fun MediaLibraryContent(forceAudio: Boolean = false) {
               .fillMaxSize()
               .padding(padding),
         ) {
+          if (!forceAudio && !isSearching) {
+            app.gyrolet.mpvrx.ui.browser.folderlist.OndaliraFolderModeBar(
+              layoutMode = mediaLayoutMode,
+              onLayoutModeChange = { browserPreferences.mediaLayoutMode.set(it) },
+              modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+            )
+          }
           if (includeAudioBrowser && !forceAudio) {
             SingleChoiceSegmentedButtonRow(
               modifier =

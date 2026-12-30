@@ -81,6 +81,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -2431,104 +2432,168 @@ private fun HomeLibraryHeroCard(
       }
     }
 
-  Surface(
-    modifier = modifier.fillMaxWidth().padding(horizontal = 4.dp),
-    shape = RoundedCornerShape(22.dp),
-    color =
-      if (app.gyrolet.mpvrx.ui.theme.LocalAppWallpaperActive.current) {
-        cs.surfaceContainer.copy(alpha = 0.72f)
-      } else {
-        cs.surfaceContainer
-      },
-    border = BorderStroke(0.85.dp, cs.outlineVariant.copy(alpha = 0.25f)),
+  val browserPreferences = koinInject<BrowserPreferences>()
+  val layoutMode by browserPreferences.folderViewFolderLayoutMode.collectAsState()
+  Column(
+    modifier = modifier.fillMaxWidth().padding(horizontal = 2.dp, vertical = 2.dp),
+    verticalArrangement = Arrangement.spacedBy(8.dp),
   ) {
-    Column(
-      modifier =
-        Modifier
-          .fillMaxWidth()
-          .background(
-            androidx.compose.ui.graphics.Brush.linearGradient(
-              listOf(
-                cs.primary.copy(alpha = 0.13f),
-                cs.surfaceContainer.copy(alpha = 0f),
-              ),
-            ),
-          )
-          .padding(horizontal = 16.dp, vertical = 14.dp),
-      verticalArrangement = Arrangement.spacedBy(12.dp),
+    // Summary line at top (matches Ref #6: "11 folders • 234 videos • 3.7 GB")
+    Row(
+      modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+      horizontalArrangement = Arrangement.SpaceBetween,
+      verticalAlignment = Alignment.CenterVertically,
     ) {
-      Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-      ) {
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp), modifier = Modifier.weight(1f)) {
+      Text(
+        text =
+          buildString {
+            append("${folders.size} ${if (folders.size == 1) "folder" else "folders"}")
+            if (totalItems > 0) {
+              append(" \u2022 $totalItems ${if (audioOnly) if (totalItems == 1) "track" else "tracks" else if (totalItems == 1) "video" else "videos"}")
+            }
+            if (sizeText.isNotBlank()) append(" \u2022 $sizeText")
+          },
+        style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+        fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
+        color = cs.onSurfaceVariant,
+        maxLines = 1,
+        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+        modifier = Modifier.weight(1f),
+      )
+      if (newCount > 0) {
+        Surface(
+          shape = CircleShape,
+          color = cs.primary,
+          contentColor = cs.onPrimary,
+        ) {
           Text(
-            text = if (audioOnly) "MUSIC LIBRARY" else "VIDEO LIBRARY",
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
-            color = cs.primary,
-            letterSpacing = androidx.compose.ui.unit.TextUnit(1.4f, androidx.compose.ui.unit.TextUnitType.Sp),
-          )
-          Text(
-            text =
-              buildString {
-                append("${folders.size} ${if (folders.size == 1) "folder" else "folders"}")
-                if (totalItems > 0) {
-                  append(" · $totalItems ${if (audioOnly) if (totalItems == 1) "track" else "tracks" else if (totalItems == 1) "video" else "videos"}")
-                }
-                if (sizeText.isNotBlank()) append(" · $sizeText")
-              },
-            style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
-            fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
-            color = cs.onSurface,
+            text = "$newCount new",
+            style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+            fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+            modifier = Modifier.padding(horizontal = 9.dp, vertical = 2.dp),
             maxLines = 1,
-            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
           )
         }
-        if (newCount > 0) {
+      }
+    }
+
+    if (!audioOnly) {
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+      ) {
+        HomeQuickPill(
+          icon = Icons.RoundedFilled.VideoLibrary,
+          label = "Inbox",
+          modifier = Modifier.weight(1f),
+          onClick = { backstack.navigateTo(app.gyrolet.mpvrx.ui.preferences.WatchInboxScreen) },
+        )
+        HomeQuickPill(
+          icon = Icons.RoundedFilled.Movie,
+          label = "Studio",
+          modifier = Modifier.weight(1f),
+          onClick = { backstack.navigateTo(app.gyrolet.mpvrx.ui.preferences.LocalMediaStudioScreen) },
+        )
+        HomeQuickPill(
+          icon = Icons.RoundedFilled.AutoAwesome,
+          label = "Plugins",
+          modifier = Modifier.weight(1f),
+          onClick = { backstack.navigateTo(app.gyrolet.mpvrx.ui.preferences.PluginsScreen) },
+        )
+        HomeQuickPill(
+          icon = Icons.RoundedFilled.GridView,
+          label = "Tools",
+          modifier = Modifier.weight(1f),
+          onClick = { backstack.navigateTo(app.gyrolet.mpvrx.ui.preferences.ToolsHubScreen) },
+        )
+      }
+
+      // Segmented switcher: Folder | Tree | Library + List/Grid toggle (matches Ref #5 / Ref #6)
+      OndaliraFolderModeBar(
+        layoutMode = layoutMode,
+        onLayoutModeChange = { browserPreferences.folderViewFolderLayoutMode.set(it) },
+      )
+    }
+  }
+}
+
+@Composable
+internal fun OndaliraFolderModeBar(
+  layoutMode: MediaLayoutMode,
+  onLayoutModeChange: (MediaLayoutMode) -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  val cs = MaterialTheme.colorScheme
+  val glass = app.gyrolet.mpvrx.ui.theme.LocalSoftGlassActive.current
+  val browserPreferences = koinInject<BrowserPreferences>()
+  val folderViewMode by browserPreferences.folderViewMode.collectAsState()
+  Row(
+    modifier = modifier.fillMaxWidth(),
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(6.dp),
+  ) {
+    Surface(
+      shape = CircleShape,
+      color = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardColor(elevated = true, glass = glass),
+      border = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardBorder(selected = false, glass = glass),
+      modifier = Modifier.weight(1f),
+    ) {
+      Row(
+        modifier = Modifier.fillMaxWidth().padding(3.dp),
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+      ) {
+        listOf(
+          Triple(FolderViewMode.AlbumView, "Folder", Icons.RoundedFilled.Folder),
+          Triple(FolderViewMode.FileManager, "Tree", Icons.RoundedFilled.FolderOpen),
+          Triple(FolderViewMode.MediaLibrary, "Library", Icons.RoundedFilled.VideoLibrary),
+        ).forEach { (mode, label, icon) ->
+          val selected = folderViewMode == mode
           Surface(
+            onClick = { browserPreferences.folderViewMode.set(mode) },
             shape = CircleShape,
-            color = cs.primary,
-            contentColor = cs.onPrimary,
+            color = if (selected) cs.primary else Color.Transparent,
+            contentColor = if (selected) cs.onPrimary else cs.onSurfaceVariant,
+            modifier = Modifier.weight(1f),
           ) {
-            Text(
-              text = "$newCount new",
-              style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-              fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
-              modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-              maxLines = 1,
-            )
+            Row(
+              modifier = Modifier.padding(vertical = 7.dp, horizontal = 4.dp),
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
+            ) {
+              Icon(icon, contentDescription = null, modifier = Modifier.size(14.dp))
+              Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = if (selected) androidx.compose.ui.text.font.FontWeight.SemiBold else androidx.compose.ui.text.font.FontWeight.Medium,
+                maxLines = 1,
+                softWrap = false,
+              )
+            }
           }
         }
       }
-
-      if (!audioOnly) {
-        Row(
-          modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-          horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-          HomeQuickPill(
-            icon = Icons.RoundedFilled.VideoLibrary,
-            label = "Watch Inbox",
-            onClick = { backstack.navigateTo(app.gyrolet.mpvrx.ui.preferences.WatchInboxScreen) },
-          )
-          HomeQuickPill(
-            icon = Icons.RoundedFilled.Movie,
-            label = "Studio",
-            onClick = { backstack.navigateTo(app.gyrolet.mpvrx.ui.preferences.LocalMediaStudioScreen) },
-          )
-          HomeQuickPill(
-            icon = Icons.RoundedFilled.AutoAwesome,
-            label = "Plugins",
-            onClick = { backstack.navigateTo(app.gyrolet.mpvrx.ui.preferences.PluginsScreen) },
-          )
-          HomeQuickPill(
-            icon = Icons.RoundedFilled.GridView,
-            label = "Tools",
-            onClick = { backstack.navigateTo(app.gyrolet.mpvrx.ui.preferences.ToolsHubScreen) },
-          )
-          Spacer(modifier = Modifier.width(6.dp))
+    }
+    Surface(
+      shape = CircleShape,
+      color = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardColor(elevated = true, glass = glass),
+      border = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardBorder(selected = false, glass = glass),
+    ) {
+      Row(modifier = Modifier.padding(3.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+        listOf(
+          MediaLayoutMode.LIST to Icons.RoundedFilled.ViewList,
+          MediaLayoutMode.GRID to Icons.RoundedFilled.GridView,
+        ).forEach { (mode, icon) ->
+          val selected = layoutMode == mode
+          Surface(
+            onClick = { onLayoutModeChange(mode) },
+            shape = CircleShape,
+            color = if (selected) cs.primary else Color.Transparent,
+            contentColor = if (selected) cs.onPrimary else cs.onSurfaceVariant,
+          ) {
+            Box(modifier = Modifier.size(32.dp), contentAlignment = Alignment.Center) {
+              Icon(icon, contentDescription = mode.name, modifier = Modifier.size(16.dp))
+            }
+          }
         }
       }
     }
@@ -2539,25 +2604,28 @@ private fun HomeLibraryHeroCard(
 private fun HomeQuickPill(
   icon: app.gyrolet.mpvrx.ui.icons.AppIcon,
   label: String,
+  modifier: Modifier = Modifier,
   onClick: () -> Unit,
 ) {
   val cs = MaterialTheme.colorScheme
+  val glass = app.gyrolet.mpvrx.ui.theme.LocalSoftGlassActive.current
+  val pillShape = CircleShape
   Surface(
-    shape = CircleShape,
-    color = cs.surfaceContainerHigh.copy(alpha = 0.9f),
-    border = BorderStroke(0.8.dp, cs.outlineVariant.copy(alpha = 0.28f)),
-    modifier = Modifier.clickable(onClick = onClick),
+    shape = pillShape,
+    color = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardColor(elevated = true, glass = glass),
+    border = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardBorder(selected = false, glass = glass),
+    modifier = modifier.clickable(onClick = onClick),
   ) {
     Row(
-      modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+      modifier = Modifier.padding(horizontal = 6.dp, vertical = 7.dp),
       verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.spacedBy(6.dp),
+      horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
     ) {
-      Icon(icon, contentDescription = null, modifier = Modifier.size(15.dp), tint = cs.primary)
+      Icon(icon, contentDescription = null, modifier = Modifier.size(14.dp), tint = cs.primary)
       Text(
         text = label,
-        style = MaterialTheme.typography.labelMedium,
-        fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+        style = MaterialTheme.typography.labelSmall,
+        fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
         color = cs.onSurface,
         maxLines = 1,
         softWrap = false,

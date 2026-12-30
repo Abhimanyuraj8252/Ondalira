@@ -149,6 +149,12 @@ val LocalThemeTransitionState = staticCompositionLocalOf<ThemeTransitionState?> 
 /** Dark counterpart of the selected app palette, even while the app itself is using light mode. */
 internal val LocalDarkAppColorScheme = staticCompositionLocalOf<ColorScheme?> { null }
 
+/** True when the user selected the neutral Gray surface theme. */
+internal val LocalIsGrayTheme = staticCompositionLocalOf { false }
+
+/** True when Soft Optical Liquid Glass is enabled AND not set to Solid fallback. */
+internal val LocalSoftGlassActive = staticCompositionLocalOf { false }
+
 @Composable
 fun rememberThemeTransitionState(): ThemeTransitionState = remember { ThemeTransitionState() }
 
@@ -290,6 +296,8 @@ fun MpvrxTheme(
   val appTheme by preferences.appTheme.collectAsState()
   val customTheme by preferences.customTheme.collectAsState()
   val selectedCustomThemeName by preferences.selectedCustomThemeName.collectAsState()
+  val liquidGlassEnabled by preferences.liquidGlassEnabled.collectAsState()
+  val liquidGlassMode by preferences.liquidGlassMode.collectAsState()
   val useSystemFont by preferences.useSystemFont.collectAsState()
   val googleFontFamily by preferences.googleFontFamily.collectAsState()
   val googleFontRevision by preferences.googleFontRevision.collectAsState()
@@ -344,12 +352,18 @@ fun MpvrxTheme(
     }
   val emphasizedTypography = remember(typography) { emphasizedTypography(typography) }
 
+  val isGrayTheme = darkMode == DarkMode.Gray
   val useDarkTheme =
     when (darkMode) {
       DarkMode.Dark -> true
+      DarkMode.Gray -> true
       DarkMode.Light -> false
       DarkMode.System -> darkTheme
     }
+  val softGlassActive =
+    liquidGlassEnabled &&
+      liquidGlassMode != app.gyrolet.mpvrx.preferences.LiquidGlassMode.Solid &&
+      Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
   val customThemeDefinition =
     CustomThemeDefinition
       .parseCollection(customTheme)
@@ -363,6 +377,7 @@ fun MpvrxTheme(
       customTheme = customThemeDefinition,
       useDarkTheme = true,
       amoledMode = amoledMode,
+      grayMode = isGrayTheme,
     )
   val colorScheme =
     if (useDarkTheme) {
@@ -374,6 +389,7 @@ fun MpvrxTheme(
         customTheme = customThemeDefinition,
         useDarkTheme = false,
         amoledMode = amoledMode,
+        grayMode = false,
       )
     }
 
@@ -385,6 +401,8 @@ fun MpvrxTheme(
     LocalAppFontFamily provides resolvedFontFamily,
     LocalEmphasizedTypography provides emphasizedTypography,
     LocalDarkAppColorScheme provides darkColorScheme,
+    LocalIsGrayTheme provides isGrayTheme,
+    LocalSoftGlassActive provides softGlassActive,
   ) {
     ThemeTransitionContent {
       MaterialExpressiveTheme(
@@ -411,16 +429,53 @@ fun MpvrxTheme(
   }
 }
 
-private fun ColorScheme.ondaliraSurfaces(): ColorScheme {
-  fun tint(base: Color, amount: Float) = androidx.compose.ui.graphics.lerp(base, primary, amount)
-  return copy(
-    surfaceContainerLowest = tint(surfaceContainerLowest, 0.015f),
-    surfaceContainerLow = tint(surfaceContainerLow, 0.04f),
-    surfaceContainer = tint(surfaceContainer, 0.065f),
-    surfaceContainerHigh = tint(surfaceContainerHigh, 0.09f),
-    surfaceContainerHighest = tint(surfaceContainerHighest, 0.115f),
-    outlineVariant = androidx.compose.ui.graphics.lerp(outlineVariant, secondary, 0.18f),
-  )
+private fun ColorScheme.ondaliraSurfaces(
+  useDarkTheme: Boolean,
+  amoledMode: Boolean,
+  grayMode: Boolean,
+  isDefaultPalette: Boolean,
+): ColorScheme {
+  if (grayMode) return withGraySurfaces()
+  if (useDarkTheme && amoledMode) return this
+  // Keep Light/Dark Normal mode surfaces crisp, neutral and genuinely opaque so accents
+  // highlight selection/actions without tinting every card or washing out contrast.
+  return if (isDefaultPalette && !useDarkTheme) {
+    copy(
+      background = ondaliraLightCanvas,
+      surface = ondaliraLightCanvas,
+      onBackground = ondaliraLightInk,
+      onSurface = ondaliraLightInk,
+      onSurfaceVariant = ondaliraLightInkMuted,
+      surfaceContainerLowest = Color(0xFFFFFFFF),
+      surfaceContainerLow = Color(0xFFFFFCF9),
+      surfaceContainer = ondaliraLightSurface,
+      surfaceContainerHigh = ondaliraLightSurfaceHigh,
+      surfaceContainerHighest = ondaliraLightSurfaceHighest,
+      surfaceVariant = ondaliraLightSurfaceHigh,
+      outline = Color(0xFFB5A99B),
+      outlineVariant = ondaliraLightOutline,
+    )
+  } else if (isDefaultPalette && useDarkTheme) {
+    copy(
+      background = ondaliraDarkCanvas,
+      surface = ondaliraDarkCanvas,
+      onBackground = ondaliraDarkInk,
+      onSurface = ondaliraDarkInk,
+      onSurfaceVariant = ondaliraDarkInkMuted,
+      surfaceContainerLowest = Color(0xFF0A141A),
+      surfaceContainerLow = Color(0xFF12202A),
+      surfaceContainer = ondaliraDarkSurface,
+      surfaceContainerHigh = ondaliraDarkSurfaceHigh,
+      surfaceContainerHighest = ondaliraDarkSurfaceHighest,
+      surfaceVariant = ondaliraDarkSurfaceHigh,
+      outline = Color(0xFF476071),
+      outlineVariant = ondaliraDarkOutline,
+    )
+  } else {
+    copy(
+      outlineVariant = androidx.compose.ui.graphics.lerp(outlineVariant, onSurface, 0.08f),
+    )
+  }
 }
 
 internal fun resolveAppColorScheme(
@@ -429,57 +484,58 @@ internal fun resolveAppColorScheme(
   customTheme: CustomThemeDefinition?,
   useDarkTheme: Boolean,
   amoledMode: Boolean,
+  grayMode: Boolean = false,
 ): ColorScheme =
-  customTheme?.let { definition ->
-    if (useDarkTheme) definition.darkColorScheme(amoledMode) else definition.lightColorScheme()
-  } ?: when {
-    appTheme.isDynamic && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-      when {
-        useDarkTheme && amoledMode -> {
-          dynamicDarkColorScheme(context).copy(
-            background = backgroundPureBlack,
-            surface = surfacePureBlack,
-            surfaceDim = surfaceDimPureBlack,
-            surfaceBright = surfaceBrightPureBlack,
-            surfaceContainerLowest = surfaceContainerLowestPureBlack,
-            // AMOLED keeps the background fully black while preference tiles share
-            // one neutral raised tone. Previously "Low" was nearly black and
-            // "High" was tinted, so adjacent settings looked unrelated.
-            surfaceContainerLow = surfaceContainerHighPureBlack,
-            surfaceContainer = surfaceContainerHighPureBlack,
-            surfaceContainerHigh = surfaceContainerHighPureBlack,
-            surfaceContainerHighest = surfaceContainerHighestPureBlack,
-          )
+  (
+    customTheme?.let { definition ->
+      if (useDarkTheme || grayMode) definition.darkColorScheme(amoledMode && !grayMode) else definition.lightColorScheme()
+    } ?: when {
+      appTheme.isDynamic && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
+        when {
+          grayMode -> dynamicDarkColorScheme(context).withGraySurfaces()
+          useDarkTheme && amoledMode -> {
+            dynamicDarkColorScheme(context).copy(
+              background = backgroundPureBlack,
+              surface = surfacePureBlack,
+              surfaceDim = surfaceDimPureBlack,
+              surfaceBright = surfaceBrightPureBlack,
+              surfaceContainerLowest = surfaceContainerLowestPureBlack,
+              surfaceContainerLow = surfaceContainerHighPureBlack,
+              surfaceContainer = surfaceContainerHighPureBlack,
+              surfaceContainerHigh = surfaceContainerHighPureBlack,
+              surfaceContainerHighest = surfaceContainerHighestPureBlack,
+            )
+          }
+          useDarkTheme -> dynamicDarkColorScheme(context)
+          else -> dynamicLightColorScheme(context).withComfortableLightSurfaces()
         }
-        useDarkTheme -> dynamicDarkColorScheme(context)
-        else -> dynamicLightColorScheme(context).withComfortableLightSurfaces()
       }
+      grayMode -> appTheme.getGrayColorScheme()
+      useDarkTheme && amoledMode -> appTheme.getAmoledColorScheme()
+      useDarkTheme -> appTheme.getDarkColorScheme()
+      else -> appTheme.getLightColorScheme()
     }
-    useDarkTheme && amoledMode -> appTheme.getAmoledColorScheme()
-    useDarkTheme -> appTheme.getDarkColorScheme()
-    else -> appTheme.getLightColorScheme()
-  }.ondaliraSurfaces()
+  ).ondaliraSurfaces(
+    useDarkTheme = useDarkTheme,
+    amoledMode = amoledMode,
+    grayMode = grayMode,
+    isDefaultPalette = customTheme == null && appTheme == AppTheme.Lavender,
+  )
 
 /** Keeps wallpaper-derived accents while replacing near-white full-screen surfaces. */
-private fun ColorScheme.withComfortableLightSurfaces(): ColorScheme {
-  val base = Color(0xFFF7F5F8)
-
-  fun tint(amount: Float) =
-    androidx.compose.ui.graphics
-      .lerp(base, primary, amount)
-
-  return copy(
-    background = tint(0.018f),
-    surface = tint(0.018f),
-    surfaceDim = tint(0.085f),
-    surfaceBright = Color(0xFFFBF9FC),
-    surfaceContainerLowest = Color(0xFFFBF9FC),
-    surfaceContainerLow = tint(0.030f),
-    surfaceContainer = tint(0.050f),
-    surfaceContainerHigh = tint(0.072f),
-    surfaceContainerHighest = tint(0.098f),
+private fun ColorScheme.withComfortableLightSurfaces(): ColorScheme =
+  copy(
+    background = ondaliraLightCanvas,
+    surface = ondaliraLightCanvas,
+    surfaceDim = ondaliraLightSurfaceHighest,
+    surfaceBright = Color(0xFFFFFFFF),
+    surfaceContainerLowest = Color(0xFFFFFFFF),
+    surfaceContainerLow = Color(0xFFFFFCF9),
+    surfaceContainer = ondaliraLightSurface,
+    surfaceContainerHigh = ondaliraLightSurfaceHigh,
+    surfaceContainerHighest = ondaliraLightSurfaceHighest,
+    outlineVariant = ondaliraLightOutline,
   )
-}
 
 enum class DarkMode(
   @StringRes val titleRes: Int,
@@ -487,6 +543,7 @@ enum class DarkMode(
   Dark(R.string.pref_appearance_darkmode_dark),
   Light(R.string.pref_appearance_darkmode_light),
   System(R.string.pref_appearance_darkmode_system),
+  Gray(R.string.pref_appearance_darkmode_gray),
 }
 
 private const val RIPPLE_DRAGGED_ALPHA = .5f

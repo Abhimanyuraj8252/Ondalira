@@ -566,7 +566,7 @@ fun MusicLibraryContent(
           } else {
             Box {
               BrowserTopBar(
-                title = stringResource(R.string.ui_music),
+                title = stringResource(R.string.app_name),
                 colors = browserTopBarColors(containerColor = Color.Transparent),
                 isInSelectionMode = activeSelectionManager.isInSelectionMode,
                 selectedCount = activeSelectionManager.selectedCount,
@@ -644,11 +644,20 @@ fun MusicLibraryContent(
                 onRenameClick = null,
                 isSingleSelection = activeSelectionManager.isSingleSelection,
                 onInfoClick = if (selectedTab == MusicTab.SONGS) showSongSelectionInfo else null,
-                titleTrailing = {
-                  MusicSourceDropdown()
-                },
               )
             }
+          }
+
+          val musicGlass = app.gyrolet.mpvrx.ui.theme.LocalSoftGlassActive.current
+          val musicCs = MaterialTheme.colorScheme
+
+          if (!activeSelectionManager.isInSelectionMode && !isSearchActive) {
+            app.gyrolet.mpvrx.ui.browser.components.OndaliraSectionTitleRow(
+              title = stringResource(R.string.ui_music),
+              icon = Icons.RoundedFilled.Audiotrack,
+              iconTint = musicCs.primary,
+              trailing = { MusicSourceDropdown() },
+            )
           }
 
           if (selectedTab == MusicTab.FOLDERS) {
@@ -675,40 +684,135 @@ fun MusicLibraryContent(
             )
           }
 
-          PrimaryScrollableTabRow(
-            selectedTabIndex = pagerState.currentPage.coerceIn(0, (visibleTabs.size - 1).coerceAtLeast(0)),
-            containerColor = Color.Transparent,
-            contentColor = MaterialTheme.colorScheme.primary,
-            edgePadding = 8.dp,
-            divider = {},
+          // Clean Single-Row 5-Tab Bar matching Ref #3 (Music): stacked icon + 1-line label, never wraps.
+          Surface(
+            shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp),
+            color = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardColor(elevated = false, glass = musicGlass),
+            border = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardBorder(selected = false, glass = musicGlass),
+            modifier =
+              Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 4.dp),
           ) {
-            visibleTabs.forEachIndexed { index, tab ->
-              Tab(
-                selected = pagerState.currentPage == index,
-                onClick = {
-                  if (pagerState.settledPage == index && (tab == MusicTab.SONGS || tab == MusicTab.FOLDERS)) {
-                    if (!activeSelectionManager.isInSelectionMode) locatePlayingSong(tab)
-                  } else {
-                    songToLocate = null
-                    folderSongToLocate = null
-                    if (selectedTab != tab) navigationHaptics.selection(true)
-                    musicViewModel.setTab(tab)
+            Row(
+              modifier = Modifier.fillMaxWidth().padding(3.dp),
+              horizontalArrangement = Arrangement.spacedBy(2.dp),
+              verticalAlignment = Alignment.CenterVertically,
+            ) {
+              visibleTabs.forEachIndexed { index, tab ->
+                val isSelected = pagerState.currentPage == index
+                val tabIcon =
+                  when (tab) {
+                    MusicTab.SONGS -> Icons.RoundedFilled.Audiotrack
+                    MusicTab.ALBUMS -> Icons.RoundedFilled.Subscriptions
+                    MusicTab.ARTISTS -> Icons.RoundedFilled.Person
+                    MusicTab.PLAYLISTS -> Icons.RoundedFilled.QueueMusic
+                    MusicTab.FOLDERS -> Icons.RoundedFilled.Folder
                   }
-                },
-                text = {
-                  Text(
-                    text = stringResource(tab.titleRes),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = if (pagerState.currentPage == index) FontWeight.Bold else FontWeight.Medium,
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Ellipsis,
-                  )
-                },
-              )
+                Surface(
+                  onClick = {
+                    if (pagerState.settledPage == index && (tab == MusicTab.SONGS || tab == MusicTab.FOLDERS)) {
+                      if (!activeSelectionManager.isInSelectionMode) locatePlayingSong(tab)
+                    } else {
+                      songToLocate = null
+                      folderSongToLocate = null
+                      if (selectedTab != tab) navigationHaptics.selection(true)
+                      musicViewModel.setTab(tab)
+                    }
+                  },
+                  shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
+                  color = if (isSelected) musicCs.primary else Color.Transparent,
+                  contentColor = if (isSelected) musicCs.onPrimary else musicCs.onSurfaceVariant,
+                  modifier = Modifier.weight(1f),
+                ) {
+                  Column(
+                    modifier = Modifier.padding(vertical = 6.dp, horizontal = 2.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                  ) {
+                    Icon(
+                      imageVector = tabIcon,
+                      contentDescription = null,
+                      modifier = Modifier.size(17.dp),
+                    )
+                    Text(
+                      text = stringResource(tab.titleRes),
+                      style = MaterialTheme.typography.labelSmall,
+                      fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                      maxLines = 1,
+                      softWrap = false,
+                      overflow = TextOverflow.Ellipsis,
+                    )
+                  }
+                }
+              }
             }
           }
-          HorizontalDivider(Modifier.padding(horizontal = BrowserHeaderCornerRadius))
+
+          if (selectedTab != MusicTab.FOLDERS) {
+            val totalSongsSizeBytes = remember(songs) { songs.sumOf { it.size } }
+            val summaryText =
+              remember(selectedTab, songs.size, albums.size, artists.size, playlists.size, totalSongsSizeBytes) {
+                when (selectedTab) {
+                  MusicTab.SONGS -> {
+                    val base = "${songs.size} ${if (songs.size == 1) "song" else "songs"}"
+                    if (totalSongsSizeBytes > 0L) {
+                      "$base \u2022 ${app.gyrolet.mpvrx.utils.storage.VideoScanUtils.formatFileSize(totalSongsSizeBytes)}"
+                    } else {
+                      base
+                    }
+                  }
+                  MusicTab.ALBUMS -> "${albums.size} ${if (albums.size == 1) "album" else "albums"}"
+                  MusicTab.ARTISTS -> "${artists.size} ${if (artists.size == 1) "artist" else "artists"}"
+                  MusicTab.PLAYLISTS -> "${playlists.size} ${if (playlists.size == 1) "playlist" else "playlists"}"
+                  MusicTab.FOLDERS -> ""
+                }
+              }
+            Row(
+              modifier =
+                Modifier
+                  .fillMaxWidth()
+                  .padding(horizontal = 16.dp, vertical = 4.dp),
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+              Text(
+                text = summaryText,
+                style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                fontWeight = FontWeight.Medium,
+                color = musicCs.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+              )
+              Surface(
+                shape = CircleShape,
+                color = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardColor(elevated = true, glass = musicGlass),
+                border = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardBorder(selected = false, glass = musicGlass),
+              ) {
+                Row(
+                  modifier = Modifier.padding(3.dp),
+                  horizontalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                  listOf(
+                    MusicViewMode.LIST to Icons.RoundedFilled.ViewList,
+                    MusicViewMode.GRID to Icons.RoundedFilled.GridView,
+                  ).forEach { (mode, modeIcon) ->
+                    val modeSelected = viewMode == mode
+                    Surface(
+                      onClick = { musicViewModel.setViewMode(mode) },
+                      shape = CircleShape,
+                      color = if (modeSelected) musicCs.primary else Color.Transparent,
+                      contentColor = if (modeSelected) musicCs.onPrimary else musicCs.onSurfaceVariant,
+                    ) {
+                      Box(modifier = Modifier.size(30.dp), contentAlignment = Alignment.Center) {
+                        Icon(modeIcon, contentDescription = mode.name, modifier = Modifier.size(16.dp))
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
         }
       },
     ) { innerPadding ->
@@ -1601,7 +1705,7 @@ private fun ArtistAvatarImage(
     modifier =
       modifier
         .clip(CircleShape)
-        .background(MaterialTheme.colorScheme.primaryContainer),
+        .background(MaterialTheme.colorScheme.surfaceContainerHigh),
     contentAlignment = Alignment.Center,
   ) {
     if (!url.isNullOrBlank()) {
@@ -1803,7 +1907,7 @@ private fun SongGridCard(
             .fillMaxWidth()
             .aspectRatio(1f)
             .clip(AppShapeScale.medium)
-            .background(MaterialTheme.colorScheme.surfaceVariant),
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh),
         contentAlignment = Alignment.Center,
       ) {
         LocalAlbumArtImage(
@@ -2037,7 +2141,7 @@ private fun AlbumGridCard(
             .fillMaxWidth()
             .aspectRatio(1f)
             .clip(AppShapeScale.medium)
-            .background(MaterialTheme.colorScheme.surfaceVariant),
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh),
         contentAlignment = Alignment.Center,
       ) {
         LocalAlbumArtImage(
@@ -2127,7 +2231,7 @@ private fun AlbumListCard(
           Modifier
             .size(coverArtSizeDp.dp)
             .clip(AppShapeScale.medium)
-            .background(MaterialTheme.colorScheme.surfaceVariant),
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh),
         contentAlignment = Alignment.Center,
       ) {
         LocalAlbumArtImage(
@@ -2403,7 +2507,7 @@ private fun PlaylistArtCollage(
       modifier
         .aspectRatio(1f)
         .clip(AppShapeScale.medium)
-        .background(MaterialTheme.colorScheme.surfaceVariant),
+        .background(MaterialTheme.colorScheme.surfaceContainerHigh),
     contentAlignment = Alignment.Center,
   ) {
     when (collageSongs.size) {

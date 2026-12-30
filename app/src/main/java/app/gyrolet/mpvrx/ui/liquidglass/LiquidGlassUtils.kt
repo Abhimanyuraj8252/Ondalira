@@ -92,6 +92,7 @@ internal val LocalLiquidGlassPlayerKind = staticCompositionLocalOf<LiquidGlassPl
 internal fun liquidGlassMasterAndKindEnabled(kind: LiquidGlassPlayerKind?): Boolean {
   val preferences = koinInject<AppearancePreferences>()
   val enabled by preferences.liquidGlassEnabled.collectAsState()
+  val mode by preferences.liquidGlassMode.collectAsState()
   val inVideoPlayer by preferences.liquidGlassInVideoPlayer.collectAsState()
   val inAudioPlayer by preferences.liquidGlassInAudioPlayer.collectAsState()
   val kindEnabled =
@@ -100,7 +101,10 @@ internal fun liquidGlassMasterAndKindEnabled(kind: LiquidGlassPlayerKind?): Bool
       LiquidGlassPlayerKind.Audio -> inAudioPlayer
       null -> true
     }
-  return enabled && kindEnabled
+  return enabled &&
+    mode != app.gyrolet.mpvrx.preferences.LiquidGlassMode.Solid &&
+    Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+    kindEnabled
 }
 
 /**
@@ -174,6 +178,7 @@ fun rememberLiquidGlassSettings(): LiquidGlassSettings =
 @Composable
 internal fun collectGlassSettings(hdrVideoOutput: Boolean): LiquidGlassSettings {
   val preferences = koinInject<AppearancePreferences>()
+  val mode by preferences.liquidGlassMode.collectAsState()
   val opacity by preferences.liquidGlassOpacity.collectAsState()
   val blur by preferences.liquidGlassBlur.collectAsState()
   val refractionHeight by preferences.liquidGlassRefractionHeight.collectAsState()
@@ -188,13 +193,29 @@ internal fun collectGlassSettings(hdrVideoOutput: Boolean): LiquidGlassSettings 
   val highlightStrength by preferences.liquidGlassHighlightStrength.collectAsState()
   val highlightWidth by preferences.liquidGlassHighlightWidth.collectAsState()
   val highlightBlur by preferences.liquidGlassHighlightBlur.collectAsState()
+  val lowEnd = app.gyrolet.mpvrx.ui.theme.rememberLowEndDevice()
 
   fun Float.bounded(
     default: Float,
     range: ClosedFloatingPointRange<Float> = 0f..2f,
   ): Float = if (isFinite()) coerceIn(range) else default
 
+  val modeFactor =
+    when (mode) {
+      app.gyrolet.mpvrx.preferences.LiquidGlassMode.Solid -> 0f
+      app.gyrolet.mpvrx.preferences.LiquidGlassMode.Balanced -> 0.72f
+      app.gyrolet.mpvrx.preferences.LiquidGlassMode.Auto -> if (lowEnd) 0.55f else 0.90f
+      app.gyrolet.mpvrx.preferences.LiquidGlassMode.Full -> 1f
+    }
+  val allowLiveRefraction =
+    !hdrVideoOutput &&
+      Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+      mode != app.gyrolet.mpvrx.preferences.LiquidGlassMode.Solid &&
+      !(lowEnd && mode == app.gyrolet.mpvrx.preferences.LiquidGlassMode.Auto)
+
   return remember(
+    mode,
+    lowEnd,
     opacity,
     blur,
     refractionHeight,
@@ -213,20 +234,21 @@ internal fun collectGlassSettings(hdrVideoOutput: Boolean): LiquidGlassSettings 
   ) {
     LiquidGlassSettings(
       opacity.bounded(1f, 0f..1f),
-      blur.bounded(1f),
-      refractionHeight.bounded(1f),
-      refractionAmount.bounded(1f),
-      depthEffect,
-      chromaticAberration,
-      vibrancy,
+      blur.bounded(1f) * modeFactor,
+      refractionHeight.bounded(1f) * (if (allowLiveRefraction) modeFactor else 0f),
+      refractionAmount.bounded(1f) * (if (allowLiveRefraction) modeFactor else 0f),
+      depthEffect && allowLiveRefraction,
+      // Restrained optical glass: avoid harsh neon chromatic fringes in Balanced/Auto.
+      chromaticAberration && mode == app.gyrolet.mpvrx.preferences.LiquidGlassMode.Full && allowLiveRefraction,
+      vibrancy && mode != app.gyrolet.mpvrx.preferences.LiquidGlassMode.Solid,
       saturation.bounded(1f),
       brightness.bounded(0f, -1f..1f),
       contrast.bounded(1f),
       highlightStyle,
-      highlightStrength.bounded(1f),
-      highlightWidth.bounded(1f),
-      highlightBlur.bounded(1f),
-      allowRefraction = !hdrVideoOutput,
+      highlightStrength.bounded(0.7f).coerceAtMost(1.25f),
+      highlightWidth.bounded(0.7f).coerceAtMost(1.4f),
+      highlightBlur.bounded(0.8f),
+      allowRefraction = allowLiveRefraction,
     )
   }
 }

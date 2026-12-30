@@ -1,43 +1,47 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.gyrolet.mpvrx.presentation.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.gyrolet.mpvrx.R
+import app.gyrolet.mpvrx.ui.icons.Icon
+import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.player.controls.components.rememberTvInitialFocusRequester
 import app.gyrolet.mpvrx.ui.player.controls.components.tvFocusHighlight
 import app.gyrolet.mpvrx.ui.player.controls.components.tvInitialFocus
-import app.gyrolet.mpvrx.ui.theme.AppConnectedShapeTokens
-import app.gyrolet.mpvrx.ui.theme.ConnectedLayout
-import app.gyrolet.mpvrx.ui.theme.animatedConnectedContainerColor
+import app.gyrolet.mpvrx.ui.theme.LocalSoftGlassActive
+import app.gyrolet.mpvrx.ui.theme.OndaliraSurface
 import app.gyrolet.mpvrx.ui.theme.appPressFeedback
-import app.gyrolet.mpvrx.ui.theme.rememberConnectedShape
 
-/** The app-wide immediate-selection picker, including preference-backed settings. */
+/** Clean Material-inspired immediate-selection picker. */
 @Composable
 fun <T> AppSingleChoiceDialog(
   value: T,
@@ -48,10 +52,11 @@ fun <T> AppSingleChoiceDialog(
   valueToText: @Composable (T) -> AnnotatedString = { AnnotatedString(it.toString()) },
 ) {
   val selectedIndex = values.indexOf(value).coerceAtLeast(0)
-  // Landscape phones have little height: shorter rows show one more option without scrolling.
   val compactHeight = LocalConfiguration.current.screenHeightDp < 500
   val listState = rememberLazyListState(initialFirstVisibleItemIndex = selectedIndex)
   val initialFocus = rememberTvInitialFocusRequester(requestKey = selectedIndex)
+  val glass = LocalSoftGlassActive.current
+  val cs = MaterialTheme.colorScheme
   AppAlertDialog(
     onDismissRequest = onDismissRequest,
     title = title,
@@ -64,27 +69,25 @@ fun <T> AppSingleChoiceDialog(
       LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxWidth().selectableGroup(),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
       ) {
         itemsIndexed(values) { index, itemValue ->
           val selected = itemValue == value
           val interactionSource = remember { MutableInteractionSource() }
-          val pressed by interactionSource.collectIsPressedAsState()
-          val cs = MaterialTheme.colorScheme
-          val shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp)
+          val shape = RoundedCornerShape(14.dp)
           Surface(
             modifier = Modifier.appPressFeedback(interactionSource, pressedScale = 0.985f),
             shape = shape,
             color =
               if (selected) {
-                cs.primary.copy(alpha = 0.14f)
+                OndaliraSurface.softAccentPillColor(cs.primary, glass)
               } else {
                 cs.surfaceContainerLow
               },
             border =
-              androidx.compose.foundation.BorderStroke(
+              BorderStroke(
                 width = if (selected) 1.dp else 0.75.dp,
-                color = if (selected) cs.primary.copy(alpha = 0.45f) else cs.outlineVariant.copy(alpha = 0.22f),
+                color = if (selected) cs.primary.copy(alpha = 0.50f) else cs.outlineVariant.copy(alpha = 0.45f),
               ),
             contentColor = cs.onSurface,
           ) {
@@ -92,7 +95,7 @@ fun <T> AppSingleChoiceDialog(
               modifier =
                 Modifier
                   .fillMaxWidth()
-                  .heightIn(min = if (compactHeight) 48.dp else 54.dp)
+                  .heightIn(min = if (compactHeight) 48.dp else 52.dp)
                   .then(if (index == selectedIndex) Modifier.tvInitialFocus(initialFocus) else Modifier)
                   .tvFocusHighlight(shape, clipToShape = false)
                   .selectable(
@@ -104,15 +107,41 @@ fun <T> AppSingleChoiceDialog(
                       onDismissRequest()
                       onValueChange(itemValue)
                     },
-                  ).padding(horizontal = 16.dp, vertical = if (compactHeight) 8.dp else 12.dp),
-              horizontalArrangement = Arrangement.spacedBy(14.dp),
+                  ).padding(horizontal = 14.dp, vertical = if (compactHeight) 8.dp else 10.dp),
+              horizontalArrangement = Arrangement.spacedBy(12.dp),
               verticalAlignment = Alignment.CenterVertically,
             ) {
-              RadioButton(selected = selected, onClick = null)
+              Surface(
+                shape = CircleShape,
+                color = if (selected) cs.primary else Color.Transparent,
+                border =
+                  if (selected) {
+                    null
+                  } else {
+                    BorderStroke(1.5.dp, cs.outline.copy(alpha = 0.7f))
+                  },
+                modifier = Modifier.size(20.dp),
+              ) {
+                if (selected) {
+                  Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                      Icons.RoundedFilled.Check,
+                      contentDescription = null,
+                      tint = cs.onPrimary,
+                      modifier = Modifier.size(13.dp),
+                    )
+                  }
+                }
+              }
               Text(
                 text = valueToText(itemValue),
-                style = MaterialTheme.typography.bodyLarge,
-                color = if (selected) cs.primary else cs.onSurface,
+                style =
+                  if (selected) {
+                    MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold)
+                  } else {
+                    MaterialTheme.typography.bodyLarge
+                  },
+                color = if (selected) cs.onSurface else cs.onSurface,
                 modifier = Modifier.weight(1f),
               )
             }

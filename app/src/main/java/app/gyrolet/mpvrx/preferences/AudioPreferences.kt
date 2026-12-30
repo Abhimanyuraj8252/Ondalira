@@ -59,8 +59,8 @@ class AudioPreferences(
   val equalizerToneY = preferenceStore.getInt("audio_equalizer_tone_y", 0)
   val equalizerFocused = preferenceStore.getBoolean("audio_equalizer_focused", false)
   val equalizerVolumeBoost = preferenceStore.getInt("audio_equalizer_volume_boost", 0)
-  val showAudioVisualizer = preferenceStore.getBoolean("show_audio_visualizer", true)
-  val audioVisualizerStyle = preferenceStore.getEnum("audio_visualizer_style", AudioVisualizerStyle.Blob)
+  val showAudioVisualizer = preferenceStore.getBoolean("show_audio_visualizer", false)
+  val audioVisualizerStyle = preferenceStore.getEnum("audio_visualizer_style", AudioVisualizerStyle.Orbital)
   val audioOrientation = preferenceStore.getEnum("audio_player_orientation", AudioPlayerOrientation.Auto)
   val dualPaneForTablet = preferenceStore.getBoolean("audio_dual_pane_for_tablet", true)
   val audioAmbientMode = preferenceStore.getBoolean("audio_ambient_mode", true)
@@ -152,6 +152,7 @@ enum class AudioPlayerOrientation(
 enum class AudioVisualizerStyle(
   @StringRes val title: Int,
 ) {
+  Orbital(R.string.pref_audio_visualizer_style_orbital),
   Blob(R.string.pref_audio_visualizer_style_blob),
   Galaxy(R.string.pref_audio_visualizer_style_galaxy),
   Cuboid(R.string.pref_audio_visualizer_style_cuboid),

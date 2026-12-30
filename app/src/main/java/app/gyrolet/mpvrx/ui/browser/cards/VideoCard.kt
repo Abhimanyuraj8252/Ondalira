@@ -12,6 +12,8 @@ package app.gyrolet.mpvrx.ui.browser.cards
 import android.graphics.Bitmap
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -383,25 +385,23 @@ fun VideoCard(
           onLongClick = onLongClick,
         ),
     shape = cardShape,
-    border =
-      if (isSelected) {
-        androidx.compose.foundation.BorderStroke(1.25.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.8f))
-      } else if (!app.gyrolet.mpvrx.ui.theme.LocalAppWallpaperActive.current) {
-        androidx.compose.foundation.BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.28f))
-      } else {
-        null
-      },
-    colors = CardDefaults.cardColors(containerColor = if (app.gyrolet.mpvrx.ui.theme.LocalAppWallpaperActive.current) Color.Transparent else MaterialTheme.colorScheme.surfaceContainerLow),
+    border = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardBorder(selected = isSelected),
+    colors =
+      CardDefaults.cardColors(
+        containerColor = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardColor(selected = isSelected),
+      ),
   ) {
     // Measure visible content so short titles and fewer chips leave no reserved footer.
     Box(modifier = Modifier.fillMaxWidth()) {
-      Box(
-        modifier =
-          Modifier
-            .matchParentSize()
-            .clip(cardShape)
-            .background(selectionContainerColor),
-      )
+      if (showSelectionBadge) {
+        Box(
+          modifier =
+            Modifier
+              .matchParentSize()
+              .clip(cardShape)
+              .background(selectionContainerColor),
+        )
+      }
 
       if (isGridMode) {
         val centerGridTitles = resolvedUiConfig.centerGridTitles
@@ -631,7 +631,7 @@ fun VideoCard(
               text = displayName,
               modifier = if (titleAction != null) Modifier.weight(1f) else Modifier,
               style =
-                MaterialTheme.typography.titleMedium.let { baseStyle ->
+                MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold).let { baseStyle ->
                   if (isRecentlyPlayed) baseStyle.copy(fontStyle = FontStyle.Italic) else baseStyle
                 },
               color =
@@ -933,9 +933,9 @@ fun VideoCard(
                 modifier = Modifier.weight(1f),
                 style =
                   if (useFolderNameStyle) {
-                    MaterialTheme.typography.titleMedium
+                    MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
                   } else {
-                    MaterialTheme.typography.titleSmall
+                    MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
                   }.let { baseStyle ->
                     if (isRecentlyPlayed) baseStyle.copy(fontStyle = FontStyle.Italic) else baseStyle
                   },
@@ -962,11 +962,35 @@ fun VideoCard(
               )
             }
             if (hasMetadataChips) {
-              Spacer(modifier = Modifier.height(if (sourceLabel != null) 0.dp else 4.dp))
+              Spacer(modifier = Modifier.height(if (sourceLabel != null) 2.dp else 3.dp))
+              val cleanMeta =
+                remember(
+                  showResolutionChip,
+                  video.isAudio,
+                  hasResolution,
+                  resolutionText,
+                  showFramerateInResolution,
+                  hasFps,
+                  fpsOnly,
+                  hasSizeChip,
+                  video.sizeFormatted,
+                  hasDateMetadataChip,
+                  video.dateModified,
+                ) {
+                  buildList {
+                    if (showResolutionChip && !video.isAudio && hasResolution) {
+                      add(resolutionText)
+                    } else if (!video.isAudio && showFramerateInResolution && hasFps && !(showResolutionChip && hasResolution)) {
+                      add("$fpsOnly FPS")
+                    }
+                    if (hasSizeChip) add(video.sizeFormatted)
+                    if (hasDateMetadataChip) add(formatVideoCardDate(video.dateModified))
+                  }.joinToString(" \u2022 ")
+                }
               FlowRow(
                 horizontalArrangement =
                   androidx.compose.foundation.layout.Arrangement
-                    .spacedBy(4.dp),
+                    .spacedBy(6.dp),
                 verticalArrangement =
                   androidx.compose.foundation.layout.Arrangement
                     .spacedBy(4.dp),
@@ -980,61 +1004,13 @@ fun VideoCard(
                 if (hasSubtitleChips) {
                   SubtitleMetadataChips(subtitleCodecs)
                 }
-                if (hasSizeChip) {
+                if (cleanMeta.isNotBlank()) {
                   Text(
-                    video.sizeFormatted,
-                    style = MaterialTheme.typography.labelSmall,
-                    modifier =
-                      Modifier
-                        .background(
-                          MaterialTheme.colorScheme.surfaceContainerHigh,
-                          AppShapeScale.small,
-                        ).padding(horizontal = 8.dp, vertical = 4.dp),
-                    color = MaterialTheme.colorScheme.onSurface,
-                  )
-                }
-                // Resolution and Framerate logic (List view)
-                if (showResolutionChip && !video.isAudio) {
-                  if (hasResolution) {
-                    Text(
-                      resolutionText,
-                      style = MaterialTheme.typography.labelSmall,
-                      modifier =
-                        Modifier
-                          .background(
-                            MaterialTheme.colorScheme.surfaceContainerHigh,
-                            AppShapeScale.small,
-                          ).padding(horizontal = 8.dp, vertical = 4.dp),
-                      color = MaterialTheme.colorScheme.onSurface,
-                    )
-                  }
-                }
-                if (!video.isAudio && showFramerateInResolution && hasFps && !(showResolutionChip && hasResolution)) {
-                  // Resolution is hidden, but framerate is enabled -> show only framerate
-                  Text(
-                    "$fpsOnly FPS",
-                    style = MaterialTheme.typography.labelSmall,
-                    modifier =
-                      Modifier
-                        .background(
-                          MaterialTheme.colorScheme.surfaceContainerHigh,
-                          AppShapeScale.small,
-                        ).padding(horizontal = 8.dp, vertical = 4.dp),
-                    color = MaterialTheme.colorScheme.onSurface,
-                  )
-                }
-
-                if (hasDateMetadataChip) {
-                  Text(
-                    formatVideoCardDate(video.dateModified),
-                    style = MaterialTheme.typography.labelSmall,
-                    modifier =
-                      Modifier
-                        .background(
-                          MaterialTheme.colorScheme.surfaceContainerHigh,
-                          AppShapeScale.small,
-                        ).padding(horizontal = 8.dp, vertical = 4.dp),
-                    color = MaterialTheme.colorScheme.onSurface,
+                    text = cleanMeta,
+                    style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                   )
                 }
               }
@@ -1044,7 +1020,7 @@ fun VideoCard(
             Spacer(modifier = Modifier.width(8.dp))
             Text(
               text = video.durationFormatted,
-              style = MaterialTheme.typography.labelMedium,
+              style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
               color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
           }

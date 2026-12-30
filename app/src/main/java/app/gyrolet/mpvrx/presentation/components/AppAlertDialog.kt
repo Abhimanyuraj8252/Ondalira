@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.gyrolet.mpvrx.presentation.components
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,10 +12,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialogDefaults
 import androidx.compose.material3.BasicAlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Surface
@@ -35,16 +36,15 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import app.gyrolet.mpvrx.ui.components.rememberPopupBlur
-import app.gyrolet.mpvrx.ui.theme.AppConnectedShapeTokens
-import app.gyrolet.mpvrx.ui.theme.ConnectedLayout
+import app.gyrolet.mpvrx.ui.theme.LocalSoftGlassActive
+import app.gyrolet.mpvrx.ui.theme.OndaliraSurface
 import app.gyrolet.mpvrx.ui.theme.appDialogEnter
-import app.gyrolet.mpvrx.ui.theme.rememberConnectedShape
 
 internal enum class DialogActionEmphasis { None, Primary, Secondary }
 
 internal val LocalDialogActionEmphasis = staticCompositionLocalOf { DialogActionEmphasis.None }
 
-/** Shared expressive shell; callers retain their dismissal, input, focus and action behavior. */
+/** Clean Material-inspired dialog shell with optional Soft Optical Glass backing. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AppAlertDialog(
@@ -63,43 +63,33 @@ fun AppAlertDialog(
   tonalElevation: Dp = AlertDialogDefaults.TonalElevation,
   properties: DialogProperties = DialogProperties(),
   singleRowActions: Boolean = false,
-  /** Scroll the body when it exceeds the height left in landscape; leave off for lazy bodies. */
   scrollableBody: Boolean = false,
 ) {
   val colors = MaterialTheme.colorScheme
+  val glass = LocalSoftGlassActive.current
   val configuration = LocalConfiguration.current
-  // Short windows are landscape phones: give the body the height the larger
-  // portrait insets/padding used to squeeze out from under it.
   val compactHeight = configuration.screenHeightDp < 500
   val maximumHeight =
     (configuration.screenHeightDp.dp - if (compactHeight) 24.dp else 48.dp).coerceAtLeast(120.dp)
   val sectionPadding = if (compactHeight) 10.dp else 16.dp
   val bodyScrollState = rememberScrollState()
   val hasHeader = title != null || icon != null
-  val sections = (if (hasHeader) 1 else 0) + (if (text != null) 1 else 0) + 1
-  val bodyIndex = if (hasHeader) 1 else 0
-  val popupBlur = rememberPopupBlur(containerColor, shape)
-  val surfaceColor = popupBlur?.surfaceColor ?: colors.surfaceContainerHigh
-  val unifiedShape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp)
-  val dialogRim =
-    androidx.compose.ui.graphics.Brush.linearGradient(
-      listOf(
-        colors.primary.copy(alpha = 0.38f),
-        colors.outlineVariant.copy(alpha = 0.28f),
-        colors.secondary.copy(alpha = 0.24f),
-      ),
-    )
+  val unifiedShape = RoundedCornerShape(24.dp)
+  val popupBlur = if (glass) rememberPopupBlur(containerColor, unifiedShape) else null
+  val surfaceColor = popupBlur?.surfaceColor ?: OndaliraSurface.dialogColor(glass)
   BasicAlertDialog(onDismissRequest = onDismissRequest, modifier = modifier, properties = properties) {
     Surface(
       modifier = Modifier.appDialogEnter().then(popupBlur?.modifier ?: Modifier),
       shape = unifiedShape,
       color = surfaceColor,
-      border = BorderStroke(1.dp, dialogRim),
-      tonalElevation = if (popupBlur != null) 0.dp else 4.dp,
+      border = OndaliraSurface.cardBorder(selected = false, glass = glass),
+      tonalElevation = if (glass) 0.dp else 4.dp,
     ) {
       Column(
         modifier =
-          Modifier.widthIn(min = 280.dp, max = 560.dp).heightIn(max = maximumHeight),
+          Modifier
+            .widthIn(min = 280.dp, max = 560.dp)
+            .heightIn(max = maximumHeight),
       ) {
         if (hasHeader) {
           Row(
@@ -112,17 +102,16 @@ fun AppAlertDialog(
                   top = if (compactHeight) 14.dp else 20.dp,
                   bottom = if (text != null) 8.dp else 14.dp,
                 ),
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
           ) {
             if (icon != null) {
               Surface(
-                shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
-                color = colors.primaryContainer.copy(alpha = 0.72f),
-                border = BorderStroke(0.85.dp, colors.primary.copy(alpha = 0.32f)),
-                contentColor = colors.onPrimaryContainer,
+                shape = RoundedCornerShape(12.dp),
+                color = OndaliraSurface.softAccentPillColor(colors.primary, glass),
+                contentColor = colors.primary,
               ) {
-                Box(Modifier.size(42.dp), contentAlignment = Alignment.Center) { icon() }
+                Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) { icon() }
               }
             }
             if (title != null) {
@@ -150,14 +139,14 @@ fun AppAlertDialog(
             ProvideTextStyle(MaterialTheme.typography.bodyMedium.copy(color = textContentColor)) { text() }
           }
         }
-        androidx.compose.material3.HorizontalDivider(color = colors.outlineVariant.copy(alpha = 0.25f))
-        Box(
-          modifier = Modifier.fillMaxWidth(),
-        ) {
+        HorizontalDivider(
+          modifier = Modifier.padding(horizontal = 16.dp),
+          color = colors.outlineVariant.copy(alpha = 0.40f),
+        )
+        Box(modifier = Modifier.fillMaxWidth()) {
           if (singleRowActions) {
-            // Keep Cancel beside split confirmations while their status label changes width.
             Row(
-              modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+              modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
               horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
               verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -166,7 +155,6 @@ fun AppAlertDialog(
                   LocalDialogActionEmphasis provides DialogActionEmphasis.Secondary,
                 ) { dismissButton() }
               }
-              // Wrap the confirmation so unused width does not become a gap after Cancel.
               Box(Modifier.weight(1f, fill = false), contentAlignment = Alignment.CenterEnd) {
                 CompositionLocalProvider(
                   LocalDialogActionEmphasis provides DialogActionEmphasis.Primary,
@@ -175,7 +163,7 @@ fun AppAlertDialog(
             }
           } else {
             FlowRow(
-              modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+              modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
               horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
               verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {

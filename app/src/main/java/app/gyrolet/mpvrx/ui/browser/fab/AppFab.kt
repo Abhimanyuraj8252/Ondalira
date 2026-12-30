@@ -12,7 +12,9 @@ package app.gyrolet.mpvrx.ui.browser.fab
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FloatingActionButtonMenuItem
 import androidx.compose.material3.FloatingActionButtonMenuScope
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ToggleFloatingActionButton
+import androidx.compose.material3.ToggleFloatingActionButtonDefaults
 import androidx.compose.material3.ToggleFloatingActionButtonDefaults.animateIcon
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -27,9 +29,11 @@ internal fun AppToggleFab(
   modifier: Modifier = Modifier,
   content: @Composable (checkedProgress: Float) -> Unit,
 ) {
+  val cs = MaterialTheme.colorScheme
   ToggleFloatingActionButton(
     checked = checked,
     onCheckedChange = onCheckedChange,
+    containerColor = ToggleFloatingActionButtonDefaults.containerColor(cs.primary, cs.primary),
     modifier = modifier,
   ) {
     content(checkedProgress)
@@ -46,6 +50,7 @@ internal fun AppToggleFabIcon(
   Icon(
     imageVector = imageVector,
     contentDescription = contentDescription,
+    tint = MaterialTheme.colorScheme.onPrimary,
     modifier = Modifier.animateIcon({ if (enabled) checkedProgress else 0f }),
   )
 }

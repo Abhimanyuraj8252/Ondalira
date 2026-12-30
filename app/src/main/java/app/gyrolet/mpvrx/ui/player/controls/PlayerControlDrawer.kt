@@ -190,29 +190,27 @@ internal fun PlayerControlEdgeHandle(
     )
   val pullProgress = (animatedPull / thresholdPx).coerceIn(0f, 1f)
 
-  val accentPrimary = Color(0xFF22D3EE)
-  val accentSecondary = Color(0xFFA855F7)
-  val handleShape = remember { RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp) }
+  val accentPrimary = app.gyrolet.mpvrx.ui.theme.ondaliraTealDark
+  val handleShape = remember { RoundedCornerShape(topStart = 18.dp, bottomStart = 18.dp) }
   val handleBase =
     remember(pullProgress) {
       lerp(
-        Color(0xFF0E1320).copy(alpha = 0.82f),
-        Color(0xFF142138).copy(alpha = 0.94f),
+        Color(0xFF0E1A22).copy(alpha = 0.80f),
+        Color(0xFF162530).copy(alpha = 0.94f),
         pullProgress,
       )
     }
   val rimBrush =
     remember(pullProgress) {
-      val rimAlpha = 0.68f + pullProgress * 0.30f
+      val rimAlpha = 0.24f + pullProgress * 0.40f
       Brush.verticalGradient(
-        0f to accentPrimary.copy(alpha = rimAlpha),
-        0.5f to Color.White.copy(alpha = 0.78f),
-        1f to accentSecondary.copy(alpha = rimAlpha),
+        0f to Color.White.copy(alpha = rimAlpha),
+        1f to Color.White.copy(alpha = rimAlpha * 0.4f),
       )
     }
   val iconTint =
     remember(pullProgress) {
-      lerp(Color.White, accentPrimary, pullProgress * 0.45f)
+      lerp(Color.White, accentPrimary, pullProgress * 0.35f)
     }
 
   Box(
@@ -308,21 +306,14 @@ internal fun PlayerControlEdgeHandle(
                 scaleY = 1f + pullProgress * 0.14f
               },
         )
-        // Subtle luminous grip strip on the outer edge for instant affordance on black scenes.
+        // Subtle grip strip on the outer edge for clear affordance on dark scenes.
         Box(
           modifier =
             Modifier
               .width(3.dp)
               .height(26.dp)
               .clip(CircleShape)
-              .background(
-                Brush.verticalGradient(
-                  listOf(
-                    accentPrimary.copy(alpha = 0.85f),
-                    accentSecondary.copy(alpha = 0.85f),
-                  ),
-                ),
-              ),
+              .background(accentPrimary.copy(alpha = 0.72f)),
         )
       }
     }

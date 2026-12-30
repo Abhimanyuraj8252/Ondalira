@@ -237,6 +237,10 @@ private val APP_NAME_PREFIXES: List<Pair<String, FolderEmblem>> =
     "gbwhatsapp" to FolderEmblem.WhatsApp,
     "telegram" to FolderEmblem.Telegram,
     "instagram" to FolderEmblem.Instagram,
+    "instander" to FolderEmblem.Instagram,
+    "myinsta" to FolderEmblem.Instagram,
+    "snaptube" to FolderEmblem.Download,
+    "anime" to FolderEmblem.Movies,
     "facebook" to FolderEmblem.Facebook,
     "messenger" to FolderEmblem.Messenger,
     "snapchat" to FolderEmblem.Snapchat,
@@ -266,7 +270,10 @@ internal fun FolderPlaceholderIcon(
 ) {
   val emblem = remember(name, path, customIcon) { if (customIcon == null) folderEmblemFor(name, path) else null }
   val painter = emblem?.let { rememberAssetLogoPainter(it.assetPath) }
-  val emblemColor = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = EMBLEM_ALPHA)
+  val semanticTint = remember(name, path, customIcon) {
+    if (customIcon == null) app.gyrolet.mpvrx.ui.theme.OndaliraSurface.folderColorFor("$name $path") else tint
+  }
+  val emblemColor = Color(0xFF0E1A22).copy(alpha = 0.72f)
   val emblemFilter = remember(emblemColor) { ColorFilter.tint(emblemColor) }
   Icon(
     customIcon ?: Icons.RoundedFilled.Folder,
@@ -280,7 +287,7 @@ internal fun FolderPlaceholderIcon(
           drawFolderEmblem(painter, emblemFilter)
         }
       },
-    tint = tint,
+    tint = semanticTint,
   )
 }
 

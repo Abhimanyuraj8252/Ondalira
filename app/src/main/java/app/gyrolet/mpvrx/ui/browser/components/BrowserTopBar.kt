@@ -25,9 +25,11 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -94,9 +96,9 @@ internal val BrowserHeaderShape =
 @Composable
 internal fun browserHeaderColor(): Color =
   when {
-    LocalAppWallpaperActive.current -> Color.Transparent
+    LocalAppWallpaperActive.current || app.gyrolet.mpvrx.ui.theme.LocalSoftGlassActive.current -> Color.Transparent
     MaterialTheme.colorScheme.background == Color.Black -> Color.Black
-    else -> MaterialTheme.colorScheme.surfaceContainerLow
+    else -> MaterialTheme.colorScheme.background
   }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -118,29 +120,71 @@ private fun TopBarActionChip(
   contentDescription: String?,
   tint: Color,
 ) {
-  val chipShape = RoundedCornerShape(12.dp)
-  val wallpaperActive = LocalAppWallpaperActive.current
-  val chipFill =
-    if (wallpaperActive) {
-      MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.68f)
+  val glass = app.gyrolet.mpvrx.ui.theme.LocalSoftGlassActive.current
+  val chipShape = CircleShape
+  val chipFill = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.actionChipColor(glass)
+  val chipBorderColor =
+    if (glass) {
+      Color.White.copy(alpha = if (app.gyrolet.mpvrx.ui.theme.OndaliraSurface.isLight) 0.55f else 0.16f)
     } else {
-      MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.9f)
+      MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
     }
   Box(
     modifier =
       Modifier
-        .size(36.dp)
+        .size(38.dp)
         .clip(chipShape)
         .background(chipFill, chipShape)
-        .border(0.9.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f), chipShape),
+        .border(0.85.dp, chipBorderColor, chipShape),
     contentAlignment = Alignment.Center,
   ) {
     Icon(
       icon,
       contentDescription = contentDescription,
-      modifier = Modifier.size(20.dp),
+      modifier = Modifier.size(19.dp),
       tint = tint,
     )
+  }
+}
+
+/**
+ * Section label strip directly under the unified Ondalira TopAppBar (matches Core Workspace
+ * reference boards: colored icon + crisp bold screen title + optional trailing slot).
+ */
+@Composable
+fun OndaliraSectionTitleRow(
+  title: String,
+  icon: app.gyrolet.mpvrx.ui.icons.AppIcon,
+  modifier: Modifier = Modifier,
+  iconTint: Color = MaterialTheme.colorScheme.primary,
+  trailing: (@Composable RowScope.() -> Unit)? = null,
+) {
+  Row(
+    modifier =
+      modifier
+        .fillMaxWidth()
+        .padding(start = 16.dp, end = 14.dp, top = 4.dp, bottom = 6.dp),
+    verticalAlignment = Alignment.CenterVertically,
+  ) {
+    Icon(
+      imageVector = icon,
+      contentDescription = null,
+      tint = iconTint,
+      modifier = Modifier.size(22.dp),
+    )
+    androidx.compose.foundation.layout.Spacer(modifier = Modifier.width(8.dp))
+    Text(
+      text = title,
+      style = MaterialTheme.typography.titleLarge,
+      fontWeight = FontWeight.Bold,
+      color = MaterialTheme.colorScheme.onSurface.onWallpaper(),
+      maxLines = 1,
+      overflow = TextOverflow.Ellipsis,
+      modifier = Modifier.weight(1f),
+    )
+    if (trailing != null) {
+      trailing()
+    }
   }
 }
 
@@ -327,18 +371,9 @@ private fun NormalTopBar(
         } else {
           preferences.darkMode.set(DarkMode.Dark)
         }
-      DarkMode.Light ->
-        if (darkTheme) {
-          preferences.darkMode.set(DarkMode.System)
-        } else {
-          preferences.darkMode.set(DarkMode.Dark)
-        }
-      DarkMode.Dark ->
-        if (darkTheme) {
-          preferences.darkMode.set(DarkMode.Light)
-        } else {
-          preferences.darkMode.set(DarkMode.System)
-        }
+      DarkMode.Light -> preferences.darkMode.set(DarkMode.Dark)
+      DarkMode.Dark -> preferences.darkMode.set(DarkMode.Gray)
+      DarkMode.Gray -> preferences.darkMode.set(DarkMode.Light)
     }
   }
 
@@ -425,7 +460,12 @@ private fun NormalTopBar(
                   forceHeadlineSmall -> MaterialTheme.typography.headlineSmallEmphasized.copy(fontWeight = FontWeight.ExtraBold)
                   else -> MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold)
                 },
-              color = MaterialTheme.colorScheme.primary.onWallpaper(),
+              color =
+                if (title == stringResource(R.string.app_name)) {
+                  MaterialTheme.colorScheme.onSurface.onWallpaper()
+                } else {
+                  MaterialTheme.colorScheme.onSurface.onWallpaper()
+                },
               maxLines = 1,
               overflow = TextOverflow.Ellipsis,
             )

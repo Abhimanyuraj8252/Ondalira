@@ -82,6 +82,7 @@ object LiquidGlassPreferencesScreen : ScrollableSettingsScreen {
     val playerPanel = LocalPlayerSettingsPanel.current
     val supported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     val enabled by preferences.liquidGlassEnabled.collectAsState()
+    val glassMode by preferences.liquidGlassMode.collectAsState()
     val glassInHdr by preferences.liquidGlassInHdr.collectAsState()
     val glassInVideoPlayer by preferences.liquidGlassInVideoPlayer.collectAsState()
     val glassInAudioPlayer by preferences.liquidGlassInAudioPlayer.collectAsState()
@@ -118,10 +119,20 @@ object LiquidGlassPreferencesScreen : ScrollableSettingsScreen {
           val compactPreview = maxHeight < 420.dp
           Column(Modifier.fillMaxSize()) {
             if (!LocalPlayerSettingsPanel.current) {
-              LiquidGlassPreview(
-                enabled = enabled && supported,
-                height = if (compactPreview) 112.dp else 200.dp,
-                compact = compactPreview,
+              LiquidGlassComparisonHeader(
+                enabled = enabled && glassMode != app.gyrolet.mpvrx.preferences.LiquidGlassMode.Solid && supported,
+                supported = supported,
+                onSelectOptical = {
+                  if (supported) {
+                    preferences.liquidGlassEnabled.set(true)
+                    if (glassMode == app.gyrolet.mpvrx.preferences.LiquidGlassMode.Solid) {
+                      preferences.liquidGlassMode.set(app.gyrolet.mpvrx.preferences.LiquidGlassMode.Auto)
+                    }
+                  }
+                },
+                onSelectSolid = {
+                  preferences.liquidGlassEnabled.set(false)
+                },
               )
             }
             LazyColumn(
@@ -160,25 +171,13 @@ object LiquidGlassPreferencesScreen : ScrollableSettingsScreen {
               if (!playerPanel) {
                 item {
                   val lowEnd = rememberLowEndDevice()
-                  val currentBlur by preferences.liquidGlassBlur.collectAsState()
-                  val currentRefraction by preferences.liquidGlassRefractionAmount.collectAsState()
-                  val effectiveMode =
-                    when {
-                      !supported -> "Solid (Fallback)"
-                      !enabled -> "Solid (Off)"
-                      lowEnd -> "Balanced (Low-end safeguard)"
-                      Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU -> "Balanced (No AGSL lens < Android 13)"
-                      currentBlur >= 0.9f && currentRefraction >= 0.8f -> "Full"
-                      else -> "Balanced"
+                  val currentMode =
+                    if (!enabled || !supported) {
+                      app.gyrolet.mpvrx.preferences.LiquidGlassMode.Solid
+                    } else {
+                      glassMode
                     }
-                  val activePreset =
-                    when {
-                      !enabled -> "Solid"
-                      lowEnd && currentBlur <= 0.7f -> "Auto"
-                      currentBlur >= 0.95f && currentRefraction >= 0.95f -> "Full"
-                      else -> "Balanced"
-                    }
-                  PreferenceSectionHeader(title = "Mode & Presets")
+                  PreferenceSectionHeader(title = "Glass Mode")
                   PreferenceCard {
                     Column(
                       modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
@@ -186,76 +185,90 @@ object LiquidGlassPreferencesScreen : ScrollableSettingsScreen {
                     ) {
                       Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                       ) {
-                        Text("Effective mode", style = MaterialTheme.typography.titleSmall)
-                        Surface(
-                          shape = RoundedCornerShape(50),
-                          color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
-                          border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
-                        ) {
-                          Text(
-                            effectiveMode,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                            maxLines = 1,
-                          )
-                        }
-                      }
-                      Row(
-                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                      ) {
-                        listOf("Auto", "Full", "Balanced", "Solid").forEach { mode ->
-                          FilterChip(
-                            selected = activePreset == mode,
-                            enabled = supported || mode == "Solid",
+                        app.gyrolet.mpvrx.preferences.LiquidGlassMode.entries.forEach { mode ->
+                          val isSelected = currentMode == mode
+                          val isEnabled = supported || mode == app.gyrolet.mpvrx.preferences.LiquidGlassMode.Solid
+                          Surface(
                             onClick = {
-                              when (mode) {
-                                "Solid" -> preferences.liquidGlassEnabled.set(false)
-                                "Balanced" -> {
-                                  preferences.liquidGlassEnabled.set(true)
-                                  preferences.liquidGlassBlur.set(0.65f)
-                                  preferences.liquidGlassOpacity.set(0.82f)
-                                  preferences.liquidGlassRefractionHeight.set(0.35f)
-                                  preferences.liquidGlassRefractionAmount.set(0.35f)
-                                  preferences.liquidGlassDepthEffect.set(false)
-                                  preferences.liquidGlassVibrancy.set(true)
-                                }
-                                "Full" -> {
-                                  preferences.liquidGlassEnabled.set(true)
-                                  preferences.liquidGlassBlur.set(1f)
-                                  preferences.liquidGlassOpacity.set(1f)
-                                  preferences.liquidGlassRefractionHeight.set(1f)
-                                  preferences.liquidGlassRefractionAmount.set(1f)
-                                  preferences.liquidGlassDepthEffect.set(true)
-                                  preferences.liquidGlassVibrancy.set(true)
-                                }
-                                "Auto" -> {
-                                  if (lowEnd) {
+                              if (isEnabled) {
+                                preferences.liquidGlassMode.set(mode)
+                                when (mode) {
+                                  app.gyrolet.mpvrx.preferences.LiquidGlassMode.Solid -> {
+                                    preferences.liquidGlassEnabled.set(false)
+                                  }
+                                  app.gyrolet.mpvrx.preferences.LiquidGlassMode.Balanced -> {
                                     preferences.liquidGlassEnabled.set(true)
-                                    preferences.liquidGlassBlur.set(0.5f)
-                                    preferences.liquidGlassOpacity.set(0.9f)
-                                    preferences.liquidGlassRefractionHeight.set(0f)
-                                    preferences.liquidGlassRefractionAmount.set(0f)
+                                    preferences.liquidGlassBlur.set(0.72f)
+                                    preferences.liquidGlassOpacity.set(0.86f)
+                                    preferences.liquidGlassRefractionHeight.set(0.45f)
+                                    preferences.liquidGlassRefractionAmount.set(0.45f)
                                     preferences.liquidGlassDepthEffect.set(false)
-                                  } else {
+                                    preferences.liquidGlassVibrancy.set(true)
+                                  }
+                                  app.gyrolet.mpvrx.preferences.LiquidGlassMode.Full -> {
                                     preferences.liquidGlassEnabled.set(true)
-                                    preferences.resetLiquidGlassOptions()
+                                    preferences.liquidGlassBlur.set(1f)
+                                    preferences.liquidGlassOpacity.set(0.95f)
+                                    preferences.liquidGlassRefractionHeight.set(1f)
+                                    preferences.liquidGlassRefractionAmount.set(1f)
+                                    preferences.liquidGlassDepthEffect.set(true)
+                                    preferences.liquidGlassVibrancy.set(true)
+                                  }
+                                  app.gyrolet.mpvrx.preferences.LiquidGlassMode.Auto -> {
+                                    preferences.liquidGlassEnabled.set(true)
+                                    if (lowEnd) {
+                                      preferences.liquidGlassBlur.set(0.55f)
+                                      preferences.liquidGlassOpacity.set(0.90f)
+                                      preferences.liquidGlassRefractionHeight.set(0f)
+                                      preferences.liquidGlassRefractionAmount.set(0f)
+                                      preferences.liquidGlassDepthEffect.set(false)
+                                    } else {
+                                      preferences.resetLiquidGlassOptions()
+                                    }
                                   }
                                 }
                               }
                             },
-                            label = { Text(mode, maxLines = 1, softWrap = false) },
-                          )
+                            enabled = isEnabled,
+                            modifier = Modifier.weight(1f),
+                            shape = androidx.compose.foundation.shape.CircleShape,
+                            color =
+                              if (isSelected) {
+                                MaterialTheme.colorScheme.primary
+                              } else {
+                                MaterialTheme.colorScheme.surfaceContainerHigh
+                              },
+                            contentColor =
+                              if (isSelected) {
+                                MaterialTheme.colorScheme.onPrimary
+                              } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                              },
+                          ) {
+                            Box(
+                              modifier = Modifier.padding(vertical = 9.dp, horizontal = 4.dp),
+                              contentAlignment = Alignment.Center,
+                            ) {
+                              Text(
+                                text = stringResource(mode.titleRes),
+                                style = MaterialTheme.typography.labelMedium,
+                                maxLines = 1,
+                                softWrap = false,
+                              )
+                            }
+                          }
                         }
-                        Spacer(Modifier.width(8.dp))
                       }
+                      Text(
+                        text = stringResource(R.string.pref_liquid_glass_mode_auto_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                      )
                       if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU && supported) {
                         Text(
-                          "Refraction lens requires Android 13+; frosted translucent fallback stays active.",
+                          "Refraction lens requires Android 13+; soft frosted glass fallback stays active.",
                           style = MaterialTheme.typography.bodySmall,
                           color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -338,6 +351,131 @@ object LiquidGlassPreferencesScreen : ScrollableSettingsScreen {
               liquidGlassPreferences(preferences, enabled = enabled && supported)
             }
           }
+        }
+      }
+    }
+  }
+}
+
+@Composable
+private fun LiquidGlassComparisonHeader(
+  enabled: Boolean,
+  supported: Boolean,
+  onSelectOptical: () -> Unit,
+  onSelectSolid: () -> Unit,
+) {
+  val colors = MaterialTheme.colorScheme
+  Row(
+    modifier =
+      Modifier
+        .fillMaxWidth()
+        .padding(horizontal = SettingsLayout.horizontalMargin, vertical = 10.dp),
+    horizontalArrangement = Arrangement.spacedBy(10.dp),
+  ) {
+    GlassStyleOptionCard(
+      title = "Solid (Standard)",
+      selected = !enabled,
+      optical = false,
+      enabled = true,
+      onClick = onSelectSolid,
+      modifier = Modifier.weight(1f),
+    )
+    GlassStyleOptionCard(
+      title = "Optical (Liquid Glass)",
+      selected = enabled,
+      optical = true,
+      enabled = supported,
+      onClick = onSelectOptical,
+      modifier = Modifier.weight(1f),
+    )
+  }
+}
+
+@Composable
+private fun GlassStyleOptionCard(
+  title: String,
+  selected: Boolean,
+  optical: Boolean,
+  enabled: Boolean,
+  onClick: () -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  val colors = MaterialTheme.colorScheme
+  val cardShape = RoundedCornerShape(18.dp)
+  Surface(
+    onClick = onClick,
+    enabled = enabled,
+    shape = cardShape,
+    color =
+      if (selected) {
+        app.gyrolet.mpvrx.ui.theme.OndaliraSurface.softAccentPillColor(colors.primary)
+      } else {
+        app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardColor()
+      },
+    border =
+      BorderStroke(
+        width = if (selected) 1.5.dp else 0.85.dp,
+        color = if (selected) colors.primary else colors.outlineVariant.copy(alpha = 0.65f),
+      ),
+    modifier = modifier,
+  ) {
+    Column(
+      modifier = Modifier.padding(10.dp),
+      verticalArrangement = Arrangement.spacedBy(8.dp),
+      horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+      Text(
+        text = title,
+        style = MaterialTheme.typography.labelMedium,
+        color = colors.onSurface,
+        maxLines = 1,
+      )
+      Box(
+        modifier =
+          Modifier
+            .fillMaxWidth()
+            .height(54.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(
+              if (optical) {
+                androidx.compose.ui.graphics.Brush.linearGradient(
+                  listOf(
+                    androidx.compose.ui.graphics.Color(0xFF1D313F),
+                    androidx.compose.ui.graphics.Color(0xFF567486),
+                    androidx.compose.ui.graphics.Color(0xFFC6B3A5),
+                  ),
+                )
+              } else {
+                androidx.compose.ui.graphics.Brush.linearGradient(
+                  listOf(
+                    androidx.compose.ui.graphics.Color(0xFF1A252E),
+                    androidx.compose.ui.graphics.Color(0xFF23323E),
+                  ),
+                )
+              },
+            ),
+        contentAlignment = Alignment.BottomCenter,
+      ) {
+        Row(
+          modifier =
+            Modifier
+              .fillMaxWidth()
+              .padding(horizontal = 8.dp, vertical = 7.dp)
+              .clip(RoundedCornerShape(10.dp))
+              .background(
+                if (optical) {
+                  androidx.compose.ui.graphics.Color(0x66FFFFFF)
+                } else {
+                  androidx.compose.ui.graphics.Color(0xFF142029)
+                },
+              ).padding(horizontal = 8.dp, vertical = 6.dp),
+          horizontalArrangement = Arrangement.SpaceBetween,
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          Icon(Icons.RoundedFilled.Home, null, Modifier.size(13.dp), tint = androidx.compose.ui.graphics.Color.White)
+          Icon(Icons.RoundedFilled.Audiotrack, null, Modifier.size(13.dp), tint = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.8f))
+          Icon(Icons.RoundedFilled.GridView, null, Modifier.size(13.dp), tint = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.8f))
+          Icon(Icons.RoundedFilled.AccountCircle, null, Modifier.size(13.dp), tint = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.8f))
         }
       }
     }

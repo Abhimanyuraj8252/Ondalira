@@ -44,6 +44,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
@@ -571,108 +572,123 @@ object PluginsScreen : ScrollableSettingsScreen {
           .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
       ) {
-        // Premium Hero Banner with One-Tap Plugin Developer Guide
+        val glass = app.gyrolet.mpvrx.ui.theme.LocalSoftGlassActive.current
+        // Ref #4 4-column segmented icon+label bar: Installed | Discover | Dev | Recovery
         Surface(
-          shape = RoundedCornerShape(24.dp),
-          color = cs.surfaceContainer,
-          border = BorderStroke(0.9.dp, cs.outlineVariant.copy(alpha = 0.28f)),
+          shape = RoundedCornerShape(18.dp),
+          color = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardColor(elevated = false, glass = glass),
+          border = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardBorder(selected = false, glass = glass),
           modifier = Modifier.fillMaxWidth(),
         ) {
-          Column(
-            modifier =
-              Modifier
-                .fillMaxWidth()
-                .padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+          Row(
+            modifier = Modifier.fillMaxWidth().padding(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
           ) {
-            Row(
-              modifier = Modifier.fillMaxWidth(),
-              verticalAlignment = Alignment.CenterVertically,
-              horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
+            listOf(
+              "Installed" to Icons.RoundedFilled.CheckCircle,
+              "Discover" to Icons.RoundedFilled.FileDownload,
+              "Developer" to Icons.RoundedFilled.Code,
+              "Recovery" to Icons.RoundedFilled.Settings,
+            ).forEachIndexed { idx, (label, icon) ->
+              val selected = activeTab == idx
               Surface(
+                onClick = { activeTab = idx },
                 shape = RoundedCornerShape(14.dp),
-                color = cs.primary.copy(alpha = 0.14f),
-                modifier = Modifier.size(44.dp),
+                color = if (selected) cs.primary else Color.Transparent,
+                contentColor = if (selected) cs.onPrimary else cs.onSurfaceVariant,
+                modifier = Modifier.weight(1f),
               ) {
-                androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
-                  Icon(Icons.RoundedFilled.AutoAwesome, null, tint = cs.primary, modifier = Modifier.size(22.dp))
+                Column(
+                  modifier = Modifier.padding(vertical = 8.dp, horizontal = 2.dp),
+                  horizontalAlignment = Alignment.CenterHorizontally,
+                  verticalArrangement = Arrangement.spacedBy(3.dp),
+                ) {
+                  Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
+                  Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                    maxLines = 1,
+                    softWrap = false,
+                  )
                 }
               }
-              Column(modifier = Modifier.weight(1f)) {
-                Text(
-                  "Import-First Plugin Platform",
-                  style = MaterialTheme.typography.titleMedium,
-                  fontWeight = FontWeight.Bold,
-                  color = cs.onSurface,
-                )
-                Text(
-                  "API 1 · Sandboxed JS · Signed Catalogs · Legacy mpv Scripts",
-                  style = MaterialTheme.typography.bodySmall,
-                  color = cs.onSurfaceVariant,
-                )
-              }
-            }
-            OutlinedButton(
-              onClick = { guideOpen = true },
-              shape = RoundedCornerShape(50),
-              border = BorderStroke(0.9.dp, cs.primary.copy(alpha = 0.5f)),
-              modifier = Modifier.fillMaxWidth(),
-            ) {
-              Icon(Icons.RoundedFilled.Info, null, Modifier.size(18.dp), tint = cs.primary)
-              Spacer(Modifier.width(8.dp))
-              Text("How to Build & Connect Plugins (Full Guide)", color = cs.primary, fontWeight = FontWeight.SemiBold)
             }
           }
         }
 
-        // Section 14.1 Dedicated Plugin Hub Navigation Tabs
+        // Compact 1-line platform strip with 1-tap Developer Guide button
         Row(
-          modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-          horizontalArrangement = Arrangement.spacedBy(8.dp),
+          modifier = Modifier.fillMaxWidth(),
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-          listOf("Installed", "Import & Discover", "Developer", "Recovery").forEachIndexed { idx, label ->
-            FilterChip(
-              selected = activeTab == idx,
-              onClick = { activeTab = idx },
-              label = { Text(label, maxLines = 1, softWrap = false) },
-            )
+          Text(
+            "Sandboxed JS · V2 .vqp · Legacy scripts",
+            style = MaterialTheme.typography.bodySmall,
+            color = cs.onSurfaceVariant,
+            modifier = Modifier.weight(1f),
+          )
+          Surface(
+            onClick = { guideOpen = true },
+            shape = androidx.compose.foundation.shape.CircleShape,
+            color = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardColor(elevated = true, glass = glass),
+            border = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardBorder(selected = false, glass = glass),
+          ) {
+            Row(
+              modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+              Icon(Icons.RoundedFilled.Info, null, Modifier.size(14.dp), tint = cs.primary)
+              Text("Guide", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, color = cs.primary)
+            }
           }
-          Spacer(Modifier.width(8.dp))
         }
 
         // Primary Import Bar — visible across Installed and Import tabs
         if (activeTab == 0 || activeTab == 1) {
           Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            Button(
-              onClick = { unifiedPicker.launch(arrayOf("*/*")) },
+            Surface(
+              onClick = { if (!busy) unifiedPicker.launch(arrayOf("*/*")) },
               enabled = !busy,
-              shape = RoundedCornerShape(50),
+              shape = RoundedCornerShape(14.dp),
+              color = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardColor(elevated = true, glass = glass),
+              border = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardBorder(selected = false, glass = glass),
               modifier = Modifier.weight(1f),
             ) {
-              Icon(Icons.RoundedFilled.FileDownload, null, Modifier.size(18.dp))
-              Spacer(Modifier.width(6.dp))
-              Text("Import Plugin")
+              Row(
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 11.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+              ) {
+                Icon(Icons.RoundedFilled.FileDownload, null, Modifier.size(17.dp), tint = cs.primary)
+                Text("Import Plugin", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = cs.onSurface)
+              }
             }
-            OutlinedButton(
+            Surface(
               onClick = {
-                urlInput = ""
-                urlDialogOpen = true
+                if (!busy) {
+                  urlInput = ""
+                  urlDialogOpen = true
+                }
               },
               enabled = !busy,
-              shape = RoundedCornerShape(50),
+              shape = RoundedCornerShape(14.dp),
+              color = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardColor(elevated = true, glass = glass),
+              border = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardBorder(selected = false, glass = glass),
               modifier = Modifier.weight(1f),
             ) {
-              Icon(Icons.RoundedFilled.Language, null, Modifier.size(18.dp))
-              Spacer(Modifier.width(6.dp))
-              Text("From URL")
+              Row(
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 11.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+              ) {
+                Icon(Icons.RoundedFilled.Language, null, Modifier.size(17.dp), tint = cs.tertiary)
+                Text("From URL", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = cs.onSurface)
+              }
             }
           }
-          Text(
-            "Supports .vqp (API 1 & V2 bundles), .json, .lua, .js, .mjs · Always inspected before install",
-            style = MaterialTheme.typography.bodySmall,
-            color = cs.onSurfaceVariant,
-          )
         }
 
         if (busy) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())

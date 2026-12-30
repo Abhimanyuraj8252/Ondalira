@@ -11,6 +11,8 @@ package app.gyrolet.mpvrx.ui.preferences
 
 import android.app.Activity
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -18,6 +20,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -36,6 +39,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
@@ -142,6 +146,7 @@ object AppearancePreferencesScreen : ScrollableSettingsScreen {
     val isDarkMode =
       when (darkMode) {
         DarkMode.Dark -> true
+        DarkMode.Gray -> true
         DarkMode.Light -> false
         DarkMode.System -> systemDarkTheme
       }
@@ -288,26 +293,139 @@ object AppearancePreferencesScreen : ScrollableSettingsScreen {
                 Column {
                   PreferenceDivider()
 
-                  Column(modifier = Modifier.padding(vertical = 8.dp)) {
-                    MultiChoiceSegmentedButton(
-                      choices =
-                        DarkMode.entries
-                          .map {
-                            stringResource(
-                              it.titleRes,
-                            )
-                          }.toImmutableList(),
-                      selectedIndices = persistentListOf(DarkMode.entries.indexOf(darkMode)),
-                      onClick = { index, position ->
-                        if (themeTransition?.isAnimating != true) {
-                          themeTransition?.startTransition(position)
-                          scope.launch {
-                            delay(50)
-                            preferences.darkMode.set(DarkMode.entries[index])
-                          }
+                  Row(
+                    modifier =
+                      Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = SettingsLayout.horizontalMargin, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                  ) {
+                    DarkMode.entries.forEach { mode ->
+                      val isSelected = darkMode == mode
+                      val glass = app.gyrolet.mpvrx.ui.theme.LocalSoftGlassActive.current
+                      val previewBg =
+                        when (mode) {
+                          DarkMode.Light -> androidx.compose.ui.graphics.Color(0xFFFAF5F0)
+                          DarkMode.Dark -> androidx.compose.ui.graphics.Color(0xFF0E1A22)
+                          DarkMode.Gray -> androidx.compose.ui.graphics.Color(0xFF282F35)
+                          DarkMode.System -> androidx.compose.ui.graphics.Color(0xFF1E2B35)
                         }
-                      },
-                    )
+                      val previewBar =
+                        when (mode) {
+                          DarkMode.Light -> androidx.compose.ui.graphics.Color(0xFFE5DCD2)
+                          DarkMode.Dark -> androidx.compose.ui.graphics.Color(0xFF233845)
+                          DarkMode.Gray -> androidx.compose.ui.graphics.Color(0xFF424C54)
+                          DarkMode.System -> androidx.compose.ui.graphics.Color(0xFF394D5C)
+                        }
+                      androidx.compose.material3.Surface(
+                        onClick = {
+                          if (darkMode != mode && themeTransition?.isAnimating != true) {
+                            themeTransition?.startTransition(androidx.compose.ui.geometry.Offset.Zero)
+                            scope.launch {
+                              delay(50)
+                              preferences.darkMode.set(mode)
+                            }
+                          }
+                        },
+                        modifier = Modifier.weight(1f),
+                        shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
+                        color =
+                          if (isSelected) {
+                            app.gyrolet.mpvrx.ui.theme.OndaliraSurface.softAccentPillColor(
+                              MaterialTheme.colorScheme.primary,
+                              glass,
+                            )
+                          } else {
+                            app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardColor(glass = glass)
+                          },
+                        border =
+                          androidx.compose.foundation.BorderStroke(
+                            width = if (isSelected) 1.5.dp else 0.85.dp,
+                            color =
+                              if (isSelected) {
+                                MaterialTheme.colorScheme.primary
+                              } else {
+                                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)
+                              },
+                          ),
+                      ) {
+                        androidx.compose.foundation.layout.Column(
+                          modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp),
+                          horizontalAlignment = Alignment.CenterHorizontally,
+                          verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                          androidx.compose.foundation.layout.Box(
+                            modifier =
+                              Modifier
+                                .fillMaxWidth()
+                                .height(42.dp)
+                                .clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp))
+                                .background(previewBg),
+                          ) {
+                            if (mode == DarkMode.System) {
+                              androidx.compose.foundation.layout.Box(
+                                modifier =
+                                  Modifier
+                                    .fillMaxWidth(0.5f)
+                                    .height(42.dp)
+                                    .background(androidx.compose.ui.graphics.Color(0xFFFAF5F0)),
+                              )
+                            }
+                            androidx.compose.foundation.layout.Column(
+                              modifier = Modifier.fillMaxSize().padding(6.dp),
+                              verticalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                              androidx.compose.foundation.layout.Box(
+                                modifier =
+                                  Modifier
+                                    .fillMaxWidth(0.65f)
+                                    .height(5.dp)
+                                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(3.dp))
+                                    .background(previewBar),
+                              )
+                              androidx.compose.foundation.layout.Box(
+                                modifier =
+                                  Modifier
+                                    .fillMaxWidth()
+                                    .height(6.dp)
+                                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(3.dp))
+                                    .background(previewBar),
+                              )
+                              androidx.compose.foundation.layout.Box(
+                                modifier =
+                                  Modifier
+                                    .fillMaxWidth(0.85f)
+                                    .height(6.dp)
+                                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(3.dp))
+                                    .background(previewBar),
+                              )
+                            }
+                          }
+                          Text(
+                            text = stringResource(mode.titleRes),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                          )
+                          androidx.compose.foundation.layout.Box(
+                            modifier =
+                              Modifier
+                                .size(14.dp)
+                                .border(
+                                  width = if (isSelected) 4.5.dp else 1.5.dp,
+                                  color =
+                                    if (isSelected) {
+                                      MaterialTheme.colorScheme.primary
+                                    } else {
+                                      MaterialTheme.colorScheme.outline
+                                    },
+                                  shape = androidx.compose.foundation.shape.CircleShape,
+                                ),
+                          )
+                        }
+                      }
+                    }
                   }
 
                   PreferenceDivider()
@@ -421,7 +539,7 @@ object AppearancePreferencesScreen : ScrollableSettingsScreen {
                           color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                       },
-                      enabled = darkMode != DarkMode.Light,
+                      enabled = darkMode != DarkMode.Light && darkMode != DarkMode.Gray,
                     )
 
                     PreferenceDivider()

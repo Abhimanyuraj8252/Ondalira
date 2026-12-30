@@ -12,6 +12,7 @@ package app.gyrolet.mpvrx.ui.preferences
 import app.gyrolet.mpvrx.ui.theme.ondaliraHeader
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -64,6 +65,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.rememberNavBackStack
 import app.gyrolet.mpvrx.R
@@ -258,66 +260,61 @@ object PreferencesScreen : ScrollableSettingsScreen {
                 .padding(
                   start = SettingsLayout.horizontalMargin,
                   end = SettingsLayout.horizontalMargin,
-                  top = 8.dp,
-                  bottom = 4.dp,
+                  top = 6.dp,
+                  bottom = 6.dp,
                 ).tvFocusMemory("settings-search"),
           )
         }
 
         item(key = "ondalira-plugins") {
-          val bannerShape = RoundedCornerShape(24.dp)
+          val bannerShape = RoundedCornerShape(16.dp)
+          val glass = app.gyrolet.mpvrx.ui.theme.LocalSoftGlassActive.current
           Surface(
             onClick = { onScreenSelected(PluginsScreen) },
             modifier =
               Modifier
                 .fillMaxWidth()
-                .padding(horizontal = SettingsLayout.horizontalMargin, vertical = 10.dp),
-            color = colorScheme.surfaceContainer,
-            border = BorderStroke(0.85.dp, colorScheme.outlineVariant.copy(alpha = 0.22f)),
-            shape = RoundedCornerShape(20.dp),
+                .padding(horizontal = SettingsLayout.horizontalMargin, vertical = 4.dp),
+            color = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardColor(glass = glass),
+            border = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardBorder(selected = false, glass = glass),
+            shape = bannerShape,
           ) {
             Row(
-              modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+              modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
               verticalAlignment = Alignment.CenterVertically,
             ) {
               Surface(
-                shape = RoundedCornerShape(14.dp),
-                color = colorScheme.primaryContainer.copy(alpha = 0.55f),
-                border = BorderStroke(0.85.dp, colorScheme.primary.copy(alpha = 0.35f)),
+                shape = RoundedCornerShape(10.dp),
+                color = Color(0xFF0E918C).copy(alpha = 0.14f),
               ) {
-                Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                Box(modifier = Modifier.size(36.dp), contentAlignment = Alignment.Center) {
                   androidx.compose.foundation.Image(
                     androidx.compose.ui.res.painterResource(R.drawable.ondalira_dragon),
                     null,
-                    Modifier.size(34.dp),
+                    Modifier.size(26.dp),
                   )
                 }
               }
-              Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
+              Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
                 Text(
                   stringResource(R.string.ond_plugins),
-                  style = emphasizedTypography.titleMedium,
-                  fontWeight = FontWeight.Bold,
+                  style = MaterialTheme.typography.titleSmall,
+                  fontWeight = FontWeight.SemiBold,
+                  color = colorScheme.onSurface,
                 )
                 Text(
-                  "Create, install and manage player actions",
-                  style = MaterialTheme.typography.bodySmall,
+                  "Extensions & plugin studio",
+                  style = MaterialTheme.typography.labelSmall,
                   color = colorScheme.onSurfaceVariant,
+                  maxLines = 1,
                 )
               }
-              Surface(
-                shape = androidx.compose.foundation.shape.CircleShape,
-                color = colorScheme.primaryContainer,
-              ) {
-                Box(modifier = Modifier.size(32.dp), contentAlignment = Alignment.Center) {
-                  Icon(
-                    imageVector = Icons.RoundedFilled.ChevronRight,
-                    contentDescription = null,
-                    modifier = Modifier.size(20.dp),
-                    tint = colorScheme.onPrimaryContainer,
-                  )
-                }
-              }
+              Icon(
+                imageVector = Icons.RoundedFilled.ChevronRight,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp),
+                tint = colorScheme.onSurfaceVariant,
+              )
             }
           }
         }
@@ -569,52 +566,39 @@ private fun SettingsSearchEntry(
   modifier: Modifier = Modifier,
 ) {
   val cs = MaterialTheme.colorScheme
-  val pillShape = RoundedCornerShape(50)
+  val glass = app.gyrolet.mpvrx.ui.theme.LocalSoftGlassActive.current
+  val pillShape = RoundedCornerShape(14.dp)
   Surface(
     modifier =
       modifier
         .fillMaxWidth()
-        .tvFocusHighlight(pillShape, focusedScale = 1.02f)
+        .tvFocusHighlight(pillShape, focusedScale = 1.01f)
         .clip(pillShape)
         .clickable(onClick = onClick),
     shape = pillShape,
-    color = cs.surfaceContainer,
-    border = BorderStroke(1.dp, cs.outlineVariant.copy(alpha = 0.55f)),
+    color = if (glass) app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardColor(glass = true) else cs.surfaceContainerHigh,
+    border = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardBorder(selected = false, glass = glass),
     tonalElevation = 0.dp,
   ) {
     Row(
       modifier =
         Modifier
           .fillMaxWidth()
-          .padding(horizontal = 10.dp, vertical = 9.dp),
+          .padding(horizontal = 14.dp, vertical = 12.dp),
       verticalAlignment = Alignment.CenterVertically,
     ) {
-      Surface(
-        shape = androidx.compose.foundation.shape.CircleShape,
-        color = cs.primaryContainer,
-      ) {
-        Box(modifier = Modifier.size(36.dp), contentAlignment = Alignment.Center) {
-          Icon(
-            imageVector = Icons.RoundedFilled.Search,
-            contentDescription = null,
-            modifier = Modifier.size(20.dp),
-            tint = cs.onPrimaryContainer,
-          )
-        }
-      }
-      Spacer(modifier = Modifier.width(12.dp))
+      Icon(
+        imageVector = Icons.RoundedFilled.Search,
+        contentDescription = null,
+        modifier = Modifier.size(18.dp),
+        tint = cs.onSurfaceVariant,
+      )
+      Spacer(modifier = Modifier.width(10.dp))
       Text(
         text = stringResource(R.string.settings_search_hint),
         modifier = Modifier.weight(1f),
-        style = MaterialTheme.typography.titleMedium,
-        fontWeight = FontWeight.Medium,
+        style = MaterialTheme.typography.bodyMedium,
         color = cs.onSurfaceVariant,
-      )
-      Icon(
-        imageVector = Icons.RoundedFilled.ChevronRight,
-        contentDescription = null,
-        modifier = Modifier.padding(end = 6.dp).size(22.dp),
-        tint = cs.primary.copy(alpha = 0.8f),
       )
     }
   }
@@ -705,6 +689,75 @@ private fun SettingsDestinationGroup(
 }
 
 @Composable
+private fun settingsDestinationTint(screen: Screen): Color =
+  when (screen) {
+    AppearancePreferencesScreen -> Color(0xFFE05D4B)
+    LiquidGlassPreferencesScreen -> Color(0xFF1AA3AD)
+    PlayerPreferencesScreen -> Color(0xFF2E86DE)
+    AudioPreferencesScreen -> Color(0xFF7C5CD6)
+    SubtitlesPreferencesScreen -> Color(0xFFD9822B)
+    DecoderPreferencesScreen -> Color(0xFF0E9AA7)
+    PlayerControlsPreferencesScreen -> Color(0xFF4E6EF2)
+    GesturePreferencesScreen -> Color(0xFFD65A7B)
+    FoldersPreferencesScreen -> Color(0xFFC9972E)
+    SecureFolderSettingsScreen -> Color(0xFFD9534F)
+    NetworkConfigurationPreferencesScreen -> Color(0xFF0E918C)
+    MediaServersPreferencesScreen -> Color(0xFF2D87C8)
+    RemoteControlScreen -> Color(0xFF547082)
+    DeviceSyncScreen -> Color(0xFF27A56B)
+    AiIntegrationScreen -> Color(0xFF8B5CF6)
+    AdvancedPreferencesScreen -> Color(0xFF4B6584)
+    CodecCapabilitiesScreen -> Color(0xFF2E9E5B)
+    AboutScreen -> Color(0xFF607D8B)
+    HallOfFameScreen -> Color(0xFFD4A017)
+    else -> MaterialTheme.colorScheme.primary
+  }
+
+private fun settingsDestinationShortTitle(
+  screen: Screen,
+  fallback: String,
+): String =
+  when (screen) {
+    LiquidGlassPreferencesScreen -> "Liquid Glass"
+    PlayerControlsPreferencesScreen -> "Player Layout"
+    SecureFolderSettingsScreen -> "Secure Folder"
+    MediaServersPreferencesScreen -> "Media Servers"
+    RemoteControlScreen -> "TV Remote"
+    DeviceSyncScreen -> "Device Sync"
+    AiIntegrationScreen -> "AI Integration"
+    CodecCapabilitiesScreen -> "Codecs"
+    HallOfFameScreen -> "Hall of Fame"
+    else -> fallback
+  }
+
+private fun settingsDestinationShortSummary(
+  screen: Screen,
+  fallback: String,
+): String =
+  when (screen) {
+    AppearancePreferencesScreen -> "Theme, colors, UI"
+    LiquidGlassPreferencesScreen -> "Optical UI, effects"
+    PlayerPreferencesScreen -> "Playback, controls"
+    AudioPreferencesScreen -> "Output, quality"
+    SubtitlesPreferencesScreen -> "Display, style"
+    DecoderPreferencesScreen -> "HW/SW, codecs"
+    PlayerControlsPreferencesScreen -> "Screen, panels"
+    GesturePreferencesScreen -> "Taps, swipes, seek"
+    FoldersPreferencesScreen -> "Manage libraries"
+    SecureFolderSettingsScreen -> "Private & hidden"
+    NetworkConfigurationPreferencesScreen -> "LAN, SMB, FTP"
+    MediaServersPreferencesScreen -> "Jellyfin, DLNA, etc."
+    RemoteControlScreen -> "Control playback"
+    DeviceSyncScreen -> "Sync, backup"
+    AiIntegrationScreen -> "AI rename, translate, speech"
+    AdvancedPreferencesScreen -> "Experimental, logs"
+    CodecCapabilitiesScreen -> "Video, audio, sub"
+    AboutScreen -> "App info, licenses"
+    HallOfFameScreen -> "Community credits"
+    else -> fallback
+  }
+
+@Composable
 private fun SettingsDestinationRow(
   item: SettingsDestination,
   index: Int,
@@ -719,14 +772,15 @@ private fun SettingsDestinationRow(
   layout: ConnectedLayout = ConnectedLayout.Vertical,
   columns: Int = 1,
 ) {
-  val shape = remember { RoundedCornerShape(20.dp) }
+  val shape = remember { RoundedCornerShape(16.dp) }
   val cs = MaterialTheme.colorScheme
-  val containerColor =
-    if (isSelected) {
-      cs.primary.copy(alpha = 0.12f)
-    } else {
-      cs.surfaceContainer
-    }
+  val glass = app.gyrolet.mpvrx.ui.theme.LocalSoftGlassActive.current
+  val accentTint = settingsDestinationTint(item.screen)
+  val iconBg = accentTint.copy(alpha = if (app.gyrolet.mpvrx.ui.theme.OndaliraSurface.isLight) 0.14f else 0.22f)
+  val containerColor = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardColor(selected = isSelected, glass = glass)
+  val borderStroke = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardBorder(selected = isSelected, glass = glass)
+  val displayTitle = if (isBentoTile) settingsDestinationShortTitle(item.screen, item.title) else item.title
+  val displaySummary = if (isBentoTile) settingsDestinationShortSummary(item.screen, item.summary) else item.summary
   Surface(
     modifier =
       modifier
@@ -738,171 +792,67 @@ private fun SettingsDestinationRow(
         .clickable(onClick = onClick),
     shape = shape,
     color = containerColor,
-    border =
-      BorderStroke(
-        width = 0.85.dp,
-        color = if (isSelected) cs.primary.copy(alpha = 0.45f) else cs.outlineVariant.copy(alpha = 0.22f),
-      ),
+    border = borderStroke,
     tonalElevation = 0.dp,
   ) {
-    if (isBentoTile) {
-      Column(
-        modifier =
-          Modifier
-            .fillMaxWidth()
-            .padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+    Row(
+      modifier =
+        Modifier
+          .fillMaxWidth()
+          .padding(horizontal = if (isBentoTile) 10.dp else 14.dp, vertical = if (isBentoTile) 10.dp else 12.dp),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(if (isBentoTile) 9.dp else 12.dp),
+    ) {
+      Surface(
+        shape = RoundedCornerShape(if (isBentoTile) 10.dp else 11.dp),
+        color = if (isSelected) cs.primary else iconBg,
       ) {
-        Row(
-          modifier = Modifier.fillMaxWidth(),
-          horizontalArrangement = Arrangement.SpaceBetween,
-          verticalAlignment = Alignment.Top,
+        Box(
+          modifier = Modifier.size(if (isBentoTile) 34.dp else 40.dp),
+          contentAlignment = Alignment.Center,
         ) {
-          Surface(
-            shape = RoundedCornerShape(14.dp),
-            color = if (isSelected) cs.primaryContainer else iconContainerColor.copy(alpha = 0.85f),
-            border = BorderStroke(0.85.dp, tint.copy(alpha = if (isSelected) 0.6f else 0.34f)),
-          ) {
-            Box(
-              modifier = Modifier.size(40.dp),
-              contentAlignment = Alignment.Center,
-            ) {
-              Icon(
-                imageVector = item.icon,
-                contentDescription = null,
-                modifier = Modifier.size(22.dp),
-                tint = if (isSelected) cs.onPrimaryContainer else tint,
-              )
-            }
-          }
-          if (item.experimental) {
-            Surface(
-              color = cs.tertiaryContainer,
-              shape = RoundedCornerShape(50),
-            ) {
-              Text(
-                text = stringResource(R.string.pref_experimental_badge),
-                style = MaterialTheme.typography.labelSmall,
-                color = cs.onTertiaryContainer,
-                modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
-              )
-            }
-          } else {
-            Surface(
-              shape = androidx.compose.foundation.shape.CircleShape,
-              color = cs.surfaceContainerHigh,
-            ) {
-              Box(modifier = Modifier.size(26.dp), contentAlignment = Alignment.Center) {
-                Icon(
-                  imageVector = Icons.RoundedFilled.ChevronRight,
-                  contentDescription = null,
-                  modifier = Modifier.size(16.dp),
-                  tint = cs.onSurfaceVariant,
-                )
-              }
-            }
-          }
-        }
-        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-          Text(
-            text = item.title,
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.Bold,
-            color = if (isSelected) cs.onPrimaryContainer else cs.onSurface,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-          )
-          Text(
-            text = item.summary,
-            style = MaterialTheme.typography.bodySmall,
-            color = if (isSelected) cs.onPrimaryContainer.copy(alpha = 0.82f) else cs.onSurfaceVariant,
-            maxLines = 2,
-            minLines = 2,
-            overflow = TextOverflow.Ellipsis,
+          Icon(
+            imageVector = item.icon,
+            contentDescription = null,
+            modifier = Modifier.size(if (isBentoTile) 18.dp else 20.dp),
+            tint = if (isSelected) cs.onPrimary else accentTint,
           )
         }
       }
-    } else {
-      Row(
-        modifier =
-          Modifier.fillMaxWidth().padding(
-            horizontal = SettingsLayout.rowHorizontalPadding,
-            vertical = SettingsLayout.rowVerticalPadding,
-          ),
-        verticalAlignment = Alignment.CenterVertically,
-      ) {
-        Surface(
-          shape = RoundedCornerShape(14.dp),
-          color = if (isSelected) cs.primaryContainer else iconContainerColor.copy(alpha = 0.85f),
-          border = BorderStroke(0.85.dp, tint.copy(alpha = if (isSelected) 0.6f else 0.34f)),
-        ) {
-          Box(
-            modifier = Modifier.size(42.dp),
-            contentAlignment = Alignment.Center,
-          ) {
-            Icon(
-              imageVector = item.icon,
-              contentDescription = null,
-              modifier = Modifier.size(22.dp),
-              tint = if (isSelected) cs.onPrimaryContainer else tint,
-            )
-          }
-        }
-
-        Spacer(modifier = Modifier.width(14.dp))
-
-        Column(modifier = Modifier.weight(1f)) {
-          Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-          ) {
-            Text(
-              text = item.title,
-              modifier = Modifier.weight(1f, fill = false),
-              style = MaterialTheme.typography.titleMedium,
-              fontWeight = FontWeight.Bold,
-              color = if (isSelected) cs.onPrimaryContainer else cs.onSurface,
-              maxLines = 2,
-              overflow = TextOverflow.Ellipsis,
-            )
-            if (item.experimental) {
-              Surface(
-                color = cs.tertiaryContainer,
-                shape = RoundedCornerShape(50),
-              ) {
-                Text(
-                  text = stringResource(R.string.pref_experimental_badge),
-                  style = MaterialTheme.typography.labelSmall,
-                  color = cs.onTertiaryContainer,
-                  modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                )
-              }
-            }
-          }
-          Text(
-            text = item.summary,
-            style = MaterialTheme.typography.bodySmall,
-            color = if (isSelected) cs.onPrimaryContainer.copy(alpha = 0.82f) else cs.onSurfaceVariant,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-          )
-        }
-
-        Spacer(modifier = Modifier.width(10.dp))
-
-        Surface(
-          shape = androidx.compose.foundation.shape.CircleShape,
-          color = cs.surfaceContainerHigh,
-        ) {
-          Box(modifier = Modifier.size(28.dp), contentAlignment = Alignment.Center) {
-            Icon(
-              imageVector = Icons.RoundedFilled.ChevronRight,
-              contentDescription = null,
-              modifier = Modifier.size(18.dp),
-              tint = cs.onSurfaceVariant,
-            )
-          }
-        }
+      Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+        Text(
+          text = displayTitle,
+          style =
+            if (isBentoTile) {
+              MaterialTheme.typography.titleSmall.copy(fontSize = 13.5.sp, lineHeight = 16.5.sp)
+            } else {
+              MaterialTheme.typography.titleMedium
+            },
+          fontWeight = FontWeight.SemiBold,
+          color = if (isSelected) cs.primary else cs.onSurface,
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+          text = displaySummary,
+          style =
+            if (isBentoTile) {
+              MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp, lineHeight = 13.sp)
+            } else {
+              MaterialTheme.typography.labelSmall
+            },
+          color = cs.onSurfaceVariant,
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
+        )
+      }
+      if (!isBentoTile) {
+        Icon(
+          imageVector = Icons.RoundedFilled.ChevronRight,
+          contentDescription = null,
+          modifier = Modifier.size(18.dp),
+          tint = cs.onSurfaceVariant.copy(alpha = 0.7f),
+        )
       }
     }
   }

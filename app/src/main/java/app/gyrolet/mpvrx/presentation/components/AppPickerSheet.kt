@@ -142,7 +142,7 @@ fun AppPickerSheet(
   ResponsiveBottomSheet(
     onDismissRequest = onDismissRequest,
     animateEntrance = !reducedMotion,
-    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+    containerColor = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.dialogColor(),
     modifier = modifier,
   ) {
     sheetContent()

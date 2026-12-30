@@ -9,9 +9,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -339,7 +343,7 @@ object ToolsHubScreen : Screen {
     Scaffold(
       topBar = {
         BrowserTopBar(
-          title = "Tools",
+          title = androidx.compose.ui.res.stringResource(app.gyrolet.mpvrx.R.string.app_name),
           isInSelectionMode = false,
           selectedCount = 0,
           totalCount = filtered.size,
@@ -389,31 +393,68 @@ object ToolsHubScreen : Screen {
     ) { padding ->
       LazyColumn(
         modifier = Modifier.fillMaxSize().padding(top = padding.calculateTopPadding()),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 10.dp, bottom = navBottom + 24.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = navBottom + 24.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
       ) {
+        item {
+          app.gyrolet.mpvrx.ui.browser.components.OndaliraSectionTitleRow(
+            title = "Tools",
+            icon = Icons.RoundedFilled.Tune,
+            iconTint = cs.primary,
+            modifier = Modifier.padding(horizontal = 0.dp),
+          )
+        }
         item {
           AppTextField(
             value = query,
             onValueChange = { query = it },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
-            placeholder = { Text("Search Reels, Podcasts, Backup, Templates…") },
+            shape = CircleShape,
+            leadingIcon = {
+              Icon(Icons.RoundedFilled.Search, contentDescription = null, modifier = Modifier.size(18.dp), tint = cs.onSurfaceVariant)
+            },
+            colors =
+              androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                focusedContainerColor = cs.surfaceContainerHigh,
+                unfocusedContainerColor = cs.surfaceContainerHigh,
+                focusedBorderColor = cs.primary.copy(alpha = 0.55f),
+                unfocusedBorderColor = androidx.compose.ui.graphics.Color.Transparent,
+              ),
+            placeholder = { Text("Search tools, backup, templates…") },
           )
         }
 
         item {
+          val toolsGlass = app.gyrolet.mpvrx.ui.theme.LocalSoftGlassActive.current
           Row(
             modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
           ) {
             ToolsHubCatalog.categories.forEach { cat ->
-              FilterChip(
-                selected = category == cat,
+              val selected = category == cat
+              Surface(
                 onClick = { category = cat },
-                label = { Text(cat, maxLines = 1, softWrap = false) },
-              )
+                shape = CircleShape,
+                color = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.pillColor(selected, toolsGlass),
+                contentColor = if (selected) cs.onPrimary else cs.onSurfaceVariant,
+                border =
+                  if (selected) {
+                    null
+                  } else {
+                    app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardBorder(selected = false, glass = toolsGlass)
+                  },
+              ) {
+                Text(
+                  text = cat,
+                  style = MaterialTheme.typography.labelMedium,
+                  fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                  maxLines = 1,
+                  softWrap = false,
+                  modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+                )
+              }
             }
             Spacer(modifier = Modifier.width(8.dp))
           }
@@ -472,9 +513,12 @@ object ToolsHubScreen : Screen {
           }
         } else if (gridView) {
           items(filtered.chunked(2), key = { pair -> pair.joinToString("_") { it.id } }) { pair ->
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+            Row(
+              horizontalArrangement = Arrangement.spacedBy(10.dp),
+              modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+            ) {
               pair.forEach { item ->
-                ToolGridCard(item, modifier = Modifier.weight(1f)) {
+                ToolGridCard(item, modifier = Modifier.weight(1f).fillMaxHeight()) {
                   backstack.navigateTo(item.target)
                 }
               }
@@ -498,39 +542,36 @@ private fun ToolGridCard(
   onClick: () -> Unit,
 ) {
   val cs = MaterialTheme.colorScheme
-  val shape = RoundedCornerShape(22.dp)
+  val glass = app.gyrolet.mpvrx.ui.theme.LocalSoftGlassActive.current
+  val shape = RoundedCornerShape(18.dp)
+  val tint = remember(item.id) { app.gyrolet.mpvrx.ui.theme.OndaliraSurface.folderColorFor(item.id) }
   Surface(
-    modifier = modifier.clip(shape).clickable(onClick = onClick),
-    shape = RoundedCornerShape(20.dp),
-    color = cs.surfaceContainer,
-    border = BorderStroke(0.85.dp, cs.outlineVariant.copy(alpha = 0.22f)),
+    modifier = modifier.heightIn(min = 72.dp).clip(shape).clickable(onClick = onClick),
+    shape = shape,
+    color = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardColor(glass = glass),
+    border = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardBorder(selected = false, glass = glass),
   ) {
-    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-      Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
+    Row(
+      modifier = Modifier.heightIn(min = 72.dp).padding(horizontal = 11.dp, vertical = 12.dp),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+      Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.softAccentPillColor(tint, glass),
       ) {
-        Surface(shape = RoundedCornerShape(13.dp), color = cs.primaryContainer.copy(alpha = 0.85f)) {
-          Box(modifier = Modifier.size(40.dp), contentAlignment = Alignment.Center) {
-            Icon(item.icon, null, Modifier.size(22.dp), tint = cs.onPrimaryContainer)
-          }
-        }
-        Surface(shape = CircleShape, color = cs.surfaceContainerHigh) {
-          Box(modifier = Modifier.size(26.dp), contentAlignment = Alignment.Center) {
-            Icon(Icons.RoundedFilled.ChevronRight, null, Modifier.size(16.dp), tint = cs.onSurfaceVariant)
-          }
+        Box(modifier = Modifier.size(38.dp), contentAlignment = Alignment.Center) {
+          Icon(item.icon, null, Modifier.size(20.dp), tint = tint)
         }
       }
-      Text(item.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-      Text(item.category, style = MaterialTheme.typography.labelSmall, color = cs.primary)
       Text(
-        item.summary,
-        style = MaterialTheme.typography.bodySmall,
-        color = cs.onSurfaceVariant,
+        text = item.title,
+        style = MaterialTheme.typography.titleSmall,
+        fontWeight = FontWeight.SemiBold,
+        color = cs.onSurface,
         maxLines = 2,
-        minLines = 2,
         overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.weight(1f),
       )
     }
   }
@@ -542,32 +583,32 @@ private fun ToolListCard(
   onClick: () -> Unit,
 ) {
   val cs = MaterialTheme.colorScheme
-  val shape = RoundedCornerShape(20.dp)
+  val glass = app.gyrolet.mpvrx.ui.theme.LocalSoftGlassActive.current
+  val shape = RoundedCornerShape(18.dp)
+  val tint = remember(item.id) { app.gyrolet.mpvrx.ui.theme.OndaliraSurface.folderColorFor(item.id) }
   Surface(
     modifier = Modifier.fillMaxWidth().clip(shape).clickable(onClick = onClick),
-    shape = RoundedCornerShape(20.dp),
-    color = cs.surfaceContainer,
-    border = BorderStroke(0.85.dp, cs.outlineVariant.copy(alpha = 0.22f)),
+    shape = shape,
+    color = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardColor(glass = glass),
+    border = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardBorder(selected = false, glass = glass),
   ) {
     Row(
       modifier = Modifier.fillMaxWidth().padding(14.dp),
       verticalAlignment = Alignment.CenterVertically,
       horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-      Surface(shape = RoundedCornerShape(14.dp), color = cs.primaryContainer.copy(alpha = 0.85f)) {
-        Box(modifier = Modifier.size(44.dp), contentAlignment = Alignment.Center) {
-          Icon(item.icon, null, Modifier.size(22.dp), tint = cs.onPrimaryContainer)
+      Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.softAccentPillColor(tint, glass),
+      ) {
+        Box(modifier = Modifier.size(42.dp), contentAlignment = Alignment.Center) {
+          Icon(item.icon, null, Modifier.size(21.dp), tint = tint)
         }
       }
       Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-          Text(item.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-          Text(item.category, style = MaterialTheme.typography.labelSmall, color = cs.primary)
-        }
+        Text(item.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = cs.onSurface)
         Text(item.summary, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(item.howToUse, style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant.copy(alpha = 0.85f), maxLines = 2, overflow = TextOverflow.Ellipsis)
       }
-      Spacer(Modifier.width(2.dp))
       Icon(Icons.RoundedFilled.ChevronRight, null, Modifier.size(20.dp), tint = cs.onSurfaceVariant)
     }
   }

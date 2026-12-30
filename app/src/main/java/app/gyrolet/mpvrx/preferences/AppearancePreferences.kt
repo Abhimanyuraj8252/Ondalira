@@ -55,6 +55,15 @@ import kotlinx.collections.immutable.ImmutableList
 
 enum class LiquidGlassHighlightStyle { Component, Default, Ambient, Plain }
 
+enum class LiquidGlassMode(
+  @StringRes val titleRes: Int,
+) {
+  Auto(R.string.pref_liquid_glass_mode_auto),
+  Full(R.string.pref_liquid_glass_mode_full),
+  Balanced(R.string.pref_liquid_glass_mode_balanced),
+  Solid(R.string.pref_liquid_glass_mode_solid),
+}
+
 class AppearancePreferences(
   preferenceStore: PreferenceStore,
   context: Context,
@@ -82,6 +91,7 @@ class AppearancePreferences(
 
   // Opt-in: glass records the screen behind it every frame and moves player video to a TextureView.
   val liquidGlassEnabled = preferenceStore.getBoolean("liquid_glass_enabled", false)
+  val liquidGlassMode = preferenceStore.getEnum("liquid_glass_mode", LiquidGlassMode.Auto)
   val liquidGlassInHdr = preferenceStore.getBoolean("liquid_glass_in_hdr", false)
   val liquidGlassInVideoPlayer = preferenceStore.getBoolean("liquid_glass_in_video_player", true)
   val liquidGlassInAudioPlayer = preferenceStore.getBoolean("liquid_glass_in_audio_player", true)

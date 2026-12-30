@@ -330,7 +330,7 @@ object ProfileScreen : Screen {
       containerColor = wallpaperAwareBackgroundColor(),
       topBar = {
         BrowserTopBar(
-          title = stringResource(R.string.ui_profile),
+          title = stringResource(R.string.app_name),
           isInSelectionMode = false,
           selectedCount = 0,
           totalCount = 0,
@@ -369,7 +369,7 @@ object ProfileScreen : Screen {
                       }.padding(vertical = 4.dp, horizontal = 4.dp),
                 ) {
                   ProfileAvatar(
-                    size = 36.dp,
+                    size = 34.dp,
                     tint = MaterialTheme.colorScheme.onPrimaryContainer,
                     containerColor = MaterialTheme.colorScheme.primaryContainer,
                     contentDescription = profileName,
@@ -383,13 +383,23 @@ object ProfileScreen : Screen {
                   )
                 }
               } else {
-                Text(
-                  text = stringResource(R.string.ui_profile),
-                  style = MaterialTheme.typography.headlineMedium,
-                  fontWeight = FontWeight.ExtraBold,
-                  color = MaterialTheme.colorScheme.primary.onWallpaper(),
+                Row(
+                  verticalAlignment = Alignment.CenterVertically,
+                  horizontalArrangement = Arrangement.spacedBy(8.dp),
                   modifier = Modifier.padding(start = 8.dp),
-                )
+                ) {
+                  Image(
+                    painter = androidx.compose.ui.res.painterResource(R.drawable.ondalira_dragon),
+                    contentDescription = null,
+                    modifier = Modifier.size(34.dp),
+                  )
+                  Text(
+                    text = stringResource(R.string.app_name),
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface.onWallpaper(),
+                  )
+                }
               }
             }
           },
@@ -415,6 +425,13 @@ object ProfileScreen : Screen {
           contentPadding = PaddingValues(top = 0.dp, bottom = navigationBarHeight + 16.dp),
           verticalArrangement = Arrangement.spacedBy(0.dp),
         ) {
+          item(key = "profile_section_header") {
+            app.gyrolet.mpvrx.ui.browser.components.OndaliraSectionTitleRow(
+              title = stringResource(R.string.ui_profile),
+              icon = Icons.RoundedFilled.Person,
+              iconTint = MaterialTheme.colorScheme.primary,
+            )
+          }
           item(key = "profile_overview") {
             ProfileOverviewCard(
               name = profileName,
@@ -798,25 +815,16 @@ internal fun ProfileOverviewCard(
     modifier = Modifier.fillMaxWidth().padding(horizontal = horizontalPadding, vertical = 10.dp),
     verticalArrangement = Arrangement.spacedBy(14.dp),
   ) {
-    // Editorial Hero Profile Card with integrated 3-metric bar
+    // Clean Profile Hero Card matching approved Core Workspace board
+    val glass = app.gyrolet.mpvrx.ui.theme.LocalSoftGlassActive.current
     Surface(
-      modifier = Modifier.fillMaxWidth().tvFocusHighlight(RoundedCornerShape(26.dp)),
-      color = colors.surfaceContainer,
-      shape = RoundedCornerShape(26.dp),
-      border = BorderStroke(0.9.dp, colors.outlineVariant.copy(alpha = 0.26f)),
+      modifier = Modifier.fillMaxWidth().tvFocusHighlight(RoundedCornerShape(22.dp)),
+      color = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardColor(glass = glass),
+      shape = RoundedCornerShape(22.dp),
+      border = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardBorder(selected = false, glass = glass),
     ) {
       Column(
-        modifier =
-          Modifier
-            .fillMaxWidth()
-            .background(
-              androidx.compose.ui.graphics.Brush.linearGradient(
-                listOf(
-                  colors.primary.copy(alpha = 0.14f),
-                  colors.surfaceContainer,
-                ),
-              ),
-            ),
+        modifier = Modifier.fillMaxWidth(),
       ) {
         Row(
           modifier =
@@ -830,12 +838,7 @@ internal fun ProfileOverviewCard(
           Box(
             modifier =
               Modifier
-                .background(
-                  androidx.compose.ui.graphics.Brush.linearGradient(
-                    listOf(colors.primary.copy(alpha = 0.5f), colors.tertiary.copy(alpha = 0.35f)),
-                  ),
-                  CircleShape,
-                )
+                .background(colors.primary.copy(alpha = 0.25f), CircleShape)
                 .padding(2.dp),
           ) {
             ProfileAvatar(
@@ -846,13 +849,6 @@ internal fun ProfileOverviewCard(
             )
           }
           Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(
-              "ONDALIRA",
-              style = MaterialTheme.typography.labelSmall,
-              fontWeight = FontWeight.Bold,
-              color = colors.primary,
-              letterSpacing = 1.6.sp,
-            )
             Text(
               text = name.ifBlank { stringResource(R.string.ui_profile) },
               modifier = Modifier.semantics { heading() },
@@ -870,13 +866,25 @@ internal fun ProfileOverviewCard(
             )
           }
           Surface(
+            onClick = onEditProfile,
             shape = CircleShape,
-            color = colors.primary.copy(alpha = 0.15f),
-            contentColor = colors.primary,
-            modifier = Modifier.size(40.dp),
+            color = colors.surfaceContainerHigh,
+            border = BorderStroke(0.9.dp, colors.outlineVariant.copy(alpha = 0.6f)),
+            contentColor = colors.onSurface,
           ) {
-            Box(contentAlignment = Alignment.Center) {
-              Icon(Icons.RoundedFilled.Edit, contentDescription = stringResource(R.string.profile_edit), modifier = Modifier.size(18.dp))
+            Row(
+              modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(5.dp),
+            ) {
+              Icon(Icons.RoundedFilled.Edit, contentDescription = null, modifier = Modifier.size(14.dp), tint = colors.primary)
+              Text(
+                text = stringResource(R.string.profile_edit),
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                softWrap = false,
+              )
             }
           }
         }
@@ -1055,27 +1063,30 @@ private fun ProfileShortcutTile(
   shape: Shape,
   modifier: Modifier = Modifier,
 ) {
+  val cs = MaterialTheme.colorScheme
+  val glass = app.gyrolet.mpvrx.ui.theme.LocalSoftGlassActive.current
+  val tileShape = RoundedCornerShape(18.dp)
   Surface(
     onClick = onClick,
-    shape = RoundedCornerShape(18.dp),
-    color = MaterialTheme.colorScheme.surfaceContainer,
+    shape = tileShape,
+    color = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardColor(glass = glass),
     contentColor = contentColor,
-    border = BorderStroke(0.85.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.26f)),
+    border = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardBorder(selected = false, glass = glass),
     modifier =
       modifier
         .heightIn(min = 66.dp)
-        .tvFocusHighlight(RoundedCornerShape(18.dp)),
+        .tvFocusHighlight(tileShape),
   ) {
     Row(
-      modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+      modifier = Modifier.padding(horizontal = 12.dp, vertical = 11.dp),
       verticalAlignment = Alignment.CenterVertically,
       horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
       Surface(
-        shape = CircleShape,
-        color = contentColor.copy(alpha = 0.14f),
+        shape = RoundedCornerShape(11.dp),
+        color = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.softAccentPillColor(contentColor, glass),
         contentColor = contentColor,
-        modifier = Modifier.size(32.dp),
+        modifier = Modifier.size(36.dp),
       ) {
         Box(contentAlignment = Alignment.Center) {
           Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))

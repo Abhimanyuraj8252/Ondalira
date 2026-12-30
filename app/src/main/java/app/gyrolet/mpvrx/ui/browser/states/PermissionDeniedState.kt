@@ -99,6 +99,7 @@ import app.gyrolet.mpvrx.preferences.BrowserPreferences
 import app.gyrolet.mpvrx.preferences.FoldersPreferences
 import app.gyrolet.mpvrx.preferences.SettingsManager
 import app.gyrolet.mpvrx.preferences.SubtitlesPreferences
+import app.gyrolet.mpvrx.preferences.preference.collectAsState
 import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.player.controls.components.rememberTvInitialFocusRequester
@@ -218,6 +219,8 @@ fun PermissionDeniedState(
     }
 
   val browserPreferences = koinInject<BrowserPreferences>()
+  val appearancePreferences = koinInject<app.gyrolet.mpvrx.preferences.AppearancePreferences>()
+  val currentDarkMode by appearancePreferences.darkMode.collectAsState()
   val advancedPreferences = koinInject<AdvancedPreferences>()
   val foldersPreferences = koinInject<FoldersPreferences>()
   val subtitlesPreferences = koinInject<SubtitlesPreferences>()
@@ -654,7 +657,54 @@ fun PermissionDeniedState(
                           add(stringResource(R.string.ui_audio_record_permission_title))
                         }
                       }
-                    if (missingPermissions.isNotEmpty()) {
+                    Column(
+                      modifier = Modifier.fillMaxWidth(),
+                      verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                      Text(
+                        text = stringResource(R.string.pref_appearance_category_theme),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                      )
+                      Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                      ) {
+                        app.gyrolet.mpvrx.ui.theme.DarkMode.entries.forEach { mode ->
+                          val selected = currentDarkMode == mode
+                          Surface(
+                            onClick = { appearancePreferences.darkMode.set(mode) },
+                            modifier = Modifier.weight(1f),
+                            shape = AppShapeScale.large,
+                            color =
+                              if (selected) {
+                                MaterialTheme.colorScheme.primary
+                              } else {
+                                MaterialTheme.colorScheme.surfaceContainerHigh
+                              },
+                            contentColor =
+                              if (selected) {
+                                MaterialTheme.colorScheme.onPrimary
+                              } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                              },
+                          ) {
+                            Box(
+                              modifier = Modifier.padding(vertical = 10.dp),
+                              contentAlignment = Alignment.Center,
+                            ) {
+                              Text(
+                                text = stringResource(mode.titleRes),
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                maxLines = 1,
+                              )
+                            }
+                          }
+                        }
+                      }
+                      if (missingPermissions.isNotEmpty()) {
                       val warningColor = Color(0xFFFFB300)
                       Surface(
                         shape = AppShapeScale.largeIncreased,
@@ -695,6 +745,7 @@ fun PermissionDeniedState(
                           }
                         }
                       }
+                    }
                     }
                   }
                 }

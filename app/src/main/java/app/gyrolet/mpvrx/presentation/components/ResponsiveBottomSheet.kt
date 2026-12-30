@@ -231,7 +231,7 @@ internal fun ResponsiveBottomSheet(
   animateEntrance: Boolean = true,
   dismissEnabled: Boolean = true,
   shape: Shape = bottomAttachedSheetShape(sheetWindow().television),
-  containerColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
+  containerColor: Color = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.dialogColor(),
   contentColor: Color = contentColorFor(containerColor),
   showDragHandle: Boolean = true,
   overlayDragHandle: Boolean = false,

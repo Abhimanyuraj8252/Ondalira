@@ -211,9 +211,9 @@ internal object LocalShareManager {
               Response.Status.OK,
               "text/html; charset=utf-8",
               """<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>Ondalira</title>
-              <style>body{margin:0;padding:24px;background:#070A12;color:#E2E8F0;font-family:system-ui,sans-serif}
-              h2{color:#22D3EE}input,button{width:100%;padding:12px;margin-top:10px;border-radius:12px;border:1px solid #334155;box-sizing:border-box}
-              button{background:#22D3EE;color:#070A12;font-weight:700;border:none}</style></head>
+              <style>body{margin:0;padding:24px;background:#0E1A22;color:#F0F5F8;font-family:system-ui,sans-serif}
+              h2{color:#52CFD2}input,button{width:100%;padding:12px;margin-top:10px;border-radius:12px;border:1px solid #2A404F;box-sizing:border-box}
+              button{background:#52CFD2;color:#0E1A22;font-weight:700;border:none}</style></head>
               <body><form method="post" action="/pair" id="pf"><h2>Pair with Ondalira</h2>
               <p>Unencrypted local Wi-Fi transfer — use only on a trusted private network.</p>
               <input type="hidden" name="token" id="tok">
@@ -299,11 +299,11 @@ internal object LocalShareManager {
       val html =
         """<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1">
         <title>Ondalira Local Share</title>
-        <style>body{margin:0;padding:24px;background:#070A12;color:#E2E8F0;font-family:system-ui,sans-serif}
-        h1{margin:0 0 6px;color:#22D3EE;font-size:22px}p{margin:0 0 20px;color:#94A3B8;font-size:14px}
+        <style>body{margin:0;padding:24px;background:#0E1A22;color:#F0F5F8;font-family:system-ui,sans-serif}
+        h1{margin:0 0 6px;color:#52CFD2;font-size:22px}p{margin:0 0 20px;color:#9BB0BD;font-size:14px}
         .card{display:flex;justify-content:space-between;align-items:center;padding:16px;margin-bottom:12px;
-        background:#0E1320;border:1px solid rgba(34,211,238,.28);border-radius:16px;color:#F8FAFC;text-decoration:none}
-        .card span{display:block;color:#94A3B8;font-size:12px;margin-top:4px}.card b{color:#22D3EE;font-size:13px}</style>
+        background:#162530;border:1px solid #2A404F;border-radius:16px;color:#F0F5F8;text-decoration:none}
+        .card span{display:block;color:#9BB0BD;font-size:12px;margin-top:4px}.card b{color:#52CFD2;font-size:13px}</style>
         </head><body><h1>Ondalira Local Share</h1><p>Consent-based LAN transfer · Only selected files are visible.</p>$rows</body></html>"""
       return newFixedLengthResponse(Response.Status.OK, "text/html; charset=utf-8", html).apply {
         addHeader("Cache-Control", "no-store")

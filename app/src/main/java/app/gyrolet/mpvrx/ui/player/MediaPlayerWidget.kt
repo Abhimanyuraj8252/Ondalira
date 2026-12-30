@@ -568,9 +568,12 @@ class MediaPlayerWidget : AppWidgetProvider() {
       val preferences =
         org.koin.java.KoinJavaComponent
           .get<AppearancePreferences>(AppearancePreferences::class.java)
+      val darkMode = preferences.darkMode.get()
+      val isGray = darkMode == DarkMode.Gray
       val dark =
-        when (preferences.darkMode.get()) {
+        when (darkMode) {
           DarkMode.Dark -> true
+          DarkMode.Gray -> true
           DarkMode.Light -> false
           DarkMode.System ->
             context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK ==
@@ -590,6 +593,7 @@ class MediaPlayerWidget : AppWidgetProvider() {
           customTheme = customTheme,
           useDarkTheme = dark,
           amoledMode = preferences.amoledMode.get(),
+          grayMode = isGray,
         )
       return WidgetPalette(
         dark = dark,

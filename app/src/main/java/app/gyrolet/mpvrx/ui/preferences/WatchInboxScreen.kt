@@ -72,6 +72,7 @@ import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.player.PlaybackIdentity
 import app.gyrolet.mpvrx.ui.utils.LocalBackStack
+import app.gyrolet.mpvrx.ui.utils.navigateTo
 import app.gyrolet.mpvrx.ui.utils.popSafely
 import java.io.File
 import kotlinx.coroutines.Dispatchers
@@ -477,102 +478,88 @@ object WatchInboxScreen : ScrollableSettingsScreen {
         verticalArrangement = Arrangement.spacedBy(14.dp),
       ) {
         item(key = "hero") {
-        // Sculpted Hero Overview Card
-        Surface(
-          shape = RoundedCornerShape(24.dp),
-          color = cs.surfaceContainer,
-          border = BorderStroke(0.9.dp, cs.outlineVariant.copy(alpha = 0.28f)),
-          modifier = Modifier.fillMaxWidth(),
-        ) {
-          Column(
-            modifier =
-              Modifier
-                .background(
-                  Brush.linearGradient(
-                    listOf(
-                      cs.primary.copy(alpha = 0.14f),
-                      cs.surfaceContainer,
-                    ),
-                  ),
-                )
-                .padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+        val glass = app.gyrolet.mpvrx.ui.theme.LocalSoftGlassActive.current
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+          // Ref #4 clean action bar: Inbox | Templates | Clear
+          Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
           ) {
-            Row(
-              modifier = Modifier.fillMaxWidth(),
-              verticalAlignment = Alignment.CenterVertically,
-              horizontalArrangement = Arrangement.spacedBy(12.dp),
+            Surface(
+              shape = CircleShape,
+              color = cs.primary,
+              contentColor = cs.onPrimary,
+              modifier = Modifier.weight(1f),
             ) {
-              Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = cs.primaryContainer,
-                contentColor = cs.onPrimaryContainer,
-                modifier = Modifier.size(46.dp),
+              Row(
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally),
               ) {
-                Box(contentAlignment = Alignment.Center) {
-                  Icon(Icons.RoundedFilled.VideoLibrary, contentDescription = null, modifier = Modifier.size(24.dp))
-                }
-              }
-              Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Icon(Icons.RoundedFilled.VideoLibrary, contentDescription = null, modifier = Modifier.size(16.dp))
                 Text(
-                  "UP NEXT QUEUE",
-                  style = MaterialTheme.typography.labelSmall,
-                  fontWeight = FontWeight.Bold,
-                  color = cs.primary,
-                  letterSpacing = 1.4.sp,
+                  text = if (totalPending == 0) "Inbox" else "Inbox ($totalPending)",
+                  style = MaterialTheme.typography.labelMedium,
+                  fontWeight = FontWeight.SemiBold,
+                  maxLines = 1,
                 )
-                Text(
-                  if (totalPending == 0) {
-                    "You're all caught up"
-                  } else {
-                    "$totalPending ${if (totalPending == 1) "item" else "items"} waiting" +
-                      if (pinnedCount > 0) " · $pinnedCount pinned" else ""
-                  },
-                  style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
-                  fontWeight = FontWeight.Bold,
-                  color = cs.onSurface,
-                )
-              }
-              Surface(
-                shape = CircleShape,
-                color = cs.errorContainer.copy(alpha = 0.72f),
-                border = BorderStroke(0.75.dp, cs.error.copy(alpha = 0.35f)),
-                modifier = Modifier.clip(CircleShape).clickable { showClearDialog = true },
-              ) {
-                Row(
-                  modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
-                  verticalAlignment = Alignment.CenterVertically,
-                  horizontalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                  Icon(Icons.RoundedFilled.Delete, contentDescription = null, modifier = Modifier.size(14.dp), tint = cs.error)
-                  Text(
-                    stringResource(R.string.ond_inbox_clear_action),
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = cs.error,
-                    maxLines = 1,
-                    softWrap = false,
-                  )
-                }
               }
             }
-
-            Row(
-              modifier = Modifier.fillMaxWidth(),
-              horizontalArrangement = Arrangement.spacedBy(8.dp),
+            Surface(
+              onClick = { backstack.navigateTo(DownloadTemplatesScreen) },
+              shape = CircleShape,
+              color = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardColor(elevated = true, glass = glass),
+              border = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardBorder(selected = false, glass = glass),
+              modifier = Modifier.weight(1f),
             ) {
-              InboxMetricPill("Resume", inProgress.size, cs.primary, tab == "Resume", Modifier.weight(1f)) {
-                tab = if (tab == "Resume") "All" else "Resume"
+              Row(
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally),
+              ) {
+                Icon(Icons.RoundedFilled.Tune, contentDescription = null, modifier = Modifier.size(16.dp), tint = cs.primary)
+                Text("Templates", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Medium, maxLines = 1)
               }
-              InboxMetricPill("Recent", activeRecents.size, cs.secondary, tab == "Recent", Modifier.weight(1f)) {
-                tab = if (tab == "Recent") "All" else "Recent"
+            }
+            Surface(
+              onClick = { showClearDialog = true },
+              shape = CircleShape,
+              color = cs.errorContainer.copy(alpha = 0.65f),
+              border = BorderStroke(0.75.dp, cs.error.copy(alpha = 0.35f)),
+            ) {
+              Row(
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+              ) {
+                Icon(Icons.RoundedFilled.Delete, contentDescription = null, modifier = Modifier.size(15.dp), tint = cs.error)
+                Text(
+                  stringResource(R.string.ond_inbox_clear_action),
+                  style = MaterialTheme.typography.labelMedium,
+                  fontWeight = FontWeight.SemiBold,
+                  color = cs.error,
+                  maxLines = 1,
+                  softWrap = false,
+                )
               }
-              InboxMetricPill("New", visibleNewItems.size, cs.tertiary, tab == "New", Modifier.weight(1f)) {
-                tab = if (tab == "New") "All" else "New"
-              }
-              InboxMetricPill("Transfers", attentionDownloads.size, cs.tertiary, tab == "Downloads", Modifier.weight(1f)) {
-                tab = if (tab == "Downloads") "All" else "Downloads"
-              }
+            }
+          }
+
+          Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+          ) {
+            InboxMetricPill("Resume", inProgress.size, cs.primary, tab == "Resume", Modifier.weight(1f)) {
+              tab = if (tab == "Resume") "All" else "Resume"
+            }
+            InboxMetricPill("Recent", activeRecents.size, cs.secondary, tab == "Recent", Modifier.weight(1f)) {
+              tab = if (tab == "Recent") "All" else "Recent"
+            }
+            InboxMetricPill("New", visibleNewItems.size, cs.tertiary, tab == "New", Modifier.weight(1f)) {
+              tab = if (tab == "New") "All" else "New"
+            }
+            InboxMetricPill("Transfers", attentionDownloads.size, cs.tertiary, tab == "Downloads", Modifier.weight(1f)) {
+              tab = if (tab == "Downloads") "All" else "Downloads"
             }
           }
         }

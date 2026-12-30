@@ -7,8 +7,10 @@ package app.gyrolet.mpvrx.ui.browser.music
 import android.content.res.Configuration
 import android.net.Uri
 import android.text.format.DateUtils
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -45,6 +47,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.ContentScale
@@ -58,6 +61,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.gyrolet.mpvrx.R
 import app.gyrolet.mpvrx.preferences.BrowserPreferences
 import app.gyrolet.mpvrx.preferences.VideoSwipeAction
@@ -133,6 +137,12 @@ fun SharedMusicTrackListItem(
         .semantics { selected = isSelected }
         .mediaCardClickable(onClick = onClick, onLongClick = onLongClick),
     shape = cardShape,
+    border =
+      when {
+        isSelected -> BorderStroke(1.2.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.72f))
+        isPlaying -> BorderStroke(0.9.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.42f))
+        else -> null
+      },
     colors =
       CardDefaults.cardColors(
         containerColor =
@@ -140,9 +150,9 @@ fun SharedMusicTrackListItem(
             selected = isSelected,
             unselectedColor =
               if (isPlaying) {
-                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
+                app.gyrolet.mpvrx.ui.theme.OndaliraSurface.softAccentPillColor(MaterialTheme.colorScheme.primary)
               } else {
-                containerColor ?: MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0f)
+                containerColor ?: Color.Transparent
               },
           ),
         contentColor = MaterialTheme.colorScheme.onSurface,
@@ -253,14 +263,14 @@ fun SharedMusicTrackListItem(
         Spacer(modifier = Modifier.width(8.dp))
         Text(
           text = DateUtils.formatElapsedTime(durationSeconds),
-          style = MaterialTheme.typography.labelMedium,
+          style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
           color = if (isPlaying) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
         )
       } else if (!trailingText.isNullOrBlank()) {
         Spacer(modifier = Modifier.width(8.dp))
         Text(
           text = trailingText,
-          style = MaterialTheme.typography.labelMedium,
+          style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
           color = if (isPlaying) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
         )
       }
@@ -320,12 +330,17 @@ fun SharedMusicGridCard(
         .tvContextMenu(onLongClick)
         .mediaCardClickable(onClick = onClick, onLongClick = onLongClick),
     shape = cardShape,
+    border = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardBorder(selected = isSelected || isPlaying),
     colors =
       CardDefaults.cardColors(
         containerColor =
           animatedSelectionColor(
             selected = isSelected,
-            unselectedColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = if (isPlaying) 0.35f else 0f),
+            unselectedColor =
+              app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardColor(
+                selected = isPlaying,
+                elevated = false,
+              ),
           ),
       ),
   ) {
@@ -333,7 +348,7 @@ fun SharedMusicGridCard(
       modifier =
         Modifier
           .fillMaxWidth()
-          .padding(if (isCircular) 8.dp else 5.dp),
+          .padding(if (isCircular) 8.dp else 7.dp),
       horizontalAlignment = if (isCircular) Alignment.CenterHorizontally else Alignment.Start,
     ) {
       Box(
@@ -342,7 +357,7 @@ fun SharedMusicGridCard(
             .fillMaxWidth()
             .aspectRatio(1f)
             .clip(if (isCircular) CircleShape else AppShapeScale.medium)
-            .background(MaterialTheme.colorScheme.surfaceVariant),
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh),
         contentAlignment = Alignment.Center,
       ) {
         when {
@@ -456,6 +471,7 @@ fun SharedMusicSectionHeader(
   modifier: Modifier = Modifier,
   onSeeAllClick: (() -> Unit)? = null,
 ) {
+  val cs = MaterialTheme.colorScheme
   Row(
     modifier =
       modifier
@@ -464,15 +480,34 @@ fun SharedMusicSectionHeader(
     horizontalArrangement = Arrangement.SpaceBetween,
     verticalAlignment = Alignment.CenterVertically,
   ) {
-    Text(
-      text = title,
+    Row(
       modifier = Modifier.weight(1f),
-      style = MaterialTheme.typography.titleLargeEmphasized,
-      color = MaterialTheme.colorScheme.onSurface,
-    )
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+      Box(
+        modifier =
+          Modifier
+            .width(4.dp)
+            .height(20.dp)
+            .clip(RoundedCornerShape(2.dp))
+            .background(Brush.verticalGradient(listOf(cs.primary, cs.secondary))),
+      )
+      Text(
+        text = title,
+        style = MaterialTheme.typography.titleLargeEmphasized.copy(fontWeight = FontWeight.Bold, letterSpacing = (-0.2).sp),
+        color = cs.onSurface,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+      )
+    }
     if (onSeeAllClick != null) {
       TextButton(modifier = Modifier.tvFocusHighlight(CircleShape, clipToShape = false), onClick = onSeeAllClick) {
-        Text(stringResource(R.string.profile_view_all))
+        Text(
+          stringResource(R.string.profile_view_all),
+          style = MaterialTheme.typography.labelLarge,
+          fontWeight = FontWeight.SemiBold,
+        )
       }
     }
   }

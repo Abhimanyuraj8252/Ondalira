@@ -1190,11 +1190,10 @@ internal fun ExpressivePillNavigationBar(
     label = "navigation_glow",
   )
   val compactIcons = androidx.compose.ui.platform.LocalConfiguration.current.smallestScreenWidthDp >= 600
-  val iconSize = if (compactIcons) 24.dp else MainNavigationIconSize
-  val labelStyle = if (compactIcons) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelMedium
-  val activeLabelStyle =
-    if (compactIcons) MaterialTheme.typography.labelSmallEmphasized else MaterialTheme.typography.labelMediumEmphasized
-  val labelLineCount = if (density.fontScale > 1f) 2 else 1
+  val iconSize = if (compactIcons) 22.dp else 22.dp
+  val labelStyle = MaterialTheme.typography.labelSmall.copy(fontSize = androidx.compose.ui.unit.TextUnit(10.5f, androidx.compose.ui.unit.TextUnitType.Sp), lineHeight = androidx.compose.ui.unit.TextUnit(13f, androidx.compose.ui.unit.TextUnitType.Sp))
+  val activeLabelStyle = labelStyle.copy(fontWeight = FontWeight.SemiBold)
+  val labelLineCount = if (density.fontScale > 1.15f) 2 else 1
   val labelHeight = with(density) { labelStyle.lineHeight.toDp() } * labelLineCount
   val labelFraction by animateFloatAsState(
     targetValue = NavigationBarState.navLabelVisibility,
@@ -1238,10 +1237,10 @@ internal fun ExpressivePillNavigationBar(
     }
   }
 
-  val surfaceColor = MaterialTheme.colorScheme.surfaceContainerHigh
+  val surfaceColor = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.barColor(glass = app.gyrolet.mpvrx.ui.theme.LocalSoftGlassActive.current)
   val accentColor = MaterialTheme.colorScheme.primary
   val mutedColor = MaterialTheme.colorScheme.onSurfaceVariant
-  val selectedSurface = accentColor.copy(alpha = 0.14f)
+  val selectedSurface = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.softAccentPillColor(accentColor, app.gyrolet.mpvrx.ui.theme.LocalSoftGlassActive.current)
   val selectedContent = accentColor
 
   val tabRow: @Composable (Boolean) -> Unit = { active ->
@@ -1287,7 +1286,7 @@ internal fun ExpressivePillNavigationBar(
                   softWrap = true,
                   overflow = TextOverflow.Ellipsis,
                   textAlign = TextAlign.Center,
-                  modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                  modifier = Modifier.fillMaxWidth().padding(horizontal = 1.dp),
                 )
               }
             }
@@ -1362,7 +1361,8 @@ internal fun ExpressivePillNavigationBar(
         },
       )
 
-  val renderLiquidGlass = liquidGlassEnabled && kyantBackdrop != null
+  val softGlassActive = app.gyrolet.mpvrx.ui.theme.LocalSoftGlassActive.current
+  val renderLiquidGlass = liquidGlassEnabled && softGlassActive && kyantBackdrop != null
   val pixelsPerDp = density.density
   val navigationMotionLayer: GraphicsLayerScope.() -> Unit = {
     val frame = motion.frame
@@ -1392,56 +1392,54 @@ internal fun ExpressivePillNavigationBar(
                 effects = {
                   liquidGlassEffects(
                     glassSettings,
-                    8.dp.toPx(),
-                    24.dp.toPx(),
-                    24.dp.toPx(),
+                    12.dp.toPx(),
+                    28.dp.toPx(),
+                    28.dp.toPx(),
                     vibrant = true,
                   )
                 },
                 layerBlock = navigationMotionLayer,
                 highlight = {
-                  glassSettings.highlight(Highlight.Ambient.copy(alpha = 0.58f * glowStrength * (1f - dockProgress)))
+                  glassSettings.highlight(Highlight.Ambient.copy(alpha = 0.34f * glowStrength * (1f - dockProgress)))
                 },
                 shadow = {
                   Shadow(
-                    radius = 8.dp,
-                    color = Color.Black.copy(alpha = 0.14f * glowStrength * (1f - dockProgress)),
+                    radius = 10.dp,
+                    color = Color.Black.copy(alpha = 0.18f * glowStrength * (1f - dockProgress)),
                   )
                 },
                 onDrawSurface = {
-                  drawShapeTint(navigationShape, glassSettings.surfaceColor(surfaceColor.copy(alpha = 0.34f)))
+                  drawShapeTint(navigationShape, glassSettings.surfaceColor(surfaceColor))
                 },
               ).navigationGlassRim(
-                glowStrength * glassSettings.highlightStrength.coerceAtMost(1f),
+                glowStrength * glassSettings.highlightStrength.coerceAtMost(0.75f),
                 navigationShape,
                 dockProgress,
-              ).drawWithContent {
-                drawContent()
-                drawNavigationJellyGlow(motion.frame, accentColor.copy(alpha = glowStrength))
-              },
+              ),
         )
       } else {
         Box(
           modifier =
             Modifier
               .matchParentSize()
-              .clip(navigationShape)
-              .drawWithContent {
-                drawContent()
-                drawNavigationJellyGlow(motion.frame, accentColor.copy(alpha = glowStrength))
-              },
+              .clip(navigationShape),
         ) {
           NavigationGlassSurface(
-            hazeBackdrop,
+            if (softGlassActive) hazeBackdrop else null,
             surfaceColor,
-            glowStrength,
+            if (softGlassActive) glowStrength else 0f,
             Modifier.matchParentSize(),
             navigationShape,
             dockProgress,
           )
         }
       }
-      Box(Modifier.matchParentSize().then(if (renderLiquidGlass) navigationMotionModifier else Modifier)) {
+      Box(
+        Modifier
+          .matchParentSize()
+          .clip(navigationShape)
+          .then(if (renderLiquidGlass) navigationMotionModifier else Modifier),
+      ) {
         Box(
           Modifier.matchParentSize().drawWithContent {
             clipPath(navigationJellyPath(motion.frame, visibleTabs.size), ClipOp.Difference) {
@@ -1453,20 +1451,7 @@ internal fun ExpressivePillNavigationBar(
           Modifier.matchParentSize().drawWithContent {
             val pillPath = navigationJellyPath(motion.frame, visibleTabs.size)
             drawPath(pillPath, selectedSurface)
-            // Architectural Command Dock: crisp top luminous indicator pill bar on active tab
-            val tabWidth = size.width / visibleTabs.size.coerceAtLeast(1)
-            val activeBounds = pillPath.getBounds()
-            val barWidth = (tabWidth * 0.34f).coerceIn(18.dp.toPx(), 36.dp.toPx())
-            val barHeight = 3.dp.toPx()
-            val barLeft = (activeBounds.center.x - barWidth / 2f).coerceIn(4.dp.toPx(), (size.width - barWidth - 4.dp.toPx()).coerceAtLeast(4.dp.toPx()))
-            drawRoundRect(
-              color = accentColor,
-              topLeft = androidx.compose.ui.geometry.Offset(barLeft, 2.dp.toPx()),
-              size = androidx.compose.ui.geometry.Size(barWidth, barHeight),
-              cornerRadius = androidx.compose.ui.geometry.CornerRadius(barHeight / 2f, barHeight / 2f),
-            )
             clipPath(pillPath) {
-              drawNavigationJellyGlow(motion.frame, accentColor.copy(alpha = glowStrength * 0.55f))
               this@drawWithContent.drawContent()
             }
           },

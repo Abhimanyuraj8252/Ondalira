@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.dp
 import app.gyrolet.mpvrx.ui.theme.AppMotion
+import app.gyrolet.mpvrx.ui.theme.rememberLowEndDevice
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.highlight.Highlight
@@ -37,9 +38,9 @@ internal fun playerGlassContainerColor(
   color: Color,
   selected: Boolean = false,
   frosted: Boolean = LocalPlayerGlassSurfaceActive.current,
-): Color = if (frosted) color.copy(alpha = color.alpha * (if (selected) 0.65f else 0.35f)) else color
+): Color = if (frosted) color.copy(alpha = color.alpha * (if (selected) 0.68f else 0.42f)) else color
 
-/** Shared material for player sheets and movable panels; one optical layer per container. */
+/** Shared Soft Optical Liquid Glass material for player sheets and movable panels. */
 @Composable
 internal fun Modifier.playerGlassSurface(
   backdrop: Backdrop?,
@@ -50,30 +51,29 @@ internal fun Modifier.playerGlassSurface(
   if (!enabled) return this
   val settings = rememberLiquidGlassSettings()
   val reducedMotion = AppMotion.shouldReduceMotion()
+  val lowEnd = rememberLowEndDevice()
   val tint =
     remember(containerColor, settings.opacity) {
-      // Preserve the player's original 80% frosted backing. Rows inside it provide lighter
-      // 35% / 65% resting / selected surfaces, rather than opaque cards hiding the video.
       Brush.verticalGradient(
-        0f to settings.surfaceColor(containerColor.copy(alpha = containerColor.alpha.coerceAtMost(0.86f))),
-        0.25f to settings.surfaceColor(containerColor.copy(alpha = containerColor.alpha.coerceAtMost(0.80f))),
-        1f to settings.surfaceColor(containerColor.copy(alpha = containerColor.alpha.coerceAtMost(0.80f))),
+        0f to settings.surfaceColor(containerColor.copy(alpha = containerColor.alpha.coerceAtMost(0.84f))),
+        1f to settings.surfaceColor(containerColor.copy(alpha = containerColor.alpha.coerceAtMost(0.76f))),
       )
     }
-  // SurfaceView (HDR without the "liquid glass in HDR" opt-in) is composed by Android outside the
-  // Compose scene. Keep HDR untouched and show it through the same translucent backing; do not
-  // sample stale frames or fake a blur.
-  if (backdrop == null) {
+  val rimBrush =
+    remember(settings.highlightStrength) {
+      Brush.verticalGradient(
+        listOf(
+          Color.White.copy(alpha = (0.20f * settings.highlightStrength).coerceIn(0f, 0.36f)),
+          Color.White.copy(alpha = (0.05f * settings.highlightStrength).coerceIn(0f, 0.14f)),
+        ),
+      )
+    }
+  if (backdrop == null || lowEnd) {
     return background(tint, shape).then(
       if (settings.highlightWidth > 0f && settings.highlightStrength > 0f) {
         Modifier.border(
-          1.dp * settings.highlightWidth,
-          Brush.verticalGradient(
-            listOf(
-              Color.White.copy(alpha = (0.18f * settings.highlightStrength).coerceIn(0f, 1f)),
-              Color.White.copy(alpha = (0.04f * settings.highlightStrength).coerceIn(0f, 1f)),
-            ),
-          ),
+          (0.85.dp * settings.highlightWidth.coerceAtMost(1.4f)),
+          rimBrush,
           shape,
         )
       } else {
@@ -83,15 +83,15 @@ internal fun Modifier.playerGlassSurface(
   }
   val rememberedHighlight =
     remember(settings, reducedMotion) {
-      settings.highlight(Highlight.Ambient.copy(alpha = if (reducedMotion) 0.15f else 0.30f))
+      settings.highlight(Highlight.Ambient.copy(alpha = if (reducedMotion) 0.14f else 0.28f))
     }
   val rememberedShadow =
     remember {
-      Shadow(radius = 16.dp, color = Color.Black.copy(alpha = 0.25f))
+      Shadow(radius = 12.dp, color = Color.Black.copy(alpha = 0.24f))
     }
   val rememberedInnerShadow =
     remember {
-      InnerShadow(radius = 2.dp, color = Color.White.copy(alpha = 0.12f))
+      InnerShadow(radius = 1.5.dp, color = Color.White.copy(alpha = 0.12f))
     }
   return drawBackdrop(
     backdrop = backdrop,
@@ -100,15 +100,15 @@ internal fun Modifier.playerGlassSurface(
       liquidGlassEffects(
         settings,
         blurRadius = 12.dp.toPx(),
-        refractionHeight = 12.dp.toPx(),
-        refractionAmount = 20.dp.toPx(),
+        refractionHeight = 10.dp.toPx(),
+        refractionAmount = 14.dp.toPx(),
         vibrant = true,
-        refractionEnabled = !reducedMotion,
+        refractionEnabled = !reducedMotion && settings.allowRefraction,
       )
     },
     highlight = { rememberedHighlight },
     shadow = { rememberedShadow },
     innerShadow = { rememberedInnerShadow },
     onDrawSurface = { drawShapeTint(shape, tint) },
-  )
+  ).border(0.85.dp, rimBrush, shape)
 }

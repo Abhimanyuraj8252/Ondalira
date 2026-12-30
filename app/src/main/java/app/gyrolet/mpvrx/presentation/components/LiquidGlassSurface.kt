@@ -4,6 +4,7 @@
 
 package app.gyrolet.mpvrx.presentation.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
@@ -12,7 +13,6 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -20,10 +20,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import app.gyrolet.mpvrx.preferences.AppearancePreferences
-import app.gyrolet.mpvrx.preferences.preference.collectAsState
 import app.gyrolet.mpvrx.ui.liquidglass.connectedGlassRim
 import app.gyrolet.mpvrx.ui.liquidglass.drawShapeTint
 import app.gyrolet.mpvrx.ui.liquidglass.liquidGlassEffects
@@ -31,6 +30,7 @@ import app.gyrolet.mpvrx.ui.liquidglass.outsideShadow
 import app.gyrolet.mpvrx.ui.liquidglass.rememberLiquidGlassSettings
 import app.gyrolet.mpvrx.ui.theme.AppMotion
 import app.gyrolet.mpvrx.ui.theme.LocalAppBackgroundBackdrop
+import app.gyrolet.mpvrx.ui.theme.LocalSoftGlassActive
 import app.gyrolet.mpvrx.ui.theme.rememberLowEndDevice
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.LayerBackdrop
@@ -43,7 +43,6 @@ import com.kyant.backdrop.shadow.InnerShadow
 import com.kyant.backdrop.shadow.Shadow
 import com.kyant.shapes.Capsule
 import com.kyant.shapes.RoundedRectangle
-import org.koin.compose.koinInject
 
 typealias LiquidGlassBackdrop = LayerBackdrop
 
@@ -58,11 +57,7 @@ fun Modifier.captureLiquidGlassBackdrop(
 ): Modifier = if (enabled && backdrop != null) layerBackdrop(backdrop) else this
 
 /**
- * What a floating glass bar refracts: the app background captured at the top level (wallpaper and
- * animated background) with the screen layer [content] drawn over it. Screens turn transparent over
- * a wallpaper, so [content] alone leaves holes where the sharp content under the bar shows through
- * the glass. A bar can't sample one window-wide layer instead: it would be recording itself.
- * Returns null when [content] is null, which is how callers turn glass off.
+ * Shared backdrop for floating bars: combines the top-level app background with the screen layer.
  */
 @Composable
 fun rememberSceneGlassBackdrop(content: Backdrop?): Backdrop? {
@@ -92,8 +87,10 @@ enum class LiquidGlassStyle {
 }
 
 /**
- * Kyant-backed liquid glass surface shared by mini players and floating action bars. It refracts
- * [backdrop] over the app background (see [rememberSceneGlassBackdrop]).
+ * Soft Optical Liquid Glass surface for mini players and floating bars.
+ *
+ * When Soft Glass is OFF (or Solid preset), renders a genuinely opaque solid Material surface
+ * with a crisp neutral hairline border and zero blur/refraction/sheen overhead.
  */
 @Composable
 fun LiquidGlassSurface(
@@ -110,28 +107,33 @@ fun LiquidGlassSurface(
   content: @Composable BoxScope.() -> Unit,
 ) {
   val glassSettings = rememberLiquidGlassSettings()
-  val preferences = koinInject<AppearancePreferences>()
-  val glassEnabled by preferences.liquidGlassEnabled.collectAsState()
+  val glassActive = LocalSoftGlassActive.current
   val lowEnd = rememberLowEndDevice()
   val reducedMotion = AppMotion.shouldReduceMotion()
-  val sceneBackdrop = if (lowEnd || reducedMotion) null else rememberSceneGlassBackdrop(backdrop)
-  val renderGlass = glassEnabled && sceneBackdrop != null
+  val isLight = MaterialTheme.colorScheme.background.luminance() >= 0.5f
+  val sceneBackdrop = if (!glassActive || lowEnd || reducedMotion) null else rememberSceneGlassBackdrop(backdrop)
+  val renderGlass = glassActive && sceneBackdrop != null
   val connection = connectionProgress.coerceIn(0f, 1f)
-  val surfaceTint = lerp(glassColor, MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.34f), connection)
+  val surfaceTint =
+    lerp(
+      glassColor,
+      (if (isLight) Color(0xCCFFFFFF) else Color(0xAA172631)),
+      connection * 0.6f,
+    )
   val blurRadius =
     when (style) {
-      LiquidGlassStyle.MiniPlayer -> 10.dp * (1f - connection) + 6.dp * connection
-      LiquidGlassStyle.Navigation -> 6.dp
+      LiquidGlassStyle.MiniPlayer -> 14.dp * (1f - connection) + 8.dp * connection
+      LiquidGlassStyle.Navigation -> 12.dp
     }
   val refractionHeight =
     when (style) {
-      LiquidGlassStyle.MiniPlayer -> 14.dp
-      LiquidGlassStyle.Navigation -> 11.dp
+      LiquidGlassStyle.MiniPlayer -> 10.dp
+      LiquidGlassStyle.Navigation -> 9.dp
     }
   val refractionAmount =
     when (style) {
-      LiquidGlassStyle.MiniPlayer -> 20.dp
-      LiquidGlassStyle.Navigation -> 16.dp
+      LiquidGlassStyle.MiniPlayer -> 14.dp
+      LiquidGlassStyle.Navigation -> 12.dp
     }
   val shadowElevation: Dp = if (style == LiquidGlassStyle.MiniPlayer) 8.dp else 6.dp
   val glassShape =
@@ -140,6 +142,13 @@ fun LiquidGlassSurface(
       style == LiquidGlassStyle.MiniPlayer -> shape
       else -> Capsule()
     }
+  val neutralOpticalRim =
+    Brush.verticalGradient(
+      listOf(
+        Color.White.copy(alpha = (if (isLight) 0.72f else 0.24f) * glowStrength),
+        Color.White.copy(alpha = (if (isLight) 0.24f else 0.06f) * glowStrength),
+      ),
+    )
 
   val surfaceModifier =
     if (renderGlass) {
@@ -154,26 +163,26 @@ fun LiquidGlassSurface(
               refractionHeight.toPx(),
               refractionAmount.toPx(),
               vibrant = true,
+              refractionEnabled = glassSettings.allowRefraction,
             )
           },
           highlight = {
             glassSettings.highlight(
               Highlight.Ambient.copy(
-                alpha =
-                  (if (reducedMotion) 0.28f else 0.52f) * glowStrength * (1f - connection),
+                alpha = (if (reducedMotion) 0.20f else 0.42f) * glowStrength * (1f - connection),
               ),
             )
           },
           shadow = {
             Shadow(
               radius = shadowElevation,
-              color = Color.Black.copy(alpha = 0.16f * glowStrength * (1f - connection)),
+              color = Color.Black.copy(alpha = (if (isLight) 0.12f else 0.22f) * glowStrength * (1f - connection)),
             )
           },
           innerShadow = {
             InnerShadow(
-              radius = 2.dp,
-              color = Color.White.copy(alpha = 0.14f * glowStrength * (1f - connection)),
+              radius = 1.5.dp,
+              color = Color.White.copy(alpha = (if (isLight) 0.40f else 0.14f) * glowStrength * (1f - connection)),
             )
           },
           onDrawSurface = {
@@ -184,40 +193,40 @@ fun LiquidGlassSurface(
             Modifier.connectedGlassRim(
               glassShape,
               joinedAtTop = false,
-              strength = connection * glowStrength * glassSettings.highlightStrength.coerceAtMost(1f),
+              strength = connection * glowStrength * glassSettings.highlightStrength.coerceAtMost(0.9f),
               connectionProgress = connection,
             )
           } else {
-            Modifier
+            Modifier.border(width = 0.85.dp, brush = neutralOpticalRim, shape = shape)
           },
         )
-    } else {
-      val rimBrush =
-        Brush.linearGradient(
-          listOf(
-            Color.White.copy(alpha = if (glassEnabled) 0.24f else 0.12f),
-            MaterialTheme.colorScheme.primary.copy(alpha = if (glassEnabled) 0.36f else 0.22f),
-            MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (glassEnabled) 0.22f else 0.16f),
-            MaterialTheme.colorScheme.secondary.copy(alpha = if (glassEnabled) 0.28f else 0.16f),
-          ),
-        )
-      // Zero-lag frosted-crystal look for low-end devices and reduced motion:
-      // translucent surface + subtle diagonal specular glaze + sculpted luminous rim.
-      val fill = if (glassEnabled) fallbackColor.copy(alpha = 0.88f) else fallbackColor
-      val sheenBrush =
-        Brush.linearGradient(
-          listOf(
-            Color.White.copy(alpha = if (glassEnabled) 0.08f else 0.03f),
-            Color.Transparent,
-            MaterialTheme.colorScheme.primary.copy(alpha = if (glassEnabled) 0.05f else 0.015f),
-          ),
-        )
+    } else if (glassActive) {
+      // Low-cost Soft Optical Glass fallback (low-end / reduced motion / Android 12).
+      val softFill =
+        if (isLight) {
+          Color(0xC2FFFFFF)
+        } else {
+          fallbackColor.copy(alpha = 0.78f)
+        }
       modifier
-        .outsideShadow(shape, radius = if (lowEnd) 0.dp else shadowElevation)
+        .outsideShadow(shape, radius = if (lowEnd) 0.dp else shadowElevation, color = Color.Black.copy(alpha = if (isLight) 0.10f else 0.18f))
         .clip(shape)
-        .background(fill)
-        .background(sheenBrush)
-        .border(width = if (glassEnabled) 1.dp else 0.8.dp, brush = rimBrush, shape = shape)
+        .background(softFill)
+        .border(width = 0.85.dp, brush = neutralOpticalRim, shape = shape)
+    } else {
+      // Normal mode: genuinely opaque solid Material surface with crisp subtle hairline.
+      modifier
+        .outsideShadow(
+          shape,
+          radius = if (lowEnd) 0.dp else 4.dp,
+          color = Color.Black.copy(alpha = if (isLight) 0.08f else 0.20f),
+        )
+        .clip(shape)
+        .background(fallbackColor.copy(alpha = 1f))
+        .border(
+          BorderStroke(0.85.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.75f)),
+          shape = shape,
+        )
     }
 
   CompositionLocalProvider(LocalContentColor provides contentColor) {

@@ -29,6 +29,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -374,7 +375,7 @@ object NetworkStreamingScreen : BottomOverlayAwareScreen {
           } else {
             Box {
               BrowserTopBar(
-                title = stringResource(R.string.ui_network),
+                title = stringResource(R.string.app_name),
                 colors = browserTopBarColors(containerColor = Color.Transparent),
                 isInSelectionMode = false,
                 selectedCount = 0,
@@ -418,35 +419,64 @@ object NetworkStreamingScreen : BottomOverlayAwareScreen {
             }
           }
 
-          PrimaryScrollableTabRow(
-            selectedTabIndex = pagerState.currentPage.coerceIn(0, (NetworkTab.entries.size - 1).coerceAtLeast(0)),
-            edgePadding = 8.dp,
-            containerColor = Color.Transparent,
-            contentColor = MaterialTheme.colorScheme.primary,
-            divider = {},
+          // Clean Reference Pill Tabs matching approved Network workspace board.
+          val navigateTab = rememberTabNavigation(pagerState)
+          val netGlass = app.gyrolet.mpvrx.ui.theme.LocalSoftGlassActive.current
+          val netCs = MaterialTheme.colorScheme
+          if (!isSearching) {
+            app.gyrolet.mpvrx.ui.browser.components.OndaliraSectionTitleRow(
+              title = stringResource(R.string.ui_network),
+              icon = Icons.RoundedFilled.Language,
+              iconTint = netCs.tertiary,
+            )
+          }
+          Row(
+            modifier =
+              Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
           ) {
-            val navigateTab = rememberTabNavigation(pagerState)
             NetworkTab.entries.forEachIndexed { index, tab ->
-              Tab(
-                selected = pagerState.currentPage == index,
+              val isSelected = pagerState.currentPage == index
+              val tabIcon =
+                when (tab) {
+                  NetworkTab.LOCAL_NETWORK -> Icons.RoundedFilled.Devices
+                  NetworkTab.MEDIA -> Icons.RoundedFilled.VideoLibrary
+                  NetworkTab.SYNC_PLAY -> Icons.RoundedFilled.Sync
+                }
+              Surface(
                 onClick = {
                   if (pagerState.currentPage != index) navigationHaptics.selection(true)
                   navigateTab(index)
                 },
-                text = {
+                shape = CircleShape,
+                color = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.pillColor(isSelected, netGlass),
+                contentColor = if (isSelected) netCs.onPrimary else netCs.onSurfaceVariant,
+                border =
+                  if (isSelected) {
+                    null
+                  } else {
+                    app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardBorder(selected = false, glass = netGlass)
+                  },
+              ) {
+                Row(
+                  modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                  verticalAlignment = Alignment.CenterVertically,
+                  horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                  Icon(tabIcon, contentDescription = null, modifier = Modifier.size(16.dp))
                   Text(
                     text = stringResource(tab.titleResId),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = if (pagerState.currentPage == index) FontWeight.Bold else FontWeight.Medium,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
                     maxLines = 1,
                     softWrap = false,
-                    overflow = TextOverflow.Ellipsis,
                   )
-                },
-              )
+                }
+              }
             }
           }
-          HorizontalDivider(Modifier.padding(horizontal = BrowserHeaderCornerRadius))
         }
       },
     ) { padding ->
@@ -844,12 +874,76 @@ private fun LocalNetworkContent(
       }
       if (!searching && connections.isEmpty()) {
         item(key = "connections_empty") {
-          Text(
-            text = stringResource(R.string.network_saved_servers_empty),
-            modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-          )
+          val protoGlass = app.gyrolet.mpvrx.ui.theme.LocalSoftGlassActive.current
+          val protoCs = MaterialTheme.colorScheme
+          Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Surface(
+              shape = RoundedCornerShape(16.dp),
+              color = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardColor(glass = protoGlass),
+              border = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardBorder(selected = false, glass = protoGlass),
+              modifier = Modifier.fillMaxWidth(),
+            ) {
+              Text(
+                text = stringResource(R.string.network_saved_servers_empty),
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                style = MaterialTheme.typography.bodyMedium,
+                color = protoCs.onSurfaceVariant,
+              )
+            }
+            Text(
+              text = "Protocols",
+              style = MaterialTheme.typography.titleSmall,
+              fontWeight = FontWeight.SemiBold,
+              color = protoCs.onSurface,
+              modifier = Modifier.padding(horizontal = 4.dp),
+            )
+            Row(
+              modifier = Modifier.fillMaxWidth(),
+              horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+              listOf(
+                Triple("SMB", Icons.RoundedFilled.Folder, true),
+                Triple("FTP", Icons.RoundedFilled.FolderOpen, false),
+                Triple("SFTP", Icons.RoundedFilled.Lock, false),
+                Triple("WebDAV", Icons.RoundedFilled.Language, false),
+                Triple("DLNA", Icons.RoundedFilled.Tv, false),
+              ).forEach { (proto, protoIcon, featured) ->
+                Surface(
+                  onClick = onAddConnection,
+                  shape = RoundedCornerShape(14.dp),
+                  color =
+                    if (featured) {
+                      app.gyrolet.mpvrx.ui.theme.OndaliraSurface.softAccentPillColor(protoCs.tertiary, protoGlass)
+                    } else {
+                      app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardColor(glass = protoGlass)
+                    },
+                  border = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardBorder(selected = featured, glass = protoGlass),
+                  modifier = Modifier.weight(1f),
+                ) {
+                  Column(
+                    modifier = Modifier.padding(vertical = 10.dp, horizontal = 4.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(5.dp),
+                  ) {
+                    Icon(
+                      imageVector = protoIcon,
+                      contentDescription = null,
+                      modifier = Modifier.size(18.dp),
+                      tint = if (featured) protoCs.tertiary else protoCs.onSurfaceVariant,
+                    )
+                    Text(
+                      text = proto,
+                      style = MaterialTheme.typography.labelSmall,
+                      fontWeight = FontWeight.SemiBold,
+                      color = if (featured) protoCs.tertiary else protoCs.onSurface,
+                      maxLines = 1,
+                      softWrap = false,
+                    )
+                  }
+                }
+              }
+            }
+          }
         }
       }
       items(connections, key = { it.id }, contentType = { "connection" }) { connection ->
@@ -1169,12 +1263,14 @@ private fun EmptyStateCard(
   title: String,
   subtitle: String,
 ) {
+  val glass = app.gyrolet.mpvrx.ui.theme.LocalSoftGlassActive.current
   Card(
     modifier = Modifier.fillMaxWidth(),
     colors =
       CardDefaults.cardColors(
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        containerColor = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardColor(glass = glass),
       ),
+    border = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardBorder(selected = false, glass = glass),
     shape = RoundedCornerShape(20.dp),
   ) {
     Column(
@@ -1230,27 +1326,31 @@ private fun StreamLinkSection(
     }
   }
 
+  val glass = app.gyrolet.mpvrx.ui.theme.LocalSoftGlassActive.current
+  val cs = MaterialTheme.colorScheme
   Surface(
-    shape = MaterialTheme.shapes.extraLarge,
-    color = MaterialTheme.colorScheme.surfaceContainer,
+    shape = RoundedCornerShape(18.dp),
+    color = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardColor(glass = glass),
+    border = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardBorder(selected = false, glass = glass),
     modifier = Modifier.fillMaxWidth(),
   ) {
     Column(
-      modifier = Modifier.fillMaxWidth().padding(16.dp),
-      verticalArrangement = Arrangement.spacedBy(14.dp),
+      modifier = Modifier.fillMaxWidth().padding(14.dp),
+      verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-      Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+      Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Surface(
-          shape = MaterialTheme.shapes.medium,
-          color = MaterialTheme.colorScheme.primaryContainer,
-          contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+          shape = RoundedCornerShape(10.dp),
+          color = cs.primary.copy(alpha = 0.14f),
+          contentColor = cs.primary,
         ) {
-          Icon(Icons.RoundedFilled.Link, contentDescription = null, modifier = Modifier.padding(10.dp).size(22.dp))
+          Icon(Icons.RoundedFilled.Link, contentDescription = null, modifier = Modifier.padding(8.dp).size(18.dp))
         }
         Text(
           text = stringResource(R.string.network_play_link),
           style = MaterialTheme.typography.titleMedium,
-          fontWeight = FontWeight.Bold,
+          fontWeight = FontWeight.SemiBold,
+          color = cs.onSurface,
         )
       }
       OutlinedTextField(
@@ -1258,7 +1358,7 @@ private fun StreamLinkSection(
         onValueChange = onLinkChanged,
         enabled = !isPreparing,
         modifier = Modifier.fillMaxWidth(),
-        label = { Text(stringResource(R.string.ui_enter_stream_url)) },
+        placeholder = { Text(stringResource(R.string.ui_enter_stream_url)) },
         trailingIcon = {
           if (linkUrl.isNotEmpty()) {
             IconButton(onClick = { onLinkChanged("") }, enabled = !isPreparing) {
@@ -1267,18 +1367,20 @@ private fun StreamLinkSection(
           }
         },
         singleLine = true,
-        shape = MaterialTheme.shapes.large,
+        shape = RoundedCornerShape(12.dp),
         colors =
           OutlinedTextFieldDefaults.colors(
-            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            focusedContainerColor = cs.surfaceContainerHigh,
+            unfocusedContainerColor = cs.surfaceContainerHigh,
+            focusedBorderColor = cs.primary.copy(alpha = 0.65f),
+            unfocusedBorderColor = Color.Transparent,
           ),
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go, showKeyboardOnFocus = !isTelevision),
         keyboardActions = KeyboardActions(onGo = { playCurrentLink() }),
       )
-      FlowRow(
+      Row(
+        modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
       ) {
         FilledTonalButton(
           onClick = {
@@ -1290,18 +1392,22 @@ private fun StreamLinkSection(
             }
           },
           enabled = !isPreparing,
+          shape = RoundedCornerShape(12.dp),
+          modifier = Modifier.weight(1f),
         ) {
-          Icon(Icons.RoundedFilled.ContentPaste, contentDescription = null, modifier = Modifier.size(18.dp))
-          Text(stringResource(R.string.network_paste_link), modifier = Modifier.padding(start = 6.dp))
+          Icon(Icons.RoundedFilled.ContentPaste, contentDescription = null, modifier = Modifier.size(17.dp))
+          Text(stringResource(R.string.network_paste_link), modifier = Modifier.padding(start = 6.dp), maxLines = 1)
         }
         Button(
           onClick = { playCurrentLink() },
           enabled = linkUrl.isNotBlank() && !isPreparing,
+          shape = RoundedCornerShape(12.dp),
+          modifier = Modifier.weight(1f),
         ) {
           if (isPreparing) {
-            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+            CircularProgressIndicator(modifier = Modifier.size(17.dp), strokeWidth = 2.dp, color = cs.onPrimary)
           } else {
-            Icon(Icons.RoundedFilled.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+            Icon(Icons.RoundedFilled.PlayArrow, contentDescription = null, modifier = Modifier.size(17.dp))
           }
           Text(
             stringResource(if (isPreparing) R.string.network_preparing_link else R.string.ui_play),

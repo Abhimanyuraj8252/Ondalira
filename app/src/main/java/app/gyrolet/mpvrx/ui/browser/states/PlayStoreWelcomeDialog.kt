@@ -58,15 +58,7 @@ internal fun PlayStoreWelcomeDialog(onDismiss: () -> Unit) {
   AppAlertDialog(
     onDismissRequest = onDismiss,
     icon = {
-      Surface(
-        shape = MaterialTheme.shapes.medium,
-        color = colors.primaryContainer,
-        contentColor = colors.onPrimaryContainer,
-      ) {
-        Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-          Icon(Icons.RoundedFilled.AutoAwesome, contentDescription = null, modifier = Modifier.size(24.dp))
-        }
-      }
+      Icon(Icons.RoundedFilled.AutoAwesome, contentDescription = null, modifier = Modifier.size(24.dp))
     },
     title = { Text(stringResource(R.string.play_store_welcome_title)) },
     text = {
@@ -78,23 +70,25 @@ internal fun PlayStoreWelcomeDialog(onDismiss: () -> Unit) {
           text = stringResource(R.string.play_store_welcome_intro),
           style = MaterialTheme.typography.bodyMedium,
         )
-        Column(verticalArrangement = Arrangement.spacedBy(AppConnectedShapeTokens.spacing)) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
           WelcomeLink(
             title = stringResource(R.string.play_store_welcome_github_title),
             description = stringResource(R.string.play_store_welcome_github_description),
             icon = AppIcon(R.drawable.ic_github),
-            shape = rememberConnectedShape(0, 2, ConnectedLayout.Vertical),
-            containerColor = colors.primaryContainer,
-            contentColor = colors.onPrimaryContainer,
+            shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp),
+            containerColor = colors.primary.copy(alpha = 0.14f),
+            contentColor = colors.onSurface,
+            accentColor = colors.primary,
             onClick = { openLink(githubUrl) },
           )
           WelcomeLink(
             title = stringResource(R.string.play_store_welcome_telegram_title),
             description = stringResource(R.string.play_store_welcome_telegram_description),
             icon = Icons.RoundedFilled.Person,
-            shape = rememberConnectedShape(1, 2, ConnectedLayout.Vertical),
-            containerColor = colors.tertiaryContainer,
-            contentColor = colors.onTertiaryContainer,
+            shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp),
+            containerColor = colors.secondary.copy(alpha = 0.14f),
+            contentColor = colors.onSurface,
+            accentColor = colors.secondary,
             onClick = { openLink(telegramUrl) },
           )
         }
@@ -119,26 +113,37 @@ private fun WelcomeLink(
   shape: Shape,
   containerColor: Color,
   contentColor: Color,
+  accentColor: Color,
   onClick: () -> Unit,
 ) {
+  val glass = app.gyrolet.mpvrx.ui.theme.LocalSoftGlassActive.current
   Surface(
     onClick = onClick,
     modifier = Modifier.fillMaxWidth().tvFocusHighlight(shape, clipToShape = false),
     shape = shape,
-    color = containerColor,
+    color = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardColor(glass = glass),
     contentColor = contentColor,
+    border = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardBorder(selected = false, glass = glass),
   ) {
     Row(
-      modifier = Modifier.padding(16.dp),
+      modifier = Modifier.padding(14.dp),
       horizontalArrangement = Arrangement.spacedBy(12.dp),
       verticalAlignment = Alignment.CenterVertically,
     ) {
-      Icon(icon, contentDescription = null, modifier = Modifier.size(24.dp))
-      Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(title, style = MaterialTheme.typography.titleMediumEmphasized)
-        Text(description, style = MaterialTheme.typography.bodySmall)
+      Surface(
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
+        color = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.softAccentPillColor(accentColor, glass),
+        contentColor = accentColor,
+      ) {
+        Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
+          Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp))
+        }
       }
-      Icon(Icons.RoundedFilled.Link, contentDescription = null, modifier = Modifier.size(18.dp))
+      Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(title, style = MaterialTheme.typography.titleMediumEmphasized)
+        Text(description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+      }
+      Icon(Icons.RoundedFilled.Link, contentDescription = null, modifier = Modifier.size(18.dp), tint = accentColor)
     }
   }
 }

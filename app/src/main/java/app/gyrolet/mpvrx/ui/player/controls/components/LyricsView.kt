@@ -582,6 +582,17 @@ fun LyricsView(
 
                 val translationFontSize = 16.sp
 
+                val activeHighlightColor = MaterialTheme.colorScheme.primary
+                val activeSurfaceTint =
+                  if (isActiveLine && !isBlankLine) {
+                    app.gyrolet.mpvrx.ui.theme.OndaliraSurface.softAccentPillColor(
+                      accent = activeHighlightColor,
+                      glass = app.gyrolet.mpvrx.ui.theme.LocalSoftGlassActive.current,
+                    ).copy(alpha = 0.24f)
+                  } else {
+                    Color.Transparent
+                  }
+
                 Column(
                   modifier =
                     Modifier
@@ -589,12 +600,32 @@ fun LyricsView(
                       .graphicsLayer {
                         alpha = if (isBlankLine && !isActiveLine) 0f else lineAlpha
                         translationY = lineLift.toPx()
-                      }.clip(RoundedCornerShape(8.dp))
+                      }.clip(RoundedCornerShape(14.dp))
+                      .drawWithCache {
+                        val barW = 3.dp.toPx()
+                        onDrawBehind {
+                          if (isActiveLine && !isBlankLine) {
+                            drawRoundRect(
+                              color = activeSurfaceTint,
+                              cornerRadius = androidx.compose.ui.geometry.CornerRadius(14.dp.toPx()),
+                            )
+                            drawRoundRect(
+                              color = activeHighlightColor,
+                              topLeft = Offset(6.dp.toPx(), 10.dp.toPx()),
+                              size = androidx.compose.ui.geometry.Size(barW, (size.height - 20.dp.toPx()).coerceAtLeast(12.dp.toPx())),
+                              cornerRadius = androidx.compose.ui.geometry.CornerRadius(barW / 2f),
+                            )
+                          }
+                        }
+                      }
                       .clickable(enabled = !isBlankLine) {
                         onTap?.invoke()
                         val targetSeconds = line.time / 1000f
                         PlaybackSession.command("seek", targetSeconds.toString(), "absolute+exact")
-                      }.padding(vertical = if (isBlankLine && !isActiveLine) 0.dp else 4.dp, horizontal = 6.dp),
+                      }.padding(
+                        vertical = if (isBlankLine && !isActiveLine) 0.dp else 8.dp,
+                        horizontal = 16.dp,
+                      ),
                   horizontalAlignment = rowAlignment,
                 ) {
                   val words = line.words.orEmpty()

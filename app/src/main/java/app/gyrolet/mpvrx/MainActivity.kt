@@ -238,7 +238,7 @@ open class MainActivity : AppCompatActivity() {
       val isSystemInDarkTheme = isSystemInDarkTheme()
       val isDarkMode =
         remember(dark, isSystemInDarkTheme) {
-          dark == DarkMode.Dark || (dark == DarkMode.System && isSystemInDarkTheme)
+          dark == DarkMode.Dark || dark == DarkMode.Gray || (dark == DarkMode.System && isSystemInDarkTheme)
         }
       val themeTransitionState = rememberThemeTransitionState()
 
@@ -375,7 +375,7 @@ open class MainActivity : AppCompatActivity() {
   private fun resolveIsDarkMode(
     darkMode: DarkMode,
     isSystemInDarkTheme: Boolean,
-  ): Boolean = darkMode == DarkMode.Dark || (darkMode == DarkMode.System && isSystemInDarkTheme)
+  ): Boolean = darkMode == DarkMode.Dark || darkMode == DarkMode.Gray || (darkMode == DarkMode.System && isSystemInDarkTheme)
 
   private fun isSystemInDarkThemeFromResources(): Boolean =
     (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES

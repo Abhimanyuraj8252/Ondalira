@@ -193,18 +193,48 @@ object LocalMediaStudioScreen : ScrollableSettingsScreen {
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
       ) {
-        Row(
-          modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-          horizontalArrangement = Arrangement.spacedBy(8.dp),
+        val glass = app.gyrolet.mpvrx.ui.theme.LocalSoftGlassActive.current
+        Surface(
+          shape = RoundedCornerShape(18.dp),
+          color = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardColor(elevated = false, glass = glass),
+          border = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardBorder(selected = false, glass = glass),
+          modifier = Modifier.fillMaxWidth(),
         ) {
-          listOf("Trim & Audio", "Subtitles", "Contact Sheet", "Presets").forEachIndexed { idx, label ->
-            FilterChip(
-              selected = activeTool == idx,
-              onClick = { activeTool = idx },
-              label = { Text(label, maxLines = 1, softWrap = false) },
-            )
+          Row(
+            modifier = Modifier.fillMaxWidth().padding(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+          ) {
+            listOf(
+              "Trim" to Icons.RoundedFilled.Movie,
+              "Subtitles" to Icons.RoundedFilled.Subtitles,
+              "Contact" to Icons.RoundedFilled.GridView,
+              "Presets" to Icons.RoundedFilled.Tune,
+            ).forEachIndexed { idx, (label, icon) ->
+              val selected = activeTool == idx
+              Surface(
+                onClick = { activeTool = idx },
+                shape = RoundedCornerShape(14.dp),
+                color = if (selected) cs.primary else androidx.compose.ui.graphics.Color.Transparent,
+                contentColor = if (selected) cs.onPrimary else cs.onSurfaceVariant,
+                modifier = Modifier.weight(1f),
+              ) {
+                Column(
+                  modifier = Modifier.padding(vertical = 8.dp, horizontal = 2.dp),
+                  horizontalAlignment = Alignment.CenterHorizontally,
+                  verticalArrangement = Arrangement.spacedBy(3.dp),
+                ) {
+                  Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
+                  Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                    maxLines = 1,
+                    softWrap = false,
+                  )
+                }
+              }
+            }
           }
-          Spacer(modifier = Modifier.width(8.dp))
         }
 
         if (busy) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())

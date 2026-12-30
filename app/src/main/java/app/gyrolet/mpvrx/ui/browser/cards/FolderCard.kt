@@ -10,6 +10,7 @@
 package app.gyrolet.mpvrx.ui.browser.cards
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,6 +26,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -339,24 +341,14 @@ fun FolderCard(
           onLongClick = onLongClick,
         ),
     shape = cardShape,
-    border =
-      if (isSelected) {
-        androidx.compose.foundation.BorderStroke(1.25.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.85f))
-      } else if (isActive) {
-        androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f))
-      } else if (!app.gyrolet.mpvrx.ui.theme.LocalAppWallpaperActive.current) {
-        androidx.compose.foundation.BorderStroke(0.85.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.24f))
-      } else {
-        null
-      },
+    border = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardBorder(selected = isSelected || isActive),
     colors =
       CardDefaults.cardColors(
         containerColor =
-          if (app.gyrolet.mpvrx.ui.theme.LocalAppWallpaperActive.current) {
-            Color.Transparent
-          } else {
-            MaterialTheme.colorScheme.surfaceContainer
-          },
+          app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardColor(
+            selected = isSelected,
+            elevated = isActive,
+          ),
       ),
   ) {
     // Size the actual Card content, not just the swipe wrapper's outer box; otherwise
@@ -364,13 +356,15 @@ fun FolderCard(
     Box(
       modifier = if (isGridMode) Modifier.fillMaxWidth().heightIn(min = gridRowMinHeight) else Modifier.fillMaxWidth(),
     ) {
-      Box(
-        modifier =
-          Modifier
-            .matchParentSize()
-            .clip(cardShape)
-            .background(selectionContainerColor),
-      )
+      if (showSelectionBadge) {
+        Box(
+          modifier =
+            Modifier
+              .matchParentSize()
+              .clip(cardShape)
+              .background(selectionContainerColor),
+        )
+      }
 
       if (isGridMode) {
         val horizontalAlignment = if (centerGridTitles) Alignment.CenterHorizontally else Alignment.Start
@@ -516,7 +510,7 @@ fun FolderCard(
 
           Text(
             folder.name,
-            style = MaterialTheme.typography.titleMedium,
+            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
             color =
               when {
                 isActive -> MaterialTheme.colorScheme.primary
@@ -559,6 +553,9 @@ fun FolderCard(
           }
         }
       } else {
+        val semanticColor = remember(folder.name, folder.path) {
+          app.gyrolet.mpvrx.ui.theme.OndaliraSurface.folderColorFor("${folder.name} ${folder.path}")
+        }
         Row(
           modifier =
             Modifier
@@ -569,8 +566,16 @@ fun FolderCard(
           Box(
             modifier =
               Modifier
-                .size(listThumbnailSize)
-                .tvFocusHighlight(AppShapeScale.medium, focusedScale = 1.03f)
+                .size(if (thumbnail != null) listThumbnailSize else 48.dp)
+                .clip(RoundedCornerShape(13.dp))
+                .background(
+                  if (thumbnail != null) {
+                    Color.Transparent
+                  } else {
+                    semanticColor.copy(alpha = if (app.gyrolet.mpvrx.ui.theme.OndaliraSurface.isLight) 0.16f else 0.22f)
+                  },
+                )
+                .tvFocusHighlight(RoundedCornerShape(13.dp), focusedScale = 1.03f)
                 .mediaCardClickable(
                   onClick = onThumbClick,
                   onLongClick = onLongClick,
@@ -581,7 +586,7 @@ fun FolderCard(
               androidx.compose.foundation.Image(
                 bitmap = thumbnail,
                 contentDescription = null,
-                modifier = Modifier.matchParentSize().clip(AppShapeScale.medium),
+                modifier = Modifier.matchParentSize().clip(RoundedCornerShape(13.dp)),
                 contentScale = ContentScale.Crop,
               )
             } else {
@@ -592,20 +597,19 @@ fun FolderCard(
                 contentDescription =
                   androidx.compose.ui.res
                     .stringResource(app.gyrolet.mpvrx.R.string.ui_folder),
-                modifier = placeholderIconSize?.let { Modifier.size(it) } ?: Modifier.matchParentSize(),
-                tint = MaterialTheme.colorScheme.secondary.copy(alpha = 0.5f),
+                modifier = placeholderIconSize?.let { Modifier.size(it.coerceAtMost(32.dp)) } ?: Modifier.size(30.dp),
+                tint = semanticColor,
               )
             }
 
-            // Show new video count badge if folder contains new videos
             if (newVideoCount > 0 && !showSelectionBadge) {
               Box(
                 modifier =
                   Modifier
                     .align(Alignment.TopEnd)
-                    .padding(4.dp)
+                    .padding(2.dp)
                     .cardOverlay(containerColor = MaterialTheme.colorScheme.primary)
-                    .padding(horizontal = 6.dp, vertical = 2.dp),
+                    .padding(horizontal = 5.dp, vertical = 1.dp),
               ) {
                 Text(
                   text = newVideoCount.toString(),
@@ -619,24 +623,25 @@ fun FolderCard(
               }
             }
 
-            SelectionIndicator(isSelected, Modifier.align(Alignment.TopEnd).padding(4.dp))
+            SelectionIndicator(isSelected, Modifier.align(Alignment.TopEnd).padding(2.dp))
 
             if (isPinned) {
               PinnedFolderBadge(
                 modifier =
                   Modifier
                     .align(Alignment.TopStart)
-                    .padding(4.dp),
+                    .padding(2.dp),
               )
             }
           }
           Spacer(modifier = Modifier.width(12.dp))
           Column(
             modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
           ) {
             Text(
               folder.name,
-              style = MaterialTheme.typography.titleMedium,
+              style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
               color =
                 when {
                   isActive -> MaterialTheme.colorScheme.primary
@@ -654,111 +659,48 @@ fun FolderCard(
                 maxLines = maxLines,
                 overflow = TextOverflow.Ellipsis,
               )
-              Spacer(modifier = Modifier.height(4.dp))
-            } else {
-              Spacer(modifier = Modifier.height(4.dp))
             }
-            FlowRow(
-              horizontalArrangement =
-                androidx.compose.foundation.layout.Arrangement
-                  .spacedBy(4.dp),
-              verticalArrangement =
-                androidx.compose.foundation.layout.Arrangement
-                  .spacedBy(4.dp),
-            ) {
-              var hasChip = false
-              // A .nomedia or dot folder: the first chip, before counts, size and date.
-              if (folder.isHidden) {
-                Box(
-                  modifier =
-                    Modifier
-                      .background(
-                        MaterialTheme.colorScheme.surfaceContainerHigh,
-                        AppShapeScale.small,
-                      ).padding(horizontal = 6.dp, vertical = 4.dp),
-                  contentAlignment = Alignment.Center,
-                ) {
-                  Icon(
-                    imageVector = Icons.RoundedFilled.VisibilityOff,
-                    contentDescription = hiddenFolderLabel,
-                    modifier = Modifier.size(14.dp),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            val metaParts =
+              buildList {
+                if (showTotalVideosChip && folder.videoCount > 0) {
+                  add(
+                    androidx.compose.ui.res.pluralStringResource(
+                      when {
+                        isAudioOnly -> R.plurals.folder_song_count
+                        includeAudio -> R.plurals.folder_media_item_count
+                        else -> R.plurals.folder_video_count
+                      },
+                      folder.videoCount,
+                      folder.videoCount,
+                    ),
                   )
                 }
-                hasChip = true
+                if (showTotalSizeChip && folder.totalSize > 0) add(formatFileSize(folder.totalSize))
+                if (showTotalDurationChip && folder.totalDuration > 0) add(formatDuration(folder.totalDuration))
+                if (showDateChip && folder.lastModified > 0) add(formatDate(folder.lastModified))
               }
-
-              // Render custom chip content first if provided
+            Row(
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+              if (folder.isHidden) {
+                Icon(
+                  imageVector = Icons.RoundedFilled.VisibilityOff,
+                  contentDescription = hiddenFolderLabel,
+                  modifier = Modifier.size(13.dp),
+                  tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+              }
               if (customChipContent != null) {
                 customChipContent()
-                hasChip = true
               }
-
-              // Hide chips at storage root level (when videoCount is 0)
-              if (showTotalVideosChip && folder.videoCount > 0) {
+              if (metaParts.isNotEmpty()) {
                 Text(
-                  androidx.compose.ui.res.pluralStringResource(
-                    when {
-                      isAudioOnly -> R.plurals.folder_song_count
-                      includeAudio -> R.plurals.folder_media_item_count
-                      else -> R.plurals.folder_video_count
-                    },
-                    folder.videoCount,
-                    folder.videoCount,
-                  ),
-                  style = MaterialTheme.typography.labelSmall,
-                  modifier =
-                    Modifier
-                      .background(
-                        MaterialTheme.colorScheme.surfaceContainerHigh,
-                        AppShapeScale.small,
-                      ).padding(horizontal = 8.dp, vertical = 4.dp),
-                  color = MaterialTheme.colorScheme.onSurface,
-                )
-                hasChip = true
-              }
-
-              if (showTotalSizeChip && folder.totalSize > 0) {
-                Text(
-                  formatFileSize(folder.totalSize),
-                  style = MaterialTheme.typography.labelSmall,
-                  modifier =
-                    Modifier
-                      .background(
-                        MaterialTheme.colorScheme.surfaceContainerHigh,
-                        AppShapeScale.small,
-                      ).padding(horizontal = 8.dp, vertical = 4.dp),
-                  color = MaterialTheme.colorScheme.onSurface,
-                )
-                hasChip = true
-              }
-
-              if (showTotalDurationChip && folder.totalDuration > 0) {
-                Text(
-                  formatDuration(folder.totalDuration),
-                  style = MaterialTheme.typography.labelSmall,
-                  modifier =
-                    Modifier
-                      .background(
-                        MaterialTheme.colorScheme.surfaceContainerHigh,
-                        AppShapeScale.small,
-                      ).padding(horizontal = 8.dp, vertical = 4.dp),
-                  color = MaterialTheme.colorScheme.onSurface,
-                )
-                hasChip = true
-              }
-
-              if (showDateChip && folder.lastModified > 0) {
-                Text(
-                  formatDate(folder.lastModified),
-                  style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                  modifier =
-                    Modifier
-                      .background(
-                        MaterialTheme.colorScheme.surfaceContainerHigh,
-                        AppShapeScale.small,
-                      ).padding(horizontal = 8.dp, vertical = 4.dp),
-                  color = MaterialTheme.colorScheme.onSurface,
+                  text = metaParts.joinToString(" \u2022 "),
+                  style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                  color = MaterialTheme.colorScheme.onSurfaceVariant.onWallpaper(),
+                  maxLines = 1,
+                  overflow = TextOverflow.Ellipsis,
                 )
               }
             }

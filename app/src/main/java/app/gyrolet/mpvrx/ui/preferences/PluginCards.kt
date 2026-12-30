@@ -29,39 +29,161 @@ import app.gyrolet.mpvrx.R
 @Composable
 internal fun PluginBanner(count: Int, enabled: Int, paused: Boolean, toggle: (Boolean) -> Unit) {
   val colors = MaterialTheme.colorScheme
-  Surface(shape = RoundedCornerShape(24.dp), color = colors.surfaceContainer) {
+  val glass = app.gyrolet.mpvrx.ui.theme.LocalSoftGlassActive.current
+  Surface(
+    shape = RoundedCornerShape(16.dp),
+    color = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardColor(glass = glass),
+    border = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardBorder(selected = !paused, glass = glass),
+    modifier = Modifier.fillMaxWidth(),
+  ) {
     Row(
-      Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(colors.primary.copy(alpha = .15f), colors.tertiary.copy(alpha = .04f)))).padding(18.dp),
+      Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
       verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.spacedBy(12.dp)
+      horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-      Image(painterResource(R.drawable.ondalira_dragon), null, Modifier.size(48.dp))
+      Icon(
+        Icons.RoundedFilled.AutoAwesome,
+        null,
+        Modifier.size(20.dp),
+        tint = if (paused) colors.onSurfaceVariant else colors.primary,
+      )
       Column(Modifier.weight(1f)) {
-        Text(if (paused) "Plugins paused" else "Plugins enabled", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-        Text("$count installed  ·  " + (if (paused) 0 else enabled) + " active", style = MaterialTheme.typography.bodySmall)
+        Text(
+          if (paused) "Plugins paused" else "Plugins active",
+          style = MaterialTheme.typography.titleSmall,
+          fontWeight = FontWeight.SemiBold,
+          color = colors.onSurface,
+        )
+        Text(
+          "$count installed · ${if (paused) 0 else enabled} active",
+          style = MaterialTheme.typography.labelSmall,
+          color = colors.onSurfaceVariant,
+        )
       }
-      app.gyrolet.mpvrx.ui.components.IconSwitch(checked = !paused, onCheckedChange = { toggle(!it) },
-        modifier = Modifier.semantics { contentDescription = "Enable all plugins with permission" })
+      app.gyrolet.mpvrx.ui.components.IconSwitch(
+        checked = !paused,
+        onCheckedChange = { toggle(!it) },
+        modifier = Modifier.semantics { contentDescription = "Enable all plugins with permission" },
+      )
     }
   }
 }
 
 @Composable
-internal fun PluginCard(title: String, kind: String, status: String, active: Boolean, open: () -> Unit) {
+internal fun PluginCard(
+  title: String,
+  kind: String,
+  status: String,
+  active: Boolean,
+  open: () -> Unit,
+) {
   val colors = MaterialTheme.colorScheme
-  Surface(onClick = open, modifier = Modifier.fillMaxWidth(), border = BorderStroke(1.dp, if (active) colors.primary.copy(alpha = .42f) else colors.outlineVariant), shape = RoundedCornerShape(20.dp), color = colors.surfaceContainer) {
-    Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-      Surface(shape = RoundedCornerShape(15.dp), color = if (active) colors.primaryContainer else colors.surfaceContainerHigh) {
-        Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-          if (kind == "Built-in") Image(painterResource(R.drawable.ondalira_dragon), null, Modifier.size(36.dp))
-          else Text(title.take(1).uppercase(), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+  val glass = app.gyrolet.mpvrx.ui.theme.LocalSoftGlassActive.current
+  val accent = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.folderColorFor(title)
+  val isEnabled = active || status.contains("Enabled", ignoreCase = true) || status.contains("Active", ignoreCase = true)
+  val statusBg =
+    if (isEnabled) {
+      androidx.compose.ui.graphics.Color(0xFF1E9E63).copy(alpha = 0.16f)
+    } else {
+      colors.surfaceContainerHigh
+    }
+  val statusFg =
+    if (isEnabled) {
+      androidx.compose.ui.graphics.Color(0xFF28B874)
+    } else {
+      colors.onSurfaceVariant
+    }
+  Surface(
+    onClick = open,
+    modifier = Modifier.fillMaxWidth(),
+    border = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardBorder(selected = isEnabled, glass = glass),
+    shape = RoundedCornerShape(18.dp),
+    color = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardColor(glass = glass),
+  ) {
+    Column(
+      modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+      verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+      ) {
+        Surface(
+          shape = RoundedCornerShape(12.dp),
+          color = accent.copy(alpha = 0.16f),
+          modifier = Modifier.size(42.dp),
+        ) {
+          Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            if (kind == "Built-in") {
+              Image(painterResource(R.drawable.ondalira_dragon), null, Modifier.size(30.dp))
+            } else {
+              Text(
+                title.take(1).uppercase(),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = accent,
+              )
+            }
+          }
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+          Text(
+            title,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Bold,
+            color = colors.onSurface,
+          )
+          Text(
+            kind,
+            color = colors.onSurfaceVariant,
+            style = MaterialTheme.typography.bodySmall,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+          )
+        }
+        Icon(Icons.RoundedFilled.ChevronRight, null, Modifier.size(18.dp), tint = colors.onSurfaceVariant)
+      }
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+      ) {
+        Surface(
+          shape = RoundedCornerShape(8.dp),
+          color = statusBg,
+        ) {
+          Text(
+            text = status,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.SemiBold,
+            color = statusFg,
+            modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
+            maxLines = 1,
+          )
+        }
+        Row(
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+          Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+          ) {
+            Icon(Icons.RoundedFilled.Info, null, Modifier.size(14.dp), tint = colors.onSurfaceVariant)
+            Text("Details", style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
+          }
+          Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+          ) {
+            Icon(Icons.RoundedFilled.Settings, null, Modifier.size(14.dp), tint = colors.onSurfaceVariant)
+            Text("Manage", style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
+          }
         }
       }
-      Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(title, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-        Text("$kind  ·  $status", color = if (active) colors.primary else colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-      }
-      Icon(Icons.RoundedFilled.ChevronRight, null, Modifier.size(20.dp), tint = colors.onSurfaceVariant)
     }
   }
 }

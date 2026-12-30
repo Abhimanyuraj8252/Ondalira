@@ -48,11 +48,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -635,8 +637,8 @@ private fun MiniPlayerContent(
         ),
     shape = miniPlayerShape,
     style = LiquidGlassStyle.MiniPlayer,
-    glassColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.30f),
-    fallbackColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.98f),
+    glassColor = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.barColor(glass = true),
+    fallbackColor = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.barColor(glass = false),
     connectionProgress = NavigationBarState.dockProgress,
   ) {
     val progressColor = MaterialTheme.colorScheme.primary
@@ -649,29 +651,22 @@ private fun MiniPlayerContent(
           .height(64.dp)
           .drawBehind {
             val progressFraction = progressFraction()
+            val barH = 2.5.dp.toPx()
+            val barY = size.height - barH
+            drawRect(
+              color = progressColor.copy(alpha = 0.14f),
+              topLeft = Offset(0f, barY),
+              size = Size(size.width, barH),
+            )
             if (progressFraction > 0f) {
               val playedWidth = size.width * progressFraction
               drawRect(
-                color = progressColor.copy(alpha = 0.22f),
-                size =
-                  Size(
-                    width = playedWidth,
-                    height = size.height,
-                  ),
-              )
-              // Blur and vibrancy wash out a flat fill, so mark the played boundary explicitly.
-              val edgeWidth = 2.dp.toPx().coerceAtMost(playedWidth)
-              drawRect(
-                color = progressColor.copy(alpha = 0.85f),
-                topLeft = Offset(x = playedWidth - edgeWidth, y = 0f),
-                size =
-                  Size(
-                    width = edgeWidth,
-                    height = size.height,
-                  ),
+                color = progressColor,
+                topLeft = Offset(0f, barY),
+                size = Size(playedWidth, barH),
               )
             }
-          }.padding(horizontal = 8.dp, vertical = 4.dp),
+          }.padding(horizontal = 10.dp, vertical = 4.dp),
       verticalAlignment = Alignment.CenterVertically,
     ) {
       // Music Cover Art
@@ -679,11 +674,11 @@ private fun MiniPlayerContent(
       Box(
         modifier =
           Modifier
-            .size(40.dp)
+            .size(42.dp)
             .onGloballyPositioned { coords ->
               inAppSheet?.miniArtworkBounds = coords.boundsInRoot()
-            }.clip(RoundedCornerShape(14.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant),
+            }.clip(CircleShape)
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh),
         contentAlignment = Alignment.Center,
       ) {
         val artworkImageBitmap = remember(coverArt) { coverArt?.asImageBitmap() }
@@ -715,7 +710,7 @@ private fun MiniPlayerContent(
 
       // Title & Track Status
       Column(
-        modifier = Modifier.weight(1f).then(tvOpenPlayer),
+        modifier = Modifier.weight(1f).padding(end = 6.dp).then(tvOpenPlayer),
         verticalArrangement = Arrangement.Center,
       ) {
         key(currentItem?.stableId ?: currentItem?.originalUri ?: audiobook?.book?.id) {
@@ -789,15 +784,24 @@ private fun MiniPlayerContent(
           )
         },
         enabled = !tossed,
-        modifier = Modifier.size(48.dp),
+        modifier = Modifier.size(44.dp),
       ) {
-        AnimatedIcon(
-          imageVector = if (isPlaying) Icons.RoundedFilled.Pause else Icons.RoundedFilled.PlayArrow,
-          contentDescription = stringResource(if (isPlaying) R.string.audiobook_pause else R.string.ui_play),
-          tint = MaterialTheme.colorScheme.onSurface,
-          modifier = Modifier.size(26.dp),
-          reduceMotion = reduceMotion,
-        )
+        Surface(
+          shape = CircleShape,
+          color = MaterialTheme.colorScheme.primary,
+          contentColor = MaterialTheme.colorScheme.onPrimary,
+          modifier = Modifier.size(36.dp),
+        ) {
+          Box(contentAlignment = Alignment.Center) {
+            AnimatedIcon(
+              imageVector = if (isPlaying) Icons.RoundedFilled.Pause else Icons.RoundedFilled.PlayArrow,
+              contentDescription = stringResource(if (isPlaying) R.string.audiobook_pause else R.string.ui_play),
+              tint = MaterialTheme.colorScheme.onPrimary,
+              modifier = Modifier.size(22.dp),
+              reduceMotion = reduceMotion,
+            )
+          }
+        }
       }
 
       IconButton(

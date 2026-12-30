@@ -262,26 +262,47 @@ internal fun ActionStudio(
       dismissButton = { TextButton(onClick = { remove = null }) { Text("Cancel") } })
   }
   var byName by rememberSaveable { mutableStateOf(false) }
+  OutlinedTextField(
+    value = query,
+    onValueChange = searchChanged,
+    modifier = Modifier.fillMaxWidth(),
+    leadingIcon = { Icon(Icons.RoundedFilled.Search, null, Modifier.size(18.dp)) },
+    placeholder = { Text("Search plugins…") },
+    singleLine = true,
+    shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
+    colors =
+      androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+        focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        focusedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.55f),
+        unfocusedBorderColor = androidx.compose.ui.graphics.Color.Transparent,
+      ),
+    trailingIcon = { if (query.isNotEmpty()) TextButton(onClick = { searchChanged("") }) { Text("Clear") } },
+  )
   PluginBanner(
     entries.size + if (builtinState > 0) 1 else 0,
     entries.count { it.enabled || ActionStore.pending(it.action) } + if (builtinState == 2) 1 else 0,
     paused, toggle,
   )
-  Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-    Button(modifier = Modifier.weight(1f), enabled = !busy && entries.size < 24, onClick = {
-      editingId = null; scripted = false; source = TimeScript.SAMPLE; id = ""; title = ""; label = ""; writes = true; editor = true
-    }) { Text("+  Create") }
-    FilledTonalButton(modifier = Modifier.weight(1f), enabled = !busy, onClick = {
-      editingId = null; open.launch(arrayOf("*/*"))
-    }) { Text("Install file") }
+  Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Button(
+      modifier = Modifier.weight(1f),
+      shape = androidx.compose.foundation.shape.CircleShape,
+      enabled = !busy && entries.size < 24,
+      onClick = {
+        editingId = null; scripted = false; source = TimeScript.SAMPLE; id = ""; title = ""; label = ""; writes = true; editor = true
+      },
+    ) { Text("+ Create Plugin", maxLines = 1) }
+    FilledTonalButton(
+      modifier = Modifier.weight(1f),
+      shape = androidx.compose.foundation.shape.CircleShape,
+      enabled = !busy,
+      onClick = { editingId = null; open.launch(arrayOf("*/*")) },
+    ) { Text("Action Package", maxLines = 1) }
   }
-  Text("JSON or .vqp action package · Review before installing", style = MaterialTheme.typography.bodySmall)
   if (entries.size == 24) Text("Remove an action to free one of the 24 local slots.")
   if (busy) LinearProgressIndicator()
   if (status.isNotEmpty()) Text(status)
-  OutlinedTextField(value = query, onValueChange = searchChanged, modifier = Modifier.fillMaxWidth(),
-    leadingIcon = { Icon(Icons.RoundedFilled.Search, null) }, placeholder = { Text("Search plugins") }, singleLine = true, shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp),
-    trailingIcon = { if (query.isNotEmpty()) TextButton(onClick = { searchChanged("") }) { Text("Clear") } })
   var choosingFilter by remember { mutableStateOf(false) }
   Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(6.dp)) {

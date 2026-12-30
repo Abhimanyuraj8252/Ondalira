@@ -851,7 +851,15 @@ fun FileSystemBrowserScreen(path: String? = null) {
               modifier = Modifier,
             )
           } else {
-            FileSystemBrowserContent(
+            Column(modifier = Modifier.fillMaxSize()) {
+              if (isAppRoot) {
+                app.gyrolet.mpvrx.ui.browser.folderlist.OndaliraFolderModeBar(
+                  layoutMode = mediaLayoutMode,
+                  onLayoutModeChange = { browserPreferences.mediaLayoutMode.set(it) },
+                  modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                )
+              }
+              FileSystemBrowserContent(
               listState = listState,
               gridState = gridState,
               items = items,
@@ -924,10 +932,11 @@ fun FileSystemBrowserScreen(path: String? = null) {
                 }
               },
               selectionManager = selectionManager,
-              modifier = Modifier,
+              modifier = Modifier.weight(1f),
               isInSelectionMode = isInSelectionMode,
               pinnedVideoPaths = pinnedVideoPaths,
             )
+            }
           }
         } else if (isPermissionSetupCompleted) {
           app.gyrolet.mpvrx.ui.browser.states.StoragePermissionPrompt(

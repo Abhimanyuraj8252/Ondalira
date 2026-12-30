@@ -152,7 +152,7 @@ class MediaInfoActivity : AppCompatActivity() {
     setContent {
       val dark by appearancePreferences.darkMode.collectAsState()
       val isSystemInDarkTheme = isSystemInDarkTheme()
-      val isDarkMode = dark == DarkMode.Dark || (dark == DarkMode.System && isSystemInDarkTheme)
+      val isDarkMode = dark == DarkMode.Dark || dark == DarkMode.Gray || (dark == DarkMode.System && isSystemInDarkTheme)
 
       enableEdgeToEdgeCompat(isDarkMode)
 

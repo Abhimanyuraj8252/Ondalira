@@ -3160,6 +3160,7 @@ class PlayerActivity :
   private fun isAppDarkMode(): Boolean =
     when (appearancePreferences.darkMode.get()) {
       DarkMode.Dark -> true
+      DarkMode.Gray -> true
       DarkMode.Light -> false
       DarkMode.System ->
         (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
