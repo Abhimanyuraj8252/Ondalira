@@ -42,11 +42,13 @@ jobs:
             sleep "$((attempt * 15))"
           done
       - name: Assemble production variant locally on runner
-        run: ./gradlew :app:assembleStandardRelease --max-workers=2 --stacktrace
+        run: |
+          ./gradlew --stop || true
+          ./gradlew '-Dorg.gradle.jvmargs=-Xmx5120m -Xms512m -XX:ReservedCodeCacheSize=256m -Dfile.encoding=UTF-8' :app:assembleStandardRelease --max-workers=2 --stacktrace
       - name: Collect release runtime dependency graph
         run: |
           python3 scripts/release/test_sbom.py
-          ./gradlew -I scripts/release/sbom.init.gradle :app:ondaliraRuntimeGraph --no-configuration-cache --max-workers=2
+          ./gradlew '-Dorg.gradle.jvmargs=-Xmx4096m -Xms512m -XX:ReservedCodeCacheSize=256m -Dfile.encoding=UTF-8' -I scripts/release/sbom.init.gradle :app:ondaliraRuntimeGraph --no-configuration-cache --max-workers=2
           python3 scripts/release/sbom.py runtime-graph.json "$GITHUB_SHA" > runtime.cdx.json
       - name: Verify package, signer and ABI for each debug APK
         run: |
