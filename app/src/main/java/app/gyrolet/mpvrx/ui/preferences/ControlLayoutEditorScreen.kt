@@ -88,6 +88,7 @@ data class ControlLayoutEditorScreen(
   override fun Content() {
     val backstack = LocalBackStack.current
     val preferences = koinInject<AppearancePreferences>()
+    val playerPreferences = koinInject<app.gyrolet.mpvrx.preferences.PlayerPreferences>()
 
     val prefToEdit: Preference<String> =
       when (region) {
@@ -95,14 +96,32 @@ data class ControlLayoutEditorScreen(
         ControlRegion.BOTTOM_RIGHT -> preferences.bottomRightControls
         ControlRegion.BOTTOM_LEFT -> preferences.bottomLeftControls
         ControlRegion.PORTRAIT_BOTTOM -> preferences.portraitBottomControls
+        ControlRegion.PORTRAIT_TOP -> playerPreferences.portraitTopControls
       }
     val selection by prefToEdit.collectAsState()
-    val selectedButtons = remember(selection) { preferences.parseButtons(selection, mutableSetOf()) }
+    val portraitTopState by playerPreferences.portraitTopControls.collectAsState()
     val topRightState by preferences.topRightControls.collectAsState()
     val topLeftState by preferences.topLeftControls.collectAsState()
     val bottomRightState by preferences.bottomRightControls.collectAsState()
     val bottomLeftState by preferences.bottomLeftControls.collectAsState()
     val portraitState by preferences.portraitBottomControls.collectAsState()
+    // Resolved exactly like the player (legacy installs derive the upper row), so
+    // what the editor shows selected is what portrait renders.
+    val (portraitTopButtons, portraitBottomButtons) =
+      remember(portraitTopState, portraitState) {
+        app.gyrolet.mpvrx.ui.player.controls.PortraitControlLayout.resolve(
+          topCsv = portraitTopState.takeIf { playerPreferences.portraitTopControls.isSet() },
+          bottomCsv = portraitState,
+          parse = preferences::parseButtons,
+        )
+      }
+    val parsedSelection = remember(selection) { preferences.parseButtons(selection, mutableSetOf()) }
+    val selectedButtons =
+      when (region) {
+        ControlRegion.PORTRAIT_TOP -> portraitTopButtons
+        ControlRegion.PORTRAIT_BOTTOM -> portraitBottomButtons
+        else -> parsedSelection
+      }
     val disabledButtons =
       remember(region, topRightState, topLeftState, bottomRightState, bottomLeftState) {
         val otherRegions =
@@ -110,7 +129,9 @@ data class ControlLayoutEditorScreen(
             ControlRegion.TOP_RIGHT -> listOf(topLeftState, bottomRightState, bottomLeftState)
             ControlRegion.BOTTOM_RIGHT -> listOf(topLeftState, topRightState, bottomLeftState)
             ControlRegion.BOTTOM_LEFT -> listOf(topLeftState, topRightState, bottomRightState)
-            ControlRegion.PORTRAIT_BOTTOM -> emptyList()
+            // Portrait rows can swap buttons: tapping one that lives in the other
+            // row moves it here instead of being disabled.
+            ControlRegion.PORTRAIT_BOTTOM, ControlRegion.PORTRAIT_TOP -> emptyList()
           }
         preferences.parseButtons(otherRegions.joinToString(","), mutableSetOf()).toSet()
       }
@@ -123,7 +144,7 @@ data class ControlLayoutEditorScreen(
           preferences.parseButtons(bottomLeftState, used),
         )
       }
-    val portraitButtons = remember(portraitState) { preferences.parseButtons(portraitState, mutableSetOf()) }
+    val portraitButtons = portraitBottomButtons
     val seekbarPreference =
       if (region.isPortrait) preferences.portraitSeekbarPlacement else preferences.landscapeSeekbarPlacement
     val seekbarPlacement by seekbarPreference.collectAsState()
@@ -170,6 +191,28 @@ data class ControlLayoutEditorScreen(
     var showResetDialog by rememberSaveable(region) { mutableStateOf(false) }
 
     fun updateSelectedButtons(change: (List<PlayerButton>) -> List<PlayerButton>) {
+      if (region.isPortrait) {
+        // Materialise both rows on the first portrait edit so the legacy
+        // derivation can never move a button the user just placed, and so a
+        // button tapped from the other row moves instead of duplicating.
+        val layout = app.gyrolet.mpvrx.ui.player.controls.PortraitControlLayout
+        val (top, bottom) =
+          layout.resolve(
+            topCsv = playerPreferences.portraitTopControls.get()
+              .takeIf { playerPreferences.portraitTopControls.isSet() },
+            bottomCsv = preferences.portraitBottomControls.get(),
+            parse = preferences::parseButtons,
+          )
+        val current = if (region == ControlRegion.PORTRAIT_TOP) top else bottom
+        val other = if (region == ControlRegion.PORTRAIT_TOP) bottom else top
+        val next = change(current).distinct()
+        val nextOther = other.filterNot { it in next }
+        val nextTop = if (region == ControlRegion.PORTRAIT_TOP) next else nextOther
+        val nextBottom = if (region == ControlRegion.PORTRAIT_TOP) nextOther else next
+        playerPreferences.portraitTopControls.set(nextTop.joinToString(",") { it.name })
+        preferences.portraitBottomControls.set(nextBottom.joinToString(",") { it.name })
+        return
+      }
       val current = preferences.parseButtons(prefToEdit.get(), mutableSetOf())
       val next = change(current).distinct().filterNot { it in disabledButtons }
       val value = next.joinToString(",") { it.name }
@@ -181,7 +224,14 @@ data class ControlLayoutEditorScreen(
         title = stringResource(R.string.controls_reset_default_title),
         subtitle = stringResource(R.string.controls_reset_default_summary),
         onConfirm = {
-          updateSelectedButtons { preferences.parseButtons(prefToEdit.defaultValue(), mutableSetOf()) }
+          if (region.isPortrait) {
+            val layout = app.gyrolet.mpvrx.ui.player.controls.PortraitControlLayout
+            updateSelectedButtons {
+              if (region == ControlRegion.PORTRAIT_TOP) layout.defaultTop else layout.defaultBottom
+            }
+          } else {
+            updateSelectedButtons { preferences.parseButtons(prefToEdit.defaultValue(), mutableSetOf()) }
+          }
           showResetDialog = false
         },
         onCancel = {
@@ -263,6 +313,7 @@ data class ControlLayoutEditorScreen(
             bottomRightButtons = bottomRightButtons,
             bottomLeftButtons = bottomLeftButtons,
             portraitBottomButtons = portraitButtons,
+            portraitTopButtons = portraitTopButtons,
             preset = preset,
             playlist = previewPlaylist,
             onPlaylistChange = { previewPlaylist = it },

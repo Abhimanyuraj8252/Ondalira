@@ -1240,7 +1240,8 @@ internal fun ExpressivePillNavigationBar(
   val surfaceColor = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.barColor(glass = app.gyrolet.mpvrx.ui.theme.LocalSoftGlassActive.current)
   val mutedColor = MaterialTheme.colorScheme.onSurfaceVariant
   val selectedSurface = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.pillColor(selected = true)
-  val selectedContent = MaterialTheme.colorScheme.onPrimary
+  val accentGradient = app.gyrolet.mpvrx.ui.theme.LocalAccentGradient.current
+  val selectedContent = accentGradient?.onColor ?: MaterialTheme.colorScheme.onPrimary
 
   val tabRow: @Composable (Boolean) -> Unit = { active ->
     Row(
@@ -1449,7 +1450,11 @@ internal fun ExpressivePillNavigationBar(
         Box(
           Modifier.matchParentSize().drawWithContent {
             val pillPath = navigationJellyPath(motion.frame, visibleTabs.size)
-            drawPath(pillPath, selectedSurface)
+            if (accentGradient != null) {
+              drawPath(pillPath, accentGradient.brush())
+            } else {
+              drawPath(pillPath, selectedSurface)
+            }
             clipPath(pillPath) {
               this@drawWithContent.drawContent()
             }

@@ -3048,7 +3048,7 @@ object PlaybackSession : MPVLib.EventObserver {
     // Speed writes re-trim the audio queue in the native core; skip no-op
     // writes (e.g. slider drags re-emitting the current value).
     if (property == "speed" &&
-      getCachedPropertyFloat(property)?.let { kotlin.math.abs(it - value.toFloat()) <= 0.001f } == true
+      getCachedPropertyFloat(property)?.let { kotlin.math.abs(it - value.toFloat()) <= 0.000001f } == true
     ) {
       return
     }
@@ -3088,7 +3088,7 @@ object PlaybackSession : MPVLib.EventObserver {
   ) {
     if (MpvConfigOverridePolicy.isOwnedByMpvConf(property)) return
     if (property == "speed" &&
-      getCachedPropertyFloat(property)?.let { kotlin.math.abs(it - value) <= 0.001f } == true
+      getCachedPropertyFloat(property)?.let { kotlin.math.abs(it - value) <= 0.000001f } == true
     ) {
       return
     }
@@ -3118,7 +3118,7 @@ object PlaybackSession : MPVLib.EventObserver {
       ) {
         return@withReadyCore false
       }
-      if (getCachedPropertyFloat("speed")?.let { kotlin.math.abs(it - speed) <= 0.001f } == true) {
+      if (getCachedPropertyFloat("speed")?.let { kotlin.math.abs(it - speed) <= 0.000001f } == true) {
         return@withReadyCore true
       }
       MPVLib.setPropertyFloat("speed", speed)

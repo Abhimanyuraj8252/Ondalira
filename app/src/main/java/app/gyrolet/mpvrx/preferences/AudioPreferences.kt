@@ -153,10 +153,22 @@ enum class AudioVisualizerStyle(
   @StringRes val title: Int,
 ) {
   Orbital(R.string.pref_audio_visualizer_style_orbital),
+
+  // Blob/Galaxy/Cuboid keep their stored names for preference compatibility; their
+  // rendering and display names are now Liquid Orb / Starfield / Prism (see the
+  // premium style sheet). TODO(strings): rename the three title strings to match.
   Blob(R.string.pref_audio_visualizer_style_blob),
   Galaxy(R.string.pref_audio_visualizer_style_galaxy),
   Cuboid(R.string.pref_audio_visualizer_style_cuboid),
   Particle(R.string.pref_audio_visualizer_style_particle),
+
+  // TODO(strings): add pref_audio_visualizer_style_aurora / _neon_ring / _spectrum
+  // ("Aurora Waves" / "Neon Ring" / "Spectrum Bars") and point these at them; the
+  // placeholders below only keep the preference screen compiling until then. The
+  // in-player style sheet already shows the correct names.
+  Aurora(R.string.pref_audio_visualizer_style_particle),
+  NeonRing(R.string.pref_audio_visualizer_style_orbital),
+  Spectrum(R.string.pref_audio_visualizer_style_blob),
 }
 
 enum class AudioOutput(

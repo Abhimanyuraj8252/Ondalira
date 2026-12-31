@@ -13,6 +13,7 @@ import android.graphics.Bitmap
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,6 +23,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -45,14 +47,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -521,11 +524,11 @@ fun VideoCard(
                     colorFilter = thumbnailColorFilter,
                   )
                 } ?: run {
-                  MediaThumbnailPlaceholder(isAudio = video.isAudio)
+                  MediaThumbnailPlaceholder(isAudio = video.isAudio, seed = displayName)
                 }
               }
             } else {
-              MediaThumbnailPlaceholder(isAudio = video.isAudio)
+              MediaThumbnailPlaceholder(isAudio = video.isAudio, seed = displayName)
             }
 
             VideoTopStartBadges(
@@ -569,7 +572,7 @@ fun VideoCard(
                     .align(Alignment.BottomEnd)
                     .padding(6.dp)
                     .cardOverlay()
-                    .padding(horizontal = 6.dp, vertical = 2.dp),
+                    .padding(horizontal = 5.dp, vertical = 1.dp),
               ) {
                 Text(
                   text = video.durationFormatted,
@@ -588,7 +591,7 @@ fun VideoCard(
                     .align(Alignment.BottomStart)
                     .padding(6.dp)
                     .cardOverlay()
-                    .padding(horizontal = 6.dp, vertical = 2.dp),
+                    .padding(horizontal = 5.dp, vertical = 1.dp),
               ) {
                 Text(
                   text = displayResolution,
@@ -627,17 +630,16 @@ fun VideoCard(
             horizontalArrangement = if (centerGridTitles) Arrangement.Center else Arrangement.Start,
             verticalAlignment = Alignment.CenterVertically,
           ) {
+            if (isRecentlyPlayed) {
+              RecentlyPlayedDot()
+              Spacer(modifier = Modifier.width(6.dp))
+            }
             Text(
               text = displayName,
               modifier = if (titleAction != null) Modifier.weight(1f) else Modifier,
-              style =
-                MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold).let { baseStyle ->
-                  if (isRecentlyPlayed) baseStyle.copy(fontStyle = FontStyle.Italic) else baseStyle
-                },
+              style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
               color =
-                if (isRecentlyPlayed) {
-                  MaterialTheme.colorScheme.tertiary
-                } else if (isWatched) {
+                if (isWatched) {
                   MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
                 } else {
                   MaterialTheme.colorScheme.onSurface
@@ -684,7 +686,7 @@ fun VideoCard(
                         MaterialTheme.colorScheme.surfaceContainerHigh,
                         AppShapeScale.small,
                       ).padding(horizontal = 8.dp, vertical = 4.dp),
-                  color = MaterialTheme.colorScheme.onSurface,
+                  color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
               }
 
@@ -699,7 +701,7 @@ fun VideoCard(
                           MaterialTheme.colorScheme.surfaceContainerHigh,
                           AppShapeScale.small,
                         ).padding(horizontal = 8.dp, vertical = 4.dp),
-                    color = MaterialTheme.colorScheme.onSurface,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                   )
                 }
               }
@@ -713,7 +715,7 @@ fun VideoCard(
                         MaterialTheme.colorScheme.surfaceContainerHigh,
                         AppShapeScale.small,
                       ).padding(horizontal = 8.dp, vertical = 4.dp),
-                  color = MaterialTheme.colorScheme.onSurface,
+                  color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
               }
 
@@ -727,7 +729,7 @@ fun VideoCard(
                         MaterialTheme.colorScheme.surfaceContainerHigh,
                         AppShapeScale.small,
                       ).padding(horizontal = 8.dp, vertical = 4.dp),
-                  color = MaterialTheme.colorScheme.onSurface,
+                  color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
               }
             }
@@ -849,11 +851,11 @@ fun VideoCard(
                     colorFilter = thumbnailColorFilter,
                   )
                 } ?: run {
-                  MediaThumbnailPlaceholder(isAudio = video.isAudio)
+                  MediaThumbnailPlaceholder(isAudio = video.isAudio, seed = displayName)
                 }
               }
             } else {
-              MediaThumbnailPlaceholder(isAudio = video.isAudio)
+              MediaThumbnailPlaceholder(isAudio = video.isAudio, seed = displayName)
             }
 
             VideoTopStartBadges(
@@ -883,7 +885,7 @@ fun VideoCard(
                     .align(Alignment.BottomEnd)
                     .padding(6.dp)
                     .cardOverlay()
-                    .padding(horizontal = 6.dp, vertical = 2.dp),
+                    .padding(horizontal = 5.dp, vertical = 1.dp),
               ) {
                 Text(
                   text = video.durationFormatted,
@@ -928,21 +930,21 @@ fun VideoCard(
             verticalArrangement = if (sourceLabel != null) Arrangement.spacedBy(6.dp) else Arrangement.Top,
           ) {
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+              if (isRecentlyPlayed) {
+                RecentlyPlayedDot()
+                Spacer(modifier = Modifier.width(6.dp))
+              }
               Text(
                 displayName,
                 modifier = Modifier.weight(1f),
                 style =
                   if (useFolderNameStyle) {
-                    MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+                    MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
                   } else {
-                    MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
-                  }.let { baseStyle ->
-                    if (isRecentlyPlayed) baseStyle.copy(fontStyle = FontStyle.Italic) else baseStyle
+                    MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold)
                   },
                 color =
-                  if (isRecentlyPlayed) {
-                    MaterialTheme.colorScheme.tertiary
-                  } else if (isWatched) {
+                  if (isWatched) {
                     MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
                   } else {
                     MaterialTheme.colorScheme.onSurface
@@ -1030,27 +1032,62 @@ fun VideoCard(
   }
 }
 
+/** Small non-italic marker for the most recently played item; resume progress stays on the thumbnail. */
+@Composable
+private fun RecentlyPlayedDot() {
+  Box(
+    modifier =
+      Modifier
+        .size(7.dp)
+        .background(MaterialTheme.colorScheme.primary, CircleShape),
+  )
+}
+
+/**
+ * Full-bleed themed placeholder so a missing thumbnail never reads as a broken black
+ * rectangle. The gradient pair is picked deterministically from the title hash, using only
+ * theme container tokens, so it stays harmonious in light and dark themes.
+ */
 @Composable
 private fun MediaThumbnailPlaceholder(
   isAudio: Boolean,
+  seed: String = "",
   modifier: Modifier = Modifier,
 ) {
+  val cs = MaterialTheme.colorScheme
+  val pairs =
+    listOf(
+      cs.primaryContainer to cs.surfaceContainerHigh,
+      cs.secondaryContainer to cs.surfaceContainerHigh,
+      cs.tertiaryContainer to cs.surfaceContainerHigh,
+      cs.surfaceContainerHighest to cs.secondaryContainer,
+    )
+  val (start, end) = pairs[(seed.hashCode() and Int.MAX_VALUE) % pairs.size]
   Box(
     modifier =
       modifier
-        .size(40.dp)
+        .fillMaxSize()
         .background(
-          MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.85f),
-          AppShapeScale.full,
+          Brush.linearGradient(
+            listOf(lerp(start, cs.surfaceContainerHigh, 0.25f), end),
+          ),
         ),
     contentAlignment = Alignment.Center,
   ) {
-    Icon(
-      imageVector = if (isAudio) Icons.RoundedFilled.Audiotrack else Icons.RoundedFilled.Movie,
-      contentDescription = stringResource(R.string.ui_play),
-      modifier = Modifier.size(20.dp),
-      tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
-    )
+    Box(
+      modifier =
+        Modifier
+          .size(40.dp)
+          .background(cs.surface.copy(alpha = 0.55f), CircleShape),
+      contentAlignment = Alignment.Center,
+    ) {
+      Icon(
+        imageVector = if (isAudio) Icons.RoundedFilled.Audiotrack else Icons.RoundedFilled.Movie,
+        contentDescription = stringResource(R.string.ui_play),
+        modifier = Modifier.size(20.dp),
+        tint = cs.onSurfaceVariant,
+      )
+    }
   }
 }
 
@@ -1061,10 +1098,15 @@ private fun SubtitleMetadataChips(codecs: List<String>) {
       text = codec,
       modifier =
         Modifier
-          .background(MaterialTheme.colorScheme.primary, AppShapeScale.small)
-          .padding(horizontal = 8.dp, vertical = 4.dp),
-      style = MaterialTheme.typography.labelSmall,
-      color = MaterialTheme.colorScheme.onPrimary,
+          .background(MaterialTheme.colorScheme.secondaryContainer, AppShapeScale.small)
+          .border(
+            0.75.dp,
+            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+            AppShapeScale.small,
+          ).padding(horizontal = 7.dp, vertical = 3.dp),
+      style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+      color = MaterialTheme.colorScheme.onSecondaryContainer,
+      maxLines = 1,
     )
   }
 }
@@ -1102,7 +1144,7 @@ private fun CodecSupportIndicator(
         ).padding(horizontal = if (compact) 6.dp else 8.dp, vertical = if (compact) 3.dp else 4.dp),
     style = MaterialTheme.typography.labelSmall,
     fontWeight = FontWeight.Bold,
-    color = MaterialTheme.colorScheme.onSurface,
+    color = MaterialTheme.colorScheme.onSurfaceVariant,
     maxLines = 1,
     overflow = TextOverflow.Ellipsis,
   )

@@ -333,8 +333,8 @@ private fun PlayerControlPanel(
   PlaybackPanel(
     onDismissRequest = onDismissRequest,
     modifier = Modifier.fillMaxSize(),
-    // Wider rail so every drawer button fits in a 4-column grid without scrolling.
-    maxPanelWidth = 640.dp,
+    // Compact rail: 4 dense columns in landscape, video stays visible beside it.
+    maxPanelWidth = 520.dp,
     header = { PlayerControlPanelHeader(onDismissRequest) },
   ) {
     CompositionLocalProvider(
@@ -374,13 +374,13 @@ private fun PlayerControlPanelContent(
   BoxWithConstraints(Modifier.fillMaxWidth()) {
     val columnCount = if (maxWidth >= 480.dp) 4 else PANEL_COLUMN_COUNT
     val rowCount = ((buttons.size + columnCount - 1) / columnCount).coerceAtLeast(1)
-    val tileHeight = ((screenHeight - 160.dp) / rowCount.toFloat()).coerceIn(64.dp, 104.dp)
+    val tileHeight = ((screenHeight - 160.dp) / rowCount.toFloat()).coerceIn(56.dp, 76.dp)
 
     Column(
       modifier =
         Modifier
           .fillMaxWidth()
-          .padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 20.dp)
+          .padding(start = 10.dp, top = 8.dp, end = 10.dp, bottom = 10.dp)
           .tvFocusGroup(),
       verticalArrangement = Arrangement.spacedBy(AppConnectedControlShapeTokens.spacing),
     ) {
@@ -424,7 +424,7 @@ private fun PlayerControlTile(
   shape: Shape,
   modifier: Modifier = Modifier,
 ) {
-  val compact = tileHeight < 88.dp
+  val compact = tileHeight < 72.dp
   val containerColor by
     animateColorAsState(
       targetValue =
@@ -487,7 +487,7 @@ private fun PlayerControlTile(
       Box(
         modifier =
           Modifier
-            .size(if (compact) 44.dp else 56.dp)
+            .size(if (compact) 40.dp else 48.dp)
             .graphicsLayer {
               scaleX = if (compact) 1f else PANEL_ICON_SCALE
               scaleY = if (compact) 1f else PANEL_ICON_SCALE

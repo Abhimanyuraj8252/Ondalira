@@ -655,7 +655,7 @@ fun MusicLibraryContent(
             app.gyrolet.mpvrx.ui.browser.components.OndaliraSectionTitleRow(
               title = stringResource(R.string.ui_music),
               icon = Icons.RoundedFilled.Audiotrack,
-              iconTint = musicCs.primary,
+              iconTint = musicCs.onSurfaceVariant,
               trailing = { MusicSourceDropdown() },
             )
           }
@@ -721,8 +721,8 @@ fun MusicLibraryContent(
                     }
                   },
                   shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
-                  color = if (isSelected) musicCs.primary else Color.Transparent,
-                  contentColor = if (isSelected) musicCs.onPrimary else musicCs.onSurfaceVariant,
+                  color = if (isSelected) musicCs.primaryContainer else Color.Transparent,
+                  contentColor = if (isSelected) musicCs.onPrimaryContainer else musicCs.onSurfaceVariant,
                   modifier = Modifier.weight(1f),
                 ) {
                   Column(
@@ -801,8 +801,8 @@ fun MusicLibraryContent(
                     Surface(
                       onClick = { musicViewModel.setViewMode(mode) },
                       shape = CircleShape,
-                      color = if (modeSelected) musicCs.primary else Color.Transparent,
-                      contentColor = if (modeSelected) musicCs.onPrimary else musicCs.onSurfaceVariant,
+                      color = if (modeSelected) musicCs.primaryContainer else Color.Transparent,
+                      contentColor = if (modeSelected) musicCs.onPrimaryContainer else musicCs.onSurfaceVariant,
                     ) {
                       Box(modifier = Modifier.size(30.dp), contentAlignment = Alignment.Center) {
                         Icon(modeIcon, contentDescription = mode.name, modifier = Modifier.size(16.dp))
@@ -1612,6 +1612,15 @@ fun MusicLibraryContent(
   }
 }
 
+/**
+ * Effective minimum grid tile for the user's cover-art size preference. The stored preference
+ * (default 145dp) produced two huge tiles per phone row; scaling it keeps the user's relative
+ * choice (bigger setting = bigger tiles) while the default lands at ~109dp, i.e. 3 columns on
+ * a typical phone. Clamped so extremes stay sane on small and large screens.
+ */
+private fun musicGridMinTileDp(preferenceDp: Int): Int =
+  (preferenceDp * 0.75f).toInt().coerceIn(96, 168)
+
 @Composable
 fun LocalAlbumArtImage(
   uri: Uri?,
@@ -1678,11 +1687,9 @@ private fun LocalAlbumArtContent(
       modifier = Modifier.fillMaxSize(),
     )
   } else {
-    Icon(
-      imageVector = Icons.RoundedFilled.Audiotrack,
-      contentDescription = contentDescription,
-      tint = MaterialTheme.colorScheme.onSurfaceVariant,
-      modifier = Modifier.size(24.dp),
+    MusicArtworkFallback(
+      seed = audioSong?.let { it.title + it.artist } ?: uri?.toString() ?: (contentDescription ?: ""),
+      iconSize = 24.dp,
     )
   }
 }
@@ -1718,11 +1725,10 @@ private fun ArtistAvatarImage(
       )
     } else {
       val dynamicIconSize = iconSize ?: (maxWidth * 0.55f)
-      Icon(
-        imageVector = Icons.RoundedFilled.Person,
-        contentDescription = null,
-        tint = MaterialTheme.colorScheme.onPrimaryContainer,
-        modifier = Modifier.size(dynamicIconSize),
+      MusicArtworkFallback(
+        seed = artistName,
+        icon = Icons.RoundedFilled.Person,
+        iconSize = dynamicIconSize * 0.6f,
       )
     }
   }
@@ -1786,9 +1792,9 @@ private fun SongsTabContent(
     if (viewMode == MusicViewMode.GRID) {
       LazyVerticalGrid(
         state = gridState,
-        columns = GridCells.Adaptive(minSize = gridCoverArtSizeDp.dp),
+        columns = GridCells.Adaptive(minSize = musicGridMinTileDp(gridCoverArtSizeDp).dp),
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 8.dp, top = 8.dp, end = 8.dp, bottom = navBarHeight + 8.dp),
+        contentPadding = PaddingValues(start = 8.dp, top = 8.dp, end = 8.dp, bottom = navBarHeight + 88.dp),
         verticalArrangement = Arrangement.spacedBy(MediaSelectionGridGap),
         horizontalArrangement = Arrangement.spacedBy(MediaSelectionGridGap),
       ) {
@@ -1814,7 +1820,7 @@ private fun SongsTabContent(
       LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 8.dp, top = 4.dp, end = 8.dp, bottom = navBarHeight + 8.dp),
+        contentPadding = PaddingValues(start = 8.dp, top = 4.dp, end = 8.dp, bottom = navBarHeight + 88.dp),
         verticalArrangement = Arrangement.spacedBy(MediaSelectionListGap),
       ) {
         items(count = songs.size, key = { index -> songs[index].id }, contentType = { "song_list" }) { index ->
@@ -1945,13 +1951,10 @@ private fun SongGridCard(
       ) {
         Text(
           text = song.title,
-          style =
-            MaterialTheme.typography.bodyLarge.copy(
-              fontWeight = if (isPlaying) FontWeight.ExtraBold else FontWeight.Bold,
-            ),
-          maxLines = 1,
+          style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+          maxLines = 2,
           overflow = TextOverflow.Ellipsis,
-          color = if (isPlaying) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+          color = MaterialTheme.colorScheme.onSurface,
           textAlign = TextAlign.Start,
           modifier = Modifier.fillMaxWidth(),
         )
@@ -1960,21 +1963,14 @@ private fun SongGridCard(
           style = MaterialTheme.typography.bodySmall,
           maxLines = 1,
           overflow = TextOverflow.Ellipsis,
-          color =
-            if (isPlaying) {
-              MaterialTheme.colorScheme.primary.copy(
-                alpha = 0.8f,
-              )
-            } else {
-              MaterialTheme.colorScheme.onSurfaceVariant
-            },
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
           textAlign = TextAlign.Start,
           modifier = Modifier.fillMaxWidth(),
         )
         Text(
           text = DateUtils.formatElapsedTime(song.durationMs / 1000),
-          style = MaterialTheme.typography.labelSmall,
-          color = MaterialTheme.colorScheme.primary,
+          style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
           textAlign = TextAlign.Start,
           modifier = Modifier.fillMaxWidth(),
         )
@@ -2041,9 +2037,9 @@ private fun AlbumsTabContent(
     if (viewMode == MusicViewMode.GRID) {
       LazyVerticalGrid(
         state = gridState,
-        columns = GridCells.Adaptive(minSize = gridCoverArtSizeDp.dp),
+        columns = GridCells.Adaptive(minSize = musicGridMinTileDp(gridCoverArtSizeDp).dp),
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 8.dp, top = 8.dp, end = 8.dp, bottom = navBarHeight + 8.dp),
+        contentPadding = PaddingValues(start = 8.dp, top = 8.dp, end = 8.dp, bottom = navBarHeight + 88.dp),
         verticalArrangement = Arrangement.spacedBy(MediaSelectionGridGap),
         horizontalArrangement = Arrangement.spacedBy(MediaSelectionGridGap),
       ) {
@@ -2066,7 +2062,7 @@ private fun AlbumsTabContent(
       LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 8.dp, top = 4.dp, end = 8.dp, bottom = navBarHeight + 8.dp),
+        contentPadding = PaddingValues(start = 8.dp, top = 4.dp, end = 8.dp, bottom = navBarHeight + 88.dp),
         verticalArrangement = Arrangement.spacedBy(MediaSelectionListGap),
       ) {
         items(count = albums.size, key = { index -> albums[index].id }, contentType = { "album_list" }) { index ->
@@ -2161,8 +2157,8 @@ private fun AlbumGridCard(
       ) {
         Text(
           text = album.title,
-          style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold),
-          maxLines = 1,
+          style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+          maxLines = 2,
           overflow = TextOverflow.Ellipsis,
           color = MaterialTheme.colorScheme.onSurface,
           textAlign = TextAlign.Start,
@@ -2179,8 +2175,8 @@ private fun AlbumGridCard(
         )
         Text(
           text = "${album.songCount} songs",
-          style = MaterialTheme.typography.labelSmall,
-          color = MaterialTheme.colorScheme.primary,
+          style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
           textAlign = TextAlign.Start,
           modifier = Modifier.fillMaxWidth(),
         )
@@ -2249,7 +2245,7 @@ private fun AlbumListCard(
       Column(modifier = Modifier.weight(1f)) {
         Text(
           text = album.title,
-          style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold),
+          style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
           maxLines = 1,
           overflow = TextOverflow.Ellipsis,
           color = MaterialTheme.colorScheme.onSurface,
@@ -2266,7 +2262,7 @@ private fun AlbumListCard(
       Text(
         text = "${album.songCount} songs",
         style = MaterialTheme.typography.labelMedium,
-        color = MaterialTheme.colorScheme.primary,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
       )
     }
   }
@@ -2297,9 +2293,9 @@ private fun ArtistsTabContent(
     if (viewMode == MusicViewMode.GRID) {
       LazyVerticalGrid(
         state = gridState,
-        columns = GridCells.Adaptive(minSize = (gridCoverArtSizeDp * 1.1f).toInt().dp),
+        columns = GridCells.Adaptive(minSize = (musicGridMinTileDp(gridCoverArtSizeDp) * 1.1f).toInt().dp),
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 8.dp, top = 8.dp, end = 8.dp, bottom = navBarHeight + 8.dp),
+        contentPadding = PaddingValues(start = 8.dp, top = 8.dp, end = 8.dp, bottom = navBarHeight + 88.dp),
         verticalArrangement = Arrangement.spacedBy(MediaSelectionGridGap),
         horizontalArrangement = Arrangement.spacedBy(MediaSelectionGridGap),
       ) {
@@ -2322,7 +2318,7 @@ private fun ArtistsTabContent(
       LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 8.dp, top = 4.dp, end = 8.dp, bottom = navBarHeight + 8.dp),
+        contentPadding = PaddingValues(start = 8.dp, top = 4.dp, end = 8.dp, bottom = navBarHeight + 88.dp),
         verticalArrangement = Arrangement.spacedBy(MediaSelectionListGap),
       ) {
         items(count = artists.size, key = { index -> artists[index].id }, contentType = { "artist_list" }) { index ->
@@ -2408,7 +2404,7 @@ private fun ArtistGridCard(
 
       Text(
         text = artist.name,
-        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
         textAlign = TextAlign.Center,
@@ -2480,7 +2476,7 @@ private fun ArtistListCard(
       Column(modifier = Modifier.weight(1f)) {
         Text(
           text = artist.name,
-          style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold),
+          style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
           maxLines = 1,
           overflow = TextOverflow.Ellipsis,
           color = MaterialTheme.colorScheme.onSurface,
@@ -2808,7 +2804,7 @@ private fun MusicPlaylistCard(
         Text(
           text = if (itemCount == 1) "1 song" else "$itemCount songs",
           style = MaterialTheme.typography.labelMedium,
-          color = MaterialTheme.colorScheme.primary,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
       }
     }
@@ -2881,9 +2877,9 @@ private fun PlaylistsTabContent(
         if (viewMode == MusicViewMode.GRID) {
           LazyVerticalGrid(
             state = gridState,
-            columns = GridCells.Adaptive(minSize = gridCoverArtSizeDp.dp),
+            columns = GridCells.Adaptive(minSize = musicGridMinTileDp(gridCoverArtSizeDp).dp),
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 8.dp, top = 8.dp, end = 8.dp, bottom = navBarHeight + 8.dp),
+            contentPadding = PaddingValues(start = 8.dp, top = 8.dp, end = 8.dp, bottom = navBarHeight + 88.dp),
             verticalArrangement = Arrangement.spacedBy(MediaSelectionGridGap),
             horizontalArrangement = Arrangement.spacedBy(MediaSelectionGridGap),
           ) {
@@ -2912,7 +2908,7 @@ private fun PlaylistsTabContent(
           LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 8.dp, top = 4.dp, end = 8.dp, bottom = navBarHeight + 8.dp),
+            contentPadding = PaddingValues(start = 8.dp, top = 4.dp, end = 8.dp, bottom = navBarHeight + 88.dp),
             verticalArrangement = Arrangement.spacedBy(MediaSelectionListGap),
           ) {
             items(count = playlists.size, key = { index -> playlists[index].id }, contentType = { "playlist_list" }) { index ->

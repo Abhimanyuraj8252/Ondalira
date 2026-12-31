@@ -43,7 +43,6 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -224,6 +223,7 @@ import app.gyrolet.mpvrx.ui.player.controls.components.lyricCharacterPosition
 import app.gyrolet.mpvrx.ui.player.controls.components.lyricSweepX
 import app.gyrolet.mpvrx.ui.player.controls.components.lyricWordEndTime
 import app.gyrolet.mpvrx.ui.player.controls.components.lyricWordSpans
+import app.gyrolet.mpvrx.ui.player.controls.components.premiumArtworkMotion
 import app.gyrolet.mpvrx.ui.player.controls.components.rememberSmoothedPositionMs
 import app.gyrolet.mpvrx.ui.player.controls.components.rememberTvInitialFocusRequester
 import app.gyrolet.mpvrx.ui.player.controls.components.sheets.AudioOutputGlyph
@@ -240,11 +240,10 @@ import app.gyrolet.mpvrx.ui.player.resolveUri
 import app.gyrolet.mpvrx.ui.player.swipeDownToMiniPlayer
 import app.gyrolet.mpvrx.ui.player.visualizer.AudioFeatures
 import app.gyrolet.mpvrx.ui.player.visualizer.AudioSpectrumAnalyzer
-import app.gyrolet.mpvrx.ui.player.visualizer.BlobOverlay
-import app.gyrolet.mpvrx.ui.player.visualizer.CuboidOverlay
-import app.gyrolet.mpvrx.ui.player.visualizer.GalaxyOverlay
 import app.gyrolet.mpvrx.ui.player.visualizer.MpvPcmCapture
 import app.gyrolet.mpvrx.ui.player.visualizer.ParticleOverlay
+import app.gyrolet.mpvrx.ui.player.visualizer.PremiumCanvasVisualizer
+import app.gyrolet.mpvrx.ui.player.visualizer.PremiumVisualizerStyleSheet
 import app.gyrolet.mpvrx.ui.player.visualizer.VisualizerPalette
 import app.gyrolet.mpvrx.ui.player.visualizer.rememberAudioVisualizerFeatures
 import app.gyrolet.mpvrx.ui.theme.AppMotion
@@ -761,6 +760,22 @@ private fun AudioVisualizerViewport(
   modifier: Modifier = Modifier,
   landscape: Boolean = false,
 ) {
+  // A picked accent gradient drives every style's colours; without one the
+  // artwork/theme palette stands. Null-safe: LocalAccentGradient may be null.
+  val accentGradient = app.gyrolet.mpvrx.ui.theme.LocalAccentGradient.current
+  val effectivePalette =
+    remember(palette, accentGradient) {
+      val stops = accentGradient?.stops?.takeIf { it.size >= 2 }
+      if (stops == null) {
+        palette
+      } else {
+        palette.copy(
+          primary = stops[0].toArgb(),
+          secondary = stops[stops.size / 2].toArgb(),
+          tertiary = stops[stops.size - 1].toArgb(),
+        )
+      }
+    }
   Box(
     modifier =
       modifier.audioPlaybackGestures(viewModel, onClick, onLongClick),
@@ -770,7 +785,10 @@ private fun AudioVisualizerViewport(
       Modifier
         .fillMaxSize()
         .then(
-          if (landscape || style == AudioVisualizerStyle.Cuboid) {
+          if (landscape ||
+            style == AudioVisualizerStyle.Cuboid ||
+            style == AudioVisualizerStyle.Spectrum
+          ) {
             Modifier
               .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
               .drawWithCache {
@@ -811,33 +829,31 @@ private fun AudioVisualizerViewport(
           features = features,
           modifier = rendererModifier.padding(22.dp),
         )
-      AudioVisualizerStyle.Galaxy ->
-        GalaxyOverlay(
-          palette = palette,
-          isSheetOpen = isSheetOpen,
-          features = features,
-          modifier = rendererModifier,
-        )
-      AudioVisualizerStyle.Blob ->
-        BlobOverlay(
-          palette = palette,
-          isSheetOpen = isSheetOpen,
-          features = features,
-          modifier = rendererModifier,
-        )
-      AudioVisualizerStyle.Cuboid ->
-        CuboidOverlay(
-          isPlaying = isPlaying,
-          palette = palette,
-          isSheetOpen = isSheetOpen,
-          features = features,
-          modifier = rendererModifier,
-        )
+      // Particles (the owner's favourite) keeps its GL feedback renderer.
       AudioVisualizerStyle.Particle ->
         ParticleOverlay(
-          palette = palette,
+          palette = effectivePalette,
           isSheetOpen = isSheetOpen,
           features = features,
+          isPlaying = isPlaying,
+          modifier = rendererModifier,
+        )
+      // Blob/Galaxy/Cuboid now render as Liquid Orb/Starfield/Prism, joined by
+      // Aurora Waves, Neon Ring and Spectrum Bars — all on the shared premium
+      // Canvas path (capped tick, preallocated, no blur).
+      AudioVisualizerStyle.Blob,
+      AudioVisualizerStyle.Galaxy,
+      AudioVisualizerStyle.Cuboid,
+      AudioVisualizerStyle.Aurora,
+      AudioVisualizerStyle.NeonRing,
+      AudioVisualizerStyle.Spectrum,
+      ->
+        PremiumCanvasVisualizer(
+          style = style,
+          palette = effectivePalette,
+          features = features,
+          isPlaying = isPlaying,
+          isSheetOpen = isSheetOpen,
           modifier = rendererModifier,
         )
     }
@@ -1302,6 +1318,13 @@ fun AudioPlayerControls(
   var restoreInPlaceLyrics by rememberSaveable { mutableStateOf(false) }
   var tabletDualPaneTab by rememberSaveable { mutableIntStateOf(0) }
   var isLyricsFullscreen by remember { mutableStateOf(false) }
+
+  // Premium visualizer sheet + immersive (full-bleed) visualizer mode. Immersive
+  // hides title/artwork/controls; a tap reveals minimal transport controls and
+  // Back (or the exit button) leaves the mode.
+  var visualizerStyleSheetOpen by remember { mutableStateOf(false) }
+  var immersiveVisualizer by remember { mutableStateOf(false) }
+  var immersiveControlsVisible by remember { mutableStateOf(true) }
   val lastUserInteractionTime = remember { mutableLongStateOf(System.currentTimeMillis()) }
 
   // Fullscreen is manual now (footer button): taps only refresh the inactivity timer for
@@ -1310,8 +1333,10 @@ fun AudioPlayerControls(
     lastUserInteractionTime.value = System.currentTimeMillis()
   }
 
-  BackHandler(enabled = isLyricsFullscreen || showInPlaceLyrics) {
-    if (isLyricsFullscreen) {
+  BackHandler(enabled = immersiveVisualizer || isLyricsFullscreen || showInPlaceLyrics) {
+    if (immersiveVisualizer) {
+      immersiveVisualizer = false
+    } else if (isLyricsFullscreen) {
       isLyricsFullscreen = false
     } else if (showInPlaceLyrics) {
       showInPlaceLyrics = false
@@ -1553,7 +1578,10 @@ fun AudioPlayerControls(
   val showVisualizer by viewModel.showVisualizerInAudioPlayer.collectAsState()
   var addToPlaylistDialogOpen by rememberSaveable { mutableStateOf(false) }
   val sheetShown by viewModel.sheetShown.collectAsState()
-  val isSheetOpen = sheetShown != Sheets.None || (addToPlaylistDialogOpen && !mediaPath.isNullOrBlank())
+  val isSheetOpen =
+    sheetShown != Sheets.None ||
+      visualizerStyleSheetOpen ||
+      (addToPlaylistDialogOpen && !mediaPath.isNullOrBlank())
   val tvPlayFocusRequester = rememberTvInitialFocusRequester(enabled = !isSheetOpen, requestKey = isSheetOpen)
 
   // The automatic fallback can use decoded PCM, never request recording access.
@@ -2210,7 +2238,7 @@ fun AudioPlayerControls(
                     leadingIcon = { Icon(Icons.RoundedFilled.Tune, null) },
                     onClick = {
                       headerOverflowOpen = false
-                      onOpenSheet(Sheets.VisualizerStyle)
+                      visualizerStyleSheetOpen = true
                     },
                   )
                   app.gyrolet.mpvrx.presentation.components.AppDropdownMenuItem(
@@ -2273,7 +2301,7 @@ fun AudioPlayerControls(
                   Modifier.audioPlaybackGestures(
                     viewModel,
                     onTap = resetInactivityTimer,
-                    onHold = { onOpenSheet(Sheets.VisualizerStyle) },
+                    onHold = { visualizerStyleSheetOpen = true },
                     enablePlaybackDoubleTap = false,
                   )
                 },
@@ -2325,10 +2353,12 @@ fun AudioPlayerControls(
                   style = audioVisualizerStyle,
                   palette = visualizerPalette,
                   isPlaying = isPlaying,
-                  isSheetOpen = isSheetOpen,
+                  // The immersive overlay owns the visualizer while it is up; the
+                  // one underneath pauses instead of rendering a second copy.
+                  isSheetOpen = isSheetOpen || immersiveVisualizer,
                   features = visualizerFeatures,
                   onClick = viewModel::toggleAudioVisualizer,
-                  onLongClick = { onOpenSheet(Sheets.VisualizerStyle) },
+                  onLongClick = { visualizerStyleSheetOpen = true },
                   modifier = Modifier.fillMaxSize(),
                   landscape = !isPortrait && !useDualPane,
                 )
@@ -2703,8 +2733,20 @@ fun AudioPlayerControls(
                     } else {
                       Modifier
                     }
-                  val ringAccent = MaterialTheme.colorScheme.primary
+                  // Premium progress ring: user accent gradient when picked, else a
+                  // primary/tertiary pair, with a soft layered glow (alpha strokes, no blur).
+                  val ringGradient = app.gyrolet.mpvrx.ui.theme.LocalAccentGradient.current
+                  val ringStops =
+                    ringGradient?.stops?.takeIf { it.size >= 2 }
+                      ?: listOf(
+                        MaterialTheme.colorScheme.primary,
+                        MaterialTheme.colorScheme.tertiary,
+                      )
+                  val ringAccent = ringGradient?.solid ?: MaterialTheme.colorScheme.primary
+                  val ringBrush =
+                    remember(ringStops) { Brush.sweepGradient(ringStops + ringStops.first()) }
                   val ringTrack = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f)
+                  val ringSurface = MaterialTheme.colorScheme.surface
                   val hasCurrentArt =
                     (activeCoverOverride ?: albumArtBitmap) != null ||
                       !currentArtworkUri.isNullOrBlank() ||
@@ -2719,12 +2761,24 @@ fun AudioPlayerControls(
                         .then(
                           if (useCircularArtwork && hasCurrentArt) {
                             Modifier.drawWithContent {
-                              drawContent()
                               val strokePx = 3.dp.toPx()
                               val inset = strokePx / 2f + 1.dp.toPx()
                               val diameter = (size.minDimension - inset * 2f).coerceAtLeast(1f)
                               val topLeft = Offset((size.width - diameter) / 2f, (size.height - diameter) / 2f)
                               val arcSize = androidx.compose.ui.geometry.Size(diameter, diameter)
+                              val ringCentre = Offset(size.width / 2f, size.height / 2f)
+                              // Soft glow/shadow halo behind the artwork edge.
+                              drawCircle(
+                                color = ringAccent,
+                                radius = diameter / 2f,
+                                center = ringCentre,
+                                alpha = 0.10f,
+                                style =
+                                  androidx.compose.ui.graphics.drawscope.Stroke(
+                                    width = strokePx * 3.2f,
+                                  ),
+                              )
+                              drawContent()
                               drawArc(
                                 color = ringTrack,
                                 startAngle = -90f,
@@ -2742,8 +2796,23 @@ fun AudioPlayerControls(
                                 }
                               if (progress > 0.002f) {
                                 val sweep = 360f * progress
+                                // Layered glow under the gradient progress arc.
                                 drawArc(
-                                  color = ringAccent,
+                                  brush = ringBrush,
+                                  startAngle = -90f,
+                                  sweepAngle = sweep,
+                                  useCenter = false,
+                                  topLeft = topLeft,
+                                  size = arcSize,
+                                  alpha = 0.16f,
+                                  style =
+                                    androidx.compose.ui.graphics.drawscope.Stroke(
+                                      width = strokePx * 2.6f,
+                                      cap = androidx.compose.ui.graphics.StrokeCap.Round,
+                                    ),
+                                )
+                                drawArc(
+                                  brush = ringBrush,
                                   startAngle = -90f,
                                   sweepAngle = sweep,
                                   useCenter = false,
@@ -2762,7 +2831,18 @@ fun AudioPlayerControls(
                                     size.width / 2f + (kotlin.math.cos(rad) * radius).toFloat(),
                                     size.height / 2f + (kotlin.math.sin(rad) * radius).toFloat(),
                                   )
+                                drawCircle(
+                                  color = ringAccent,
+                                  radius = strokePx * 2.3f,
+                                  center = dotCenter,
+                                  alpha = 0.22f,
+                                )
                                 drawCircle(color = ringAccent, radius = strokePx * 1.45f, center = dotCenter)
+                                drawCircle(
+                                  color = ringSurface,
+                                  radius = strokePx * 0.55f,
+                                  center = dotCenter,
+                                )
                               }
                             }
                           } else {
@@ -2793,8 +2873,15 @@ fun AudioPlayerControls(
                             motionQuery?.takeIf {
                               activeCoverOverride == null && !showVisualizer && (!showInPlaceLyrics || isPhoneLandscape)
                             },
+                          // Slow vinyl rotation + breathing inside the circular clip;
+                          // progress ring and badge stay still, freezes on pause.
                           modifier =
-                            coverTopShade.artworkParallaxContent(currentOffset, stride, reducedMotion),
+                            coverTopShade
+                              .artworkParallaxContent(currentOffset, stride, reducedMotion)
+                              .premiumArtworkMotion(
+                                isPlaying = isPlaying,
+                                enabled = useCircularArtwork && hasCurrentArt,
+                              ),
                         )
                       }
 
@@ -2823,21 +2910,34 @@ fun AudioPlayerControls(
           remember(audiobook?.book?.title, lastValidTitle, displayArtist) {
             audiobook?.book?.title ?: cleanSongTitle(lastValidTitle, displayArtist)
           }
+        // Format/bitrate baked into the raw title moves to its own chip below
+        // whenever the decoder has not already provided real format info.
+        val titleFormatTag =
+          remember(lastValidTitle, audioFormatInfo) {
+            if (audioFormatInfo == null) extractTitleFormatTag(lastValidTitle) else null
+          }
         if (useRefMusicLayout) {
           Column(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(4.dp),
           ) {
+            // Clean title, max 2 lines with ellipsis — no marquee, so the text
+            // is never cut off at both edges mid-scroll.
             Text(
               text = displayTitle,
-              style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold, fontSize = 22.sp),
+              style =
+                MaterialTheme.typography.titleLarge.copy(
+                  fontWeight = FontWeight.Bold,
+                  fontSize = 22.sp,
+                  lineHeight = 27.sp,
+                ),
               fontFamily = fontFamilyForText(displayTitle),
               color = MaterialTheme.colorScheme.onSurface,
-              maxLines = 1,
+              maxLines = 2,
               overflow = TextOverflow.Ellipsis,
               textAlign = TextAlign.Center,
-              modifier = Modifier.fillMaxWidth().basicMarquee(iterations = Int.MAX_VALUE),
+              modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
             )
             Text(
               text = displayArtist,
@@ -2847,13 +2947,30 @@ fun AudioPlayerControls(
               maxLines = 1,
               overflow = TextOverflow.Ellipsis,
               textAlign = TextAlign.Center,
-              modifier = Modifier.fillMaxWidth().basicMarquee(iterations = Int.MAX_VALUE),
+              modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
             )
             Row(
               modifier = Modifier.padding(top = 4.dp),
               horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
               verticalAlignment = Alignment.CenterVertically,
             ) {
+              titleFormatTag?.let { tag ->
+                Surface(
+                  shape = CircleShape,
+                  color = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardColor(elevated = true, glass = glassActive),
+                  border = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardBorder(selected = false, glass = glassActive),
+                ) {
+                  Text(
+                    text = tag,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                  )
+                }
+              }
               audioFormatInfo?.let { format ->
                 Surface(
                   shape = CircleShape,
@@ -2958,10 +3075,10 @@ fun AudioPlayerControls(
                 ),
             fontFamily = fontFamilyForText(displayTitle),
             color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 1,
+            maxLines = if (isShortLandscape) 1 else 2,
             minLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE),
+            modifier = Modifier.fillMaxWidth(),
           )
           Spacer(modifier = Modifier.height(2.dp))
 
@@ -2976,8 +3093,50 @@ fun AudioPlayerControls(
             maxLines = 1,
             minLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE),
+            modifier = Modifier.fillMaxWidth(),
           )
+          // Format/bitrate lives in its own chip, separate from title/artist.
+          val formatChipText =
+            titleFormatTag
+              ?: audioFormatInfo?.let { format ->
+                if (format.quality == AudioQuality.Unknown) {
+                  format.codecLabel
+                } else {
+                  "${format.codecLabel} • $qualityLabel"
+                }
+              }
+          if (formatChipText != null) {
+            Spacer(modifier = Modifier.height(6.dp))
+            Surface(
+              shape = CircleShape,
+              color = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardColor(elevated = true, glass = glassActive),
+              border = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardBorder(selected = false, glass = glassActive),
+              modifier =
+                Modifier
+                  .clip(CircleShape)
+                  .combinedClickable(
+                    onClick = { showAudioFormatDetails = !showAudioFormatDetails },
+                    onClickLabel = stringResource(R.string.audio_info_toggle_chip_details),
+                    onLongClick = { onOpenSheet(Sheets.AudioProperties) },
+                    onLongClickLabel = stringResource(R.string.audio_information_title),
+                  ),
+            ) {
+              Text(
+                text =
+                  if (showAudioFormatDetails && audioFormatInfo != null) {
+                    audioFormatInfo.details(qualityLabel)
+                  } else {
+                    formatChipText
+                  },
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+              )
+            }
+          }
           Spacer(modifier = Modifier.height(2.dp))
 
           // 3. Track Info | A-B Loop Control
@@ -4285,7 +4444,7 @@ fun AudioPlayerControls(
                     actionHaptics.selection(!showVisualizer)
                   }
                 },
-                onLongClick = { onOpenSheet(Sheets.VisualizerStyle) },
+                onLongClick = { visualizerStyleSheetOpen = true },
                 onLongClickLabel = stringResource(R.string.pref_audio_visualizer_style_title),
               ) { tint ->
                 AnimatedIcon(
@@ -4681,6 +4840,152 @@ fun AudioPlayerControls(
       }
     }
     }
+
+    // Immersive visualizer: full-bleed, title/artwork/controls hidden. Tap
+    // toggles minimal transport controls, long-press opens the style sheet,
+    // Back or the exit button leaves the mode. The visualizer underneath is
+    // paused (isSheetOpen above) so only this copy renders.
+    if (immersiveVisualizer) {
+      LaunchedEffect(immersiveControlsVisible) {
+        if (immersiveControlsVisible) {
+          delay(3_500L)
+          immersiveControlsVisible = false
+        }
+      }
+      Box(
+        modifier =
+          Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.surface),
+      ) {
+        AudioVisualizerViewport(
+          viewModel = viewModel,
+          style = audioVisualizerStyle,
+          palette = visualizerPalette,
+          isPlaying = isPlaying,
+          isSheetOpen = visualizerStyleSheetOpen,
+          features = visualizerFeatures,
+          onClick = { immersiveControlsVisible = !immersiveControlsVisible },
+          onLongClick = { visualizerStyleSheetOpen = true },
+          modifier = Modifier.fillMaxSize(),
+          landscape = !isPortrait,
+        )
+        AnimatedVisibility(
+          visible = immersiveControlsVisible,
+          enter = fadeIn(animationSpec = tween(220)),
+          exit = fadeOut(animationSpec = tween(220)),
+          modifier =
+            Modifier
+              .align(Alignment.TopEnd)
+              .windowInsetsPadding(stableInsets.only(WindowInsetsSides.Top + WindowInsetsSides.End))
+              .padding(12.dp),
+        ) {
+          Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Surface(
+              shape = CircleShape,
+              color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+            ) {
+              ReactiveIconButton(onClick = { visualizerStyleSheetOpen = true }) {
+                Icon(
+                  imageVector = Icons.RoundedFilled.Tune,
+                  contentDescription = stringResource(R.string.pref_audio_visualizer_style_title),
+                  tint = MaterialTheme.colorScheme.onSurface,
+                  modifier = Modifier.size(22.dp),
+                )
+              }
+            }
+            Surface(
+              shape = CircleShape,
+              color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+            ) {
+              ReactiveIconButton(onClick = { immersiveVisualizer = false }) {
+                Icon(
+                  imageVector = Icons.RoundedFilled.FullscreenExit,
+                  contentDescription = stringResource(R.string.ui_close),
+                  tint = MaterialTheme.colorScheme.onSurface,
+                  modifier = Modifier.size(22.dp),
+                )
+              }
+            }
+          }
+        }
+        AnimatedVisibility(
+          visible = immersiveControlsVisible,
+          enter = fadeIn(animationSpec = tween(220)) + slideInVertically { it / 2 },
+          exit = fadeOut(animationSpec = tween(220)) + slideOutVertically { it / 2 },
+          modifier =
+            Modifier
+              .align(Alignment.BottomCenter)
+              .windowInsetsPadding(stableInsets.only(WindowInsetsSides.Bottom))
+              .padding(bottom = 28.dp),
+        ) {
+          Surface(
+            shape = RoundedCornerShape(28.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.86f),
+            shadowElevation = 8.dp,
+          ) {
+            Row(
+              modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+              ReactiveIconButton(onClick = { viewModel.handleMediaPrevious(isAudiobook) }) {
+                Icon(
+                  imageVector = Icons.RoundedFilled.SkipPrevious,
+                  contentDescription = null,
+                  tint = MaterialTheme.colorScheme.onSurface,
+                  modifier = Modifier.size(28.dp),
+                )
+              }
+              ReactiveIconButton(onClick = { viewModel.handleMediaPlayPause() }) {
+                Icon(
+                  imageVector =
+                    if (isPlaying) Icons.RoundedFilled.Pause else Icons.RoundedFilled.PlayArrow,
+                  contentDescription = null,
+                  tint = MaterialTheme.colorScheme.primary,
+                  modifier = Modifier.size(36.dp),
+                )
+              }
+              ReactiveIconButton(onClick = { viewModel.handleMediaNext(isAudiobook) }) {
+                Icon(
+                  imageVector = Icons.RoundedFilled.SkipNext,
+                  contentDescription = null,
+                  tint = MaterialTheme.colorScheme.onSurface,
+                  modifier = Modifier.size(28.dp),
+                )
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  // Premium visualizer style sheet (compact preview grid + immersive entry).
+  if (visualizerStyleSheetOpen) {
+    PremiumVisualizerStyleSheet(
+      selectedStyle = audioVisualizerStyle,
+      palette = visualizerPalette,
+      immersiveActive = immersiveVisualizer,
+      onSelectStyle = { style ->
+        audioPreferences.audioVisualizerStyle.set(style)
+        if (!showVisualizer) viewModel.toggleAudioVisualizer()
+        visualizerStyleSheetOpen = false
+      },
+      onToggleImmersive = {
+        visualizerStyleSheetOpen = false
+        if (immersiveVisualizer) {
+          immersiveVisualizer = false
+        } else {
+          if (!showVisualizer) viewModel.toggleAudioVisualizer()
+          showInPlaceLyrics = false
+          isLyricsFullscreen = false
+          immersiveVisualizer = true
+          immersiveControlsVisible = true
+        }
+      },
+      onDismissRequest = { visualizerStyleSheetOpen = false },
+    )
   }
 
   // A sibling of the captured controls: the sheet must never sample its own glass surface.
@@ -5697,26 +6002,74 @@ private fun RowScope.ExpressiveConnectedBarButton(
   }
 }
 
+/**
+ * Format/bitrate junk that download sites bake into titles, e.g.
+ * "Die With A Smile (MP3_320K)" or "Song [FLAC 24bit]". It belongs in the
+ * format chip (see [extractTitleFormatTag]), never in the title itself.
+ */
+private val titleFormatTagRegex =
+  Regex(
+    """(?i)[\(\[][^\(\)\[\]]*(?<![A-Za-z])(mp3|flac|aac|ogg|opus|wav|m4a|alac|""" +
+      """320[\s_]?k|256[\s_]?k|192[\s_]?k|128[\s_]?k|kbps|24[\s_]?bit|16[\s_]?bit|""" +
+      """hi-?res|official\s+(audio|video|lyric)|lyrics?\s+video)(?![A-Za-z])""" +
+      """[^\(\)\[\]]*[\)\]]""",
+  )
+private val titleTrailingFormatRegex =
+  Regex("""(?i)[\s\-–—_]+(mp3|flac|aac|ogg|opus|wav|m4a)[\s_]*\d{2,3}\s?k(bps)?\s*$""")
+
+/** "MP3 • 320 kbps" style chip label pulled out of a raw title, or null. */
+internal fun extractTitleFormatTag(title: String): String? {
+  val tag =
+    titleFormatTagRegex.find(title)?.value
+      ?: titleTrailingFormatRegex.find(title)?.value
+      ?: return null
+  val format =
+    Regex("""(?i)(?<![A-Za-z])(mp3|flac|aac|ogg|opus|wav|m4a|alac)(?![A-Za-z])""")
+      .find(tag)
+      ?.value
+      ?.uppercase()
+  val bitrate =
+    Regex("""(?i)(?<![0-9])(320|256|224|192|160|128|96|64)[\s_]?k""")
+      .find(tag)
+      ?.groupValues
+      ?.get(1)
+  return when {
+    format != null && bitrate != null -> "$format • $bitrate kbps"
+    format != null -> format
+    bitrate != null -> "$bitrate kbps"
+    else -> null
+  }
+}
+
 internal fun cleanSongTitle(
   title: String,
   artist: String?,
 ): String {
-  val titleWithoutExt = title.stripAudioExtension()
+  var cleaned =
+    title
+      .stripAudioExtension()
+      .replace(titleFormatTagRegex, " ")
+      .replace(titleTrailingFormatRegex, "")
+      .replace(Regex("""\s{2,}"""), " ")
+      .trim()
+      .trim('-', '–', '—', '|', ' ')
   if (!artist.isNullOrBlank() && artist != "Unknown Artist") {
     val prefixes = listOf("$artist - ", "$artist – ", "$artist — ", "$artist- ", "$artist : ")
     for (prefix in prefixes) {
-      if (titleWithoutExt.startsWith(prefix, ignoreCase = true)) {
-        return titleWithoutExt.substring(prefix.length).trim()
+      if (cleaned.startsWith(prefix, ignoreCase = true)) {
+        cleaned = cleaned.substring(prefix.length).trim()
+        break
       }
     }
     val suffixes = listOf(" - $artist", " – $artist", " — $artist", " -$artist")
     for (suffix in suffixes) {
-      if (titleWithoutExt.endsWith(suffix, ignoreCase = true)) {
-        return titleWithoutExt.substring(0, titleWithoutExt.length - suffix.length).trim()
+      if (cleaned.endsWith(suffix, ignoreCase = true)) {
+        cleaned = cleaned.substring(0, cleaned.length - suffix.length).trim()
+        break
       }
     }
   }
-  return titleWithoutExt
+  return cleaned.ifBlank { title.stripAudioExtension() }
 }
 
 private fun String.stripAudioExtension(): String {

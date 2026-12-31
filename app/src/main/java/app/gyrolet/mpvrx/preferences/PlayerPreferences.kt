@@ -91,6 +91,13 @@ class PlayerPreferences(
   val defaultVideoScaleX = preferenceStore.getFloat("default_video_scale_x", 1f)
   val defaultVideoScaleY = preferenceStore.getFloat("default_video_scale_y", 1f)
 
+  /**
+   * Portrait upper-row buttons (under the title/badges), as a PlayerButton CSV.
+   * Unset on installs that predate the upper row: PortraitControlLayout then derives
+   * it from the stored portrait bottom list instead of dropping any button.
+   */
+  val portraitTopControls = preferenceStore.getString("portrait_top_controls", "")
+
   val defaultSpeed = preferenceStore.getFloat("default_speed", 1f)
   val speedPresets =
     preferenceStore.getStringSet(

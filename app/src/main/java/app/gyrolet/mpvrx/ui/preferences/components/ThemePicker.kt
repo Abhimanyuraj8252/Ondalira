@@ -31,6 +31,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -105,10 +106,12 @@ fun ThemePicker(
         ThemePreviewCard(
           label = stringResource(theme.titleRes),
           colorScheme =
-            when {
-              isDarkMode && amoledMode -> theme.getAmoledColorScheme()
-              isDarkMode -> theme.getDarkColorScheme()
-              else -> theme.getLightColorScheme()
+            remember(theme, isDarkMode, amoledMode) {
+              when {
+                isDarkMode && amoledMode -> theme.getAmoledColorScheme()
+                isDarkMode -> theme.getDarkColorScheme()
+                else -> theme.getLightColorScheme()
+              }
             },
           isSelected = isSelected,
           onClick = { position -> onThemeSelected(theme, position) },
@@ -127,7 +130,10 @@ fun ThemePicker(
         val isSelected = theme.name == selectedCustomThemeName
         ThemePreviewCard(
           label = theme.name,
-          colorScheme = if (isDarkMode) theme.darkColorScheme(amoledMode) else theme.lightColorScheme(),
+          colorScheme =
+            remember(theme, isDarkMode, amoledMode) {
+              if (isDarkMode) theme.darkColorScheme(amoledMode) else theme.lightColorScheme()
+            },
           isSelected = isSelected,
           onClick = { position -> onCustomThemeSelected(theme, position) },
           modifier = if (isSelected) Modifier.tvInitialFocus(initialFocusRequester) else Modifier,

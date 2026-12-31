@@ -644,19 +644,18 @@ object GesturePreferencesScreen : ScrollableSettingsScreen {
                     )
                   },
                   title = { Text(text = stringResource(R.string.pref_gesture_media_previous)) },
-                  summary = {
-                    Text(
-                      text =
-                        stringResource(
-                          if (mediaPreviousGesture == SingleActionGesture.Seek) {
-                            R.string.pref_gesture_media_previous
-                          } else {
-                            mediaPreviousGesture.titleRes
-                          },
-                        ),
-                      color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                  },
+                  // No summary when the selected action is the title itself ("Previous / Previous").
+                  summary =
+                    if (mediaPreviousGesture == SingleActionGesture.Seek) {
+                      null
+                    } else {
+                      {
+                        Text(
+                          text = stringResource(mediaPreviousGesture.titleRes),
+                          color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                      }
+                    },
                 )
               }
 
@@ -675,12 +674,18 @@ object GesturePreferencesScreen : ScrollableSettingsScreen {
                     ),
                   valueToText = { AnnotatedString(resources.getString(it.titleRes)) },
                   title = { Text(text = stringResource(R.string.pref_gesture_media_play)) },
-                  summary = {
-                    Text(
-                      text = stringResource(mediaPlayGesture.titleRes),
-                      color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                  },
+                  // No summary when the selected action is the title itself ("Play/Pause / Play/Pause").
+                  summary =
+                    if (mediaPlayGesture == SingleActionGesture.PlayPause) {
+                      null
+                    } else {
+                      {
+                        Text(
+                          text = stringResource(mediaPlayGesture.titleRes),
+                          color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                      }
+                    },
                 )
               }
 
@@ -700,19 +705,18 @@ object GesturePreferencesScreen : ScrollableSettingsScreen {
                     )
                   },
                   title = { Text(text = stringResource(R.string.pref_gesture_media_next)) },
-                  summary = {
-                    Text(
-                      text =
-                        stringResource(
-                          if (mediaNextGesture == SingleActionGesture.Seek) {
-                            R.string.pref_gesture_media_next
-                          } else {
-                            mediaNextGesture.titleRes
-                          },
-                        ),
-                      color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                  },
+                  // No summary when the selected action is the title itself ("Next / Next").
+                  summary =
+                    if (mediaNextGesture == SingleActionGesture.Seek) {
+                      null
+                    } else {
+                      {
+                        Text(
+                          text = stringResource(mediaNextGesture.titleRes),
+                          color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                      }
+                    },
                 )
               }
 
@@ -750,6 +754,20 @@ private fun InputConfKeysInfoBlock(
   val cs = MaterialTheme.colorScheme
   val blockShape = RoundedCornerShape(14.dp)
   val chipShape = RoundedCornerShape(8.dp)
+  // infoText lines look like "Left: MBTN_LEFT_DBL" after an "input.conf keys:" header line.
+  // Render each pair once as a labelled chip instead of chips plus the same list repeated below.
+  val labelledCodes =
+    remember(infoText, keyCodes) {
+      val parsed =
+        infoText
+          .lines()
+          .mapNotNull { line ->
+            val label = line.substringBefore(":", "").trim()
+            val code = line.substringAfter(":", "").trim()
+            if (label.isNotEmpty() && code in keyCodes) label to code else null
+          }
+      parsed.ifEmpty { keyCodes.map { "" to it } }
+    }
   Column(
     modifier =
       modifier
@@ -769,7 +787,7 @@ private fun InputConfKeysInfoBlock(
       horizontalArrangement = Arrangement.spacedBy(6.dp),
       verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-      keyCodes.forEach { code ->
+      labelledCodes.forEach { (label, code) ->
         Box(
           modifier =
             Modifier
@@ -778,18 +796,13 @@ private fun InputConfKeysInfoBlock(
               .padding(horizontal = 8.dp, vertical = 4.dp),
         ) {
           Text(
-            text = code,
+            text = if (label.isEmpty()) code else "$label \u00b7 $code",
             style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
-            color = cs.primary,
+            color = cs.onSurfaceVariant,
           )
         }
       }
     }
-    Text(
-      text = infoText,
-      style = MaterialTheme.typography.bodySmall,
-      color = cs.onSurfaceVariant,
-    )
   }
 }
 

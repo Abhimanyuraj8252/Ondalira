@@ -89,6 +89,11 @@ class AppearancePreferences(
   val amoledMode = preferenceStore.getBoolean("amoled_mode", false)
   val enableBounceAnimation = preferenceStore.getBoolean("enable_bounce_animation", false)
 
+  // Multi-color accent gradient (2-3 stops, "AARRGGBB,..."). Stored separately from
+  // custom-theme serialization so backups/downgrades never break on it.
+  val accentGradientEnabled = preferenceStore.getBoolean("accent_gradient_enabled", false)
+  val accentGradientColors = preferenceStore.getString("accent_gradient_colors", "FF54E1E9,FFF08A72")
+
   // Liquid Glass is opt-in only: it applies when the user turns it on in Appearance
   // (Opaque/Solid vs Optical/Liquid Glass). The solid UI carries the full premium look
   // by itself; glass adds the optical layer on top. A stored choice always wins.

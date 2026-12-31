@@ -10,7 +10,6 @@
 package app.gyrolet.mpvrx.ui.player.controls.components.sheets
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -22,7 +21,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -30,17 +32,22 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import app.gyrolet.mpvrx.R
 import app.gyrolet.mpvrx.preferences.AudioPreferences
 import app.gyrolet.mpvrx.preferences.preference.collectAsState
+import app.gyrolet.mpvrx.presentation.components.AppTextField
 import app.gyrolet.mpvrx.presentation.components.PlayerSheet
 import app.gyrolet.mpvrx.presentation.components.PlayerSheetAction
 import app.gyrolet.mpvrx.presentation.components.RepeatingIconButton
@@ -50,10 +57,16 @@ import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.player.PlaybackSession
 import app.gyrolet.mpvrx.ui.player.controls.components.tvFocusHighlight
+import kotlin.math.abs
 import kotlin.math.pow
 import kotlin.math.roundToInt
 import org.koin.compose.koinInject
 
+/**
+ * Compact MX-style speed panel: only as wide/tall as its rows need, video visible
+ * around it. The slider covers the everyday 0.1–4x range; the custom field takes
+ * any precise value mpv accepts (0.01–100x, e.g. 2.0523) with no narrower limit.
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PlaybackSpeedSheet(
@@ -73,36 +86,71 @@ fun PlaybackSpeedSheet(
   val actionHaptics =
     app.gyrolet.mpvrx.ui.utils
       .rememberAppHaptics()
-  val adjustSpeed: (Float) -> Unit = { target ->
-    if (kotlin.math.abs(target - speed) > 0.001f) {
-      onSpeedChange(target)
-      speedHaptics.move(speed, target)
-    }
+  val focusManager = LocalFocusManager.current
+  // Effective speed shown/applied; precise values outside the slider range live here.
+  var currentSpeed by remember(speed) {
+    mutableFloatStateOf(speed.takeIf { it.isFinite() && it > 0f } ?: 1f)
   }
   // Slider drags stay local (label live) and commit once on release: writing
   // speed on every drag tick re-trims the native audio queue each time.
-  var sliderSpeed by remember(speed) { mutableFloatStateOf(speed.coerceIn(0.1f, 4f)) }
+  var sliderSpeed by remember(speed) { mutableFloatStateOf(currentSpeed.coerceIn(0.1f, 4f)) }
+  // Last value actually sent to mpv; slider drags preview in currentSpeed first.
+  var committedSpeed by remember(speed) { mutableFloatStateOf(currentSpeed) }
+  var customText by remember { mutableStateOf("") }
+  var customError by remember { mutableStateOf(false) }
+  var clampedTo by remember { mutableStateOf<Float?>(null) }
+
+  fun applySpeed(target: Float) {
+    val safe = target.takeIf { it.isFinite() }?.coerceIn(MPV_MIN_SPEED, MPV_MAX_SPEED) ?: return
+    if (abs(safe - committedSpeed) > 0.000001f) {
+      speedHaptics.move(committedSpeed.coerceIn(0.1f, 4f), safe.coerceIn(0.1f, 4f))
+      committedSpeed = safe
+      onSpeedChange(safe)
+    }
+    currentSpeed = safe
+    sliderSpeed = safe.coerceIn(0.1f, 4f)
+  }
+
+  fun applyCustom() {
+    when (val result = parseCustomSpeed(customText)) {
+      is CustomSpeedResult.Valid -> {
+        customError = false
+        clampedTo = if (result.clamped) result.speed else null
+        customText = formatSpeedValue(result.speed)
+        applySpeed(result.speed)
+        actionHaptics.selection(true)
+        focusManager.clearFocus()
+      }
+      CustomSpeedResult.Invalid -> {
+        customError = true
+        clampedTo = null
+      }
+    }
+  }
+
   PlayerSheet(
     onDismissRequest = onDismissRequest,
     title = stringResource(R.string.btn_label_speed),
     leadingIcon = Icons.RoundedFilled.Speed,
     showDragHandle = false,
+    customMaxWidth = 420.dp,
   ) {
     Column(
       modifier
         .fillMaxWidth()
         .verticalScroll(rememberScrollState())
-        .padding(horizontal = 12.dp, vertical = 8.dp),
-      verticalArrangement = Arrangement.spacedBy(6.dp),
+        .padding(horizontal = 12.dp, vertical = 6.dp),
+      verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
       BoxWithConstraints(Modifier.fillMaxWidth()) {
         val stackValue = maxWidth < 240.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
         val valueLabel: @Composable () -> Unit = {
           Text(
-            text = "${sliderSpeed.toFixed(2)}x",
-            modifier = Modifier.widthIn(min = 48.dp),
-            style = MaterialTheme.typography.titleMedium,
+            text = "${formatSpeedValue(currentSpeed)}x",
+            modifier = Modifier.widthIn(min = 56.dp),
+            style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.Bold,
+            maxLines = 1,
           )
         }
         Column {
@@ -110,33 +158,31 @@ fun PlaybackSpeedSheet(
           Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
           ) {
             if (!stackValue) valueLabel()
             RepeatingIconButton(
-              onClick = {
-                sliderSpeed = (sliderSpeed - 0.05f).coerceAtLeast(0.1f)
-                adjustSpeed(sliderSpeed)
-              },
+              onClick = { applySpeed(currentSpeed - 0.05f) },
               enabled = speedControlEnabled,
-              modifier = Modifier.size(48.dp),
+              modifier = Modifier.size(44.dp),
             ) {
               Icon(
                 Icons.RoundedFilled.Remove,
                 stringResource(R.string.player_speed_decrease),
-                modifier = Modifier.size(22.dp),
+                modifier = Modifier.size(20.dp),
               )
             }
             Slider(
               value = sliderSpeed,
               onValueChange = { dragged ->
                 val target = (dragged * 20).roundToInt() / 20f
-                if (kotlin.math.abs(target - sliderSpeed) > 0.001f) {
+                if (abs(target - sliderSpeed) > 0.001f) {
                   speedHaptics.move(sliderSpeed, target)
                   sliderSpeed = target
+                  currentSpeed = target
                 }
               },
-              onValueChangeFinished = { adjustSpeed(sliderSpeed) },
+              onValueChangeFinished = { applySpeed(sliderSpeed) },
               valueRange = 0.1f..4f,
               enabled = speedControlEnabled,
               modifier =
@@ -145,117 +191,144 @@ fun PlaybackSpeedSheet(
                   .tvFocusHighlight(MaterialTheme.shapes.small, enabled = speedControlEnabled),
             )
             RepeatingIconButton(
-              onClick = {
-                sliderSpeed = (sliderSpeed + 0.05f).coerceAtMost(4f)
-                adjustSpeed(sliderSpeed)
-              },
+              onClick = { applySpeed(currentSpeed + 0.05f) },
               enabled = speedControlEnabled,
-              modifier = Modifier.size(48.dp),
+              modifier = Modifier.size(44.dp),
             ) {
               Icon(
                 Icons.RoundedFilled.Add,
                 stringResource(R.string.player_speed_increase),
-                modifier = Modifier.size(22.dp),
+                modifier = Modifier.size(20.dp),
               )
             }
           }
         }
       }
 
-      // Presets wrap in a FlowRow so every preset is visible in the wider rail
-      // instead of hiding off the right edge of a horizontally scrolling row.
-      Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        val defaultPresets =
-          remember {
-            listOf(0.25f, 0.5f, 0.75f, 1.0f, 1.25f, 1.5f, 1.75f, 2.0f, 2.5f, 3.0f, 3.5f, 4.0f)
-          }
-
-        FlowRow(
-          modifier = Modifier.fillMaxWidth(),
-          horizontalArrangement = Arrangement.spacedBy(6.dp),
-          verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-          speedPresets.forEach { presetSpeed ->
-            val isDefault = defaultPresets.any { kotlin.math.abs(it - presetSpeed) < 0.001f }
-            val isSelected = kotlin.math.abs(presetSpeed - sliderSpeed) < 0.01f
-            val frostedGlass = app.gyrolet.mpvrx.ui.liquidglass.LocalPlayerGlassSurfaceActive.current
-
-            FilterChip(
-              shape = TrackShape,
-              selected = isSelected,
-              onClick = {
-                sliderSpeed = presetSpeed
-                if (kotlin.math.abs(presetSpeed - speed) > 0.001f) {
-                  onSpeedChange(presetSpeed)
-                  actionHaptics.selection(true)
-                }
-              },
-              label = { Text("${presetSpeed.toFixed(2)}") },
-              leadingIcon = null,
-              enabled = speedControlEnabled,
-              border =
-                if (frostedGlass) {
-                  androidx.compose.foundation.BorderStroke(
-                    1.dp,
-                    MaterialTheme.colorScheme.onSurface.copy(alpha = if (isSelected) 0.34f else 0.14f),
-                  )
-                } else {
-                  androidx.compose.material3.FilterChipDefaults.filterChipBorder(
-                    enabled = speedControlEnabled,
-                    selected = isSelected,
-                  )
-                },
-              colors =
-                androidx.compose.material3.FilterChipDefaults.filterChipColors(
-                  containerColor =
-                    when {
-                      frostedGlass -> playerSheetSelectionColor(false)
-                      isDefault -> playerSheetSelectionColor(false)
-                      else -> MaterialTheme.colorScheme.tertiaryContainer
-                    },
-                  labelColor =
-                    when {
-                      frostedGlass -> MaterialTheme.colorScheme.onSurfaceVariant
-                      isDefault -> MaterialTheme.colorScheme.onSurface
-                      else -> MaterialTheme.colorScheme.onTertiaryContainer
-                    },
-                  selectedContainerColor = playerSheetSelectionColor(true),
-                  selectedLabelColor =
-                    if (frostedGlass) {
-                      MaterialTheme.colorScheme.onSurface
-                    } else {
-                      MaterialTheme.colorScheme.onSecondaryContainer
-                    },
-                ),
-            )
-          }
+      val defaultPresets =
+        remember {
+          listOf(0.25f, 0.5f, 0.75f, 1.0f, 1.25f, 1.5f, 1.75f, 2.0f, 2.5f, 3.0f, 3.5f, 4.0f)
         }
+      FlowRow(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+      ) {
+        speedPresets.forEach { presetSpeed ->
+          val isDefault = defaultPresets.any { abs(it - presetSpeed) < 0.0001f }
+          val isSelected = abs(presetSpeed - currentSpeed) < 0.0001f
+          val frostedGlass = app.gyrolet.mpvrx.ui.liquidglass.LocalPlayerGlassSurfaceActive.current
+          FilterChip(
+            shape = TrackShape,
+            selected = isSelected,
+            onClick = {
+              applySpeed(presetSpeed)
+              actionHaptics.selection(true)
+            },
+            label = { Text(formatSpeedValue(presetSpeed)) },
+            leadingIcon = null,
+            enabled = speedControlEnabled,
+            border =
+              if (frostedGlass) {
+                androidx.compose.foundation.BorderStroke(
+                  1.dp,
+                  MaterialTheme.colorScheme.onSurface.copy(alpha = if (isSelected) 0.34f else 0.14f),
+                )
+              } else {
+                androidx.compose.material3.FilterChipDefaults.filterChipBorder(
+                  enabled = speedControlEnabled,
+                  selected = isSelected,
+                )
+              },
+            colors =
+              androidx.compose.material3.FilterChipDefaults.filterChipColors(
+                containerColor =
+                  when {
+                    frostedGlass -> playerSheetSelectionColor(false)
+                    isDefault -> playerSheetSelectionColor(false)
+                    else -> MaterialTheme.colorScheme.tertiaryContainer
+                  },
+                labelColor =
+                  when {
+                    frostedGlass -> MaterialTheme.colorScheme.onSurfaceVariant
+                    isDefault -> MaterialTheme.colorScheme.onSurface
+                    else -> MaterialTheme.colorScheme.onTertiaryContainer
+                  },
+                selectedContainerColor = playerSheetSelectionColor(true),
+                selectedLabelColor = MaterialTheme.colorScheme.onSurface,
+              ),
+          )
+        }
+      }
 
-        // Add / Remove Preset Buttons. The row's height is reserved even when neither
-        // action applies (saved default), so the chips above never jump.
-        val isCurrentSpeedSaved = speedPresets.any { kotlin.math.abs(it - sliderSpeed) < 0.001f }
-        val isDefaultPreset = defaultPresets.any { kotlin.math.abs(it - sliderSpeed) < 0.001f }
-
-        Box(
-          Modifier.fillMaxWidth().heightIn(min = 48.dp),
-          contentAlignment = Alignment.CenterEnd,
+      // Custom precise speed + save/remove the current value as a preset, one row.
+      val isCurrentSpeedSaved = speedPresets.any { abs(it - currentSpeed) < 0.0001f }
+      val isDefaultPreset = defaultPresets.any { abs(it - currentSpeed) < 0.0001f }
+      Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+          AppTextField(
+            value = customText,
+            onValueChange = { input ->
+              // Digits and decimal separators only; length capped so paste bombs stay harmless.
+              customText = input.filter { it.isDigit() || it in ".,-xX" }.take(16)
+              customError = false
+              clampedTo = null
+            },
+            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+            enabled = speedControlEnabled,
+            singleLine = true,
+            isError = customError,
+            label = { Text(stringResource(R.string.timer_custom)) },
+            placeholder = { Text("2.0523") },
+            suffix = { Text("x") },
+            keyboardOptions =
+              KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = { applyCustom() }),
+          )
+          FilledTonalButton(
+            onClick = ::applyCustom,
+            enabled = speedControlEnabled && customText.isNotBlank(),
+            modifier = Modifier.heightIn(min = 48.dp),
+          ) {
+            Text(stringResource(R.string.app_icon_apply))
+          }
           if (isCurrentSpeedSaved && !isDefaultPreset) {
             PlayerSheetAction(
               icon = Icons.RoundedFilled.Remove,
               label = stringResource(R.string.ui_remove),
-              onClick = { onRemoveSpeedPreset(sliderSpeed) },
+              onClick = { onRemoveSpeedPreset(currentSpeed) },
               enabled = speedControlEnabled,
             )
           } else if (!isCurrentSpeedSaved) {
             PlayerSheetAction(
               icon = Icons.RoundedFilled.Add,
               label = stringResource(R.string.ui_add),
-              onClick = { onAddSpeedPreset(sliderSpeed) },
+              onClick = { onAddSpeedPreset(currentSpeed) },
               enabled = speedControlEnabled,
             )
           }
         }
+        // Range hint doubles as clamp feedback; numbers need no translation.
+        Text(
+          text =
+            when {
+              customError -> stringResource(R.string.numeric_chooser_invalid_value)
+              clampedTo != null -> "→ ${formatSpeedValue(clampedTo!!)}x  (0.01x – 100x)"
+              else -> "0.01x – 100x"
+            },
+          style = MaterialTheme.typography.bodySmall,
+          color =
+            if (customError) {
+              MaterialTheme.colorScheme.error
+            } else {
+              MaterialTheme.colorScheme.onSurfaceVariant
+            },
+          modifier = Modifier.padding(start = 4.dp),
+        )
       }
 
       val audioPreferences = koinInject<AudioPreferences>()
@@ -270,7 +343,6 @@ fun PlaybackSpeedSheet(
         label = stringResource(R.string.pref_audio_pitch_correction_title),
         summary = stringResource(R.string.pref_audio_pitch_correction_summary),
       )
-
     }
   }
 }

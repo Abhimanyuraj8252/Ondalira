@@ -460,6 +460,16 @@ fun FileSystemBrowserScreen(path: String? = null) {
     )
   }
 
+  // Storage already granted before first launch means onboarding never shows; persist
+  // completion so it stays consistent (and a later revoke shows the in-place prompt).
+  LaunchedEffect(Unit) {
+    if (permissionState.status == com.google.accompanist.permissions.PermissionStatus.Granted &&
+      !browserPreferences.onboardingCompleted.get()
+    ) {
+      browserPreferences.onboardingCompleted.set(true)
+    }
+  }
+
   // As in Folder mode, Play Store builds can browse the folders the user granted without media access.
   val selectedTreeUris by foldersPreferences.scopedHiddenFolderUris.collectAsState()
   val includeSelectedFolders by foldersPreferences.includeNoMediaFolders.collectAsState()

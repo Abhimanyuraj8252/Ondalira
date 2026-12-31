@@ -50,6 +50,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
@@ -86,6 +87,64 @@ import app.gyrolet.mpvrx.ui.player.controls.components.tvFocusHighlight
 import app.gyrolet.mpvrx.ui.theme.AppShapeScale
 import app.gyrolet.mpvrx.ui.tv.tvFocusMemory
 import org.koin.compose.koinInject
+
+/**
+ * Deterministic themed gradient + emblem for tracks/albums without artwork, so tiles never
+ * read as empty black rectangles. Colours come only from theme container tokens (harmonious
+ * in light/dark); the pair is chosen from the title/artist hash. Cheap: one gradient, no blur.
+ */
+@Composable
+internal fun MusicArtworkFallback(
+  seed: String,
+  icon: AppIcon = Icons.RoundedFilled.Audiotrack,
+  iconSize: Dp = 32.dp,
+  modifier: Modifier = Modifier,
+) {
+  val cs = MaterialTheme.colorScheme
+  val pairs =
+    listOf(
+      cs.primaryContainer to cs.secondaryContainer,
+      cs.secondaryContainer to cs.tertiaryContainer,
+      cs.tertiaryContainer to cs.primaryContainer,
+      cs.surfaceContainerHighest to cs.primaryContainer,
+      cs.secondaryContainer to cs.surfaceContainerHigh,
+      cs.tertiaryContainer to cs.surfaceContainerHigh,
+    )
+  val (start, end) = pairs[(seed.hashCode() and Int.MAX_VALUE) % pairs.size]
+  Box(
+    modifier =
+      modifier
+        .fillMaxSize()
+        .background(
+          Brush.linearGradient(
+            listOf(lerp(start, cs.surfaceContainerHigh, 0.2f), end),
+          ),
+        ),
+    contentAlignment = Alignment.Center,
+  ) {
+    // Subtle oversized emblem, clipped by the tile, as a pattern instead of a flat void.
+    Icon(
+      imageVector = icon,
+      contentDescription = null,
+      tint = cs.onSurface.copy(alpha = 0.10f),
+      modifier = Modifier.size(iconSize * 3).align(Alignment.BottomEnd),
+    )
+    Box(
+      modifier =
+        Modifier
+          .size(iconSize * 1.9f)
+          .background(cs.surface.copy(alpha = 0.5f), CircleShape),
+      contentAlignment = Alignment.Center,
+    ) {
+      Icon(
+        imageVector = icon,
+        contentDescription = null,
+        tint = cs.onSurfaceVariant,
+        modifier = Modifier.size(iconSize),
+      )
+    }
+  }
+}
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -198,11 +257,10 @@ fun SharedMusicTrackListItem(
             )
           }
           else -> {
-            Icon(
-              imageVector = fallbackIcon,
-              contentDescription = null,
-              tint = if (isPlaying) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-              modifier = Modifier.size(if (isCircular) 28.dp else 20.dp),
+            MusicArtworkFallback(
+              seed = title + (subtitle ?: ""),
+              icon = fallbackIcon,
+              iconSize = if (isCircular) 28.dp else 20.dp,
             )
           }
         }
@@ -239,7 +297,7 @@ fun SharedMusicTrackListItem(
           style = if (isPlaying) MaterialTheme.typography.titleMediumEmphasized else MaterialTheme.typography.titleMedium,
           maxLines = 1,
           overflow = TextOverflow.Ellipsis,
-          color = if (isPlaying) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+          color = MaterialTheme.colorScheme.onSurface,
         )
         if (!subtitle.isNullOrBlank()) {
           Text(
@@ -257,14 +315,14 @@ fun SharedMusicTrackListItem(
         Text(
           text = DateUtils.formatElapsedTime(durationSeconds),
           style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
-          color = if (isPlaying) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
       } else if (!trailingText.isNullOrBlank()) {
         Spacer(modifier = Modifier.width(8.dp))
         Text(
           text = trailingText,
           style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
-          color = if (isPlaying) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
       }
 
@@ -370,11 +428,10 @@ fun SharedMusicGridCard(
             )
           }
           else -> {
-            Icon(
-              imageVector = fallbackIcon,
-              contentDescription = null,
-              tint = MaterialTheme.colorScheme.primary,
-              modifier = Modifier.size(if (isCircular) 48.dp else 36.dp),
+            MusicArtworkFallback(
+              seed = title + (subtitle ?: ""),
+              icon = fallbackIcon,
+              iconSize = if (isCircular) 40.dp else 32.dp,
             )
           }
         }
@@ -411,15 +468,13 @@ fun SharedMusicGridCard(
           text = title,
           style =
             if (isCircular) {
-              MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold)
+              MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold)
             } else {
-              MaterialTheme.typography.bodyLarge.copy(
-                fontWeight = if (isPlaying) FontWeight.ExtraBold else FontWeight.Bold,
-              )
+              MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold)
             },
-          maxLines = 1,
+          maxLines = 2,
           overflow = TextOverflow.Ellipsis,
-          color = if (isPlaying) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+          color = MaterialTheme.colorScheme.onSurface,
           textAlign = if (isCircular) TextAlign.Center else TextAlign.Start,
           modifier = Modifier.fillMaxWidth(),
         )
@@ -439,8 +494,8 @@ fun SharedMusicGridCard(
         if (!thirdLine.isNullOrBlank()) {
           Text(
             text = thirdLine,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.primary,
+            style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = if (isCircular) TextAlign.Center else TextAlign.Start,
             modifier = Modifier.fillMaxWidth(),
           )
@@ -574,12 +629,7 @@ fun <T> SharedCompactTrackGridSection(
                 modifier = Modifier.fillMaxSize(),
               )
             } else {
-              Icon(
-                imageVector = Icons.RoundedFilled.Audiotrack,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(24.dp),
-              )
+              MusicArtworkFallback(seed = getTitle(track), iconSize = 24.dp)
             }
           }
           Spacer(Modifier.width(12.dp))
@@ -693,12 +743,7 @@ fun SharedMusicDetailHeader(
             modifier = Modifier.fillMaxSize(),
           )
         } else {
-          Icon(
-            imageVector = fallbackIcon,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSecondaryContainer,
-            modifier = Modifier.size(32.dp),
-          )
+          MusicArtworkFallback(seed = title, icon = fallbackIcon, iconSize = 32.dp)
         }
       }
 
@@ -724,7 +769,7 @@ fun SharedMusicDetailHeader(
           Text(
             text = itemCountText,
             style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.primary,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
           )
         }
       }

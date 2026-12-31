@@ -193,7 +193,7 @@ private fun loadWallpaperThumbnail(
   return scaled
 }
 
-private val presetThumbnails = LruCache<WallpaperPreset, ImageBitmap>(8)
+private val presetThumbnails = LruCache<WallpaperPreset, ImageBitmap>(18)
 private val presetRenderer = Dispatchers.Default.limitedParallelism(1)
 
 @Composable

@@ -15,6 +15,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
@@ -197,13 +200,21 @@ private fun LiquidGlassSlider(
   range: ClosedFloatingPointRange<Float> = 0f..2f,
 ) {
   val savedValue by preference.collectAsState()
-  val value = if (savedValue.isFinite()) savedValue.coerceIn(range) else preference.defaultValue()
+  // Drag stays in local state; writing SharedPreferences on every tick woke every
+  // glass-settings collector in the app. The preference is written once on finish.
+  var dragValue by remember(preference) { mutableStateOf<Float?>(null) }
+  val value =
+    dragValue
+      ?: if (savedValue.isFinite()) savedValue.coerceIn(range) else preference.defaultValue()
   val locale = androidx.compose.ui.platform.LocalLocale.current.platformLocale
   SliderPreference(
     value = value,
-    onValueChange = preference::set,
+    onValueChange = {
+      preference.set(it)
+      dragValue = null
+    },
     sliderValue = value,
-    onSliderValueChange = preference::set,
+    onSliderValueChange = { dragValue = it },
     valueRange = range,
     valueSteps = 19,
     defaultValue = preference.defaultValue().coerceIn(range),

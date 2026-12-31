@@ -33,18 +33,21 @@ internal class ParticleFeedbackRenderer(
   @Volatile private var reducedMotionEnabled = reducedMotion
 
   private object Cfg {
-    // 20,736 particles: a modest density increase while keeping simulation and fill cost bounded.
-    const val SIM_SIZE = 144
-    const val NUM_PARTICLES = SIM_SIZE * SIM_SIZE
-    const val TRAIL_SCALE = 0.75f
-    const val MAX_TRAIL_DIMENSION = 1152f
     const val DECAY = 0.90f // Retention per 1/60 second, not per display frame.
     const val DIFFUSE = 0.004f
-
-    // Keep aggregate light comparable as density rises, preserving individual particle detail.
-    const val BRIGHT = 0.18f * 16_384f / NUM_PARTICLES
-    const val EXPOSURE = 0.45f
+    const val EXPOSURE = 0.52f
   }
+
+  // Particle count and trail resolution scale with the device tier: 20,736
+  // particles on capable devices, 9,216 (96x96) with a smaller trail buffer on
+  // low-end ones, so the favourite style stays smooth on weak GPUs. Brightness
+  // compensates for density so aggregate light looks the same on both tiers.
+  private val lowEnd = app.gyrolet.mpvrx.utils.device.DevicePerformance.isLowEnd
+  private val simSize = if (lowEnd) 96 else 144
+  private val numParticles = simSize * simSize
+  private val trailScale = if (lowEnd) 0.5f else 0.75f
+  private val maxTrailDimension = if (lowEnd) 768f else 1152f
+  private val bright = 0.20f * 16_384f / numParticles
 
   private var appliedPalette: VisualizerPalette? = null
   private var primaryRgb = palette.primaryRgb()
@@ -190,7 +193,7 @@ internal class ParticleFeedbackRenderer(
 
     // Initialize particles state
     GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, simFbo[0])
-    GLES30.glViewport(0, 0, Cfg.SIM_SIZE, Cfg.SIM_SIZE)
+    GLES30.glViewport(0, 0, simSize, simSize)
     GLES30.glUseProgram(pInit)
     GLES30.glBindVertexArray(pointVao)
     GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, 3)
@@ -209,7 +212,7 @@ internal class ParticleFeedbackRenderer(
     viewportWidth = max(2, width)
     viewportHeight = max(2, height)
     // Bound feedback bandwidth on large/high-density displays while preserving the aspect ratio.
-    val scale = min(Cfg.TRAIL_SCALE, Cfg.MAX_TRAIL_DIMENSION / max(viewportWidth, viewportHeight))
+    val scale = min(trailScale, maxTrailDimension / max(viewportWidth, viewportHeight))
     trailWidth = max(4, (viewportWidth * scale).toInt())
     trailHeight = max(4, (viewportHeight * scale).toInt())
     allocTrailBuffers()
@@ -241,7 +244,7 @@ internal class ParticleFeedbackRenderer(
     // 1. Simulate
     val nextSim = 1 - simSrc
     GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, simFbo[nextSim])
-    GLES30.glViewport(0, 0, Cfg.SIM_SIZE, Cfg.SIM_SIZE)
+    GLES30.glViewport(0, 0, simSize, simSize)
     GLES30.glUseProgram(pSim)
     GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
     GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, simTex[simSrc])
@@ -282,7 +285,7 @@ internal class ParticleFeedbackRenderer(
     GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
     GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, simTex[simSrc])
     GLES30.glUniform1i(uPtsState, 0)
-    GLES30.glUniform1i(uPtsSimSize, Cfg.SIM_SIZE)
+    GLES30.glUniform1i(uPtsSimSize, simSize)
     GLES30.glUniform1f(uPtsAspect, aspect)
     GLES30.glUniform1f(uPtsViewportHeight, trailHeight.toFloat())
     GLES30.glUniform1f(uPtsEnergy, energySmoothed)
@@ -295,9 +298,9 @@ internal class ParticleFeedbackRenderer(
     GLES30.glUniform1f(uPtsVocal, voice.level)
     GLES30.glUniform4fv(uPtsWordAge, 2, voice.ages, 0)
     GLES30.glUniform4fv(uPtsWordAmp, 2, voice.amplitudes, 0)
-    GLES30.glUniform1f(uPtsBright, Cfg.BRIGHT * emission)
+    GLES30.glUniform1f(uPtsBright, bright * emission)
     GLES30.glUniform1f(uPtsEmission, emission)
-    GLES30.glDrawArrays(GLES30.GL_POINTS, 0, Cfg.NUM_PARTICLES)
+    GLES30.glDrawArrays(GLES30.GL_POINTS, 0, numParticles)
     GLES30.glDisable(GLES30.GL_BLEND)
     trailSrc = nextTrail
 
@@ -411,7 +414,7 @@ internal class ParticleFeedbackRenderer(
     GLES30.glGenFramebuffers(2, simFbo, 0)
     for (i in 0 until 2) {
       GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, simTex[i])
-      GLES30.glTexStorage2D(GLES30.GL_TEXTURE_2D, 1, GLES30.GL_RGBA32F, Cfg.SIM_SIZE, Cfg.SIM_SIZE)
+      GLES30.glTexStorage2D(GLES30.GL_TEXTURE_2D, 1, GLES30.GL_RGBA32F, simSize, simSize)
       GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_NEAREST)
       GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_NEAREST)
       GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_CLAMP_TO_EDGE)

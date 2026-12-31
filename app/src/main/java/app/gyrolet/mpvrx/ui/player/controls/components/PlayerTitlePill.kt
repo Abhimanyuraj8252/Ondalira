@@ -2,11 +2,14 @@
 
 package app.gyrolet.mpvrx.ui.player.controls.components
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -24,7 +27,6 @@ import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.player.controls.LocalPlayerButtonsClickEvent
 import app.gyrolet.mpvrx.ui.player.controls.playerTitleHeight
-import app.gyrolet.mpvrx.ui.player.controls.playerTitleMarquee
 
 @Composable
 internal fun PlayerTitlePill(
@@ -68,20 +70,29 @@ internal fun PlayerTitlePill(
               ).padding(end = 14.dp),
           verticalAlignment = Alignment.CenterVertically,
         ) {
+          // Clean single line: no marquee cutting the name mid-scroll.
           Text(
             text = title,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             style = MaterialTheme.typography.titleMedium,
             color = foreground,
-            modifier = Modifier.weight(1f, fill = false).playerTitleMarquee(),
+            modifier = Modifier.weight(1f, fill = false),
           )
           if (playlistInfo != null) {
+            Spacer(Modifier.width(8.dp))
+            // Episode/count lives in its own chip, never glued onto the title text.
             Text(
-              text = " • $playlistInfo",
+              text = playlistInfo,
               maxLines = 1,
-              style = MaterialTheme.typography.bodyMedium,
-              color = foreground.copy(alpha = 0.75f),
+              style = MaterialTheme.typography.labelMedium,
+              fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+              color = foreground.copy(alpha = 0.9f),
+              modifier =
+                Modifier
+                  .clip(CircleShape)
+                  .background(foreground.copy(alpha = 0.14f))
+                  .padding(horizontal = 8.dp, vertical = 3.dp),
             )
           }
         }

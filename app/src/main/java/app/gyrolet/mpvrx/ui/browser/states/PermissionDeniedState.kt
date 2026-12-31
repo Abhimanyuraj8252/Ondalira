@@ -37,6 +37,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -76,10 +77,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -108,6 +109,7 @@ import app.gyrolet.mpvrx.ui.player.controls.components.tvInitialFocus
 import app.gyrolet.mpvrx.ui.player.visualizer.MpvPcmCapture
 import app.gyrolet.mpvrx.ui.theme.AppMotion
 import app.gyrolet.mpvrx.ui.theme.AppShapeScale
+import app.gyrolet.mpvrx.ui.theme.OndaliraSurface
 import app.gyrolet.mpvrx.ui.theme.expressiveDisplayFontForText
 import app.gyrolet.mpvrx.utils.device.DeviceFormFactor
 import app.gyrolet.mpvrx.utils.media.findChildIgnoreCase
@@ -129,6 +131,25 @@ private fun checkAudioPermission(context: Context): Boolean = PermissionRecovery
 
 private fun openStoragePermissionSettings(context: Context): Boolean =
   PermissionRecovery.openAllFilesAccessSettings(context)
+
+private fun openAppDetailsSettings(context: Context) {
+  val intent =
+    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+      data = Uri.parse("package:${context.packageName}")
+    }
+  val _ = runCatching { context.startActivity(intent) }
+}
+
+private fun openNotificationSettings(context: Context) {
+  val intent =
+    Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+      putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+    }
+  if (runCatching { context.startActivity(intent) }.isFailure) openAppDetailsSettings(context)
+}
+
+/** Status shown as a pill on each onboarding card. */
+private enum class OnboardingStatus { REQUIRED, OPTIONAL, GRANTED, NOT_GRANTED, NOT_SET_UP }
 
 private enum class OnboardingStep { STORAGE, CONFIGURATION, NOTIFICATIONS, AUDIO, FINISH }
 
@@ -154,6 +175,15 @@ fun PermissionDeniedState(
   var isFileGranted by remember { mutableStateOf(checkFilePermission(context)) }
   var isNotificationGranted by remember { mutableStateOf(checkNotificationPermission(context)) }
   var isAudioGranted by remember { mutableStateOf(checkAudioPermission(context)) }
+
+  // Denied attempts drive the explicit Retry / Open Settings actions. A deny with no
+  // rationale left means Android will not show the dialog again (permanent deny), so
+  // Open Settings becomes the primary action instead of auto-opening Settings.
+  var storageAttempts by rememberSaveable { mutableIntStateOf(0) }
+  var notificationAttempts by rememberSaveable { mutableIntStateOf(0) }
+  var notificationPermanentlyDenied by rememberSaveable { mutableStateOf(false) }
+  var audioAttempts by rememberSaveable { mutableIntStateOf(0) }
+  var audioPermanentlyDenied by rememberSaveable { mutableStateOf(false) }
 
   // Initial check on composition
   LaunchedEffect(Unit) {
@@ -184,17 +214,14 @@ fun PermissionDeniedState(
       contract = ActivityResultContracts.RequestPermission(),
     ) { granted ->
       isNotificationGranted = granted || checkNotificationPermission(context)
-      if (!granted && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+      if (isNotificationGranted) {
+        notificationPermanentlyDenied = false
+      } else {
+        notificationAttempts++
         val activity = context as? Activity
-        if (activity != null &&
-          !activity.shouldShowRequestPermissionRationale(android.Manifest.permission.POST_NOTIFICATIONS)
-        ) {
-          val intent =
-            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
-              putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-            }
-          val _ = runCatching { context.startActivity(intent) }
-        }
+        notificationPermanentlyDenied =
+          activity != null &&
+            !activity.shouldShowRequestPermissionRationale(android.Manifest.permission.POST_NOTIFICATIONS)
       }
     }
 
@@ -204,17 +231,14 @@ fun PermissionDeniedState(
       contract = ActivityResultContracts.RequestPermission(),
     ) { granted ->
       isAudioGranted = granted || checkAudioPermission(context)
-      if (!granted) {
+      if (isAudioGranted) {
+        audioPermanentlyDenied = false
+      } else {
+        audioAttempts++
         val activity = context as? Activity
-        if (activity != null &&
-          !activity.shouldShowRequestPermissionRationale(android.Manifest.permission.RECORD_AUDIO)
-        ) {
-          val intent =
-            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
-              data = Uri.parse("package:${context.packageName}")
-            }
-          val _ = runCatching { context.startActivity(intent) }
-        }
+        audioPermanentlyDenied =
+          activity != null &&
+            !activity.shouldShowRequestPermissionRationale(android.Manifest.permission.RECORD_AUDIO)
       }
     }
 
@@ -333,6 +357,47 @@ fun PermissionDeniedState(
       OnboardingStep.AUDIO -> isAudioGranted
       OnboardingStep.FINISH -> true
     }
+  // Per-step grant state for the progress indicator's done-checks.
+  val grantedByStep =
+    steps.map { step ->
+      when (step) {
+        OnboardingStep.STORAGE -> isFileGranted
+        OnboardingStep.CONFIGURATION -> configurationFolderUri.isNotBlank() && !configuringFolder
+        OnboardingStep.NOTIFICATIONS -> isNotificationGranted
+        OnboardingStep.AUDIO -> isAudioGranted
+        OnboardingStep.FINISH -> false
+      }
+    }
+  val requestStorage: () -> Unit = {
+    if (!isFileGranted) {
+      storageAttempts++
+      if (isPlayStoreBuild) {
+        onRequestPermission()
+      } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        if (!openStoragePermissionSettings(context)) onRequestPermission()
+      } else {
+        onRequestPermission()
+      }
+    }
+  }
+  val openStorageSettings: () -> Unit = {
+    if (!isPlayStoreBuild && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+      if (!openStoragePermissionSettings(context)) openAppDetailsSettings(context)
+    } else {
+      openAppDetailsSettings(context)
+    }
+  }
+  val requestNotifications: () -> Unit = {
+    if (!isNotificationGranted && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+      notificationLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+    }
+  }
+  val requestAudio: () -> Unit = {
+    if (!isAudioGranted) audioLauncher.launch(android.Manifest.permission.RECORD_AUDIO)
+  }
+  val pickConfigurationFolder: () -> Unit = {
+    if (!configuringFolder) configurationFolderLauncher.launch(null)
+  }
   val reduceMotion = AppMotion.shouldReduceMotion()
   val stepFocusRequester =
     rememberTvInitialFocusRequester(requestKey = currentStep to currentStepGranted)
@@ -352,7 +417,8 @@ fun PermissionDeniedState(
     }
   }
 
-  BackHandler(enabled = isTelevision && stepIndex > 0 && !showExplanationDialog) {
+  // Phone and TV alike: Back returns to the previous step instead of leaving setup.
+  BackHandler(enabled = stepIndex > 0 && !showExplanationDialog) {
     stepIndex--
   }
 
@@ -385,44 +451,161 @@ fun PermissionDeniedState(
               ),
           horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-          // Keep the step count with the progress indicator, outside the scrolling form.
+          // Persistent brand hero on every step. Solid fills only: onboarding must look
+          // premium without Liquid Glass, so cards never depend on glass tokens here.
           Row(
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            modifier =
+              Modifier
+                .fillMaxWidth()
+                .padding(top = 8.dp, bottom = 2.dp),
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
           ) {
-            Text(
-              text = "${stepIndex + 1} / ${steps.size}",
-              style = MaterialTheme.typography.labelLarge,
-              color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            steps.forEachIndexed { index, _ ->
-              val isCurrent = index == stepIndex
-              val indicatorWidth by
-                animateDpAsState(
-                  targetValue = if (isCurrent) 40.dp else 16.dp,
-                  animationSpec = if (reduceMotion) AppMotion.ReducedDp else AppMotion.Spatial.SnappyDp,
-                  label = "onboarding progress width",
-                )
-              val indicatorColor by
-                animateColorAsState(
-                  targetValue =
-                    if (isCurrent) {
-                      MaterialTheme.colorScheme.primary
-                    } else {
-                      MaterialTheme.colorScheme.surfaceContainerHighest
-                    },
-                  animationSpec = if (reduceMotion) snap() else AppMotion.Effect.Color,
-                  label = "onboarding progress color",
-                )
-              Surface(
-                shape = AppShapeScale.full,
-                color = indicatorColor,
+            Surface(
+              modifier = Modifier.size(56.dp),
+              shape = AppShapeScale.largeIncreased,
+              color = OndaliraSurface.cardColor(glass = false),
+              border = OndaliraSurface.cardBorder(glass = false),
+            ) {
+              Image(
+                painter = painterResource(R.drawable.ondalira_dragon),
+                contentDescription = stringResource(R.string.app_name),
                 modifier =
                   Modifier
-                    .height(5.dp)
-                    .width(indicatorWidth),
-              ) {}
+                    .fillMaxSize()
+                    .padding(5.dp),
+              )
+            }
+            Column(modifier = Modifier.weight(1f)) {
+              Text(
+                text = stringResource(R.string.app_name),
+                style =
+                  MaterialTheme.typography.titleLarge.copy(
+                    fontFamily = expressiveDisplayFontForText(stringResource(R.string.app_name)),
+                    fontWeight = FontWeight.Bold,
+                  ),
+                color = MaterialTheme.colorScheme.onSurface,
+              )
+              Text(
+                text = stringResource(R.string.onboarding_welcome_line),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+              )
+            }
+          }
+
+          // Progress outside the scrolling form: done steps get a check, the current step
+          // is an elongated pill, skipped steps turn tertiary, upcoming steps stay muted.
+          Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            modifier =
+              Modifier
+                .fillMaxWidth()
+                .padding(vertical = 10.dp),
+          ) {
+            if (stepIndex > 0) {
+              Surface(
+                onClick = { stepIndex-- },
+                modifier =
+                  Modifier
+                    .size(36.dp)
+                    .tvFocusHighlight(AppShapeScale.full, focusedScale = 1.04f),
+                shape = AppShapeScale.full,
+                color = OndaliraSurface.cardColor(glass = false),
+                border = OndaliraSurface.cardBorder(glass = false),
+              ) {
+                Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+                  Icon(
+                    imageVector = Icons.RoundedFilled.ArrowBack,
+                    contentDescription = stringResource(R.string.back),
+                    modifier = Modifier.size(18.dp),
+                    tint = MaterialTheme.colorScheme.onSurface,
+                  )
+                }
+              }
+            }
+            Text(
+              text = stringResource(R.string.onboarding_step_of, stepIndex + 1, steps.size),
+              style = MaterialTheme.typography.labelLarge,
+              fontWeight = FontWeight.SemiBold,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(modifier = Modifier.weight(1f))
+            Row(
+              horizontalArrangement = Arrangement.spacedBy(6.dp),
+              verticalAlignment = Alignment.CenterVertically,
+            ) {
+              steps.forEachIndexed { index, _ ->
+                val isCurrent = index == stepIndex
+                val isDone = grantedByStep[index] && !isCurrent
+                val indicatorWidth by
+                  animateDpAsState(
+                    targetValue =
+                      when {
+                        isDone -> 20.dp
+                        isCurrent -> 40.dp
+                        else -> 16.dp
+                      },
+                    animationSpec = if (reduceMotion) AppMotion.ReducedDp else AppMotion.Spatial.SnappyDp,
+                    label = "onboarding progress width",
+                  )
+                val indicatorColor by
+                  animateColorAsState(
+                    targetValue =
+                      when {
+                        isCurrent -> MaterialTheme.colorScheme.primary
+                        index < stepIndex -> MaterialTheme.colorScheme.tertiary
+                        else -> MaterialTheme.colorScheme.surfaceContainerHighest
+                      },
+                    animationSpec = if (reduceMotion) snap() else AppMotion.Effect.Color,
+                    label = "onboarding progress color",
+                  )
+                Box(
+                  modifier =
+                    Modifier
+                      .height(20.dp)
+                      .width(indicatorWidth),
+                  contentAlignment = Alignment.Center,
+                ) {
+                  if (isDone) {
+                    Surface(
+                      shape = AppShapeScale.full,
+                      color = MaterialTheme.colorScheme.primary,
+                      modifier = Modifier.size(20.dp),
+                    ) {
+                      Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+                        Icon(
+                          imageVector = Icons.RoundedFilled.Check,
+                          contentDescription = stringResource(R.string.ui_permission_granted),
+                          modifier = Modifier.size(13.dp),
+                          tint = MaterialTheme.colorScheme.onPrimary,
+                        )
+                      }
+                    }
+                  } else {
+                    Surface(
+                      shape = AppShapeScale.full,
+                      color = indicatorColor,
+                      modifier =
+                        Modifier
+                          .height(6.dp)
+                          .fillMaxWidth()
+                          .then(
+                            if (!isCurrent && index > stepIndex) {
+                              Modifier.border(
+                                1.dp,
+                                MaterialTheme.colorScheme.outlineVariant,
+                                AppShapeScale.full,
+                              )
+                            } else {
+                              Modifier
+                            },
+                          ),
+                    ) {}
+                  }
+                }
+              }
             }
           }
 
@@ -478,36 +661,31 @@ fun PermissionDeniedState(
 
                 val pageTitle =
                   when (step) {
-                    OnboardingStep.FINISH -> stringResource(R.string.onboarding_all_set_title)
+                    OnboardingStep.STORAGE -> stringResource(R.string.onboarding_storage_title)
                     OnboardingStep.CONFIGURATION -> stringResource(R.string.onboarding_configuration_title)
-                    else -> stringResource(R.string.ui_app_permissions)
+                    OnboardingStep.NOTIFICATIONS -> stringResource(R.string.onboarding_notifications_title)
+                    OnboardingStep.AUDIO -> stringResource(R.string.onboarding_audio_title)
+                    OnboardingStep.FINISH -> stringResource(R.string.onboarding_all_set_title)
                   }
                 Row(
                   verticalAlignment = Alignment.CenterVertically,
                   horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                  if (step == OnboardingStep.STORAGE) {
-                    androidx.compose.foundation.Image(
-                      painter = androidx.compose.ui.res.painterResource(R.drawable.ondalira_dragon),
-                      contentDescription = stringResource(R.string.app_name),
-                      modifier = Modifier.size(44.dp),
+                  Surface(
+                    modifier = Modifier.size(44.dp),
+                    shape = AppShapeScale.medium,
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                  ) {
+                    Icon(
+                      imageVector = stepIcon,
+                      contentDescription = null,
+                      modifier = Modifier.padding(10.dp),
+                      tint = MaterialTheme.colorScheme.onPrimaryContainer,
                     )
-                  } else {
-                    Surface(
-                      modifier = Modifier.size(44.dp),
-                      shape = AppShapeScale.medium,
-                      color = MaterialTheme.colorScheme.primaryContainer,
-                    ) {
-                      Icon(
-                        imageVector = stepIcon,
-                        contentDescription = null,
-                        modifier = Modifier.padding(10.dp),
-                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                      )
-                    }
                   }
                   Text(
                     text = pageTitle,
+                    modifier = Modifier.weight(1f),
                     style = MaterialTheme.typography.titleLarge.copy(
                       fontFamily = expressiveDisplayFontForText(pageTitle),
                       fontWeight = FontWeight.Bold,
@@ -521,9 +699,11 @@ fun PermissionDeniedState(
                 Text(
                   text =
                     when (step) {
-                      OnboardingStep.FINISH -> stringResource(R.string.onboarding_all_set_desc)
+                      OnboardingStep.STORAGE -> stringResource(R.string.onboarding_storage_subtitle)
                       OnboardingStep.CONFIGURATION -> stringResource(R.string.onboarding_configuration_desc)
-                      else -> stringResource(R.string.ui_permissions_setup_subtitle)
+                      OnboardingStep.NOTIFICATIONS -> stringResource(R.string.onboarding_notifications_subtitle)
+                      OnboardingStep.AUDIO -> stringResource(R.string.onboarding_audio_subtitle)
+                      OnboardingStep.FINISH -> stringResource(R.string.onboarding_all_set_desc)
                     },
                   style = MaterialTheme.typography.bodyLarge,
                   textAlign = if (isTelevision) TextAlign.Center else TextAlign.Start,
@@ -554,19 +734,39 @@ fun PermissionDeniedState(
                         } else {
                           Modifier
                         },
-                      onClick = {
-                        if (!isFileGranted) {
-                          if (isPlayStoreBuild) {
-                            onRequestPermission()
-                          } else {
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                              if (!openStoragePermissionSettings(context)) onRequestPermission()
-                            } else {
-                              onRequestPermission()
-                            }
-                          }
-                        }
-                      },
+                      onClick = requestStorage,
+                      status =
+                        when {
+                          isFileGranted -> OnboardingStatus.GRANTED
+                          storageAttempts > 0 -> OnboardingStatus.NOT_GRANTED
+                          else -> OnboardingStatus.REQUIRED
+                        },
+                      benefits =
+                        listOf(
+                          stringResource(R.string.onboarding_storage_benefit_1),
+                          stringResource(R.string.onboarding_storage_benefit_2),
+                          stringResource(R.string.onboarding_storage_benefit_3),
+                        ),
+                      deniedMessage =
+                        if (!isFileGranted && storageAttempts > 0) {
+                          stringResource(R.string.onboarding_storage_denied)
+                        } else {
+                          null
+                        },
+                      primaryActionLabel =
+                        when {
+                          isFileGranted -> null
+                          storageAttempts > 0 -> stringResource(R.string.onboarding_retry)
+                          else -> stringResource(R.string.storage_permission_grant)
+                        },
+                      onPrimaryAction = requestStorage,
+                      secondaryActionLabel =
+                        if (!isFileGranted && storageAttempts > 0) {
+                          stringResource(R.string.onboarding_open_settings)
+                        } else {
+                          null
+                        },
+                      onSecondaryAction = openStorageSettings,
                     )
 
                   OnboardingStep.CONFIGURATION ->
@@ -583,7 +783,38 @@ fun PermissionDeniedState(
                         } else {
                           Modifier
                         },
-                      onClick = { if (!configuringFolder) configurationFolderLauncher.launch(null) },
+                      onClick = pickConfigurationFolder,
+                      status =
+                        when {
+                          configurationFolderUri.isNotBlank() && !configuringFolder ->
+                            OnboardingStatus.GRANTED
+                          configurationMessage != null && !configuringFolder ->
+                            OnboardingStatus.NOT_SET_UP
+                          else -> OnboardingStatus.OPTIONAL
+                        },
+                      benefits =
+                        listOf(
+                          stringResource(R.string.onboarding_configuration_benefit_1),
+                          stringResource(R.string.onboarding_configuration_benefit_2),
+                          stringResource(R.string.onboarding_configuration_benefit_3),
+                        ),
+                      hint =
+                        if (configurationFolderUri.isNotBlank() && !configuringFolder) {
+                          stringResource(R.string.onboarding_configuration_change_hint)
+                        } else {
+                          null
+                        },
+                      clickable = !configuringFolder,
+                      primaryActionLabel =
+                        when {
+                          configuringFolder -> null
+                          configurationFolderUri.isNotBlank() ->
+                            stringResource(R.string.onboarding_change_folder)
+                          configurationMessage != null -> stringResource(R.string.onboarding_retry)
+                          else -> stringResource(R.string.onboarding_choose_folder)
+                        },
+                      onPrimaryAction = pickConfigurationFolder,
+                      primaryActionTonal = configurationFolderUri.isNotBlank(),
                     )
 
                   OnboardingStep.NOTIFICATIONS ->
@@ -598,11 +829,50 @@ fun PermissionDeniedState(
                         } else {
                           Modifier
                         },
-                      onClick = {
-                        if (!isNotificationGranted && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                          notificationLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
-                        }
-                      },
+                      onClick = requestNotifications,
+                      status =
+                        when {
+                          isNotificationGranted -> OnboardingStatus.GRANTED
+                          notificationAttempts > 0 -> OnboardingStatus.NOT_GRANTED
+                          else -> OnboardingStatus.OPTIONAL
+                        },
+                      benefits =
+                        listOf(
+                          stringResource(R.string.onboarding_notifications_benefit_1),
+                          stringResource(R.string.onboarding_notifications_benefit_2),
+                          stringResource(R.string.onboarding_notifications_benefit_3),
+                        ),
+                      deniedMessage =
+                        when {
+                          isNotificationGranted || notificationAttempts == 0 -> null
+                          notificationPermanentlyDenied ->
+                            stringResource(R.string.onboarding_denied_permanent)
+                          else -> stringResource(R.string.onboarding_denied_soft)
+                        },
+                      primaryActionLabel =
+                        when {
+                          isNotificationGranted -> null
+                          notificationPermanentlyDenied ->
+                            stringResource(R.string.onboarding_open_settings)
+                          notificationAttempts > 0 -> stringResource(R.string.onboarding_retry)
+                          else -> stringResource(R.string.storage_permission_grant)
+                        },
+                      onPrimaryAction =
+                        if (notificationPermanentlyDenied) {
+                          { openNotificationSettings(context) }
+                        } else {
+                          requestNotifications
+                        },
+                      secondaryActionLabel =
+                        if (!isNotificationGranted &&
+                          notificationAttempts > 0 &&
+                          !notificationPermanentlyDenied
+                        ) {
+                          stringResource(R.string.onboarding_open_settings)
+                        } else {
+                          null
+                        },
+                      onSecondaryAction = { openNotificationSettings(context) },
                     )
 
                   OnboardingStep.AUDIO ->
@@ -617,11 +887,46 @@ fun PermissionDeniedState(
                         } else {
                           Modifier
                         },
-                      onClick = {
-                        if (!isAudioGranted) {
-                          audioLauncher.launch(android.Manifest.permission.RECORD_AUDIO)
-                        }
-                      },
+                      onClick = requestAudio,
+                      status =
+                        when {
+                          isAudioGranted -> OnboardingStatus.GRANTED
+                          audioAttempts > 0 -> OnboardingStatus.NOT_GRANTED
+                          else -> OnboardingStatus.OPTIONAL
+                        },
+                      benefits =
+                        listOf(
+                          stringResource(R.string.onboarding_audio_benefit_1),
+                          stringResource(R.string.onboarding_audio_benefit_2),
+                          stringResource(R.string.onboarding_audio_benefit_3),
+                        ),
+                      deniedMessage =
+                        when {
+                          isAudioGranted || audioAttempts == 0 -> null
+                          audioPermanentlyDenied ->
+                            stringResource(R.string.onboarding_denied_permanent)
+                          else -> stringResource(R.string.onboarding_denied_soft)
+                        },
+                      primaryActionLabel =
+                        when {
+                          isAudioGranted -> null
+                          audioPermanentlyDenied -> stringResource(R.string.onboarding_open_settings)
+                          audioAttempts > 0 -> stringResource(R.string.onboarding_retry)
+                          else -> stringResource(R.string.storage_permission_grant)
+                        },
+                      onPrimaryAction =
+                        if (audioPermanentlyDenied) {
+                          { openAppDetailsSettings(context) }
+                        } else {
+                          requestAudio
+                        },
+                      secondaryActionLabel =
+                        if (!isAudioGranted && audioAttempts > 0 && !audioPermanentlyDenied) {
+                          stringResource(R.string.onboarding_open_settings)
+                        } else {
+                          null
+                        },
+                      onSecondaryAction = { openAppDetailsSettings(context) },
                     )
 
                   OnboardingStep.FINISH -> {
@@ -639,54 +944,65 @@ fun PermissionDeniedState(
                       modifier = Modifier.fillMaxWidth(),
                       verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                      Text(
-                        text = stringResource(R.string.pref_appearance_category_theme),
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                      )
-                      Row(
+                      Surface(
+                        shape = AppShapeScale.largeIncreased,
+                        color = OndaliraSurface.cardColor(glass = false),
+                        border = OndaliraSurface.cardBorder(glass = false),
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                       ) {
-                        app.gyrolet.mpvrx.ui.theme.DarkMode.entries.forEach { mode ->
-                          val selected = currentDarkMode == mode
-                          Surface(
-                            onClick = { appearancePreferences.darkMode.set(mode) },
-                            modifier = Modifier.weight(1f),
-                            shape = AppShapeScale.large,
-                            color =
-                              if (selected) {
-                                MaterialTheme.colorScheme.primary
-                              } else {
-                                MaterialTheme.colorScheme.surfaceContainerHigh
-                              },
-                            contentColor =
-                              if (selected) {
-                                MaterialTheme.colorScheme.onPrimary
-                              } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                              },
+                        Column(
+                          modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                          verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                          Text(
+                            text = stringResource(R.string.pref_appearance_category_theme),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                          )
+                          Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                           ) {
-                            Box(
-                              modifier = Modifier.padding(vertical = 10.dp),
-                              contentAlignment = Alignment.Center,
-                            ) {
-                              Text(
-                                text = stringResource(mode.titleRes),
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                maxLines = 1,
-                              )
+                            app.gyrolet.mpvrx.ui.theme.DarkMode.entries.forEach { mode ->
+                              val selected = currentDarkMode == mode
+                              Surface(
+                                onClick = { appearancePreferences.darkMode.set(mode) },
+                                modifier = Modifier.weight(1f),
+                                shape = AppShapeScale.large,
+                                color =
+                                  if (selected) {
+                                    MaterialTheme.colorScheme.primary
+                                  } else {
+                                    MaterialTheme.colorScheme.surfaceContainerHigh
+                                  },
+                                contentColor =
+                                  if (selected) {
+                                    MaterialTheme.colorScheme.onPrimary
+                                  } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                  },
+                              ) {
+                                Box(
+                                  modifier = Modifier.padding(vertical = 10.dp),
+                                  contentAlignment = Alignment.Center,
+                                ) {
+                                  Text(
+                                    text = stringResource(mode.titleRes),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                    maxLines = 1,
+                                  )
+                                }
+                              }
                             }
                           }
                         }
                       }
                       if (missingPermissions.isNotEmpty()) {
-                      val warningColor = Color(0xFFFFB300)
                       Surface(
                         shape = AppShapeScale.largeIncreased,
-                        color = warningColor.copy(alpha = 0.12f),
+                        color = MaterialTheme.colorScheme.tertiaryContainer,
                         modifier = Modifier.fillMaxWidth(),
                       ) {
                         Row(
@@ -697,7 +1013,7 @@ fun PermissionDeniedState(
                             imageVector = Icons.RoundedFilled.Warning,
                             contentDescription = null,
                             modifier = Modifier.size(20.dp),
-                            tint = warningColor,
+                            tint = MaterialTheme.colorScheme.onTertiaryContainer,
                           )
                           Spacer(modifier = Modifier.width(12.dp))
                           Column {
@@ -705,20 +1021,20 @@ fun PermissionDeniedState(
                               text = stringResource(R.string.onboarding_missing_permissions_title),
                               style = MaterialTheme.typography.titleSmall,
                               fontWeight = FontWeight.SemiBold,
-                              color = warningColor,
+                              color = MaterialTheme.colorScheme.onTertiaryContainer,
                             )
                             missingPermissions.forEach { permission ->
                               Text(
                                 text = "\u2022 $permission",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = MaterialTheme.colorScheme.onTertiaryContainer,
                               )
                             }
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
                               text = stringResource(R.string.onboarding_missing_permissions_desc),
                               style = MaterialTheme.typography.bodySmall,
-                              color = MaterialTheme.colorScheme.onSurfaceVariant,
+                              color = MaterialTheme.colorScheme.onTertiaryContainer,
                             )
                           }
                         }
@@ -731,7 +1047,8 @@ fun PermissionDeniedState(
             }
           }
 
-          // Bottom controls: Skip everywhere; Next only unlocks once the step's permission is granted
+          // Bottom controls: Skip moves to the next step (never jumps straight to the end),
+          // Next unlocks once granted, and Finish setup now is the explicit way out.
           Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier =
@@ -747,10 +1064,7 @@ fun PermissionDeniedState(
             ) {
               if (currentStep != OnboardingStep.FINISH) {
                 TextButton(
-                  onClick = {
-                    // Skipping storage skips every permission step
-                    if (currentStep == OnboardingStep.STORAGE) stepIndex = steps.lastIndex else goNext()
-                  },
+                  onClick = goNext,
                   modifier =
                     Modifier
                       .weight(0.35f)
@@ -822,8 +1136,23 @@ fun PermissionDeniedState(
               }
             }
 
+            if (currentStep != OnboardingStep.FINISH) {
+              Spacer(modifier = Modifier.height(4.dp))
+              TextButton(
+                onClick = finishSetup,
+                modifier = Modifier.tvFocusHighlight(AppShapeScale.medium, focusedScale = 1.04f),
+              ) {
+                Text(
+                  text = stringResource(R.string.onboarding_finish_now),
+                  style = MaterialTheme.typography.bodyMedium,
+                  fontWeight = FontWeight.Medium,
+                  color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+              }
+            }
+
             if (currentStep == OnboardingStep.STORAGE) {
-              Spacer(modifier = Modifier.height(12.dp))
+              Spacer(modifier = Modifier.height(4.dp))
 
               // "Why do I see this?" link
               TextButton(
@@ -995,10 +1324,21 @@ private fun PermissionSectionCard(
   icon: app.gyrolet.mpvrx.ui.icons.AppIcon,
   onClick: () -> Unit,
   modifier: Modifier = Modifier,
+  status: OnboardingStatus? = null,
+  benefits: List<String> = emptyList(),
+  deniedMessage: String? = null,
+  hint: String? = null,
+  clickable: Boolean = !isGranted,
+  primaryActionLabel: String? = null,
+  onPrimaryAction: (() -> Unit)? = null,
+  secondaryActionLabel: String? = null,
+  onSecondaryAction: (() -> Unit)? = null,
+  primaryActionTonal: Boolean = false,
 ) {
   val isTelevision = DeviceFormFactor.isTelevision(LocalContext.current)
+  // Solid fill always: onboarding never depends on Liquid Glass being on.
   val cardBgColor by animateColorAsState(
-    targetValue = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardColor(selected = isGranted),
+    targetValue = OndaliraSurface.cardColor(selected = isGranted, glass = false),
     animationSpec = if (AppMotion.shouldReduceMotion()) snap() else AppMotion.Effect.Color,
     label = "card_bg",
   )
@@ -1009,113 +1349,227 @@ private fun PermissionSectionCard(
         .fillMaxWidth()
         .tvFocusHighlight(
           AppShapeScale.largeIncreased,
-          enabled = !isGranted,
+          enabled = clickable,
           focusedScale = 1.025f,
         ).clip(AppShapeScale.largeIncreased)
-        .clickable(enabled = !isGranted, onClick = onClick),
-    border = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardBorder(selected = isGranted),
+        .clickable(enabled = clickable, onClick = onClick),
+    border = OndaliraSurface.cardBorder(selected = isGranted, glass = false),
     colors = CardDefaults.cardColors(containerColor = cardBgColor),
     shape = AppShapeScale.largeIncreased,
   ) {
-    Row(
+    Column(
       modifier =
         Modifier
           .fillMaxWidth()
           .padding(horizontal = 16.dp, vertical = 14.dp),
-      verticalAlignment = Alignment.CenterVertically,
     ) {
-      // Left Icon Container
-      Surface(
-        modifier = Modifier.size(44.dp),
-        shape = MaterialTheme.shapes.medium,
-        color =
-          if (isGranted) {
-            MaterialTheme.colorScheme.surfaceContainerHighest
-          } else {
-            MaterialTheme.colorScheme.primaryContainer
-          },
-      ) {
-        Box(
-          contentAlignment = Alignment.Center,
-          modifier = Modifier.fillMaxSize(),
+      Row(verticalAlignment = Alignment.CenterVertically) {
+        // Left Icon Container
+        Surface(
+          modifier = Modifier.size(44.dp),
+          shape = MaterialTheme.shapes.medium,
+          color =
+            if (isGranted) {
+              MaterialTheme.colorScheme.surfaceContainerHighest
+            } else {
+              MaterialTheme.colorScheme.primaryContainer
+            },
         ) {
-          Icon(
-            imageVector = icon,
-            contentDescription = null,
-            modifier = Modifier.size(22.dp),
-            tint =
-              if (isGranted) {
-                MaterialTheme.colorScheme.onSurfaceVariant
-              } else {
-                MaterialTheme.colorScheme.onPrimaryContainer
-              },
-          )
-        }
-      }
-
-      Spacer(modifier = Modifier.width(14.dp))
-
-      // Middle Title & Description
-      Column(
-        modifier = Modifier.weight(1f),
-      ) {
-        Row(
-          verticalAlignment = Alignment.CenterVertically,
-        ) {
-          Text(
-            text = title,
-            modifier = Modifier.weight(1f, fill = false),
-            style =
-              if (isTelevision) {
-                MaterialTheme.typography.titleLargeEmphasized
-              } else {
-                MaterialTheme.typography.titleMediumEmphasized
-              },
-            color = MaterialTheme.colorScheme.onSurface,
-          )
-
-          if (isGranted) {
-            Spacer(modifier = Modifier.width(8.dp))
-            PillBadge(text = stringResource(R.string.ui_permission_granted))
+          Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier.fillMaxSize(),
+          ) {
+            Icon(
+              imageVector = icon,
+              contentDescription = null,
+              modifier = Modifier.size(22.dp),
+              tint =
+                if (isGranted) {
+                  MaterialTheme.colorScheme.onSurfaceVariant
+                } else {
+                  MaterialTheme.colorScheme.onPrimaryContainer
+                },
+            )
           }
         }
 
-        Spacer(modifier = Modifier.height(4.dp))
+        Spacer(modifier = Modifier.width(14.dp))
 
-        Text(
-          text = description,
-          style = if (isTelevision) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodySmall,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        // Middle Title & Description
+        Column(modifier = Modifier.weight(1f)) {
+          Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+              text = title,
+              modifier = Modifier.weight(1f, fill = false),
+              style =
+                if (isTelevision) {
+                  MaterialTheme.typography.titleLargeEmphasized
+                } else {
+                  MaterialTheme.typography.titleMediumEmphasized
+                },
+              color = MaterialTheme.colorScheme.onSurface,
+            )
 
-        if (!isGranted) {
+            if (status != null) {
+              Spacer(modifier = Modifier.width(8.dp))
+              PillBadge(status = status)
+            }
+          }
+
           Spacer(modifier = Modifier.height(4.dp))
+
           Text(
-            text = stringResource(R.string.ui_grant_permission_hint),
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.primary,
+            text = description,
+            style = if (isTelevision) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
+
+          if (hint != null) {
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+              text = hint,
+              style = MaterialTheme.typography.labelSmall,
+              fontWeight = FontWeight.SemiBold,
+              color = MaterialTheme.colorScheme.primary,
+            )
+          }
+        }
+
+        Spacer(modifier = Modifier.width(8.dp))
+
+        // Right Status Indicator: check when done, chevron when the card still does something
+        if (isGranted && !clickable) {
+          Icon(
+            imageVector = Icons.RoundedFilled.CheckCircle,
+            contentDescription = null,
+            modifier = Modifier.size(24.dp),
+            tint = MaterialTheme.colorScheme.primary,
+          )
+        } else {
+          Icon(
+            imageVector = Icons.RoundedFilled.ChevronRight,
+            contentDescription = null,
+            modifier = Modifier.size(24.dp),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
           )
         }
       }
 
-      Spacer(modifier = Modifier.width(8.dp))
+      if (benefits.isNotEmpty()) {
+        Spacer(modifier = Modifier.height(12.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+          benefits.forEach { benefit ->
+            Row(verticalAlignment = Alignment.Top) {
+              Icon(
+                imageVector = Icons.RoundedFilled.Check,
+                contentDescription = null,
+                modifier =
+                  Modifier
+                    .padding(top = 1.dp)
+                    .size(16.dp),
+                tint = MaterialTheme.colorScheme.primary,
+              )
+              Spacer(modifier = Modifier.width(8.dp))
+              Text(
+                text = benefit,
+                style = if (isTelevision) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+              )
+            }
+          }
+        }
+      }
 
-      // Right Status Indicator
-      if (isGranted) {
-        Icon(
-          imageVector = Icons.RoundedFilled.CheckCircle,
-          contentDescription = null,
-          modifier = Modifier.size(24.dp),
-          tint = MaterialTheme.colorScheme.primary,
-        )
-      } else {
-        Icon(
-          imageVector = Icons.RoundedFilled.ChevronRight,
-          contentDescription = null,
-          modifier = Modifier.size(24.dp),
-          tint = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+      if (deniedMessage != null) {
+        Spacer(modifier = Modifier.height(12.dp))
+        Surface(
+          shape = AppShapeScale.large,
+          color = MaterialTheme.colorScheme.errorContainer,
+          modifier = Modifier.fillMaxWidth(),
+        ) {
+          Row(
+            verticalAlignment = Alignment.Top,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+          ) {
+            Icon(
+              imageVector = Icons.RoundedFilled.Warning,
+              contentDescription = null,
+              modifier = Modifier.size(18.dp),
+              tint = MaterialTheme.colorScheme.onErrorContainer,
+            )
+            Spacer(modifier = Modifier.width(10.dp))
+            Text(
+              text = deniedMessage,
+              style = MaterialTheme.typography.bodySmall,
+              color = MaterialTheme.colorScheme.onErrorContainer,
+            )
+          }
+        }
+      }
+
+      if (primaryActionLabel != null && onPrimaryAction != null) {
+        Spacer(modifier = Modifier.height(14.dp))
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.spacedBy(10.dp),
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          val primaryModifier =
+            Modifier
+              .weight(1f)
+              .tvFocusHighlight(AppShapeScale.large, focusedScale = 1.04f)
+              .height(48.dp)
+          if (primaryActionTonal) {
+            FilledTonalButton(
+              onClick = onPrimaryAction,
+              modifier = primaryModifier,
+              shape = AppShapeScale.large,
+            ) {
+              Text(
+                text = primaryActionLabel,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+              )
+            }
+          } else {
+            Button(
+              onClick = onPrimaryAction,
+              modifier = primaryModifier,
+              shape = AppShapeScale.large,
+              colors =
+                ButtonDefaults.buttonColors(
+                  containerColor = MaterialTheme.colorScheme.primary,
+                  contentColor = MaterialTheme.colorScheme.onPrimary,
+                ),
+            ) {
+              Text(
+                text = primaryActionLabel,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+              )
+            }
+          }
+          if (secondaryActionLabel != null && onSecondaryAction != null) {
+            FilledTonalButton(
+              onClick = onSecondaryAction,
+              modifier =
+                Modifier
+                  .weight(1f)
+                  .tvFocusHighlight(AppShapeScale.large, focusedScale = 1.04f)
+                  .height(48.dp),
+              shape = AppShapeScale.large,
+            ) {
+              Text(
+                text = secondaryActionLabel,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+              )
+            }
+          }
+        }
       }
     }
   }
@@ -1123,19 +1577,42 @@ private fun PermissionSectionCard(
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun PillBadge(text: String) {
+private fun PillBadge(status: OnboardingStatus) {
+  val label =
+    when (status) {
+      OnboardingStatus.REQUIRED -> stringResource(R.string.onboarding_status_required)
+      OnboardingStatus.OPTIONAL -> stringResource(R.string.onboarding_status_optional)
+      OnboardingStatus.GRANTED -> stringResource(R.string.ui_permission_granted)
+      OnboardingStatus.NOT_GRANTED -> stringResource(R.string.onboarding_status_not_granted)
+      OnboardingStatus.NOT_SET_UP -> stringResource(R.string.onboarding_status_not_set_up)
+    }
+  val containerColor =
+    when (status) {
+      OnboardingStatus.GRANTED -> MaterialTheme.colorScheme.primaryContainer
+      OnboardingStatus.REQUIRED -> MaterialTheme.colorScheme.tertiaryContainer
+      OnboardingStatus.OPTIONAL -> MaterialTheme.colorScheme.surfaceContainerHighest
+      OnboardingStatus.NOT_GRANTED, OnboardingStatus.NOT_SET_UP ->
+        MaterialTheme.colorScheme.errorContainer
+    }
+  val contentColor =
+    when (status) {
+      OnboardingStatus.GRANTED -> MaterialTheme.colorScheme.onPrimaryContainer
+      OnboardingStatus.REQUIRED -> MaterialTheme.colorScheme.onTertiaryContainer
+      OnboardingStatus.OPTIONAL -> MaterialTheme.colorScheme.onSurfaceVariant
+      OnboardingStatus.NOT_GRANTED, OnboardingStatus.NOT_SET_UP ->
+        MaterialTheme.colorScheme.onErrorContainer
+    }
   Box(
     modifier =
       Modifier
-        .background(
-          color = MaterialTheme.colorScheme.primaryContainer,
-          shape = AppShapeScale.full,
-        ).padding(horizontal = 8.dp, vertical = 2.dp),
+        .background(color = containerColor, shape = AppShapeScale.full)
+        .padding(horizontal = 8.dp, vertical = 2.dp),
   ) {
     Text(
-      text = text,
+      text = label,
       style = MaterialTheme.typography.labelSmallEmphasized,
-      color = MaterialTheme.colorScheme.onPrimaryContainer,
+      color = contentColor,
+      maxLines = 1,
     )
   }
 }

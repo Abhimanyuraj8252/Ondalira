@@ -85,6 +85,7 @@ internal fun PlayerLayoutPreview(
   bottomRightButtons: List<PlayerButton>,
   bottomLeftButtons: List<PlayerButton>,
   portraitBottomButtons: List<PlayerButton>,
+  portraitTopButtons: List<PlayerButton> = emptyList(),
   preset: VideoControlsLayoutPreset,
   playlist: Boolean,
   onPlaylistChange: (Boolean) -> Unit,
@@ -171,6 +172,7 @@ internal fun PlayerLayoutPreview(
                       bottomRightButtons,
                       bottomLeftButtons,
                       portraitBottomButtons,
+                      portraitTopButtons,
                       preset,
                       playbackControlsPlacement,
                       playlist,
@@ -206,6 +208,7 @@ private fun PreviewScene(
   bottomRightButtons: List<PlayerButton>,
   bottomLeftButtons: List<PlayerButton>,
   portraitBottomButtons: List<PlayerButton>,
+  portraitTopButtons: List<PlayerButton>,
   preset: VideoControlsLayoutPreset,
   playbackControlsPlacement: PlaybackControlsPlacement,
   playlist: Boolean,
@@ -286,6 +289,24 @@ private fun PreviewScene(
             endAligned = true,
             fillWidth = false,
             renderButton = previewLandscapeButton,
+          )
+        }
+      }
+      if (region.isPortrait && portraitTopButtons.isNotEmpty()) {
+        Row(
+          Modifier
+            .align(Alignment.TopCenter)
+            .fillMaxWidth()
+            .padding(horizontal = spacing.large, vertical = spacing.small)
+            .padding(top = 54.dp),
+          horizontalArrangement = Arrangement.End,
+        ) {
+          PreviewButtons(
+            portraitTopButtons,
+            region == ControlRegion.PORTRAIT_TOP,
+            Modifier,
+            endAligned = true,
+            buttonGap = spacing.small,
           )
         }
       }

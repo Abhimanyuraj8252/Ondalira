@@ -77,9 +77,13 @@ enum class ControlRegion(
   BOTTOM_RIGHT(R.string.pref_layout_bottom_right_controls),
   BOTTOM_LEFT(R.string.pref_layout_bottom_left_controls),
   PORTRAIT_BOTTOM(R.string.pref_layout_portrait_bottom_controls),
+
+  // TODO(string): pref_layout_portrait_top_controls ("Portrait Top Controls") —
+  // strings.xml is owned by another change right now, so this reuses the closest label.
+  PORTRAIT_TOP(R.string.pref_layout_top_right_controls),
   ;
 
-  val isPortrait: Boolean get() = this == PORTRAIT_BOTTOM
+  val isPortrait: Boolean get() = this == PORTRAIT_BOTTOM || this == PORTRAIT_TOP
 }
 
 @Serializable
@@ -99,6 +103,7 @@ object PlayerControlsPreferencesScreen : ScrollableSettingsScreen {
     val bottomRState by appearancePrefs.bottomRightControls.collectAsState()
     val bottomLState by appearancePrefs.bottomLeftControls.collectAsState()
     val portraitBottomState by appearancePrefs.portraitBottomControls.collectAsState()
+    val portraitTopState by playerPrefs.portraitTopControls.collectAsState()
 
     val topRightButtons =
       remember(topRState) {
@@ -115,9 +120,15 @@ object PlayerControlsPreferencesScreen : ScrollableSettingsScreen {
         appearancePrefs.parseButtons(bottomLState, mutableSetOf())
       }
 
-    val portraitBottomButtons =
-      remember(portraitBottomState) {
-        appearancePrefs.parseButtons(portraitBottomState, mutableSetOf())
+    // Same resolution as the player, including the legacy upper-row derivation,
+    // so the editor summary always matches what portrait actually shows.
+    val (portraitTopButtons, portraitBottomButtons) =
+      remember(portraitTopState, portraitBottomState) {
+        app.gyrolet.mpvrx.ui.player.controls.PortraitControlLayout.resolve(
+          topCsv = portraitTopState.takeIf { playerPrefs.portraitTopControls.isSet() },
+          bottomCsv = portraitBottomState,
+          parse = appearancePrefs::parseButtons,
+        )
       }
 
     Scaffold(
@@ -202,6 +213,16 @@ object PlayerControlsPreferencesScreen : ScrollableSettingsScreen {
 
             item {
               PreferenceCard {
+                ExpressivePreferenceItem(standalone = true) {
+                  Column {
+                    PreferenceCategoryWithEditButton(
+                      modifier = Modifier.settingsSearchTarget(R.string.pref_layout_top_right_controls),
+                      title = stringResource(R.string.pref_layout_top_right_controls),
+                      onClick = { backstack.navigateTo(ControlLayoutEditorScreen(ControlRegion.PORTRAIT_TOP)) },
+                    )
+                    PreferenceIconSummary(buttons = portraitTopButtons)
+                  }
+                }
                 ExpressivePreferenceItem(standalone = true) {
                   Column {
                     PreferenceCategoryWithEditButton(

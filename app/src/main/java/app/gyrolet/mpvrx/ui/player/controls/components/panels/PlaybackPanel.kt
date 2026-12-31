@@ -39,7 +39,7 @@ internal fun PlaybackPanel(
   modifier: Modifier = Modifier,
   header: @Composable () -> Unit,
   scrollContent: Boolean = true,
-  maxPanelWidth: Dp = 640.dp,
+  maxPanelWidth: Dp = 440.dp,
   content: @Composable () -> Unit,
 ) {
   PlaybackOverlay(onDismissRequest, modifier, maxPanelWidth) {
@@ -65,16 +65,16 @@ internal fun PlaybackPanelHeader(
   leadingContent: (@Composable () -> Unit)? = null,
 ) {
   Row(
-    modifier.fillMaxWidth().heightIn(min = 52.dp).padding(start = 8.dp),
+    modifier.fillMaxWidth().heightIn(min = 44.dp).padding(start = 8.dp),
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(10.dp),
   ) {
     leadingContent?.invoke()
-    Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
+    Column(Modifier.weight(1f).padding(vertical = 4.dp)) {
       Text(
         title,
         Modifier.semantics { heading() },
-        style = MaterialTheme.typography.headlineSmall,
+        style = MaterialTheme.typography.titleLarge,
         fontWeight = FontWeight.SemiBold,
         maxLines = 2,
         overflow = TextOverflow.Ellipsis,

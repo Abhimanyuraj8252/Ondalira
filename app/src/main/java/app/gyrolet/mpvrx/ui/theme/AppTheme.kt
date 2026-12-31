@@ -69,10 +69,15 @@ data class CustomThemeDefinition(
     val surfaceContainer = Color(0xFFFFFFFF)
     val surfaceContainerHigh = Color(0xFFF1EAE2)
     val surfaceContainerHighest = Color(0xFFE8DFD5)
-    // Keep accent vibrant (3:1+ UI contrast) instead of darkening Coral/Blue/Teal into muddy brown.
-    val primary = primaryLight
-    val secondary = secondaryLight
-    val tertiary = tertiaryLight
+    // Any accent the user picks must stay readable on the surfaces it sits on.
+    // Blend toward black/white only as far as needed for 3:1 UI contrast against
+    // every light surface, preserving hue instead of darkening into mud.
+    val lightSurfaces =
+      listOf(backgroundLight, surfaceVariant, surfaceContainerLow, surfaceContainer, surfaceContainerHigh, surfaceContainerHighest)
+    val primary = primaryLight.withMinimumContrastAgainst(lightSurfaces, MINIMUM_UI_CONTRAST)
+    val secondary = secondaryLight.withMinimumContrastAgainst(lightSurfaces, MINIMUM_UI_CONTRAST)
+    val tertiary = tertiaryLight.withMinimumContrastAgainst(lightSurfaces, MINIMUM_UI_CONTRAST)
+    val ink = Color(0xFF16222B).withMinimumContrastAgainst(listOf(backgroundLight, surfaceContainer))
     return lightColorScheme(
       primary = primary,
       surfaceTint = primary,
@@ -91,25 +96,25 @@ data class CustomThemeDefinition(
       onTertiaryFixedVariant = Color(0xFF33434F),
       onPrimary = primary.accessibleContentColor(),
       primaryContainer = primaryContainer,
-      onPrimaryContainer = Color(0xFF16222B),
+      onPrimaryContainer = primaryContainer.accessibleContentColor(),
       secondary = secondary,
-      onSecondary = if (secondary.luminance() > 0.55f) Color(0xFF16222B) else Color.White,
+      onSecondary = secondary.accessibleContentColor(),
       secondaryContainer = secondaryContainer,
-      onSecondaryContainer = Color(0xFF16222B),
+      onSecondaryContainer = secondaryContainer.accessibleContentColor(),
       tertiary = tertiary,
-      onTertiary = if (tertiary.luminance() > 0.55f) Color(0xFF16222B) else Color.White,
+      onTertiary = tertiary.accessibleContentColor(),
       tertiaryContainer = tertiaryContainer,
-      onTertiaryContainer = Color(0xFF16222B),
+      onTertiaryContainer = tertiaryContainer.accessibleContentColor(),
       error = Color(0xFFBA1A1A),
       onError = softOnColor,
       errorContainer = Color(0xFFFFDAD6),
       onErrorContainer = Color(0xFF93000A),
       background = backgroundLight,
-      onBackground = Color(0xFF16222B),
+      onBackground = ink,
       surface = backgroundLight,
-      onSurface = Color(0xFF16222B),
+      onSurface = ink,
       surfaceVariant = surfaceVariant,
-      onSurfaceVariant = Color(0xFF5D6D79),
+      onSurfaceVariant = Color(0xFF5D6D79).withMinimumContrastAgainst(listOf(surfaceVariant, backgroundLight)),
       outline = Color(0xFFB5A99B),
       outlineVariant = Color(0xFFE3D9CE),
       inverseSurface = backgroundDark,
@@ -126,9 +131,6 @@ data class CustomThemeDefinition(
   }
 
   private fun baseDarkColorScheme(): ColorScheme {
-    val primaryContainer = primaryLight.darken(0.18f)
-    val secondaryContainer = secondaryLight.darken(0.18f)
-    val tertiaryContainer = tertiaryLight.darken(0.18f)
     val baseBg =
       if (backgroundDark.luminance() < 0.03f) {
         backgroundDark
@@ -152,9 +154,13 @@ data class CustomThemeDefinition(
         surfaceContainerHigh,
         surfaceContainerHighest,
       )
-    val primary = primaryDark
-    val secondary = secondaryDark
-    val tertiary = tertiaryDark
+    val primaryContainer = primaryDark.copy(alpha = 0.28f).compositeOver(baseBg)
+    val secondaryContainer = secondaryDark.copy(alpha = 0.28f).compositeOver(baseBg)
+    val tertiaryContainer = tertiaryDark.copy(alpha = 0.28f).compositeOver(baseBg)
+    val primary = primaryDark.withMinimumContrastAgainst(accentSurfaces, MINIMUM_UI_CONTRAST)
+    val secondary = secondaryDark.withMinimumContrastAgainst(accentSurfaces, MINIMUM_UI_CONTRAST)
+    val tertiary = tertiaryDark.withMinimumContrastAgainst(accentSurfaces, MINIMUM_UI_CONTRAST)
+    val ink = Color(0xFFEAF1F6).withMinimumContrastAgainst(listOf(backgroundDark, surfaceContainer))
     return darkColorScheme(
       primary = primary,
       surfaceTint = primary,
@@ -175,11 +181,11 @@ data class CustomThemeDefinition(
       primaryContainer = primaryContainer,
       onPrimaryContainer = primaryContainer.accessibleContentColor(),
       secondary = secondary,
-      onSecondary = if (secondary.luminance() > 0.55f) Color(0xFF0C1821) else Color.White,
+      onSecondary = secondary.accessibleContentColor(),
       secondaryContainer = secondaryContainer,
       onSecondaryContainer = secondaryContainer.accessibleContentColor(),
       tertiary = tertiary,
-      onTertiary = if (tertiary.luminance() > 0.55f) Color(0xFF0C1821) else Color.White,
+      onTertiary = tertiary.accessibleContentColor(),
       tertiaryContainer = tertiaryContainer,
       onTertiaryContainer = tertiaryContainer.accessibleContentColor(),
       error = Color(0xFFFFB4AB),
@@ -187,11 +193,11 @@ data class CustomThemeDefinition(
       errorContainer = Color(0xFF93000A),
       onErrorContainer = Color(0xFFFFDAD6),
       background = backgroundDark,
-      onBackground = Color(0xFFEAF1F6),
+      onBackground = ink,
       surface = backgroundDark,
-      onSurface = Color(0xFFEAF1F6),
+      onSurface = ink,
       surfaceVariant = surfaceVariant,
-      onSurfaceVariant = Color(0xFF9AB0BE),
+      onSurfaceVariant = Color(0xFF9AB0BE).withMinimumContrastAgainst(listOf(surfaceVariant, backgroundDark)),
       outline = Color(0xFF536977),
       outlineVariant = Color(0xFF283A47),
       inverseSurface = backgroundLight,
@@ -672,8 +678,27 @@ enum class AppTheme(
 }
 
 /** Neutral cool charcoal-slate surfaces for Gray mode; preserves the active accent cleanly. */
-internal fun ColorScheme.withGraySurfaces(): ColorScheme =
-  copy(
+internal fun ColorScheme.withGraySurfaces(): ColorScheme {
+  // Gray surfaces are lighter than the navy dark set, so re-check accent contrast
+  // against them instead of assuming the dark derivation still clears 3:1.
+  val graySurfaces =
+    listOf(
+      ondaliraGrayCanvas,
+      Color(0xFF2A3137),
+      ondaliraGraySurface,
+      ondaliraGraySurfaceHigh,
+      ondaliraGraySurfaceHighest,
+    )
+  val adjustedPrimary = primary.withMinimumContrastAgainst(graySurfaces, MINIMUM_UI_CONTRAST)
+  val adjustedSecondary = secondary.withMinimumContrastAgainst(graySurfaces, MINIMUM_UI_CONTRAST)
+  val adjustedTertiary = tertiary.withMinimumContrastAgainst(graySurfaces, MINIMUM_UI_CONTRAST)
+  return copy(
+    primary = adjustedPrimary,
+    onPrimary = adjustedPrimary.accessibleContentColor(),
+    secondary = adjustedSecondary,
+    onSecondary = adjustedSecondary.accessibleContentColor(),
+    tertiary = adjustedTertiary,
+    onTertiary = adjustedTertiary.accessibleContentColor(),
     background = ondaliraGrayCanvas,
     surface = ondaliraGrayCanvas,
     onBackground = ondaliraGrayInk,
@@ -690,6 +715,7 @@ internal fun ColorScheme.withGraySurfaces(): ColorScheme =
     outline = Color(0xFF65727D),
     outlineVariant = ondaliraGrayOutline,
   )
+}
 
 /** Keep accents and text while lifting obsidian cards cleanly above a true black canvas. */
 private fun ColorScheme.withAmoledSurfaces(): ColorScheme =
@@ -709,6 +735,7 @@ private fun ColorScheme.withAmoledSurfaces(): ColorScheme =
 
 // Extension functions for color manipulation
 private const val MINIMUM_TEXT_CONTRAST = 4.5f
+internal const val MINIMUM_UI_CONTRAST = 3f
 
 internal fun Color.accessibleContentColor(): Color {
   val blackContrast = contrastRatio(Color.Black)
@@ -716,10 +743,13 @@ internal fun Color.accessibleContentColor(): Color {
   return if (blackContrast >= whiteContrast) Color.Black else Color.White
 }
 
-private fun Color.withMinimumContrastAgainst(background: Color): Color = withMinimumContrastAgainst(listOf(background))
+internal fun Color.withMinimumContrastAgainst(background: Color): Color = withMinimumContrastAgainst(listOf(background))
 
-private fun Color.withMinimumContrastAgainst(backgrounds: List<Color>): Color {
-  if (backgrounds.minOf { background -> contrastRatio(background) } >= MINIMUM_TEXT_CONTRAST) return this
+internal fun Color.withMinimumContrastAgainst(
+  backgrounds: List<Color>,
+  minimum: Float = MINIMUM_TEXT_CONTRAST,
+): Color {
+  if (backgrounds.minOf { background -> contrastRatio(background) } >= minimum) return this
 
   val blackContrast = backgrounds.minOf { background -> Color.Black.contrastRatio(background) }
   val whiteContrast = backgrounds.minOf { background -> Color.White.contrastRatio(background) }
@@ -729,7 +759,7 @@ private fun Color.withMinimumContrastAgainst(backgrounds: List<Color>): Color {
   repeat(12) {
     val fraction = (insufficientFraction + sufficientFraction) / 2f
     val candidate = blendToward(target, fraction)
-    if (backgrounds.minOf { background -> candidate.contrastRatio(background) } >= MINIMUM_TEXT_CONTRAST) {
+    if (backgrounds.minOf { background -> candidate.contrastRatio(background) } >= minimum) {
       sufficientFraction = fraction
     } else {
       insufficientFraction = fraction
@@ -738,7 +768,7 @@ private fun Color.withMinimumContrastAgainst(backgrounds: List<Color>): Color {
   return blendToward(target, sufficientFraction)
 }
 
-private fun Color.contrastRatio(other: Color): Float {
+internal fun Color.contrastRatio(other: Color): Float {
   val relativeLuminance = luminance()
   val otherRelativeLuminance = other.luminance()
   val lighter = maxOf(relativeLuminance, otherRelativeLuminance)

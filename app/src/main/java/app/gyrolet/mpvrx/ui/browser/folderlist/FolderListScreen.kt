@@ -707,6 +707,16 @@ object FolderListScreen : Screen {
       )
     }
 
+    // Storage already granted before first launch means onboarding never shows; persist
+    // completion so it stays consistent (and a later revoke shows the in-place prompt).
+    LaunchedEffect(Unit) {
+      if (permissionState.status == PermissionStatus.Granted &&
+        !browserPreferences.onboardingCompleted.get()
+      ) {
+        browserPreferences.onboardingCompleted.set(true)
+      }
+    }
+
     // After onboarding the app is fully usable; missing storage only shows an in-place prompt.
     LaunchedEffect(permissionState.status, isPermissionSetupCompleted) {
       app.gyrolet.mpvrx.ui.browser.MainScreen.updatePermissionState(

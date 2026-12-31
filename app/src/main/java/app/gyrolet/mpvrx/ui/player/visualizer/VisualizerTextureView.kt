@@ -11,6 +11,7 @@ import android.os.HandlerThread
 import android.view.Choreographer
 import android.view.TextureView
 import android.view.View
+import app.gyrolet.mpvrx.utils.device.DevicePerformance
 import app.gyrolet.mpvrx.utils.logging.Log
 import javax.microedition.khronos.opengles.GL10
 
@@ -112,6 +113,13 @@ internal abstract class VisualizerTextureView(
     private var renderingEnabled = false
     private var ready = false
 
+    // Adaptive frame-rate cap: 60 fps on capable devices, 30 fps on low-end ones.
+    // High-refresh panels would otherwise drive the GL visualizers at 90/120 Hz
+    // for no visible gain. A single WHEN_DIRTY frame is never throttled.
+    private val minFrameIntervalNanos =
+      if (DevicePerformance.isLowEnd) 33_333_333L else 16_666_667L
+    private var lastDrawNanos = 0L
+
     @Volatile
     private var stopping = false
 
@@ -176,6 +184,14 @@ internal abstract class VisualizerTextureView(
 
     private fun drawFrame(frameTimeNanos: Long) {
       if (!ready || stopping) return
+      if (renderingEnabled &&
+        lastDrawNanos != 0L &&
+        frameTimeNanos - lastDrawNanos < minFrameIntervalNanos
+      ) {
+        requestFrame()
+        return
+      }
+      lastDrawNanos = frameTimeNanos
       try {
         if (sizeChanged) {
           renderer.onSurfaceChanged(null, surfaceWidth, surfaceHeight)

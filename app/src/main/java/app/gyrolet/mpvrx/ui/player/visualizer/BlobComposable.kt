@@ -60,11 +60,13 @@ internal fun ParticleOverlay(
   palette: VisualizerPalette,
   isSheetOpen: Boolean = false,
   features: AudioFeatures,
+  isPlaying: Boolean = true,
 ) = VisualizerOverlay(
   modifier = modifier,
   palette = palette,
   isSheetOpen = isSheetOpen,
   features = features,
+  isPlaying = isPlaying,
   factory = { ctx, features, p -> ParticleVisualizerView(ctx, features, p) },
 )
 
@@ -78,6 +80,7 @@ private fun <T> VisualizerOverlay(
   palette: VisualizerPalette,
   isSheetOpen: Boolean = false,
   features: AudioFeatures,
+  isPlaying: Boolean = true,
   factory: (android.content.Context, AudioFeatures, VisualizerPalette) -> T,
 ) where T : VisualizerTextureView, T : PaletteConsumer {
   AndroidView(
@@ -99,7 +102,14 @@ private fun <T> VisualizerOverlay(
         view.renderMode = GLSurfaceView.RENDERMODE_WHEN_DIRTY
       } else {
         view.visibility = View.VISIBLE
-        view.renderMode = GLSurfaceView.RENDERMODE_CONTINUOUSLY
+        // Paused playback freezes the last frame instead of burning GPU/battery;
+        // the surface still draws once when it first appears.
+        view.renderMode =
+          if (isPlaying) {
+            GLSurfaceView.RENDERMODE_CONTINUOUSLY
+          } else {
+            GLSurfaceView.RENDERMODE_WHEN_DIRTY
+          }
       }
     },
   )

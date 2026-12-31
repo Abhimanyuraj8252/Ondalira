@@ -33,7 +33,9 @@ internal fun AppToggleFab(
   ToggleFloatingActionButton(
     checked = checked,
     onCheckedChange = onCheckedChange,
-    containerColor = ToggleFloatingActionButtonDefaults.containerColor(cs.primary, cs.primary),
+    // Quiet container colour at rest (no solid coral/red block over the list); full primary
+    // only while the menu is expanded/checked.
+    containerColor = ToggleFloatingActionButtonDefaults.containerColor(cs.primaryContainer, cs.primary),
     modifier = modifier,
   ) {
     content(checkedProgress)
@@ -50,7 +52,12 @@ internal fun AppToggleFabIcon(
   Icon(
     imageVector = imageVector,
     contentDescription = contentDescription,
-    tint = MaterialTheme.colorScheme.onPrimary,
+    tint =
+      if (checkedProgress > 0.5f) {
+        MaterialTheme.colorScheme.onPrimary
+      } else {
+        MaterialTheme.colorScheme.onPrimaryContainer
+      },
     modifier = Modifier.animateIcon({ if (enabled) checkedProgress else 0f }),
   )
 }

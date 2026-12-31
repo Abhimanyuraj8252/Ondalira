@@ -54,6 +54,18 @@ enum class WallpaperPreset(
   Midnight("midnight", R.string.wallpaper_preset_midnight),
   Mist("mist", R.string.wallpaper_preset_mist),
   Blossom("blossom", R.string.wallpaper_preset_blossom),
+  CreamDawn("cream_dawn", R.string.wallpaper_preset_cream_dawn),
+  WarmSand("warm_sand", R.string.wallpaper_preset_warm_sand),
+  MintLight("mint_light", R.string.wallpaper_preset_mint_light),
+  RoseLight("rose_light", R.string.wallpaper_preset_rose_light),
+  NavyWaves("navy_waves", R.string.wallpaper_preset_navy_waves),
+  DeepOceanGlass("deep_ocean_glass", R.string.wallpaper_preset_deep_ocean_glass),
+  CoralDusk("coral_dusk", R.string.wallpaper_preset_coral_dusk),
+  VioletNight("violet_night", R.string.wallpaper_preset_violet_night),
+  AmberGlow("amber_glow", R.string.wallpaper_preset_amber_glow),
+  TealAurora("teal_aurora", R.string.wallpaper_preset_teal_aurora),
+  GraySlate("gray_slate", R.string.wallpaper_preset_gray_slate),
+  GraphiteMist("graphite_mist", R.string.wallpaper_preset_graphite_mist),
   ;
 
   val uri: String get() = PREFIX + id
@@ -95,6 +107,18 @@ fun DrawScope.drawWallpaperPreset(preset: WallpaperPreset) {
     WallpaperPreset.Midnight -> drawMidnight()
     WallpaperPreset.Mist -> drawMist()
     WallpaperPreset.Blossom -> drawBlossom()
+    WallpaperPreset.CreamDawn -> drawCreamDawn()
+    WallpaperPreset.WarmSand -> drawWarmSand()
+    WallpaperPreset.MintLight -> drawMintLight()
+    WallpaperPreset.RoseLight -> drawRoseLight()
+    WallpaperPreset.NavyWaves -> drawNavyWaves()
+    WallpaperPreset.DeepOceanGlass -> drawDeepOceanGlass()
+    WallpaperPreset.CoralDusk -> drawCoralDusk()
+    WallpaperPreset.VioletNight -> drawVioletNight()
+    WallpaperPreset.AmberGlow -> drawAmberGlow()
+    WallpaperPreset.TealAurora -> drawTealAurora()
+    WallpaperPreset.GraySlate -> drawGraySlate()
+    WallpaperPreset.GraphiteMist -> drawGraphiteMist()
   }
 }
 
@@ -1044,5 +1068,698 @@ private fun DrawScope.drawFallingPetals() {
     val y = h * (0.15f + 0.8f * random.nextFloat())
     val r = (75f + random.nextFloat() * 50f) * unit
     gradientPetal(x, y, r, random.nextFloat() * 360f, Color(0xFFFFB3C7), 0.22f)
+  }
+}
+
+/*
+ * Ondalira palette presets: light = warm cream canvas with blue/coral accents, dark = deep
+ * navy-teal with cyan/coral, gray = charcoal slate. Light presets keep their average luminance
+ * above 0.55 and dark/gray presets below it, so the on-wallpaper text mode flips correctly.
+ * Everything is procedural and drawn once into the preset bitmap; no per-frame work.
+ */
+
+/** Thin highlight stroke along the same wave a [ridge] with these parameters follows. */
+private fun DrawScope.ridgeLine(
+  baseY: Float,
+  amplitude: Float,
+  freqA: Float,
+  phaseA: Float,
+  freqB: Float,
+  phaseB: Float,
+  color: Color,
+  strokeWidth: Float,
+) {
+  val path = Path()
+  val steps = 60
+  for (i in 0..steps) {
+    val t = i / steps.toFloat()
+    val y = baseY - amplitude * waveAt(t, freqA, phaseA, freqB, phaseB)
+    if (i == 0) path.moveTo(0f, y) else path.lineTo(t * size.width, y)
+  }
+  drawPath(path, color, style = Stroke(width = strokeWidth, cap = StrokeCap.Round))
+}
+
+/** Soft glass orb: a radial glow with a faint rim ring inside it. */
+private fun DrawScope.glassOrb(
+  cx: Float,
+  cy: Float,
+  radius: Float,
+  color: Color,
+  alpha: Float,
+) {
+  glow(color, cx, cy, radius, alpha)
+  drawCircle(
+    color.copy(alpha = alpha * 0.85f),
+    radius = radius * 0.70f,
+    center = Offset(cx, cy),
+    style = Stroke(width = radius * 0.018f),
+  )
+}
+
+private fun DrawScope.drawCreamDawn() {
+  val w = size.width
+  val h = size.height
+  drawRect(
+    Brush.verticalGradient(
+      0f to Color(0xFFFFF8EC),
+      0.45f to Color(0xFFF6EFE3),
+      0.78f to Color(0xFFF3E2C8),
+      1f to Color(0xFFEFD9BC),
+    ),
+  )
+  // Coral dawn pooling top-right, reference blue resting bottom-left.
+  glow(Color(0xFFF08A72), w * 0.88f, h * 0.10f, w * 0.85f, 0.34f)
+  glow(Color(0xFF1565C0), w * 0.06f, h * 0.94f, w * 0.80f, 0.16f)
+  glow(Color(0xFFFFE3B3), w * 0.68f, h * 0.30f, w * 0.55f, 0.45f)
+  drawCircle(Color(0xFFFFF1D6), radius = w * 0.085f, center = Offset(w * 0.68f, h * 0.30f))
+  ridge(
+    baseY = h * 0.78f,
+    amplitude = h * 0.028f,
+    freqA = 1.1f,
+    phaseA = 0.6f,
+    freqB = 2.6f,
+    phaseB = 1.9f,
+    brush = Brush.verticalGradient(listOf(Color(0xFFEAD6B0), Color(0xFFE2C79B)), startY = h * 0.74f, endY = h),
+  )
+  ridge(
+    baseY = h * 0.88f,
+    amplitude = h * 0.024f,
+    freqA = 1.4f,
+    phaseA = 2.8f,
+    freqB = 3.0f,
+    phaseB = 0.4f,
+    brush = Brush.verticalGradient(listOf(Color(0xFFDFC096), Color(0xFFD3AE7C)), startY = h * 0.84f, endY = h),
+  )
+  ridgeLine(
+    baseY = h * 0.88f,
+    amplitude = h * 0.024f,
+    freqA = 1.4f,
+    phaseA = 2.8f,
+    freqB = 3.0f,
+    phaseB = 0.4f,
+    color = Color(0xFFFFF6E6).copy(alpha = 0.55f),
+    strokeWidth = w * 0.004f,
+  )
+}
+
+private fun DrawScope.drawWarmSand() {
+  val w = size.width
+  val h = size.height
+  drawRect(
+    Brush.verticalGradient(
+      0f to Color(0xFFFDF3E0),
+      0.40f to Color(0xFFF5E3C2),
+      0.72f to Color(0xFFECCFA3),
+      1f to Color(0xFFE3BE8B),
+    ),
+  )
+  glow(Color(0xFFF2A183), w * 0.24f, h * 0.22f, w * 0.70f, 0.38f)
+  drawCircle(Color(0xFFFBE8C8), radius = w * 0.11f, center = Offset(w * 0.24f, h * 0.22f))
+  glow(Color(0xFF1565C0), w * 0.96f, h * 0.06f, w * 0.55f, 0.12f)
+  // Rolling dunes, each crest catching a pale rim of light.
+  val dunes =
+    listOf(
+      Triple(0.62f, Color(0xFFE9CD9F), Color(0xFFE0BC85)),
+      Triple(0.76f, Color(0xFFDFBB84), Color(0xFFD2A96E)),
+      Triple(0.89f, Color(0xFFD2A96E), Color(0xFFBE9257)),
+    )
+  dunes.forEachIndexed { index, (y, top, bottom) ->
+    val amplitude = h * (0.035f - 0.004f * index)
+    val freqA = 0.9f + 0.35f * index
+    val phaseA = 1.2f + 1.9f * index
+    val freqB = 2.2f + 0.6f * index
+    val phaseB = 0.5f + 1.1f * index
+    ridge(
+      baseY = h * y,
+      amplitude = amplitude,
+      freqA = freqA,
+      phaseA = phaseA,
+      freqB = freqB,
+      phaseB = phaseB,
+      brush = Brush.verticalGradient(listOf(top, bottom), startY = h * (y - 0.05f), endY = h),
+    )
+    ridgeLine(
+      baseY = h * y,
+      amplitude = amplitude,
+      freqA = freqA,
+      phaseA = phaseA,
+      freqB = freqB,
+      phaseB = phaseB,
+      color = Color(0xFFFFF3DC).copy(alpha = 0.60f),
+      strokeWidth = w * 0.004f,
+    )
+  }
+}
+
+private fun DrawScope.drawMintLight() {
+  val w = size.width
+  val h = size.height
+  drawRect(
+    Brush.verticalGradient(
+      0f to Color(0xFFF2FBF2),
+      0.42f to Color(0xFFDFF3E2),
+      0.75f to Color(0xFFC4E8D2),
+      1f to Color(0xFFA9D8BE),
+    ),
+  )
+  glow(Color(0xFF8CD9A0), w * 0.14f, h * 0.14f, w * 0.75f, 0.30f)
+  glow(Color(0xFF4FD3E8), w * 0.92f, h * 0.34f, w * 0.65f, 0.20f)
+  glow(Color(0xFFFFFFFF), w * 0.55f, h * 0.20f, w * 0.60f, 0.40f)
+  drawCircle(Color(0xFFFFFCF6), radius = w * 0.07f, center = Offset(w * 0.55f, h * 0.20f))
+  val hills =
+    listOf(
+      Triple(0.70f, Color(0xFFB7DFC6), Color(0xFF9CCFB2)),
+      Triple(0.82f, Color(0xFF93CBA9), Color(0xFF79B894)),
+      Triple(0.93f, Color(0xFF74B48F), Color(0xFF5C9C78)),
+    )
+  hills.forEachIndexed { index, (y, top, bottom) ->
+    val amplitude = h * (0.030f - 0.004f * index)
+    val freqA = 1.0f + 0.4f * index
+    val phaseA = 0.9f + 2.1f * index
+    val freqB = 2.5f + 0.5f * index
+    val phaseB = 1.4f + 0.8f * index
+    ridge(
+      baseY = h * y,
+      amplitude = amplitude,
+      freqA = freqA,
+      phaseA = phaseA,
+      freqB = freqB,
+      phaseB = phaseB,
+      brush = Brush.verticalGradient(listOf(top, bottom), startY = h * (y - 0.05f), endY = h),
+    )
+    if (index == hills.lastIndex) {
+      pinesAlongRidge(
+        baseY = h * y,
+        amplitude = amplitude,
+        freqA = freqA,
+        phaseA = phaseA,
+        freqB = freqB,
+        phaseB = phaseB,
+        seed = 61,
+        count = 14,
+        minHeight = h * 0.018f,
+        maxHeight = h * 0.036f,
+        color = Color(0xFF4E7D63).copy(alpha = 0.85f),
+      )
+    }
+  }
+}
+
+private fun DrawScope.drawRoseLight() {
+  val w = size.width
+  val h = size.height
+  drawRect(
+    Brush.verticalGradient(
+      0f to Color(0xFFFFF5F2),
+      0.42f to Color(0xFFFBE3E0),
+      0.75f to Color(0xFFF5CFCB),
+      1f to Color(0xFFEFB4B8),
+    ),
+  )
+  glow(Color(0xFFF08A72), w * 0.85f, h * 0.16f, w * 0.80f, 0.32f)
+  glow(Color(0xFF9AAEC9), w * 0.08f, h * 0.58f, w * 0.65f, 0.20f)
+  glow(Color(0xFFFFFFFF), w * 0.38f, h * 0.28f, w * 0.55f, 0.38f)
+  // Faint blossoms for depth, kept well under the text luminance budget.
+  softBlossom(w * 0.06f, h * 0.24f, w * 0.20f, 30f, 0.16f)
+  softBlossom(w * 0.98f, h * 0.52f, w * 0.24f, 160f, 0.14f)
+  softBlossom(w * 0.18f, h * 0.68f, w * 0.16f, 90f, 0.12f)
+  ridge(
+    baseY = h * 0.82f,
+    amplitude = h * 0.026f,
+    freqA = 1.2f,
+    phaseA = 2.2f,
+    freqB = 2.8f,
+    phaseB = 0.7f,
+    brush = Brush.verticalGradient(listOf(Color(0xFFEFC0C4), Color(0xFFE2A6B0)), startY = h * 0.78f, endY = h),
+  )
+  ridge(
+    baseY = h * 0.92f,
+    amplitude = h * 0.020f,
+    freqA = 1.5f,
+    phaseA = 4.4f,
+    freqB = 3.2f,
+    phaseB = 1.6f,
+    brush = Brush.verticalGradient(listOf(Color(0xFFE2A6B0), Color(0xFFD18A9B)), startY = h * 0.88f, endY = h),
+  )
+}
+
+private fun DrawScope.drawNavyWaves() {
+  val w = size.width
+  val h = size.height
+  drawRect(
+    Brush.verticalGradient(
+      0f to Color(0xFF07141D),
+      0.40f to Color(0xFF0A2436),
+      0.72f to Color(0xFF0E3348),
+      1f to Color(0xFF071A28),
+    ),
+  )
+  stars(seed = 23, count = 90, maxY = h * 0.42f, minAlpha = 0.25f, tint = Color(0xFFCFE8FF))
+  glow(Color(0xFF4FD3E8), w * 0.78f, h * 0.18f, w * 0.75f, 0.26f)
+  glow(Color(0xFFF08A72), w * 0.10f, h * 0.62f, w * 0.55f, 0.16f)
+  drawCircle(Color(0xFFF2F7FB), radius = w * 0.045f, center = Offset(w * 0.78f, h * 0.18f))
+  // Layered navy-teal waves, each crest lit by a cyan rim.
+  val waves =
+    listOf(
+      Triple(0.56f, Color(0xFF12405A), Color(0xFF0A2436)),
+      Triple(0.70f, Color(0xFF0E3348), Color(0xFF071C2C)),
+      Triple(0.84f, Color(0xFF092636), Color(0xFF04121E)),
+    )
+  waves.forEachIndexed { index, (y, top, bottom) ->
+    val amplitude = h * (0.034f - 0.005f * index)
+    val freqA = 1.1f + 0.45f * index
+    val phaseA = 0.4f + 1.8f * index
+    val freqB = 2.6f + 0.7f * index
+    val phaseB = 2.0f + 0.9f * index
+    ridge(
+      baseY = h * y,
+      amplitude = amplitude,
+      freqA = freqA,
+      phaseA = phaseA,
+      freqB = freqB,
+      phaseB = phaseB,
+      brush = Brush.verticalGradient(listOf(top, bottom), startY = h * (y - 0.06f), endY = h),
+    )
+    ridgeLine(
+      baseY = h * y,
+      amplitude = amplitude,
+      freqA = freqA,
+      phaseA = phaseA,
+      freqB = freqB,
+      phaseB = phaseB,
+      color = Color(0xFF4FD3E8).copy(alpha = 0.42f - 0.08f * index),
+      strokeWidth = w * 0.0035f,
+    )
+  }
+}
+
+private fun DrawScope.drawDeepOceanGlass() {
+  val w = size.width
+  val h = size.height
+  val unit = w / 1080f
+  drawRect(
+    Brush.verticalGradient(
+      0f to Color(0xFF04121E),
+      0.36f to Color(0xFF07293D),
+      0.68f to Color(0xFF0A3A4A),
+      1f to Color(0xFF051A2A),
+    ),
+  )
+  glow(Color(0xFF4FD3E8), w * 0.50f, -h * 0.02f, w * 1.0f, 0.34f)
+  lightBeams(
+    cx = w * 0.50f,
+    cy = -h * 0.04f,
+    length = h * 0.78f,
+    angles = listOf(-30f, -17f, -6f, 5f, 16f, 27f),
+    spread = w * 0.07f,
+    color = Color(0xFFBFF3FF),
+    alpha = 0.09f,
+  )
+  // Large glass orbs drifting at different depths.
+  glassOrb(w * 0.22f, h * 0.30f, w * 0.34f, Color(0xFF4FD3E8), 0.20f)
+  glassOrb(w * 0.82f, h * 0.48f, w * 0.42f, Color(0xFF2BA3C6), 0.18f)
+  glassOrb(w * 0.36f, h * 0.66f, w * 0.26f, Color(0xFF8CD9A0), 0.14f)
+  glassOrb(w * 0.90f, h * 0.14f, w * 0.20f, Color(0xFFF08A72), 0.12f)
+  // Small rising bubbles: a soft ring with a highlight.
+  val bubbles = Random(37)
+  repeat(26) {
+    val cx = (0.08f + 0.86f * bubbles.nextFloat()) * w
+    val cy = h * (0.12f + 0.72f * bubbles.nextFloat())
+    val r = (4f + 16f * bubbles.nextFloat()) * unit
+    drawCircle(
+      Color(0xFFBFF3FF).copy(alpha = 0.35f),
+      radius = r,
+      center = Offset(cx, cy),
+      style = Stroke(width = 1.6f * unit),
+    )
+    drawCircle(Color.White.copy(alpha = 0.65f), radius = r * 0.18f, center = Offset(cx - r * 0.35f, cy - r * 0.38f))
+  }
+  ridge(
+    baseY = h * 0.92f,
+    amplitude = h * 0.022f,
+    freqA = 1.3f,
+    phaseA = 1.1f,
+    freqB = 3.0f,
+    phaseB = 0.2f,
+    brush = Brush.verticalGradient(listOf(Color(0xFF06222E), Color(0xFF020C16)), startY = h * 0.88f, endY = h),
+  )
+}
+
+private fun DrawScope.drawCoralDusk() {
+  val w = size.width
+  val h = size.height
+  val horizon = h * 0.66f
+  drawRect(
+    Brush.verticalGradient(
+      0f to Color(0xFF0B1424),
+      0.36f to Color(0xFF232544),
+      0.56f to Color(0xFF7A3B4F),
+      0.66f to Color(0xFFF08A72),
+      0.66f to Color(0xFF1A1E33),
+      1f to Color(0xFF070D18),
+    ),
+  )
+  stars(seed = 41, count = 80, maxY = h * 0.36f, minAlpha = 0.25f, tint = Color(0xFFFFE3D6))
+  glow(Color(0xFFF6B08C), w * 0.5f, horizon, w * 0.78f, 0.62f)
+  drawCircle(Color(0xFFFBD9C4), radius = w * 0.115f, center = Offset(w * 0.5f, horizon - w * 0.015f))
+  ridge(
+    baseY = horizon + h * 0.035f,
+    amplitude = h * 0.036f,
+    freqA = 1.4f,
+    phaseA = 0.9f,
+    freqB = 3.2f,
+    phaseB = 1.4f,
+    brush = Brush.verticalGradient(listOf(Color(0xFF2A2440), Color(0xFF141126)), startY = horizon, endY = h),
+  )
+  ridge(
+    baseY = h * 0.84f,
+    amplitude = h * 0.042f,
+    freqA = 1.0f,
+    phaseA = 3.1f,
+    freqB = 2.4f,
+    phaseB = 0.3f,
+    brush = Brush.verticalGradient(listOf(Color(0xFF171430), Color(0xFF070D18)), startY = h * 0.80f, endY = h),
+  )
+  pinesAlongRidge(
+    baseY = h * 0.84f,
+    amplitude = h * 0.042f,
+    freqA = 1.0f,
+    phaseA = 3.1f,
+    freqB = 2.4f,
+    phaseB = 0.3f,
+    seed = 43,
+    count = 16,
+    minHeight = h * 0.022f,
+    maxHeight = h * 0.048f,
+    color = Color(0xFF0B0A1C),
+  )
+}
+
+private fun DrawScope.drawVioletNight() {
+  val w = size.width
+  val h = size.height
+  drawRect(
+    Brush.verticalGradient(
+      0f to Color(0xFF0A0A24),
+      0.42f to Color(0xFF1B1440),
+      0.74f to Color(0xFF2E1E5C),
+      1f to Color(0xFF14102E),
+    ),
+  )
+  stars(seed = 53, count = 160, maxY = h * 0.68f, minAlpha = 0.3f, tint = Color(0xFFE4DCFF))
+  brightStars(
+    listOf(
+      Triple(0.18f, 0.09f, 3.0f),
+      Triple(0.62f, 0.06f, 2.6f),
+      Triple(0.88f, 0.24f, 2.8f),
+      Triple(0.40f, 0.28f, 2.4f),
+    ),
+  )
+  glow(Color(0xFF7B5CFF), w * 0.24f, h * 0.52f, w * 0.85f, 0.26f)
+  glow(Color(0xFF4FD3E8), w * 0.92f, h * 0.66f, w * 0.60f, 0.16f)
+  // Crescent moon.
+  glow(Color(0xFFE9E2FF), w * 0.74f, h * 0.16f, w * 0.42f, 0.34f)
+  drawCircle(Color(0xFFF4EFFF), radius = w * 0.055f, center = Offset(w * 0.74f, h * 0.16f))
+  drawCircle(Color(0xFF171238).copy(alpha = 0.92f), radius = w * 0.047f, center = Offset(w * 0.765f, h * 0.154f))
+  jaggedRange(
+    baseY = h * 0.84f,
+    amplitude = h * 0.070f,
+    seed = 59,
+    count = 8,
+    brush = Brush.verticalGradient(listOf(Color(0xFF241A4A), Color(0xFF100C2A)), startY = h * 0.76f, endY = h * 0.92f),
+  )
+  ridge(
+    baseY = h * 0.93f,
+    amplitude = h * 0.020f,
+    freqA = 1.2f,
+    phaseA = 1.8f,
+    freqB = 2.8f,
+    phaseB = 0.6f,
+    brush = Brush.verticalGradient(listOf(Color(0xFF120E2C), Color(0xFF060418)), startY = h * 0.90f, endY = h),
+  )
+  pinesAlongRidge(
+    baseY = h * 0.93f,
+    amplitude = h * 0.020f,
+    freqA = 1.2f,
+    phaseA = 1.8f,
+    freqB = 2.8f,
+    phaseB = 0.6f,
+    seed = 67,
+    count = 18,
+    minHeight = h * 0.024f,
+    maxHeight = h * 0.052f,
+    color = Color(0xFF08061A),
+  )
+}
+
+private fun DrawScope.drawAmberGlow() {
+  val w = size.width
+  val h = size.height
+  drawRect(
+    Brush.verticalGradient(
+      0f to Color(0xFF140D08),
+      0.40f to Color(0xFF2A1A0E),
+      0.70f to Color(0xFF4A2A12),
+      1f to Color(0xFF1C110A),
+    ),
+  )
+  // Rising embers.
+  stars(seed = 71, count = 90, maxY = h * 0.80f, minAlpha = 0.25f, tint = Color(0xFFFFC98A))
+  glow(Color(0xFFF0A04A), w * 0.5f, h * 0.78f, w * 0.95f, 0.52f)
+  glow(Color(0xFFF08A72), w * 0.86f, h * 0.20f, w * 0.55f, 0.20f)
+  drawCircle(Color(0xFFFBE3BC), radius = w * 0.09f, center = Offset(w * 0.5f, h * 0.78f))
+  ridge(
+    baseY = h * 0.82f,
+    amplitude = h * 0.032f,
+    freqA = 1.3f,
+    phaseA = 2.6f,
+    freqB = 3.0f,
+    phaseB = 1.0f,
+    brush = Brush.verticalGradient(listOf(Color(0xFF33200F), Color(0xFF1C110A)), startY = h * 0.78f, endY = h),
+  )
+  ridgeLine(
+    baseY = h * 0.82f,
+    amplitude = h * 0.032f,
+    freqA = 1.3f,
+    phaseA = 2.6f,
+    freqB = 3.0f,
+    phaseB = 1.0f,
+    color = Color(0xFFF0A04A).copy(alpha = 0.45f),
+    strokeWidth = w * 0.0035f,
+  )
+  ridge(
+    baseY = h * 0.93f,
+    amplitude = h * 0.022f,
+    freqA = 1.1f,
+    phaseA = 0.3f,
+    freqB = 2.6f,
+    phaseB = 2.2f,
+    brush = Brush.verticalGradient(listOf(Color(0xFF1A0F08), Color(0xFF0B0603)), startY = h * 0.90f, endY = h),
+  )
+  pinesAlongRidge(
+    baseY = h * 0.93f,
+    amplitude = h * 0.022f,
+    freqA = 1.1f,
+    phaseA = 0.3f,
+    freqB = 2.6f,
+    phaseB = 2.2f,
+    seed = 73,
+    count = 16,
+    minHeight = h * 0.024f,
+    maxHeight = h * 0.050f,
+    color = Color(0xFF0B0603),
+  )
+}
+
+private fun DrawScope.drawTealAurora() {
+  val w = size.width
+  val h = size.height
+  drawRect(
+    Brush.verticalGradient(
+      0f to Color(0xFF03141C),
+      0.42f to Color(0xFF062A38),
+      0.74f to Color(0xFF0A3D4A),
+      1f to Color(0xFF06222E),
+    ),
+  )
+  stars(seed = 79, count = 140, maxY = h * 0.58f, minAlpha = 0.3f, tint = Color(0xFFD6F6FF))
+  brightStars(
+    listOf(
+      Triple(0.22f, 0.08f, 3.0f),
+      Triple(0.78f, 0.12f, 2.7f),
+      Triple(0.52f, 0.20f, 2.4f),
+    ),
+  )
+  glow(Color(0xFF4FD3E8), w * 0.45f, h * 0.46f, w * 0.95f, 0.28f)
+  glow(Color(0xFFF08A72), w * 0.88f, h * 0.30f, w * 0.55f, 0.15f)
+  auroraCurtain(
+    baseY = h * 0.58f,
+    amplitude = h * 0.048f,
+    maxHeight = h * 0.34f,
+    freqA = 0.9f,
+    phaseA = 2.4f,
+    freqB = 2.1f,
+    phaseB = 0.9f,
+    top = Color(0xFFF08A72),
+    mid = Color(0xFF4FD3E8),
+    low = Color(0xFF8CD9A0),
+    alpha = 0.66f,
+    seed = 3.7f,
+  )
+  auroraCurtain(
+    baseY = h * 0.65f,
+    amplitude = h * 0.040f,
+    maxHeight = h * 0.26f,
+    freqA = 1.3f,
+    phaseA = 5.2f,
+    freqB = 2.8f,
+    phaseB = 2.0f,
+    top = Color(0xFF9AAEC9),
+    mid = Color(0xFF2BA3C6),
+    low = Color(0xFF6BFFD0),
+    alpha = 0.46f,
+    seed = 6.3f,
+  )
+  jaggedRange(
+    baseY = h * 0.83f,
+    amplitude = h * 0.065f,
+    seed = 83,
+    count = 8,
+    brush = Brush.verticalGradient(listOf(Color(0xFF0E3442), Color(0xFF061C28)), startY = h * 0.75f, endY = h * 0.91f),
+  )
+  ridge(
+    baseY = h * 0.93f,
+    amplitude = h * 0.018f,
+    freqA = 1.4f,
+    phaseA = 1.0f,
+    freqB = 3.1f,
+    phaseB = 0.5f,
+    brush = Brush.verticalGradient(listOf(Color(0xFF04161F), Color(0xFF020A10)), startY = h * 0.90f, endY = h),
+  )
+  pinesAlongRidge(
+    baseY = h * 0.93f,
+    amplitude = h * 0.018f,
+    freqA = 1.4f,
+    phaseA = 1.0f,
+    freqB = 3.1f,
+    phaseB = 0.5f,
+    seed = 89,
+    count = 20,
+    minHeight = h * 0.026f,
+    maxHeight = h * 0.056f,
+    color = Color(0xFF020A10),
+  )
+}
+
+private fun DrawScope.drawGraySlate() {
+  val w = size.width
+  val h = size.height
+  drawRect(
+    Brush.verticalGradient(
+      0f to Color(0xFF2B333A),
+      0.42f to Color(0xFF23292E),
+      0.74f to Color(0xFF1B2126),
+      1f to Color(0xFF14181C),
+    ),
+  )
+  glow(Color(0xFF9AB2C0), w * 0.18f, h * 0.12f, w * 0.75f, 0.18f)
+  glow(Color(0xFFF08A72), w * 0.94f, h * 0.88f, w * 0.55f, 0.10f)
+  glassOrb(w * 0.76f, h * 0.24f, w * 0.38f, Color(0xFFB3BEC6), 0.13f)
+  stars(seed = 97, count = 50, maxY = h * 0.40f, minAlpha = 0.15f, tint = Color(0xFFD8E2E8))
+  // Layered slate ridges with cool rim light.
+  val layers =
+    listOf(
+      Triple(0.60f, Color(0xFF394249), Color(0xFF2B333A)),
+      Triple(0.74f, Color(0xFF2F373D), Color(0xFF20262C)),
+      Triple(0.87f, Color(0xFF23292E), Color(0xFF14181C)),
+    )
+  layers.forEachIndexed { index, (y, top, bottom) ->
+    val amplitude = h * (0.030f - 0.005f * index)
+    val freqA = 1.0f + 0.4f * index
+    val phaseA = 1.5f + 2.0f * index
+    val freqB = 2.4f + 0.6f * index
+    val phaseB = 0.8f + 1.0f * index
+    ridge(
+      baseY = h * y,
+      amplitude = amplitude,
+      freqA = freqA,
+      phaseA = phaseA,
+      freqB = freqB,
+      phaseB = phaseB,
+      brush = Brush.verticalGradient(listOf(top, bottom), startY = h * (y - 0.06f), endY = h),
+    )
+    ridgeLine(
+      baseY = h * y,
+      amplitude = amplitude,
+      freqA = freqA,
+      phaseA = phaseA,
+      freqB = freqB,
+      phaseB = phaseB,
+      color = Color(0xFF8FA3B0).copy(alpha = 0.38f - 0.07f * index),
+      strokeWidth = w * 0.0035f,
+    )
+  }
+}
+
+private fun DrawScope.drawGraphiteMist() {
+  val w = size.width
+  val h = size.height
+  drawRect(
+    Brush.verticalGradient(
+      0f to Color(0xFF1E2429),
+      0.34f to Color(0xFF2A333B),
+      0.58f to Color(0xFF3A454E),
+      1f to Color(0xFF20262C),
+    ),
+  )
+  stars(seed = 101, count = 60, maxY = h * 0.30f, minAlpha = 0.18f, tint = Color(0xFFE8EEF2))
+  // Pale moon behind the mist.
+  glow(Color(0xFFE8EEF2), w * 0.26f, h * 0.18f, w * 0.58f, 0.30f)
+  drawCircle(Color(0xFFF0F3F5).copy(alpha = 0.88f), radius = w * 0.048f, center = Offset(w * 0.26f, h * 0.18f))
+  val layers =
+    listOf(
+      Triple(0.46f, Color(0xFF4A565F), 0.55f),
+      Triple(0.58f, Color(0xFF3A454E), 0.70f),
+      Triple(0.71f, Color(0xFF2C353D), 0.85f),
+      Triple(0.85f, Color(0xFF1E2429), 1.00f),
+    )
+  layers.forEachIndexed { index, (y, color, alpha) ->
+    val amplitude = h * (0.040f - 0.006f * index)
+    val freqA = 1.1f + 0.35f * index
+    val phaseA = index * 1.9f + 0.4f
+    val freqB = 2.5f + 0.5f * index
+    val phaseB = index * 1.1f + 0.6f
+    ridge(
+      baseY = h * y,
+      amplitude = amplitude,
+      freqA = freqA,
+      phaseA = phaseA,
+      freqB = freqB,
+      phaseB = phaseB,
+      brush =
+        Brush.verticalGradient(
+          listOf(color.copy(alpha = alpha), Color(0xFF14181C).copy(alpha = alpha)),
+          startY = h * (y - 0.06f),
+          endY = h,
+        ),
+    )
+    if (index == layers.lastIndex) {
+      pinesAlongRidge(
+        baseY = h * y,
+        amplitude = amplitude,
+        freqA = freqA,
+        phaseA = phaseA,
+        freqB = freqB,
+        phaseB = phaseB,
+        seed = 103,
+        count = 16,
+        minHeight = h * 0.022f,
+        maxHeight = h * 0.048f,
+        color = Color(0xFF12161A),
+      )
+    } else {
+      // Haze pooling between this ridge and the next.
+      glow(Color(0xFFD8E2E8), w * 0.5f, h * (y + 0.05f), w * 0.85f, 0.10f)
+    }
   }
 }

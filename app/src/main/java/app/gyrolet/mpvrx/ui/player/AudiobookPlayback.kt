@@ -485,7 +485,7 @@ internal object AudiobookPlayback {
       PlaybackSession.state.value.currentItem
         ?.audiobook
         ?.bookId ?: return
-    val safeSpeed = speed.coerceIn(0.1f, 4f)
+    val safeSpeed = speed.coerceIn(0.01f, 100f)
     scope.launch {
       dao.setSpeed(id, safeSpeed)
       if (PlaybackSession.state.value.currentItem

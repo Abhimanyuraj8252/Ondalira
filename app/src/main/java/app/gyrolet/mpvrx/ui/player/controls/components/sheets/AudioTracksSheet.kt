@@ -206,17 +206,17 @@ internal fun PlaybackSwitchRow(
     modifier = modifier
       .fillMaxWidth()
       .padding(horizontal = 8.dp, vertical = 2.dp)
-      .heightIn(min = 56.dp)
+      .heightIn(min = 48.dp)
       .tvFocusHighlight(shape, enabled = enabled, focusedScale = 1.01f)
       .animatedPlayerSheetBackground(checked, shape)
       .toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onChange)
-      .padding(horizontal = 20.dp, vertical = 8.dp),
-    horizontalArrangement = Arrangement.spacedBy(16.dp),
+      .padding(horizontal = 14.dp, vertical = 6.dp),
+    horizontalArrangement = Arrangement.spacedBy(12.dp),
     verticalAlignment = Alignment.CenterVertically,
   ) {
     Column(Modifier.weight(1f)) {
       val alpha = if (enabled) 1f else 0.38f
-      Text(label, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface.copy(alpha = alpha))
+      Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface.copy(alpha = alpha))
       if (summary != null) {
         Text(summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = alpha))
       }

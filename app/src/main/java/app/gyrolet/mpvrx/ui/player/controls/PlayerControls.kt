@@ -188,7 +188,6 @@ import app.gyrolet.mpvrx.ui.player.controls.components.asPlayerButtonBackground
 import app.gyrolet.mpvrx.ui.player.controls.components.playerButtonContentColor
 import app.gyrolet.mpvrx.ui.player.controls.components.rememberBufferingState
 import app.gyrolet.mpvrx.ui.player.controls.components.rememberTvInitialFocusRequester
-import app.gyrolet.mpvrx.ui.player.controls.components.sheets.toFixed
 import app.gyrolet.mpvrx.ui.player.controls.components.tvFocusHighlight
 import app.gyrolet.mpvrx.ui.player.controls.components.tvInitialFocus
 import app.gyrolet.mpvrx.ui.player.declaredMediaKind
@@ -318,7 +317,7 @@ internal fun AudioPlayerScreen(
   val subtitles by viewModel.subtitleTracks.collectAsState(persistentListOf())
   val audioTracks by viewModel.audioTracks.collectAsState(persistentListOf())
   val speedPresets by playerPreferences.speedPresets.collectAsState()
-  val sortedSpeedPresets = remember(speedPresets) { speedPresets.map { it.toFloat() }.sorted() }
+  val sortedSpeedPresets = remember(speedPresets) { speedPresets.mapNotNull { it.toFloatOrNull()?.takeIf { v -> v.isFinite() && v > 0f } }.sorted() }
 
   if (inAppSheet != null) {
     // PlayerActivity closes sheets and panels from its own back handling; the browser does not.
@@ -403,13 +402,13 @@ internal fun AudioPlayerScreen(
             null
           ) {
             app.gyrolet.mpvrx.ui.player.AudiobookPlayback
-              .setSpeed(it.toFixed(2))
+              .setSpeed(it)
           } else {
-            PlaybackSession.setPropertyFloat("speed", it.toFixed(2))
+            PlaybackSession.setPropertyFloat("speed", it)
           }
         },
-        onAddSpeedPreset = { playerPreferences.speedPresets += it.toFixed(2).toString() },
-        onRemoveSpeedPreset = { playerPreferences.speedPresets -= it.toFixed(2).toString() },
+        onAddSpeedPreset = { playerPreferences.speedPresets += app.gyrolet.mpvrx.ui.player.controls.components.sheets.formatSpeedValue(it) },
+        onRemoveSpeedPreset = { playerPreferences.speedPresets -= app.gyrolet.mpvrx.ui.player.controls.components.sheets.formatSpeedValue(it) },
         speedPresets = sortedSpeedPresets,
         onStartSleepTimer = viewModel::startTimer,
         onOpenPanel = onOpenPanel,
@@ -726,9 +725,15 @@ fun PlayerControls(
       listOf(topR, bottomR, bottomL)
     }
 
-  val configuredPortraitBottomButtons =
-    remember(portraitBottomControlsPref) {
-      appearancePreferences.parseButtons(portraitBottomControlsPref, mutableSetOf())
+  val portraitTopControlsPref by playerPreferences.portraitTopControls.collectAsState()
+  val (configuredPortraitTopButtons, configuredPortraitBottomButtons) =
+    remember(portraitTopControlsPref, portraitBottomControlsPref) {
+      PortraitControlLayout.resolve(
+        // Unset upper row = legacy layout; derive it from the stored bottom list.
+        topCsv = portraitTopControlsPref.takeIf { playerPreferences.portraitTopControls.isSet() },
+        bottomCsv = portraitBottomControlsPref,
+        parse = appearancePreferences::parseButtons,
+      )
     }
   val hasPlaylistSupport = viewModel.hasPlaylistSupport()
 
@@ -749,6 +754,7 @@ fun PlayerControls(
   val topRightButtons = visibleLayoutButtons(configuredTopRightButtons, false)
   val bottomRightButtons = visibleLayoutButtons(configuredBottomRightButtons, false)
   val bottomLeftButtons = visibleLayoutButtons(configuredBottomLeftButtons, false)
+  val portraitTopButtons = visibleLayoutButtons(configuredPortraitTopButtons, true)
   val portraitBottomButtons = visibleLayoutButtons(configuredPortraitBottomButtons, true)
   val landscapeHasConfiguredQualityButton =
     remember(topRightButtons, bottomRightButtons, bottomLeftButtons) {
@@ -756,7 +762,8 @@ fun PlayerControls(
         PlayerButton.VIDEO_QUALITY in bottomRightButtons ||
         PlayerButton.VIDEO_QUALITY in bottomLeftButtons
     }
-  val portraitHasConfiguredQualityButton = PlayerButton.VIDEO_QUALITY in portraitBottomButtons
+  val portraitHasConfiguredQualityButton =
+    PlayerButton.VIDEO_QUALITY in portraitBottomButtons || PlayerButton.VIDEO_QUALITY in portraitTopButtons
   val playerDrawerButtons =
     remember(
       showVideoQualitySelector,
@@ -932,7 +939,7 @@ fun PlayerControls(
     val tvSubtitles by viewModel.subtitleTracks.collectAsState(persistentListOf())
     val tvAudioTracks by viewModel.audioTracks.collectAsState(persistentListOf())
     val tvSpeedPresets by playerPreferences.speedPresets.collectAsState()
-    val tvSortedSpeedPresets = remember(tvSpeedPresets) { tvSpeedPresets.map { it.toFloat() }.sorted() }
+    val tvSortedSpeedPresets = remember(tvSpeedPresets) { tvSpeedPresets.mapNotNull { it.toFloatOrNull()?.takeIf { v -> v.isFinite() && v > 0f } }.sorted() }
     val tvChapterStarts = remember(chapters) { chapters.map { it.start } }
     val tvVolumeVisible by viewModel.isVolumeSliderShown.collectAsState()
     val tvShowVolumeOverlay by playerPreferences.showVolumeGestureOverlay.collectAsState()
@@ -1081,9 +1088,9 @@ fun PlayerControls(
             decoder = decoder,
             onUpdateDecoder = { PlaybackSession.setPropertyString("hwdec", it.value) },
             speed = playbackSpeed ?: playerPreferences.defaultSpeed.get(),
-            onSpeedChange = { PlaybackSession.setPropertyFloat("speed", it.toFixed(2)) },
-            onAddSpeedPreset = { playerPreferences.speedPresets += it.toFixed(2).toString() },
-            onRemoveSpeedPreset = { playerPreferences.speedPresets -= it.toFixed(2).toString() },
+            onSpeedChange = { PlaybackSession.setPropertyFloat("speed", it) },
+            onAddSpeedPreset = { playerPreferences.speedPresets += app.gyrolet.mpvrx.ui.player.controls.components.sheets.formatSpeedValue(it) },
+            onRemoveSpeedPreset = { playerPreferences.speedPresets -= app.gyrolet.mpvrx.ui.player.controls.components.sheets.formatSpeedValue(it) },
             speedPresets = tvSortedSpeedPresets,
             onStartSleepTimer = viewModel::startTimer,
             onOpenPanel = onOpenPanel,
@@ -2527,6 +2534,36 @@ fun PlayerControls(
                   ) {
                     PlaybackFormatBadgeRow(Modifier.padding(top = 5.dp))
                   }
+                  // Portrait upper row: mid-video options sit with the title/badges
+                  // instead of everything being stuffed into the bottom row.
+                  if (isPortrait && portraitTopButtons.isNotEmpty()) {
+                    AnimatedVisibility(
+                      visible = controlsShown && !areControlsLocked && !areSlidersShown,
+                      enter = controlsMotion.right.enter,
+                      exit = controlsMotion.right.exit,
+                    ) {
+                      BottomPlayerControlsPortrait(
+                        buttons = portraitTopButtons,
+                        showVideoQualitySelector = false,
+                        chapters = chapters,
+                        currentChapter = currentChapter,
+                        isSpeedNonOne = isSpeedNonOne,
+                        currentZoom = currentZoom,
+                        aspect = aspect,
+                        mediaTitle = mediaTitle,
+                        decoder = decoder,
+                        playbackSpeed = playbackSpeed ?: 1f,
+                        onBackPress = onBackPress,
+                        onOpenSheet = onOpenSheet,
+                        onOpenPanel = onOpenPanel,
+                        onOpenPopupPlayer = openPopupPlayer,
+                        viewModel = viewModel,
+                        activity = playerActivity,
+                        alignToEnd = true,
+                        modifier = Modifier.padding(top = 6.dp),
+                      )
+                    }
+                  }
                 }
               }
 
@@ -2660,7 +2697,7 @@ fun PlayerControls(
         val sortedSpeedPresets =
           androidx.compose.runtime.remember(
             speedPresets,
-          ) { speedPresets.map { it.toFloat() }.sorted() }
+          ) { speedPresets.mapNotNull { it.toFloatOrNull()?.takeIf { v -> v.isFinite() && v > 0f } }.sorted() }
 
         PlayerSheets(
           viewModel = viewModel,
@@ -2682,9 +2719,9 @@ fun PlayerControls(
           decoder = decoder,
           onUpdateDecoder = { PlaybackSession.setPropertyString("hwdec", it.value) },
           speed = playbackSpeed ?: playerPreferences.defaultSpeed.get(),
-          onSpeedChange = { PlaybackSession.setPropertyFloat("speed", it.toFixed(2)) },
-          onAddSpeedPreset = { playerPreferences.speedPresets += it.toFixed(2).toString() },
-          onRemoveSpeedPreset = { playerPreferences.speedPresets -= it.toFixed(2).toString() },
+          onSpeedChange = { PlaybackSession.setPropertyFloat("speed", it) },
+          onAddSpeedPreset = { playerPreferences.speedPresets += app.gyrolet.mpvrx.ui.player.controls.components.sheets.formatSpeedValue(it) },
+          onRemoveSpeedPreset = { playerPreferences.speedPresets -= app.gyrolet.mpvrx.ui.player.controls.components.sheets.formatSpeedValue(it) },
           speedPresets = sortedSpeedPresets,
           onStartSleepTimer = viewModel::startTimer,
           onOpenPanel = onOpenPanel,

@@ -95,7 +95,7 @@ internal fun PlaybackOverlayTheme(glass: Boolean = playerGlassSurfaceEnabled(), 
 internal fun PlaybackOverlay(
   onDismissRequest: () -> Unit,
   modifier: Modifier = Modifier,
-  railWidth: Dp = 408.dp,
+  railWidth: Dp = 380.dp,
   useFrostedGlass: Boolean = true,
   content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -106,9 +106,10 @@ internal fun PlaybackOverlay(
       Box(
         Modifier.matchParentSize()
           .drawWithCache {
-            val side = Brush.horizontalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.58f)))
-            val top = Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.60f), Color.Transparent))
-            val shade = Color.Black.copy(alpha = if (size.width > size.height) 0.16f else 0.32f)
+            // Light shade only: the panel is compact and the video stays visible around it.
+            val side = Brush.horizontalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.42f)))
+            val top = Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.42f), Color.Transparent))
+            val shade = Color.Black.copy(alpha = if (size.width > size.height) 0.08f else 0.20f)
             onDrawBehind {
               drawRect(side)
               drawRect(shade)
@@ -126,7 +127,7 @@ internal fun PlaybackOverlay(
         val panelShape = RoundedCornerShape(18.dp)
         val panelRim =
           Brush.verticalGradient(
-            0f to MaterialTheme.colorScheme.primary.copy(alpha = 0.42f),
+            0f to MaterialTheme.colorScheme.primary.copy(alpha = 0.24f),
             0.5f to MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.38f),
             1f to MaterialTheme.colorScheme.secondary.copy(alpha = 0.36f),
           )
@@ -150,9 +151,9 @@ internal fun PlaybackOverlay(
           Modifier.align(AbsoluteAlignment.BottomRight)
             .padding(horizontal = horizontal, vertical = vertical)
             .widthIn(max = railWidth).fillMaxWidth()
-            // Fill the available height (instead of a fixed 620dp cap) so tall
-            // content fits without scrolling; short content still wraps.
-            .heightIn(max = maxHeight)
+            // Only as tall as its content needs, capped so the video always stays
+            // visible: taller panels scroll inside instead of covering the frame.
+            .heightIn(max = maxHeight * if (maxWidth > maxHeight) 0.94f else 0.80f)
             // Grow/shrink instead of jumping when a section appears or is hidden: the
             // bottom-right corner (and therefore the header's screen edge) stays pinned
             // while the size animates, instead of the whole rail snapping to a new origin.
@@ -187,12 +188,12 @@ internal fun TrackSheet(
   PlaybackOverlay(
     onDismissRequest = onDismissRequest,
     modifier = Modifier.semantics { paneTitle = title },
-    railWidth = if (window.width > window.height && window.width >= 600.dp) 960.dp else 444.dp,
+    railWidth = if (window.width > window.height && window.width >= 600.dp) 680.dp else 400.dp,
   ) {
     PlaybackPanelHeader(title, onDismissRequest)
     BoxWithConstraints(modifier.fillMaxWidth().weight(1f, fill = false)) {
       val padding = PaddingValues(vertical = 8.dp)
-      if (maxWidth >= if (hasLanguages) 688.dp else 536.dp) {
+      if (maxWidth >= if (hasLanguages) 620.dp else 500.dp) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
           LazyColumn(Modifier.weight(1f), contentPadding = padding, content = adjustments)
           LazyColumn(Modifier.weight(1f), contentPadding = padding, content = tracks)
@@ -240,7 +241,7 @@ internal fun PlaybackOptions(
     onDismissRequest = close,
     useFrostedGlass = useFrostedGlass,
     modifier = Modifier.graphicsLayer { alpha = opacity.value }.semantics { if (title != null) paneTitle = title },
-    railWidth = preferredWidth ?: if (title == null) 760.dp else 640.dp,
+    railWidth = preferredWidth ?: if (title == null) 560.dp else 440.dp,
   ) {
     if (title != null) {
       PlaybackPanelHeader(
@@ -260,9 +261,10 @@ internal fun PlaybackOptions(
 internal fun playbackChipColors() = with(MaterialTheme.colorScheme) {
   androidx.compose.material3.FilterChipDefaults.filterChipColors(
     containerColor = onSurface.copy(alpha = 0.08f),
-    selectedContainerColor = primary,
-    selectedLabelColor = onPrimary,
-    selectedLeadingIconColor = onPrimary,
-    selectedTrailingIconColor = onPrimary,
+    // Quiet accent: selected reads clearly without a solid coral block.
+    selectedContainerColor = primary.copy(alpha = 0.30f),
+    selectedLabelColor = onSurface,
+    selectedLeadingIconColor = onSurface,
+    selectedTrailingIconColor = onSurface,
   )
 }

@@ -297,6 +297,8 @@ fun MpvrxTheme(
   val customTheme by preferences.customTheme.collectAsState()
   val selectedCustomThemeName by preferences.selectedCustomThemeName.collectAsState()
   val liquidGlassEnabled by preferences.liquidGlassEnabled.collectAsState()
+  val accentGradientEnabled by preferences.accentGradientEnabled.collectAsState()
+  val accentGradientColors by preferences.accentGradientColors.collectAsState()
   val liquidGlassMode by preferences.liquidGlassMode.collectAsState()
   val useSystemFont by preferences.useSystemFont.collectAsState()
   val googleFontFamily by preferences.googleFontFamily.collectAsState()
@@ -364,40 +366,90 @@ fun MpvrxTheme(
     liquidGlassEnabled &&
       liquidGlassMode != app.gyrolet.mpvrx.preferences.LiquidGlassMode.Solid &&
       Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+  // Parsing the custom-theme collection and resolving schemes used to run on every
+  // recomposition, handing MaterialExpressiveTheme a fresh ColorScheme each time and
+  // recomposing the whole tree. Remember on the inputs that can actually change it.
   val customThemeDefinition =
-    CustomThemeDefinition
-      .parseCollection(customTheme)
-      .firstOrNull { it.name == selectedCustomThemeName }
-      ?: CustomThemeDefinition.parse(customTheme).takeIf { selectedCustomThemeName.isBlank() }
+    remember(customTheme, selectedCustomThemeName) {
+      CustomThemeDefinition
+        .parseCollection(customTheme)
+        .firstOrNull { it.name == selectedCustomThemeName }
+        ?: CustomThemeDefinition.parse(customTheme).takeIf { selectedCustomThemeName.isBlank() }
+    }
 
   val darkColorScheme =
-    resolveAppColorScheme(
-      context = context,
-      appTheme = appTheme,
-      customTheme = customThemeDefinition,
-      useDarkTheme = true,
-      amoledMode = amoledMode,
-      grayMode = isGrayTheme,
-    )
-  val colorScheme =
-    if (useDarkTheme) {
-      darkColorScheme
-    } else {
+    remember(context, appTheme, customThemeDefinition, amoledMode, isGrayTheme, configuration.uiMode) {
       resolveAppColorScheme(
         context = context,
         appTheme = appTheme,
         customTheme = customThemeDefinition,
-        useDarkTheme = false,
+        useDarkTheme = true,
         amoledMode = amoledMode,
-        grayMode = false,
+        grayMode = isGrayTheme,
       )
+    }
+  val colorScheme =
+    if (useDarkTheme) {
+      darkColorScheme
+    } else {
+      remember(context, appTheme, customThemeDefinition, amoledMode, configuration.uiMode) {
+        resolveAppColorScheme(
+          context = context,
+          appTheme = appTheme,
+          customTheme = customThemeDefinition,
+          useDarkTheme = false,
+          amoledMode = amoledMode,
+          grayMode = false,
+        )
+      }
     }
 
   // Keep explicit custom and dynamic palettes intact. Default optical controls use
   // cooler accents than the coral and cyan actions on opaque surfaces.
   val useBrand = appTheme == AppTheme.Lavender && customThemeDefinition == null
-  val resolvedDark = darkColorScheme.windowPalette(useBrand, softGlassActive, true, isGrayTheme)
-  val resolvedScheme = if (useDarkTheme) resolvedDark else colorScheme.windowPalette(useBrand, softGlassActive, false, false)
+  val resolvedDark =
+    remember(darkColorScheme, useBrand, softGlassActive, isGrayTheme) {
+      darkColorScheme.windowPalette(useBrand, softGlassActive, true, isGrayTheme)
+    }
+  val baseResolvedScheme =
+    if (useDarkTheme) {
+      resolvedDark
+    } else {
+      remember(colorScheme, useBrand, softGlassActive) {
+        colorScheme.windowPalette(useBrand, softGlassActive, false, false)
+      }
+    }
+
+  // Gradient accent: normalized stops for brush surfaces, contrast-safe solid
+  // midpoint as Material primary so single-Color components stay harmonious.
+  val accentGradient =
+    remember(accentGradientEnabled, accentGradientColors, baseResolvedScheme) {
+      if (!accentGradientEnabled) {
+        null
+      } else {
+        accentGradientOrNull(
+          rawStops = parseAccentGradientColors(accentGradientColors),
+          surfaces =
+            listOf(
+              baseResolvedScheme.background,
+              baseResolvedScheme.surfaceContainer,
+              baseResolvedScheme.surfaceContainerHigh,
+            ),
+        )
+      }
+    }
+  val resolvedScheme =
+    remember(baseResolvedScheme, accentGradient) {
+      if (accentGradient == null) {
+        baseResolvedScheme
+      } else {
+        baseResolvedScheme.copy(
+          primary = accentGradient.solid,
+          onPrimary = accentGradient.onColor,
+          surfaceTint = accentGradient.solid,
+        )
+      }
+    }
 
   CompositionLocalProvider(
     LocalSpacing provides Spacing(),
@@ -408,6 +460,7 @@ fun MpvrxTheme(
     LocalDarkAppColorScheme provides resolvedDark,
     LocalIsGrayTheme provides isGrayTheme,
     LocalSoftGlassActive provides softGlassActive,
+    LocalAccentGradient provides accentGradient,
   ) {
     ThemeTransitionContent {
       MaterialExpressiveTheme(

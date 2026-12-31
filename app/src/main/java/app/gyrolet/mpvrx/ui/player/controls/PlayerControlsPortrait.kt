@@ -74,8 +74,9 @@ fun TopPlayerControlsPortrait(
     ) {
       Row(
         verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth(),
       ) {
-        ControlsGroup {
+        ControlsGroup(modifier = Modifier.weight(1f)) {
           ControlsButton(
             icon = Icons.RoundedFilled.ArrowBack,
             onClick = onBackPress,
@@ -88,7 +89,7 @@ fun TopPlayerControlsPortrait(
             playlistInfo = viewModel.getPlaylistInfo(),
             onOpenInfo = { onOpenSheet(Sheets.MediaInfo) },
             onOpenPlaylist = if (playlistModeEnabled) ({ onOpenSheet(Sheets.Playlist) }) else null,
-            modifier = Modifier.padding(start = 4.dp),
+            modifier = Modifier.padding(start = 4.dp).weight(1f),
           )
         }
       }

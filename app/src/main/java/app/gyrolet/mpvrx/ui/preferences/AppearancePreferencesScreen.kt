@@ -307,17 +307,17 @@ object AppearancePreferencesScreen : ScrollableSettingsScreen {
                       val glass = app.gyrolet.mpvrx.ui.theme.LocalSoftGlassActive.current
                       val previewBg =
                         when (mode) {
-                          DarkMode.Light -> androidx.compose.ui.graphics.Color(0xFFF4F7FB)
-                          DarkMode.Dark -> androidx.compose.ui.graphics.Color(0xFF0B1726)
-                          DarkMode.Gray -> androidx.compose.ui.graphics.Color(0xFF303A42)
-                          DarkMode.System -> androidx.compose.ui.graphics.Color(0xFF1A3048)
+                          DarkMode.Light -> androidx.compose.ui.graphics.Color(0xFFF6EFE3)
+                          DarkMode.Dark -> androidx.compose.ui.graphics.Color(0xFF07141D)
+                          DarkMode.Gray -> androidx.compose.ui.graphics.Color(0xFF23292E)
+                          DarkMode.System -> androidx.compose.ui.graphics.Color(0xFF162530)
                         }
                       val previewBar =
                         when (mode) {
-                          DarkMode.Light -> androidx.compose.ui.graphics.Color(0xFFE1EAF3)
-                          DarkMode.Dark -> androidx.compose.ui.graphics.Color(0xFF1A3048)
-                          DarkMode.Gray -> androidx.compose.ui.graphics.Color(0xFF46525B)
-                          DarkMode.System -> androidx.compose.ui.graphics.Color(0xFF3A5870)
+                          DarkMode.Light -> androidx.compose.ui.graphics.Color(0xFFFFF9EF)
+                          DarkMode.Dark -> androidx.compose.ui.graphics.Color(0xFF162530)
+                          DarkMode.Gray -> androidx.compose.ui.graphics.Color(0xFF394249)
+                          DarkMode.System -> androidx.compose.ui.graphics.Color(0xFF243745)
                         }
                       androidx.compose.material3.Surface(
                         onClick = {
@@ -370,7 +370,7 @@ object AppearancePreferencesScreen : ScrollableSettingsScreen {
                                   Modifier
                                     .fillMaxWidth(0.5f)
                                     .height(42.dp)
-                                    .background(androidx.compose.ui.graphics.Color(0xFFF4F7FB)),
+                                    .background(androidx.compose.ui.graphics.Color(0xFFF6EFE3)),
                               )
                             }
                             androidx.compose.foundation.layout.Column(
@@ -477,6 +477,33 @@ object AppearancePreferencesScreen : ScrollableSettingsScreen {
                     wallpaperUri = customWallpaperUri,
                     onClick = { backstack.navigateTo(WallpaperEditorScreen()) },
                   )
+
+                  // Liquid Glass lives in Appearance: solid by default, optical
+                  // only when the user turns it on here.
+                  PreferenceCard {
+                    ExpressivePreferenceItem {
+                      Preference(
+                        title = { Text(stringResource(R.string.pref_appearance_liquid_glass_title)) },
+                        summary = {
+                          val glassOn by preferences.liquidGlassEnabled.collectAsState()
+                          Text(
+                            stringResource(
+                              if (glassOn) {
+                                R.string.pref_appearance_liquid_glass_summary
+                              } else {
+                                R.string.pref_appearance_liquid_glass_off_summary
+                              },
+                            ),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                          )
+                        },
+                        modifier = Modifier.settingsSearchTarget(R.string.pref_appearance_liquid_glass_title),
+                        onClick = { backstack.navigateTo(LiquidGlassPreferencesScreen) },
+                      )
+                    }
+                    PreferenceDivider()
+                    app.gyrolet.mpvrx.ui.preferences.components.AccentGradientPreference(preferences)
+                  }
 
                   PreferenceCard {
                     ExpressivePreferenceItem {

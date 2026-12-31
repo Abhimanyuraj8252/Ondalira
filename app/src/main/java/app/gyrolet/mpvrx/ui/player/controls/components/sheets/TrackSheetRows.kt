@@ -139,13 +139,12 @@ data class TrackBadge(
 )
 
 @Composable
-internal fun trackInk(selected: Boolean): Color =
-  if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+internal fun trackInk(selected: Boolean): Color = MaterialTheme.colorScheme.onSurface
 
 @Composable
 internal fun trackSurface(selected: Boolean, pressed: Boolean = false): Color =
   when {
-    selected -> MaterialTheme.colorScheme.primary
+    selected -> MaterialTheme.colorScheme.primary.copy(alpha = 0.30f)
     pressed -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f)
     else -> Color.Transparent
   }
@@ -153,7 +152,7 @@ internal fun trackSurface(selected: Boolean, pressed: Boolean = false): Color =
 @Composable
 internal fun TrackCheck(selected: Boolean) {
   if (selected) {
-    Icon(Icons.RoundedFilled.Check, contentDescription = null, modifier = Modifier.size(20.dp), tint = trackInk(true))
+    Icon(Icons.RoundedFilled.Check, contentDescription = null, modifier = Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
   }
 }
 
