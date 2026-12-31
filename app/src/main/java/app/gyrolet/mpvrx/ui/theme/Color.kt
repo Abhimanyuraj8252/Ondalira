@@ -9,7 +9,9 @@
 
 package app.gyrolet.mpvrx.ui.theme
 
+import androidx.compose.material3.ColorScheme
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 
 val controlColor = Color(0xFFFFFFFF)
 
@@ -71,6 +73,18 @@ val surfaceBrightPureBlack = Color(0xFF1A2229)
 val surfaceContainerLowestPureBlack = Color(0xFF000000)
 val surfaceContainerHighPureBlack = Color(0xFF12181D)
 val surfaceContainerHighestPureBlack = Color(0xFF1C252C)
+
+/**
+ * Amber for rating stars and the fourth categorical accent (after
+ * primary/secondary/tertiary) when it sits on app surfaces: bright amber is
+ * unreadable on the light cream canvas, so light schemes get a deep amber
+ * that clears 4.5:1 there, dark schemes keep the bright one.
+ */
+fun ColorScheme.accentAmber(): Color =
+  if (background.luminance() >= 0.5f) Color(0xFF8A5700) else Color(0xFFFFB300)
+
+/** Bright amber for rating/warning marks on black scrims over artwork, in any theme. */
+val ondaliraRatingAmber = Color(0xFFFFC107)
 
 // Semantic soft glass tints (used ONLY when Soft Optical Liquid Glass is active).
 val ondaliraSoftGlassLightFill = Color(0xC4FFFFFF)

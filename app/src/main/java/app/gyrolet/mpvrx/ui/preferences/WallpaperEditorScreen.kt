@@ -78,6 +78,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.gyrolet.mpvrx.R
 import app.gyrolet.mpvrx.preferences.AppearancePreferences
@@ -549,6 +550,7 @@ data class WallpaperEditorScreen(
                         style = MaterialTheme.typography.labelSmall,
                         color = Color.White,
                         maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                       )
                     }
                   } else {
@@ -735,6 +737,7 @@ private fun WallpaperLinkDialog(
   }
 
   AppAlertDialog(
+    scrollableBody = true,
     onDismissRequest = { if (!downloading) onDismiss() },
     title = { Text(stringResource(R.string.wallpaper_link_title)) },
     text = {

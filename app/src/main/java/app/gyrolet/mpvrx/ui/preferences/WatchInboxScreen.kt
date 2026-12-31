@@ -320,6 +320,7 @@ object WatchInboxScreen : ScrollableSettingsScreen {
 
     if (showClearDialog) {
       AppAlertDialog(
+        scrollableBody = true,
         onDismissRequest = { showClearDialog = false },
         title = { Text(stringResource(R.string.ond_inbox_clear_title)) },
         text = {
@@ -505,6 +506,7 @@ object WatchInboxScreen : ScrollableSettingsScreen {
                   style = MaterialTheme.typography.labelMedium,
                   fontWeight = FontWeight.SemiBold,
                   maxLines = 1,
+                  overflow = TextOverflow.Ellipsis,
                 )
               }
             }
@@ -521,7 +523,7 @@ object WatchInboxScreen : ScrollableSettingsScreen {
                 horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally),
               ) {
                 Icon(Icons.RoundedFilled.Tune, contentDescription = null, modifier = Modifier.size(16.dp), tint = cs.primary)
-                Text("Templates", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Medium, maxLines = 1)
+                Text("Templates", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
               }
             }
             Surface(
@@ -586,7 +588,7 @@ object WatchInboxScreen : ScrollableSettingsScreen {
               shape = AppShapeScale.medium,
               selected = tab == label,
               onClick = { tab = label },
-              label = { Text("$label ($count)", maxLines = 1, softWrap = false) },
+              label = { Text("$label ($count)", maxLines = 1, overflow = TextOverflow.Ellipsis) },
             )
           }
           Spacer(modifier = Modifier.width(8.dp))

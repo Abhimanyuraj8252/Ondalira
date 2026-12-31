@@ -1,10 +1,1 @@
-{
-  "schemaVersion": 1,
-  "id": "dev.ondalira.samples.tsmetadata",
-  "name": "TypeScript Metadata Bookmark",
-  "version": "1.0.0",
-  "hostApi": { "min": 1, "max": 1 },
-  "runtime": "js-module",
-  "entry": "dist/main.js",
-  "permissions": ["ui.action", "player.read", "markers.write"]
-}
+{"actions":[{"id":"metadata-bookmark","slot":"player.more","title":"Metadata bookmark"}],"description":"Source-only TypeScript reference. The shipped main.ts uses an async fake-host API that Ondalira does not execute; port the compiled entry to the sync export function onAction(ctx, action) host format before packaging it as a js-module bundle.","entry":"dist/main.js","hostApi":{"max":1,"min":1},"id":"dev.ondalira.samples.tsmetadata","name":"TypeScript Metadata Bookmark","permissions":["ui.action","player.read","markers.write"],"runtime":"js-module","schemaVersion":1,"version":"1.0.0"}

@@ -17,15 +17,15 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.PagerState
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.gyrolet.mpvrx.R
 import app.gyrolet.mpvrx.data.jellyfin.JellyfinClient
 import app.gyrolet.mpvrx.domain.jellyfin.JellyfinItem
 import app.gyrolet.mpvrx.domain.jellyfin.JellyfinServer
@@ -38,6 +38,7 @@ import app.gyrolet.mpvrx.ui.browser.music.SharedCompactTrackGridSection
 import app.gyrolet.mpvrx.ui.browser.music.SharedMusicCarouselSection
 import app.gyrolet.mpvrx.ui.browser.music.SharedMusicGridCard
 import app.gyrolet.mpvrx.ui.browser.music.SharedMusicTrackListItem
+import app.gyrolet.mpvrx.ui.browser.states.LoadingState
 import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.player.PlaybackSession
 import app.gyrolet.mpvrx.ui.tv.tvContentFocus
@@ -88,12 +89,10 @@ fun JellyfinMusicView(
             uiState.musicRecentlyPlayedAlbums.isEmpty() &&
             uiState.musicArtistsToExplore.isEmpty()
           ) {
-            Box(
-              modifier = Modifier.fillMaxSize(),
-              contentAlignment = Alignment.Center,
-            ) {
-              CircularProgressIndicator()
-            }
+            LoadingState(
+              icon = Icons.RoundedFilled.Audiotrack,
+              title = stringResource(R.string.ui_music),
+            )
           } else {
             JellyfinMusicHomeContent(
               uiState = uiState,
@@ -107,12 +106,10 @@ fun JellyfinMusicView(
         }
         JellyfinMusicTab.TRACKS -> {
           if (uiState.isLoading && uiState.musicTracks.isEmpty()) {
-            Box(
-              modifier = Modifier.fillMaxSize(),
-              contentAlignment = Alignment.Center,
-            ) {
-              CircularProgressIndicator()
-            }
+            LoadingState(
+              icon = Icons.RoundedFilled.Audiotrack,
+              title = stringResource(R.string.ui_music),
+            )
           } else {
             val sortedTracks =
               remember(uiState.musicTracks, uiState.musicSortField, uiState.musicSortOrder) {
@@ -243,12 +240,10 @@ fun JellyfinMusicView(
         }
         JellyfinMusicTab.ALBUMS -> {
           if (uiState.isLoading && uiState.musicAlbums.isEmpty()) {
-            Box(
-              modifier = Modifier.fillMaxSize(),
-              contentAlignment = Alignment.Center,
-            ) {
-              CircularProgressIndicator()
-            }
+            LoadingState(
+              icon = Icons.RoundedFilled.Audiotrack,
+              title = stringResource(R.string.ui_music),
+            )
           } else {
             val sortedAlbums =
               remember(uiState.musicAlbums, uiState.musicSortField, uiState.musicSortOrder) {
@@ -354,12 +349,10 @@ fun JellyfinMusicView(
         }
         JellyfinMusicTab.ARTISTS -> {
           if (uiState.isLoading && uiState.musicArtists.isEmpty()) {
-            Box(
-              modifier = Modifier.fillMaxSize(),
-              contentAlignment = Alignment.Center,
-            ) {
-              CircularProgressIndicator()
-            }
+            LoadingState(
+              icon = Icons.RoundedFilled.Audiotrack,
+              title = stringResource(R.string.ui_music),
+            )
           } else {
             val sortedArtists =
               remember(uiState.musicArtists, uiState.musicSortField, uiState.musicSortOrder) {
@@ -458,12 +451,10 @@ fun JellyfinMusicView(
         }
         JellyfinMusicTab.PLAYLISTS -> {
           if (uiState.isLoading && uiState.musicPlaylists.isEmpty()) {
-            Box(
-              modifier = Modifier.fillMaxSize(),
-              contentAlignment = Alignment.Center,
-            ) {
-              CircularProgressIndicator()
-            }
+            LoadingState(
+              icon = Icons.RoundedFilled.Audiotrack,
+              title = stringResource(R.string.ui_music),
+            )
           } else {
             val sortedPlaylists =
               remember(uiState.musicPlaylists, uiState.musicSortField, uiState.musicSortOrder) {

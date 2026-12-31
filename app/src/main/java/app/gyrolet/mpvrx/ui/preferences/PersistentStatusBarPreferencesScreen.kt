@@ -92,7 +92,7 @@ object PersistentStatusBarPreferencesScreen : ScrollableSettingsScreen {
                       .fillMaxWidth()
                       .height(172.dp)
                       .clip(RoundedCornerShape(26.dp))
-                      .background(Color(0xFF101216)),
+                      .background(Color.Black),
                 ) {
                   Column(
                     modifier = Modifier.align(Alignment.Center),

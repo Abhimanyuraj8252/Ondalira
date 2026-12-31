@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
@@ -231,7 +232,7 @@ object AdvancedPreferencesScreen : ScrollableSettingsScreen {
         onDismissRequest = { if (!restoreBusy) pendingRestore = null },
         title = { Text(stringResource(R.string.ond_restore_preview)) },
         text = {
-          Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+          Column(Modifier.fillMaxWidth().heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
             Text(stringResource(R.string.ond_restore_preview_summary, plan.version, selectedCount))
             Text(if (plan.verified) "Backup checksum verified" else "Legacy backup without checksum")
             listOf(
@@ -350,7 +351,7 @@ object AdvancedPreferencesScreen : ScrollableSettingsScreen {
         onDismissRequest = { selectingBackup = false },
         title = { Text(stringResource(R.string.pref_export_settings_title)) },
         text = {
-          Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+          Column(Modifier.fillMaxWidth().heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
             Text(stringResource(R.string.ond_backup_notice))
             listOf(
               BackupPolicy.APPEARANCE to R.string.pref_appearance_title,
@@ -395,6 +396,7 @@ object AdvancedPreferencesScreen : ScrollableSettingsScreen {
             modifier =
               Modifier
                 .fillMaxWidth()
+                .heightIn(max = 420.dp)
                 .verticalScroll(rememberScrollState()),
           ) {
             Text(

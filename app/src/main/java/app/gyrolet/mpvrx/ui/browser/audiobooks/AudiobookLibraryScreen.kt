@@ -118,6 +118,8 @@ import app.gyrolet.mpvrx.ui.browser.fab.AppFabMenuItem
 import app.gyrolet.mpvrx.ui.browser.fab.AppToggleFab
 import app.gyrolet.mpvrx.ui.browser.fab.AppToggleFabIcon
 import app.gyrolet.mpvrx.ui.browser.fab.FabPlacement
+import app.gyrolet.mpvrx.ui.browser.states.EmptyState
+import app.gyrolet.mpvrx.ui.browser.states.LoadingState
 import app.gyrolet.mpvrx.ui.components.InlineSearchBar
 import app.gyrolet.mpvrx.ui.icons.AppIcon
 import app.gyrolet.mpvrx.ui.icons.Icon
@@ -477,63 +479,36 @@ fun AudiobookLibraryContent(isMusicTabMode: Boolean = false) {
       if (isAbsSource) {
         // --- AUDIOBOOKSHELF VIEW ---
         when {
-          absState.servers.isEmpty() -> {
-            Column(
-              Modifier.fillMaxSize().padding(24.dp),
-              verticalArrangement = Arrangement.Center,
-              horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-              Surface(shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.secondaryContainer) {
-                Box(Modifier.size(84.dp), contentAlignment = Alignment.Center) {
-                  androidx.compose.material3.Icon(
-                    painter = painterResource(R.drawable.ic_audiobookshelf),
-                    contentDescription = null,
-                    modifier = Modifier.size(42.dp),
-                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                  )
+          absState.servers.isEmpty() ->
+            EmptyState(
+              icon = Icons.RoundedFilled.MenuBook,
+              title = stringResource(R.string.pref_audiobookshelf_no_server),
+              message = stringResource(R.string.pref_audiobookshelf_add_server_desc),
+              action = {
+                Button(
+                  onClick = { backStack.navigateTo(MediaServersPreferencesScreen) },
+                  shapes = ButtonDefaults.shapes(),
+                ) {
+                  Text(stringResource(R.string.pref_audiobookshelf_add_server))
                 }
-              }
-              Text(
-                stringResource(R.string.pref_audiobookshelf_no_server),
-                modifier = Modifier.padding(16.dp),
-                style = MaterialTheme.typography.titleLargeEmphasized,
-                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-              )
-              Button(
-                onClick = { backStack.navigateTo(MediaServersPreferencesScreen) },
-                shapes = ButtonDefaults.shapes(),
-              ) {
-                Text(stringResource(R.string.pref_audiobookshelf_add_server))
-              }
-            }
-          }
-          absState.isLoading && absState.books.isEmpty() -> {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-              CircularProgressIndicator()
-            }
-          }
-          visibleAbsBooks.isEmpty() -> {
-            Column(
-              Modifier.fillMaxSize().padding(24.dp),
-              verticalArrangement = Arrangement.Center,
-              horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-              Icon(
-                Icons.RoundedFilled.MenuBook,
-                null,
-                modifier = Modifier.size(64.dp),
-                tint = MaterialTheme.colorScheme.secondary,
-              )
-              Text(
-                stringResource(R.string.audiobook_empty),
-                modifier = Modifier.padding(16.dp),
-                style = MaterialTheme.typography.titleLargeEmphasized,
-              )
-              Button(shape = AppShapeScale.large, onClick = { absModel.refresh() }) {
-                Text(stringResource(R.string.ui_refresh))
-              }
-            }
-          }
+              },
+            )
+          absState.isLoading && absState.books.isEmpty() ->
+            LoadingState(
+              icon = Icons.RoundedFilled.MenuBook,
+              title = stringResource(R.string.audiobooks_title),
+            )
+          visibleAbsBooks.isEmpty() ->
+            EmptyState(
+              icon = Icons.RoundedFilled.MenuBook,
+              title = stringResource(R.string.audiobook_empty),
+              message = "",
+              action = {
+                Button(shape = AppShapeScale.large, onClick = { absModel.refresh() }) {
+                  Text(stringResource(R.string.ui_refresh))
+                }
+              },
+            )
           layoutMode == MediaLayoutMode.GRID -> {
             LazyVerticalGrid(
               columns = GridCells.Adaptive(minSize = 145.dp),
@@ -617,44 +592,42 @@ fun AudiobookLibraryContent(isMusicTabMode: Boolean = false) {
         }
         when {
           books == null ->
-            Box(
-              Modifier.fillMaxSize(),
-              contentAlignment = Alignment.Center,
-            ) { CircularProgressIndicator() }
+            LoadingState(
+              icon = Icons.RoundedFilled.MenuBook,
+              title = stringResource(R.string.audiobooks_title),
+            )
           visibleLocalBooks.isEmpty() ->
-            Column(
-              Modifier.fillMaxSize().padding(24.dp),
-              verticalArrangement = Arrangement.Center,
-              horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-              Icon(
-                Icons.RoundedFilled.MenuBook,
-                null,
-                modifier = Modifier.size(64.dp),
-                tint = MaterialTheme.colorScheme.secondary,
-              )
-              Text(
-                stringResource(R.string.audiobook_empty),
-                modifier = Modifier.padding(16.dp),
-                style = MaterialTheme.typography.titleLargeEmphasized,
-              )
-              if (books.orEmpty().isEmpty()) {
-                Button(
-                  onClick = { files.launch(arrayOf("*/*")) },
-                  enabled = importing == null,
-                  shapes = ButtonDefaults.shapes(),
-                ) {
-                  Text(stringResource(R.string.audiobook_import_files))
-                }
-                FilledTonalButton(
-                  onClick = { folder.launch(null) },
-                  enabled = importing == null,
-                  shapes = ButtonDefaults.shapes(),
-                ) {
-                  Text(stringResource(R.string.audiobook_import_folder))
-                }
-              }
-            }
+            EmptyState(
+              icon = Icons.RoundedFilled.MenuBook,
+              title = stringResource(R.string.audiobook_empty),
+              message = "",
+              action =
+                if (books.orEmpty().isEmpty()) {
+                  {
+                    Column(
+                      horizontalAlignment = Alignment.CenterHorizontally,
+                      verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                      Button(
+                        onClick = { files.launch(arrayOf("*/*")) },
+                        enabled = importing == null,
+                        shapes = ButtonDefaults.shapes(),
+                      ) {
+                        Text(stringResource(R.string.audiobook_import_files))
+                      }
+                      FilledTonalButton(
+                        onClick = { folder.launch(null) },
+                        enabled = importing == null,
+                        shapes = ButtonDefaults.shapes(),
+                      ) {
+                        Text(stringResource(R.string.audiobook_import_folder))
+                      }
+                    }
+                  }
+                } else {
+                  null
+                },
+            )
           layoutMode == MediaLayoutMode.GRID ->
             LazyVerticalGrid(
               columns = GridCells.Adaptive(minSize = 145.dp),

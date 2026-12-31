@@ -533,16 +533,22 @@ internal fun WatchMenu(targets: List<WatchTarget>) {
   }
   if (undo != null || failed) {
     val close = { undo = null; failed = false }
-    androidx.compose.material3.AlertDialog(
+    app.gyrolet.mpvrx.presentation.components.AppAlertDialog(
       onDismissRequest = close,
       text = { Text(if (failed) stringResource(R.string.ond_failed) else stringResource(R.string.ond_changed, undo?.keys?.size ?: 0)) },
       confirmButton = {
-        androidx.compose.material3.TextButton(onClick = close) { Text(stringResource(R.string.ui_done)) }
+        app.gyrolet.mpvrx.presentation.components.AppDialogTextButton(onClick = close) {
+          Text(stringResource(R.string.ui_done))
+        }
       },
       dismissButton = {
-        if (undo != null) androidx.compose.material3.TextButton(enabled = !busy, onClick = { apply(null) }) {
-          Text(stringResource(R.string.ond_undo))
-        }
+        if (undo != null)
+          app.gyrolet.mpvrx.presentation.components.AppDialogTextButton(
+            enabled = !busy,
+            onClick = { apply(null) },
+          ) {
+            Text(stringResource(R.string.ond_undo))
+          }
       },
     )
   }

@@ -10,6 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import me.zhanghai.compose.preference.ProvidePreferenceLocals
 import me.zhanghai.compose.preference.preferenceTheme
 
@@ -37,8 +38,11 @@ internal fun ProvideExpressivePreferenceLocals(
             end = SettingsLayout.horizontalMargin,
             bottom = SettingsLayout.sectionHeaderBottom,
           ),
-        categoryColor = colors.primary,
-        categoryTextStyle = typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+        // Matches PreferenceSectionHeader exactly so library categories and hand-built
+        // section headers read as one hierarchy (quiet onSurface, not accent-coloured).
+        categoryColor = colors.onSurface,
+        categoryTextStyle =
+          typography.titleSmall.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 0.1.sp),
         padding =
           PaddingValues(
             horizontal = SettingsLayout.rowHorizontalPadding,
@@ -47,7 +51,7 @@ internal fun ProvideExpressivePreferenceLocals(
         horizontalSpacing = horizontalSpacing,
         verticalSpacing = 3.dp,
         iconContainerMinWidth = 40.dp,
-        iconColor = colors.primary,
+        iconColor = colors.onSurfaceVariant,
         titleColor = colors.onSurface,
         // Same title weight as SwitchPreference (bodyLargeEmphasized) so switch, list and
         // slider rows in one card do not alternate between Medium and SemiBold titles.

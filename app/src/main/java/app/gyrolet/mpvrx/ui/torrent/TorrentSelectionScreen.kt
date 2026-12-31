@@ -8,7 +8,6 @@ import android.content.Context
 import android.content.SharedPreferences
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -55,8 +54,11 @@ import app.gyrolet.mpvrx.R
 import app.gyrolet.mpvrx.domain.torrent.TorrentFileItem
 import app.gyrolet.mpvrx.domain.torrent.formatTorrentBytes
 import app.gyrolet.mpvrx.presentation.components.RemoteImage
+import app.gyrolet.mpvrx.ui.browser.states.EmptyState
+import app.gyrolet.mpvrx.ui.browser.states.LoadingState
 import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
+import app.gyrolet.mpvrx.ui.theme.LocalSoftGlassActive
 import app.gyrolet.mpvrx.utils.media.MediaInfoParser
 
 private const val VIEWED_TORRENT_FILES_PREFS = "torrent_viewed_files"
@@ -104,6 +106,7 @@ private fun TorrentReadyScreen(
     Box(modifier = Modifier.fillMaxSize()) {
       val backdropUrl = artwork.backdropUrl
       if (!backdropUrl.isNullOrBlank()) {
+        val glass = LocalSoftGlassActive.current
         RemoteImage(
           url = backdropUrl,
           contentDescription = null,
@@ -111,9 +114,9 @@ private fun TorrentReadyScreen(
             Modifier
               .fillMaxWidth()
               .aspectRatio(16f / 9f)
-              .blur(20.dp),
+              .then(if (glass) Modifier.blur(20.dp) else Modifier),
           contentScale = ContentScale.Crop,
-          alpha = 0.4f,
+          alpha = if (glass) 0.4f else 0.18f,
         )
         Box(
           modifier =
@@ -149,6 +152,8 @@ private fun TorrentReadyScreen(
             style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.Bold,
             modifier = Modifier.weight(1f),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
           )
           if (state.launchingFileIndex != null) {
             CircularProgressIndicator(
@@ -289,20 +294,12 @@ private fun TorrentReadyScreen(
 
         // File list
         if (displayedFiles.isEmpty()) {
-          Box(
-            modifier =
-              Modifier
-                .fillMaxWidth()
-                .weight(1f)
-                .padding(24.dp),
-            contentAlignment = Alignment.Center,
-          ) {
-            Text(
-              text = stringResource(R.string.ui_no_matching_episodes),
-              style = MaterialTheme.typography.bodyMedium,
-              color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-          }
+          EmptyState(
+            icon = Icons.RoundedFilled.Search,
+            title = stringResource(R.string.ui_no_matching_episodes),
+            message = stringResource(R.string.ui_try_a_different_search_term),
+            modifier = Modifier.weight(1f),
+          )
         } else {
           LazyColumn(
             modifier =
@@ -563,14 +560,16 @@ private fun TorrentFileRow(
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.primary,
             fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
           )
         }
         Text(
           text = file.name,
           style = MaterialTheme.typography.bodyMedium,
           fontWeight = FontWeight.SemiBold,
-          maxLines = 1,
-          modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE, repeatDelayMillis = 2000),
+          maxLines = 2,
+          overflow = TextOverflow.Ellipsis,
         )
         Text(
           text =
@@ -581,6 +580,7 @@ private fun TorrentFileRow(
           style = MaterialTheme.typography.labelSmall,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
           maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
         )
       }
 
@@ -619,33 +619,17 @@ private fun TorrentLoadingScreen(onBack: () -> Unit) {
     modifier = Modifier.fillMaxSize(),
     color = MaterialTheme.colorScheme.surface,
   ) {
-    Column(
-      modifier =
-        Modifier
-          .fillMaxSize()
-          .statusBarsPadding()
-          .padding(20.dp),
-      horizontalAlignment = Alignment.CenterHorizontally,
-      verticalArrangement = Arrangement.Center,
-    ) {
-      CircularProgressIndicator(modifier = Modifier.size(48.dp), strokeWidth = 3.dp)
-      Spacer(modifier = Modifier.height(20.dp))
-      Text(
-        text = stringResource(R.string.torrent_picker_preparing_title),
-        style = MaterialTheme.typography.titleMedium,
-        fontWeight = FontWeight.Bold,
-      )
-      Spacer(modifier = Modifier.height(8.dp))
-      Text(
-        text = stringResource(R.string.torrent_picker_preparing_description),
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-      )
-      Spacer(modifier = Modifier.height(24.dp))
-      TextButton(onClick = onBack) {
-        Text(stringResource(android.R.string.cancel))
-      }
-    }
+    LoadingState(
+      icon = Icons.RoundedFilled.CloudDownload,
+      title = stringResource(R.string.torrent_picker_preparing_title),
+      message = stringResource(R.string.torrent_picker_preparing_description),
+      modifier = Modifier.statusBarsPadding(),
+      action = {
+        TextButton(onClick = onBack) {
+          Text(stringResource(android.R.string.cancel))
+        }
+      },
+    )
   }
 }
 
@@ -660,38 +644,22 @@ private fun TorrentErrorScreen(
     modifier = Modifier.fillMaxSize(),
     color = MaterialTheme.colorScheme.surface,
   ) {
-    Column(
-      modifier =
-        Modifier
-          .fillMaxSize()
-          .statusBarsPadding()
-          .padding(20.dp),
-      horizontalAlignment = Alignment.CenterHorizontally,
-      verticalArrangement = Arrangement.Center,
-    ) {
-      Text(
-        text = stringResource(R.string.torrent_picker_error_title),
-        style = MaterialTheme.typography.titleMedium,
-        fontWeight = FontWeight.Bold,
-      )
-      Spacer(modifier = Modifier.height(12.dp))
-      Text(
-        text = message,
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        maxLines = 4,
-        overflow = TextOverflow.Ellipsis,
-      )
-      Spacer(modifier = Modifier.height(24.dp))
-      Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        TextButton(onClick = onBack) {
-          Text(stringResource(android.R.string.cancel))
+    EmptyState(
+      icon = Icons.RoundedFilled.ErrorOutline,
+      title = stringResource(R.string.torrent_picker_error_title),
+      message = message,
+      modifier = Modifier.statusBarsPadding(),
+      action = {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+          TextButton(onClick = onBack) {
+            Text(stringResource(android.R.string.cancel))
+          }
+          TextButton(onClick = onRetry) {
+            Text(stringResource(R.string.torrent_picker_retry))
+          }
         }
-        TextButton(onClick = onRetry) {
-          Text(stringResource(R.string.torrent_picker_retry))
-        }
-      }
-    }
+      },
+    )
   }
 }
 

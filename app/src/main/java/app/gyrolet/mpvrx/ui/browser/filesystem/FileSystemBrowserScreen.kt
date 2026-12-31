@@ -52,7 +52,6 @@ import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -1730,7 +1729,7 @@ private fun FileSystemBrowserContent(
       LoadingState(
         icon = Icons.RoundedFilled.Folder,
         title = stringResource(R.string.ui_scanning_for_videos),
-        message = "Please wait while we search your device",
+        message = stringResource(R.string.ui_scanning_message),
         modifier = modifier.fillMaxSize().padding(bottom = 80.dp),
       )
     }
@@ -1756,7 +1755,7 @@ private fun FileSystemBrowserContent(
         EmptyState(
           icon = Icons.RoundedFilled.FolderOpen,
           title = stringResource(R.string.ui_empty_folder),
-          message = "This folder contains no videos or subfolders",
+          message = stringResource(R.string.ui_empty_folder_message),
         )
       }
     }
@@ -2330,7 +2329,7 @@ private fun FileSystemSearchContent(
           EmptyState(
             icon = Icons.RoundedFilled.Search,
             title = stringResource(R.string.ui_no_results_found),
-            message = "No files or folders match \"$searchQuery\"",
+            message = stringResource(R.string.ui_no_results_message, searchQuery),
           )
         }
       }

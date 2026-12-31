@@ -2030,6 +2030,7 @@ private fun <T> ScanFilterOptionsDialog(
   onDismiss: () -> Unit,
 ) {
   AlertDialog(
+    scrollableBody = true,
     onDismissRequest = onDismiss,
     title = { Text(stringResource(title)) },
     text = {

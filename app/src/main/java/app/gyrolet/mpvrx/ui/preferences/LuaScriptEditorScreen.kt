@@ -698,6 +698,7 @@ data class LuaScriptEditorScreen(
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                       )
                     }
                   }
@@ -901,6 +902,7 @@ data class LuaScriptEditorScreen(
                   style = MaterialTheme.typography.labelMedium.copy(fontFamily = FontFamily.Monospace),
                   fontWeight = FontWeight.SemiBold,
                   maxLines = 1,
+                  overflow = TextOverflow.Ellipsis,
                 )
                 if (canSave) {
                   IconButton(

@@ -453,6 +453,13 @@
   <string name="pref_audio_visualizer_style_aurora">Aurora Waves</string>
   <string name="pref_audio_visualizer_style_neon_ring">Neon Ring</string>
   <string name="pref_audio_visualizer_style_spectrum">Spectrum Bars</string>
+    <string name="lyrics_sync_earlier">Earlier</string>
+  <string name="lyrics_sync_later">Later</string>
+  <string name="lyrics_sync_earlier_by">Lyrics earlier by %1$s</string>
+  <string name="lyrics_sync_later_by">Lyrics later by %1$s</string>
+  <string name="lyrics_sync_offset_value">Sync: %1$s</string>
+  <string name="lyrics_sync_reset">Reset sync offset</string>
+  <string name="plugin_checksum_copied">Checksum copied</string>
   <string name="audio_visualizer_immersive_title">Immersive visualizer</string>
   <string name="audio_visualizer_immersive_subtitle">Full-screen visualizer, tap to show controls</string>
 
@@ -1421,6 +1428,12 @@
   <string name="ui_error_loading_files">Error loading files</string>
   <string name="ui_empty_folder">Empty folder</string>
   <string name="ui_scanning_for_videos">Scanning for videos…</string>
+  <string name="ui_scanning_message">Please wait while we search your device</string>
+  <string name="ui_empty_folder_message">This folder contains no videos or subfolders</string>
+  <string name="ui_no_results_message">No files or folders match \"%1$s\"</string>
+  <string name="home_quick_watch_inbox">Watch Inbox</string>
+  <string name="home_quick_studio">Studio</string>
+  <string name="folder_new_count">%1$d new</string>
   <string name="ui_no_video_folders_found">No video folders found</string>
   <string name="ui_no_videos_in_folder">No videos in this folder</string>
   <string name="ui_no_playlists_found">No playlists found</string>

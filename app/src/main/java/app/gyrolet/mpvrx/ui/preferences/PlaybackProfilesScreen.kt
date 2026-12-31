@@ -486,19 +486,19 @@ private fun ProfilePresetCard(
     modifier = modifier.clip(shape).clickable(onClick = onClick),
     shape = shape,
     color = if (selected) cs.primaryContainer.copy(alpha = 0.6f) else cs.surfaceContainer,
-    border = BorderStroke(if (selected) 1.5.dp else 1.dp, if (selected) cs.primary else cs.outlineVariant.copy(alpha = 0.45f)),
+    border = BorderStroke(1.dp, if (selected) cs.primary.copy(alpha = 0.55f) else cs.outlineVariant.copy(alpha = 0.45f)),
   ) {
     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
       Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-        Surface(shape = RoundedCornerShape(12.dp), color = if (selected) cs.primary else cs.secondaryContainer) {
+        Surface(shape = RoundedCornerShape(12.dp), color = if (selected) cs.primaryContainer else cs.secondaryContainer) {
           Box(modifier = Modifier.size(36.dp), contentAlignment = Alignment.Center) {
-            Icon(icon, null, Modifier.size(20.dp), tint = if (selected) cs.onPrimary else cs.onSecondaryContainer)
+            Icon(icon, null, Modifier.size(20.dp), tint = if (selected) cs.onPrimaryContainer else cs.onSecondaryContainer)
           }
         }
         if (selected) {
-          Surface(shape = CircleShape, color = cs.primary) {
+          Surface(shape = CircleShape, color = cs.onPrimaryContainer) {
             Box(modifier = Modifier.size(22.dp), contentAlignment = Alignment.Center) {
-              Icon(Icons.RoundedFilled.Check, null, Modifier.size(14.dp), tint = cs.onPrimary)
+              Icon(Icons.RoundedFilled.Check, null, Modifier.size(14.dp), tint = cs.primaryContainer)
             }
           }
         }

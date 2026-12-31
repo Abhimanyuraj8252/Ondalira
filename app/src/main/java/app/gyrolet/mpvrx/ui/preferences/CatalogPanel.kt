@@ -5,9 +5,11 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import app.gyrolet.mpvrx.preferences.BackupInputStream
 import app.gyrolet.mpvrx.presentation.components.AppTextField as OutlinedTextField
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.*
@@ -43,14 +45,20 @@ internal fun CatalogPanel(
   val current = catalog
   OutlinedCard(Modifier.fillMaxWidth()) {
     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-      Text("Publisher catalog", style = MaterialTheme.typography.titleMedium)
+      Text("Publisher catalog", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
       if (current == null) {
-        Text("Use a public raw.githubusercontent.com URL. Confirm the publisher’s key fingerprint separately before connecting.", style = MaterialTheme.typography.bodySmall)
+        Text("Use a public raw.githubusercontent.com URL. Confirm the publisher’s key fingerprint separately before connecting.",
+          style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         OutlinedTextField(url, { url = it.trim().take(512) }, enabled = !busy, singleLine = true, label = { Text("HTTPS catalog URL") })
         OutlinedTextField(pin, { pin = it.trim().lowercase().replace(":", "") }, enabled = !busy, singleLine = true, label = { Text("Public key SHA-256 · hex") })
       } else {
-        Text("Verified · Revision " + current.revision + " · " + current.actions.size + " actions")
-        Text(url + "\n" + current.signer, style = MaterialTheme.typography.bodySmall)
+        Text("Verified · Revision " + current.revision + " · " + current.actions.size + " actions",
+          style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+        SelectionContainer {
+          Text(url, style = MaterialTheme.typography.labelSmall, fontFamily = FontFamily.Monospace,
+            color = MaterialTheme.colorScheme.onSurfaceVariant, softWrap = true)
+        }
+        PluginHashText("Publisher key (SHA-256)", current.signer)
       }
       if (busy) LinearProgressIndicator()
       if (message.isNotEmpty()) Text(message, style = MaterialTheme.typography.bodySmall)
@@ -64,7 +72,7 @@ internal fun CatalogPanel(
                 val request = Request.Builder().url(url).build()
                 val raw = catalogClient.newCall(request).execute().use { response ->
                   require(response.code == 200)
-                  BackupInputStream(checkNotNull(response.body).byteStream(), SignedCatalog.LIMIT.toLong())
+                  checkNotNull(response.body).byteStream()
                     .readBytes().decodeToString(throwOnInvalidSequence = true)
                 }
                 val verified = SignedCatalog.verify(raw, pin)

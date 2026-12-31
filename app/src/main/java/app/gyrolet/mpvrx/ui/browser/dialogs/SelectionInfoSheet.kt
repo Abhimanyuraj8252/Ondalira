@@ -99,6 +99,7 @@ import app.gyrolet.mpvrx.ui.player.videoCodecBadge
 import app.gyrolet.mpvrx.ui.theme.AppConnectedControlShapeTokens
 import app.gyrolet.mpvrx.ui.theme.AppConnectedShapeTokens
 import app.gyrolet.mpvrx.ui.theme.AppMotion
+import app.gyrolet.mpvrx.ui.theme.accentAmber
 import app.gyrolet.mpvrx.ui.theme.ConnectedLayout
 import app.gyrolet.mpvrx.ui.theme.rememberConnectedShape
 import app.gyrolet.mpvrx.ui.theme.spacing
@@ -945,7 +946,7 @@ private fun SelectionInfoStat(
         0 -> MaterialTheme.colorScheme.primary
         1 -> MaterialTheme.colorScheme.secondary
         2 -> MaterialTheme.colorScheme.tertiary
-        else -> Color(0xFFFFB300)
+        else -> MaterialTheme.colorScheme.accentAmber()
       },
     index = index,
     itemCount = count,

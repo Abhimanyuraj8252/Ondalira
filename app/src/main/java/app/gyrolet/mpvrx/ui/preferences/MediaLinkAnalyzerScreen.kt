@@ -203,7 +203,7 @@ object MediaLinkAnalyzerScreen : ScrollableSettingsScreen {
                     shape = AppShapeScale.medium,
                     selected = selectedPresetId == id,
                     onClick = { selectedPresetId = id },
-                    label = { Text(label, maxLines = 1, softWrap = false) },
+                    label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                   )
                 }
                 Spacer(modifier = Modifier.width(8.dp))

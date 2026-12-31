@@ -62,6 +62,7 @@ import app.gyrolet.mpvrx.preferences.SecureFolderPreferences
 import app.gyrolet.mpvrx.preferences.preference.collectAsState
 import app.gyrolet.mpvrx.ui.components.InlineSearchBar
 import app.gyrolet.mpvrx.ui.icons.Icon
+import app.gyrolet.mpvrx.ui.browser.states.EmptyState
 import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.player.controls.components.tvFocusHighlight
 import app.gyrolet.mpvrx.ui.tv.isTelevision
@@ -296,6 +297,8 @@ object SettingsSearchScreen : ScrollableSettingsScreen {
                       modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
                       style = MaterialTheme.typography.labelLarge,
                       color = MaterialTheme.colorScheme.onSurface,
+                      maxLines = 1,
+                      overflow = TextOverflow.Ellipsis,
                     )
                   }
                 }
@@ -303,28 +306,11 @@ object SettingsSearchScreen : ScrollableSettingsScreen {
             }
           }
         } else if (searchResults.isEmpty()) {
-          // No results
-          Box(
-            modifier = Modifier.fillMaxSize(),
-            contentAlignment = Alignment.Center,
-          ) {
-            Column(
-              horizontalAlignment = Alignment.CenterHorizontally,
-              verticalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
-              Icon(
-                imageVector = Icons.RoundedFilled.Settings,
-                contentDescription = null,
-                modifier = Modifier.size(64.dp),
-                tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.52f),
-              )
-              Text(
-                text = stringResource(R.string.settings_search_no_results),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-              )
-            }
-          }
+          EmptyState(
+            icon = Icons.RoundedFilled.Search,
+            title = stringResource(R.string.settings_search_no_results),
+            message = stringResource(R.string.ui_try_a_different_search_term),
+          )
         } else {
           LazyColumn(
             modifier = Modifier.fillMaxSize(),
@@ -430,7 +416,7 @@ private fun SearchResultItem(
     ) {
       Surface(
         shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.primaryContainer,
+        color = MaterialTheme.colorScheme.secondaryContainer,
       ) {
         Box(
           modifier = Modifier.size(44.dp),
@@ -439,7 +425,7 @@ private fun SearchResultItem(
           Icon(
             imageVector = Icons.RoundedFilled.Settings,
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+            tint = MaterialTheme.colorScheme.onSecondaryContainer,
             modifier = Modifier.size(24.dp),
           )
         }
@@ -471,13 +457,15 @@ private fun SearchResultItem(
 
         Surface(
           shape = MaterialTheme.shapes.extraSmall,
-          color = MaterialTheme.colorScheme.tertiaryContainer,
+          color = MaterialTheme.colorScheme.secondaryContainer,
         ) {
           Text(
             text = localizedSearchCategory(preference.category),
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
             style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onTertiaryContainer,
+            color = MaterialTheme.colorScheme.onSecondaryContainer,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
           )
         }
       }

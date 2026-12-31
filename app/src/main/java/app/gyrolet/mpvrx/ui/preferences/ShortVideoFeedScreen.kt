@@ -395,7 +395,7 @@ object ShortVideoFeedScreen : ScrollableSettingsScreen {
                   modifier = Modifier.fillMaxSize(),
                 )
               } else {
-                Box(modifier = Modifier.fillMaxSize().background(Color(0xFF0A0D14)))
+                Box(modifier = Modifier.fillMaxSize().background(Color.Black))
               }
 
               // Bottom scrim + metadata

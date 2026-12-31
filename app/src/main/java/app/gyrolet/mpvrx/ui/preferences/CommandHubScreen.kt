@@ -29,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.gyrolet.mpvrx.presentation.Screen
 import app.gyrolet.mpvrx.presentation.components.AppTextField
@@ -162,7 +163,7 @@ object CommandHubScreen : ScrollableSettingsScreen {
         }
         if (hits.isNotEmpty()) {
           item { PreferenceSectionHeader(title = "Local matches · ${hits.size}", topPadding = 4.dp) }
-          items(hits) { hit ->
+          items(hits, key = { hit -> "${hit.kind}:${hit.path}:${hit.label}:${hit.seconds}:${hit.detail}" }) { hit ->
             val hasPath = hit.path.isNotBlank()
             val file = if (hasPath) java.io.File(hit.path) else null
             val folder = file?.parent.orEmpty()
@@ -188,10 +189,20 @@ object CommandHubScreen : ScrollableSettingsScreen {
                   }
                 }
               }) {
-                Text("[${hit.kind.name}] ${hit.label}" + (hit.seconds?.let { " · ${it.toInt()}s" } ?: ""))
+                Text(
+                  "[${hit.kind.name}] ${hit.label}" + (hit.seconds?.let { " · ${it.toInt()}s" } ?: ""),
+                  maxLines = 2,
+                  overflow = TextOverflow.Ellipsis,
+                )
               }
               if (hasPath) {
-                Text(hit.path, style = MaterialTheme.typography.bodySmall, maxLines = 2)
+                Text(
+                  hit.path,
+                  style = MaterialTheme.typography.bodySmall,
+                  color = MaterialTheme.colorScheme.onSurfaceVariant,
+                  maxLines = 1,
+                  overflow = TextOverflow.Ellipsis,
+                )
                 if (folder.isNotBlank()) {
                   androidx.compose.material3.TextButton(onClick = {
                     folders = if (folder in folders) folders - folder else folders + folder
@@ -200,7 +211,13 @@ object CommandHubScreen : ScrollableSettingsScreen {
                   }) { Text(if (folder in folders) "Stop searching subtitles in this folder" else "Search SRT/VTT in this folder") }
                 }
               } else if (hit.detail.isNotBlank()) {
-                Text(hit.detail, style = MaterialTheme.typography.bodySmall, maxLines = 1)
+                Text(
+                  hit.detail,
+                  style = MaterialTheme.typography.bodySmall,
+                  color = MaterialTheme.colorScheme.onSurfaceVariant,
+                  maxLines = 1,
+                  overflow = TextOverflow.Ellipsis,
+                )
               }
             }
           }

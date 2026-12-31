@@ -97,8 +97,8 @@ internal fun SettingsNavigationRow(
     if (icon != null) {
       Surface(
         shape = MaterialTheme.shapes.largeIncreased,
-        color = colors.primaryContainer,
-        contentColor = colors.onPrimaryContainer,
+        color = colors.secondaryContainer,
+        contentColor = colors.onSecondaryContainer,
       ) {
         Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
           Icon(icon, contentDescription = null, modifier = Modifier.size(24.dp))

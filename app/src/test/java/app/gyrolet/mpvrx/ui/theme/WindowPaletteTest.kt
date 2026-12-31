@@ -30,6 +30,18 @@ class WindowPaletteTest {
   }
 
   @Test
+  fun defaultThemeBrandAccentReplacesPalettePrimary() {
+    // Appearance previews resolve through this same window palette, so these
+    // are the accents the Lavender card must show — not its stored primary.
+    val light = AppTheme.Lavender.getLightColorScheme().windowPalette(brand = true, glass = false, dark = false, gray = false)
+    val dark = AppTheme.Lavender.getDarkColorScheme().windowPalette(brand = true, glass = false, dark = true, gray = false)
+    val gray = AppTheme.Lavender.getGrayColorScheme().windowPalette(brand = true, glass = false, dark = true, gray = true)
+    assertEquals(Color(0xFFBC392C), light.primary)
+    assertEquals(Color(0xFF54E1E9), dark.primary)
+    assertEquals(Color(0xFF99DEB0), gray.primary)
+  }
+
+  @Test
   fun customAccentAndAmoledCanvasSurviveGlassToggle() {
     val base = darkColorScheme(primary = Color(0xFFDE9CE7), background = Color.Black)
     for (glass in listOf(false, true)) {

@@ -3455,14 +3455,18 @@ fun AudioPlayerControls(
         val precisePosition = viewModel.precisePosition.collectAsStateWithLifecycle()
         val paused by PlaybackSession.propBoolean["pause"].collectAsState()
         val playbackSpeed by PlaybackSession.propFloat["speed"].collectAsState()
+        val audioDelaySeconds by PlaybackSession.propDouble["audio-delay"].collectAsState()
 
-        val syncOffsetMs = lyricsState.syncOffsetMs
+        // Lyrics follow the heard audio: sync offset minus mpv audio-delay.
+        // Buffering/seeking freeze extrapolation inside the clock.
         val smoothPositionMs =
           rememberSmoothedPositionMs(
-            rawPositionMs = { (precisePosition.value * 1000).toLong() + syncOffsetMs },
+            rawPositionMs = { (precisePosition.value * 1000).toLong() },
             isPlaying = paused == false,
             speed = playbackSpeed ?: 1f,
-            syncOffsetMs = syncOffsetMs,
+            shiftMs =
+              app.gyrolet.mpvrx.utils.media.LyricsUtils
+                .lyricsShiftMs(lyricsState.syncOffsetMs, audioDelaySeconds),
           )
         val activeIndex by remember(syncedLines, smoothPositionMs) {
           derivedStateOf {

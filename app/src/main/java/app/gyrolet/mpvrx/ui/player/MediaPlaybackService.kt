@@ -74,6 +74,7 @@ import app.gyrolet.mpvrx.preferences.SubtitlesPreferences
 import app.gyrolet.mpvrx.preferences.notificationSeekStep
 import app.gyrolet.mpvrx.repository.lyrics.LyricsRepository
 import app.gyrolet.mpvrx.ui.components.AppToast
+import app.gyrolet.mpvrx.ui.preferences.PluginPlaybackEventBridge
 import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.player.floating.FloatingLyricsController
 import app.gyrolet.mpvrx.ui.player.floating.PopupPlayerWindow
@@ -597,6 +598,7 @@ class MediaPlaybackService :
   @Volatile private var volumeBeforeDuck: Double? = null
   private var noisyReceiverRegistered = false
   private var playbackObserversStarted = false
+  private val pluginEventBridge = PluginPlaybackEventBridge(this)
   private var handledEofGeneration: Long? = null
   private var eofValidationRetryJob: Job? = null
 
@@ -750,6 +752,7 @@ class MediaPlaybackService :
   private fun startPlaybackObservers() {
     if (playbackObserversStarted) return
     playbackObserversStarted = true
+    pluginEventBridge.start(serviceScope)
     serviceScope.launch {
       audioPreferences.floatingLyricsEnabled.changes().distinctUntilChanged().collect { wanted ->
         if (!wanted ||
@@ -3306,6 +3309,7 @@ class MediaPlaybackService :
       }
     try {
       Log.d(TAG, "Service destroyed")
+      pluginEventBridge.stop()
 
       hidePopupPlayer()
       updateExternalDisplayWakeLock(false)

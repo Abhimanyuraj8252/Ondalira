@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.offset
 import app.gyrolet.mpvrx.ui.liquidglass.connectedGlassRim
 import app.gyrolet.mpvrx.ui.theme.AppMotion
 import app.gyrolet.mpvrx.ui.theme.LocalSoftGlassActive
+import app.gyrolet.mpvrx.ui.theme.ondaliraSoftGlassLightFill
 import app.gyrolet.mpvrx.ui.theme.rememberLowEndDevice
 import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazeState
@@ -70,7 +71,7 @@ internal fun NavigationGlassSurface(
     Box(
       modifier
         .clip(shape)
-        .background(if (isLight) Color(0xC2FFFFFF) else surfaceColor.copy(alpha = 0.78f))
+        .background(if (isLight) ondaliraSoftGlassLightFill else surfaceColor.copy(alpha = 0.78f))
         .border(0.85.dp, neutralRim, shape),
     )
     return

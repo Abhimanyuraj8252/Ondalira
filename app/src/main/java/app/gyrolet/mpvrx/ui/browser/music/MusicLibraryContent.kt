@@ -45,7 +45,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FloatingActionButtonMenu
@@ -143,6 +142,8 @@ import app.gyrolet.mpvrx.ui.browser.components.fastScrollGlyph
 import app.gyrolet.mpvrx.ui.browser.components.mediaItemMotion
 import app.gyrolet.mpvrx.ui.browser.components.rememberBrowserBottomBarBackdrop
 import app.gyrolet.mpvrx.ui.browser.components.rememberVideoSwipeActions
+import app.gyrolet.mpvrx.ui.browser.states.EmptyState
+import app.gyrolet.mpvrx.ui.browser.states.LoadingState
 import app.gyrolet.mpvrx.ui.browser.dialogs.AddToPlaylistDialog
 import app.gyrolet.mpvrx.ui.browser.dialogs.DeleteConfirmationDialog
 import app.gyrolet.mpvrx.ui.browser.dialogs.FolderSortDialog
@@ -830,12 +831,10 @@ fun MusicLibraryContent(
           // Playlists are not part of the condition: the Favorites playlist always exists, which kept
           // the first scan from ever showing this and flashed "No songs found" instead.
           if (isLoading && songs.isEmpty() && albums.isEmpty() && artists.isEmpty()) {
-            Box(
-              modifier = Modifier.fillMaxSize(),
-              contentAlignment = Alignment.Center,
-            ) {
-              CircularProgressIndicator()
-            }
+            LoadingState(
+              icon = Icons.RoundedFilled.Audiotrack,
+              title = stringResource(R.string.ui_music),
+            )
           } else {
             NavigationPager(
               state = pagerState,
@@ -3094,27 +3093,9 @@ private fun CreatePlaylistDialog(
 
 @Composable
 private fun EmptyMusicState(text: String) {
-  Box(
-    modifier =
-      Modifier
-        .fillMaxSize()
-        .padding(32.dp),
-    contentAlignment = Alignment.Center,
-  ) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-      Icon(
-        imageVector = Icons.RoundedFilled.Audiotrack,
-        contentDescription = null,
-        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-        modifier = Modifier.size(64.dp),
-      )
-      Spacer(modifier = Modifier.height(12.dp))
-      Text(
-        text = text,
-        style = MaterialTheme.typography.bodyLarge,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        textAlign = TextAlign.Center,
-      )
-    }
-  }
+  EmptyState(
+    icon = Icons.RoundedFilled.Audiotrack,
+    title = text,
+    message = "",
+  )
 }

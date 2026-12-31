@@ -1289,7 +1289,14 @@ class PlayerViewModel(
         ?.takeUnless { it.timing() == app.gyrolet.mpvrx.domain.lyrics.LyricsTiming.PLAIN }
         ?.synced
         .orEmpty()
-    return chooseMusicBestPart(durationMs, timed, lyrics?.syncOffsetMs ?: 0, replayStart)
+    // Seek target is a media position, so the effective shift is the
+    // sync offset minus audio-delay, as on every lyrics surface.
+    val effectiveOffsetMs =
+      app.gyrolet.mpvrx.utils.media.LyricsUtils
+        .lyricsShiftMs(lyrics?.syncOffsetMs ?: 0, currentAudioDelayMs())
+        .coerceIn(Int.MIN_VALUE.toLong(), Int.MAX_VALUE.toLong())
+        .toInt()
+    return chooseMusicBestPart(durationMs, timed, effectiveOffsetMs, replayStart)
   }
 
   internal fun jumpToBestPart(
@@ -1767,9 +1774,8 @@ class PlayerViewModel(
         val restoredOffsetMs =
           lyricsRepository.lyricsSyncOffset(path, result.selectedSource, result.onlineProvider)
         val activeIndex =
-          app.gyrolet.mpvrx.utils.media.LyricsUtils.getActiveLineIndex(
+          activeLineIndexAtCurrentPosition(
             syncedLines = result.activeLyrics?.synced,
-            positionMs = (precisePosition.value * 1000).toLong(),
             offsetMs = restoredOffsetMs,
           )
         val autoTranslate = allowOnline && audioPreferences.lyricsAutoTranslate.get()
@@ -1900,9 +1906,8 @@ class PlayerViewModel(
               current.syncOffsetMs
             }
           val activeIndex =
-            app.gyrolet.mpvrx.utils.media.LyricsUtils.getActiveLineIndex(
+            activeLineIndexAtCurrentPosition(
               syncedLines = activeLyrics?.synced,
-              positionMs = (precisePosition.value * 1000).toLong(),
               offsetMs = restoredOffsetMs,
             )
           val hasSynced = activeLyrics?.synced?.isNotEmpty() == true
@@ -1946,9 +1951,8 @@ class PlayerViewModel(
       val restoredOffsetMs =
         lyricsRepository.lyricsSyncOffset(path, updatedResult.selectedSource, updatedResult.onlineProvider)
       val activeIndex =
-        app.gyrolet.mpvrx.utils.media.LyricsUtils.getActiveLineIndex(
+        activeLineIndexAtCurrentPosition(
           syncedLines = activeLyrics?.synced,
-          positionMs = (precisePosition.value * 1000).toLong(),
           offsetMs = restoredOffsetMs,
         )
       val hasSynced = activeLyrics?.synced?.isNotEmpty() == true
@@ -2113,13 +2117,31 @@ class PlayerViewModel(
       }
   }
 
+  // Observed on first lyrics use so the cached value stays current
+  // (including the startup default) without a JNI read per position poll.
+  private val lyricsAudioDelayState by lazy { PlaybackSession.propDouble["audio-delay"] }
+
+  /** mpv `audio-delay` in ms; lyrics subtract it to follow the heard audio. */
+  private fun currentAudioDelayMs(): Long =
+    app.gyrolet.mpvrx.utils.media.LyricsUtils.audioDelayMs(lyricsAudioDelayState.value)
+
+  private fun activeLineIndexAtCurrentPosition(
+    syncedLines: List<app.gyrolet.mpvrx.domain.lyrics.SyncedLine>?,
+    offsetMs: Int,
+  ): Int =
+    app.gyrolet.mpvrx.utils.media.LyricsUtils.getActiveLineIndex(
+      syncedLines = syncedLines,
+      positionMs = (precisePosition.value * 1000).toLong(),
+      offsetMs = offsetMs,
+      audioDelayMs = currentAudioDelayMs(),
+    )
+
   private fun currentActiveLineIndex(
     lyrics: app.gyrolet.mpvrx.domain.lyrics.Lyrics?,
     offsetMs: Int,
   ): Int =
-    app.gyrolet.mpvrx.utils.media.LyricsUtils.getActiveLineIndex(
+    activeLineIndexAtCurrentPosition(
       syncedLines = lyrics?.synced,
-      positionMs = (precisePosition.value * 1000).toLong(),
       offsetMs = offsetMs,
     )
 
@@ -2153,10 +2175,7 @@ class PlayerViewModel(
   fun updateLyricsActiveLine() {
     val state = lyricsUiState.value
     val synced = state.lyrics?.synced ?: return
-    val posMs = (precisePosition.value * 1000).toLong()
-    val index =
-      app.gyrolet.mpvrx.utils.media.LyricsUtils
-        .getActiveLineIndex(synced, posMs, state.syncOffsetMs)
+    val index = activeLineIndexAtCurrentPosition(synced, state.syncOffsetMs)
     if (index != state.activeLineIndex) {
       lyricsUiState.value = state.copy(activeLineIndex = index)
     }
@@ -2216,9 +2235,8 @@ class PlayerViewModel(
 
         val translated = outcome.lyrics
         val activeIndex =
-          app.gyrolet.mpvrx.utils.media.LyricsUtils.getActiveLineIndex(
+          activeLineIndexAtCurrentPosition(
             syncedLines = translated.synced,
-            positionMs = (precisePosition.value * 1000).toLong(),
             offsetMs = current.syncOffsetMs,
           )
         lyricsUiState.value =
@@ -2239,9 +2257,8 @@ class PlayerViewModel(
     val current = lyricsUiState.value
     val original = current.originalLyrics ?: current.lyrics ?: return
     val activeIndex =
-      app.gyrolet.mpvrx.utils.media.LyricsUtils.getActiveLineIndex(
+      activeLineIndexAtCurrentPosition(
         syncedLines = original.synced,
-        positionMs = (precisePosition.value * 1000).toLong(),
         offsetMs = current.syncOffsetMs,
       )
     lyricsUiState.value =

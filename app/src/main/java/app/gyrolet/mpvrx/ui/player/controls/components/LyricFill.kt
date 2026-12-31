@@ -156,14 +156,30 @@ internal fun lyricCharacterPosition(
   spans: List<LyricWordSpan>,
   position: Long,
 ): Float {
-  for (span in spans) {
-    if (position < span.start) return span.from.toFloat()
-    if (position < span.end) {
-      val progress = ((position - span.start).toFloat() / (span.end - span.start).coerceAtLeast(1)).coerceIn(0f, 1f)
-      return span.from + (span.to - span.from) * progress
+  if (spans.isEmpty()) return 0f
+  // Binary search for the last span already started; this runs per
+  // drawn frame. Span starts are non-decreasing (word order in every
+  // timed source, romanization intervals tile in order).
+  var low = 0
+  var high = spans.lastIndex
+  var active = -1
+  while (low <= high) {
+    val middle = (low + high) ushr 1
+    if (spans[middle].start <= position) {
+      active = middle
+      low = middle + 1
+    } else {
+      high = middle - 1
     }
   }
-  return if (spans.isEmpty()) 0f else textLength.toFloat()
+  if (active < 0) return spans.first().from.toFloat()
+  val span = spans[active]
+  if (position < span.end) {
+    val progress = ((position - span.start).toFloat() / (span.end - span.start).coerceAtLeast(1)).coerceIn(0f, 1f)
+    return span.from + (span.to - span.from) * progress
+  }
+  // Gap after this word: hold at the next word's first character.
+  return spans.getOrNull(active + 1)?.from?.toFloat() ?: textLength.toFloat()
 }
 
 private fun String.hasIndicScript(): Boolean = any { it in '\u0900'..'\u0DFF' }

@@ -383,7 +383,7 @@ object PodcastLibraryScreen : ScrollableSettingsScreen {
                           refreshSchedule = option
                           PodcastRefreshScheduler.apply(context, option, wifiOnlyRefresh)
                         },
-                        label = { Text(option.label, maxLines = 1, softWrap = false) },
+                        label = { Text(option.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                       )
                     }
                     Spacer(Modifier.width(8.dp))
@@ -545,7 +545,7 @@ object PodcastLibraryScreen : ScrollableSettingsScreen {
                           onClick = {
                             saveFeeds(feeds.map { if (it.url == feed.url) it.copy(retainNextN = n) else it })
                           },
-                          label = { Text("Retain $n", maxLines = 1, softWrap = false) },
+                          label = { Text("Retain $n", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                         )
                       }
                       Spacer(Modifier.width(8.dp))

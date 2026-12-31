@@ -112,6 +112,7 @@ import app.gyrolet.mpvrx.ui.theme.AppConnectedControlShapeTokens
 import app.gyrolet.mpvrx.ui.theme.AppConnectedShapeTokens
 import app.gyrolet.mpvrx.ui.theme.ConnectedLayout
 import app.gyrolet.mpvrx.ui.theme.DarkMode
+import app.gyrolet.mpvrx.ui.theme.accentAmber
 import app.gyrolet.mpvrx.ui.theme.MpvrxTheme
 import app.gyrolet.mpvrx.utils.enableEdgeToEdgeCompat
 import app.gyrolet.mpvrx.ui.theme.rememberConnectedShape
@@ -1087,7 +1088,7 @@ internal object MediaInfoDetails {
                 title = stringResource(R.string.ui_file_size),
                 value = sizeLabel,
                 icon = Icons.RoundedFilled.SdCard,
-                accentColor = Color(0xFFFFB300),
+                accentColor = MaterialTheme.colorScheme.accentAmber(),
                 modifier = Modifier.weight(1f),
               )
             }
@@ -1131,7 +1132,7 @@ internal object MediaInfoDetails {
                 title = stringResource(R.string.ui_bitrate),
                 value = mediaInfo.general.overallBitRate.ifBlank { "Unknown" },
                 icon = Icons.RoundedFilled.Speed,
-                accentColor = Color(0xFFFFB300),
+                accentColor = MaterialTheme.colorScheme.accentAmber(),
                 modifier = Modifier.weight(1f),
               )
             }
@@ -1175,7 +1176,7 @@ internal object MediaInfoDetails {
                 title = stringResource(R.string.ui_bitrate),
                 value = mediaInfo.general.overallBitRate.ifBlank { "Unknown" },
                 icon = Icons.RoundedFilled.Speed,
-                accentColor = Color(0xFFFFB300),
+                accentColor = MaterialTheme.colorScheme.accentAmber(),
                 modifier = Modifier.weight(1f),
               )
             }
@@ -1229,7 +1230,7 @@ internal object MediaInfoDetails {
                 TrackSummaryItem(imageCount, "Image", Icons.RoundedFilled.Palette, MaterialTheme.colorScheme.secondary)
               }
               if (chapterCount > 0) {
-                TrackSummaryItem(chapterCount, "Chapters", Icons.RoundedFilled.ViewList, Color(0xFFFFB300))
+                TrackSummaryItem(chapterCount, "Chapters", Icons.RoundedFilled.ViewList, MaterialTheme.colorScheme.accentAmber())
               }
             }
           }

@@ -13,9 +13,10 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
-import app.gyrolet.mpvrx.preferences.BackupInputStream
 import app.gyrolet.mpvrx.presentation.components.AppTextField as OutlinedTextField
 import app.gyrolet.mpvrx.ui.components.AppSlider
 import kotlinx.coroutines.*
@@ -32,7 +33,7 @@ internal data class PlayerAction(val api: Int, val id: String, val title: String
         s.none { it.isISOControl() || it.category == CharCategory.FORMAT || it == '\u2028' || it == '\u2029' }
     })
     if (script) {
-      require(!source.isNullOrBlank() && source.encodeToByteArray().size <= 2048 && '\u0000' !in source)
+      require(!source.isNullOrBlank() && '\u0000' !in source)
     } else require(source == null && operation in listOf("bookmark", "timestamp"))
   }
   fun render(ms: Long) = SceneRecipe(label = label).bookmarkTitle(ms)
@@ -156,7 +157,7 @@ internal fun ActionStudio(
     scope.launch {
       try { block() }
       catch (e: CancellationException) { throw e }
-      catch (_: Exception) { status = "Could not read or write this file. Check access, package integrity and size (4 KB JSON or 8 KB action VQP)." }
+      catch (_: Exception) { status = "Could not read or write this file. Check access and package integrity." }
       finally { busy = false }
     }
   }
@@ -164,7 +165,7 @@ internal fun ActionStudio(
     if (uri != null) transfer {
       val result = withContext(Dispatchers.IO) {
         val bytes = checkNotNull(context.contentResolver.openInputStream(uri)).use {
-          BackupInputStream(it, 8192L).readBytes()
+          it.readBytes()
         }
         Json.encodeToString(ActionPackage.read(bytes)) to
           ("Local file · " + bytes.size + " bytes\nSHA-256 · " + ActionPackage.hash(bytes))
@@ -187,8 +188,7 @@ internal fun ActionStudio(
     }
   }
   if (editor) {
-    val draft = runCatching { PlayerAction(1, id.trim(), title.trim(), label.trim(), if (scripted) "javascript" else if (writes) "bookmark" else "timestamp", if (scripted) source else null)
-        .also { require(Json.encodeToString(it).encodeToByteArray().size <= 4096) } }.getOrNull()
+    val draft = runCatching { PlayerAction(1, id.trim(), title.trim(), label.trim(), if (scripted) "javascript" else if (writes) "bookmark" else "timestamp", if (scripted) source else null) }.getOrNull()
     AlertDialog(onDismissRequest = { editor = false }, title = { Text(if (editingId == null) "Create player action" else "Edit player action") },
       text = {
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -196,12 +196,12 @@ internal fun ActionStudio(
             supportingText = { Text("Start with a lowercase letter. Use a–z, 0–9 and hyphens.") })
           OutlinedTextField(title, { title = it.take(40) }, singleLine = true, label = { Text("Button title") })
           OutlinedTextField(label, { label = it.take(40) }, singleLine = true, label = { Text("Timestamp label") })
-          FilterChip(selected = writes && !scripted, onClick = { scripted = false; writes = true }, label = { Text("Save bookmark") })
-          FilterChip(selected = !writes && !scripted, onClick = { scripted = false; writes = false }, label = { Text("Show timestamp only") })
-          FilterChip(selected = scripted, onClick = { scripted = true }, label = { Text("JavaScript formatter") })
+          FilterChip(colors = pluginChipColors(), selected = writes && !scripted, onClick = { scripted = false; writes = true }, label = { Text("Save bookmark") })
+          FilterChip(colors = pluginChipColors(), selected = !writes && !scripted, onClick = { scripted = false; writes = false }, label = { Text("Show timestamp only") })
+          FilterChip(colors = pluginChipColors(), selected = scripted, onClick = { scripted = true }, label = { Text("JavaScript formatter") })
           if (scripted) {
-            OutlinedTextField(source, { if (it.encodeToByteArray().size <= 2048) source = it }, minLines = 3, maxLines = 8,
-              label = { Text("Function body") }, supportingText = { Text("Return one short string using positionMs. Up to 2 KB. Test after installation.") })
+            OutlinedTextField(source, { source = it }, minLines = 3, maxLines = 8,
+              label = { Text("Function body") }, supportingText = { Text("Return one short string using positionMs. Test after installation.") })
           } else draft?.let { Text("Preview at 00:42 · " + it.render(42000)) }
         }
       },
@@ -221,12 +221,17 @@ internal fun ActionStudio(
     AlertDialog(onDismissRequest = { review = null }, title = { Text("Review action") },
       text = { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(action.title, style = MaterialTheme.typography.titleMedium)
-        Text(fileInfo, style = MaterialTheme.typography.bodySmall)
+        SelectionContainer {
+          Text(fileInfo, style = MaterialTheme.typography.labelSmall, fontFamily = FontFamily.Monospace,
+            color = MaterialTheme.colorScheme.onSurfaceVariant, softWrap = true)
+        }
         Text("API 1 · " + action.id + "\nPlayer → Chapters")
         Text(if (action.writes) "Reads playback time and writes a bookmark on tap." else "Reads and displays playback time on tap.")
         if (action.script) {
           Text("JavaScript · Reads milliseconds only. Runs in Android System WebView’s isolated engine. Review the entire source before granting access.")
-          Text(action.source.orEmpty(), style = MaterialTheme.typography.bodySmall)
+          SelectionContainer {
+            Text(action.source.orEmpty(), style = MaterialTheme.typography.labelSmall, fontFamily = FontFamily.Monospace, softWrap = true)
+          }
         } else Text("Example · " + action.render(42000))
         if (existing != null) {
           Text("Replacing: " + existing.action.title + " · " + existing.action.operation)
@@ -319,9 +324,9 @@ internal fun ActionStudio(
         }
       }
     }
-    FilterChip(selected = filter == "Discover", onClick = { filter = if (filter == "Discover") "All" else "Discover" },
+    FilterChip(colors = pluginChipColors(), selected = filter == "Discover", onClick = { filter = if (filter == "Discover") "All" else "Discover" },
       label = { Text("Discover") })
-    FilledIconToggleButton(checked = byName, onCheckedChange = { byName = it }) {
+    FilledTonalIconToggleButton(checked = byName, onCheckedChange = { byName = it }) {
       Icon(Icons.RoundedFilled.SortByAlpha, "Sort by name")
     }
   }
@@ -344,7 +349,7 @@ internal fun ActionStudio(
       builtinState == 1 -> "Disabled"
       paused -> "Paused"
       else -> "Active"
-    }, builtinState == 2 && !paused, builtinOpen)
+    }, builtinState == 2 && !paused, open = builtinOpen)
   }
   val recipes = remember {
     listOf(
@@ -367,7 +372,7 @@ internal fun ActionStudio(
       fileInfo = "Verified publisher key · " + catalog.signer
       review = Json.encodeToString(action)
     }
-    Text("Offline examples · Tap to review permissions and source")
+    Text("Offline examples · Tap to review permissions and source", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
   }
   available.forEach { sample ->
     PluginCard(sample.title, "Ondalira · " + sample.operation, "Available", false) {
@@ -377,7 +382,8 @@ internal fun ActionStudio(
     }
   }
   if (filter != "Discover" && matches.isEmpty() && !showBuiltin && available.isEmpty()) {
-    Text(if (query.isBlank()) "No plugins in this view. Select All to browse." else "No matching plugins.")
+    Text(if (query.isBlank()) "No plugins in this view. Select All to browse." else "No matching plugins.",
+      style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
   }
   matches.forEach { entry ->
     val a = entry.action
@@ -393,8 +399,14 @@ internal fun ActionStudio(
   entries.firstOrNull { it.action.id == details }?.let { entry ->
     val a = entry.action
     PluginDetails(a.title, if (entry.signer == null) "Local action  ·  API 1" else "Signed · Revision " + entry.revision, { details = null }) {
-      entry.signer?.let { Text("Publisher key · " + it + "\nExports are unsigned copies.", style = MaterialTheme.typography.bodySmall) }
-      Text(a.id, style = MaterialTheme.typography.bodySmall)
+      entry.signer?.let {
+        PluginHashText("Publisher key (SHA-256)", it)
+        Text("Exports are unsigned copies.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+      }
+      SelectionContainer {
+        Text(a.id, style = MaterialTheme.typography.labelSmall, fontFamily = FontFamily.Monospace,
+          color = MaterialTheme.colorScheme.onSurfaceVariant, softWrap = true)
+      }
       Text("Player → Chapters", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
       Text(if (a.writes) "Reads playback time and saves a bookmark when you tap this action." else "Shows the elapsed time without writing to your library.")
       entry.failure?.let { Text(it, color = MaterialTheme.colorScheme.error) }
@@ -411,7 +423,9 @@ internal fun ActionStudio(
             var result by remember(a) { mutableStateOf("") }
             var running by remember(a) { mutableStateOf(false) }
             val testScope = rememberCoroutineScope()
-            Text(a.source.orEmpty(), style = MaterialTheme.typography.bodySmall)
+            SelectionContainer {
+              Text(a.source.orEmpty(), style = MaterialTheme.typography.labelSmall, fontFamily = FontFamily.Monospace, softWrap = true)
+            }
             TextButton(enabled = !running && !paused, onClick = {
               running = true
               val ms = sampleSeconds * 1000L
@@ -434,7 +448,7 @@ internal fun ActionStudio(
         }) { Text(if (pending) "Revoke single use" else "Allow once") }
         Text("Expires after one tap in Chapters, pausing plugins or closing the app process.", style = MaterialTheme.typography.bodySmall)
       }
-      FilterChip(selected = entry.pinned, onClick = {
+      FilterChip(colors = pluginChipColors(), selected = entry.pinned, onClick = {
         save(entries.map { if (it == entry) entry.copy(pinned = !entry.pinned) else it })
       }, label = { Text(if (entry.pinned) "Pinned in Chapters" else "Pin in Chapters") })
       PluginGroup("Manage action") {

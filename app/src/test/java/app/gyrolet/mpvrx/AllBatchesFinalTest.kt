@@ -98,7 +98,7 @@ class AllBatchesFinalTest {
     assertTrue(ToolsHubCatalog.filter("study", "Media").any { it.id == "study_mode" })
     assertTrue(ToolsHubCatalog.filter("notebook", "Media").any { it.id == "scene_notebook" })
     assertTrue(ToolsHubCatalog.filter("inbox", "Media").any { it.id == "watch_inbox" })
-    assertTrue(ToolsHubCatalog.filter("guest", "Power").any { it.id == "profiles" })
+    assertTrue(ToolsHubCatalog.filter("guest", "Power").any { it.id == "user_profiles" })
 
     assertTrue(CommandCatalog.filter("ffmpeg").any { it.title == "Local Media Studio" })
     assertTrue(CommandCatalog.filter("guest").any { it.title == "Profiles & Guest Mode" })

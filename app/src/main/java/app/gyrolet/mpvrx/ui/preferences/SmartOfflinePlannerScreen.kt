@@ -48,6 +48,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.gyrolet.mpvrx.domain.download.formatBytes
 import app.gyrolet.mpvrx.presentation.components.AppAlertDialog
@@ -224,7 +225,7 @@ object SmartOfflinePlannerScreen : ScrollableSettingsScreen {
                         downloadPrefs.storageBudgetMb.set(mb)
                         prefs.edit().putInt("budget_mb", mb).apply()
                       },
-                      label = { Text(label, maxLines = 1, softWrap = false) },
+                      label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     )
                   }
                   Spacer(modifier = Modifier.width(8.dp))

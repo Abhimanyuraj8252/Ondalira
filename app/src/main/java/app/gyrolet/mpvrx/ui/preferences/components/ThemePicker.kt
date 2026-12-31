@@ -36,6 +36,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -49,10 +51,18 @@ import app.gyrolet.mpvrx.ui.player.controls.components.tvFocusHighlight
 import app.gyrolet.mpvrx.ui.player.controls.components.tvInitialFocus
 import app.gyrolet.mpvrx.ui.theme.AppTheme
 import app.gyrolet.mpvrx.ui.theme.CustomThemeDefinition
+import app.gyrolet.mpvrx.ui.theme.LocalSoftGlassActive
+import app.gyrolet.mpvrx.ui.theme.resolveDisplayedColorScheme
 
 /**
  * A horizontal scrollable theme picker with preview cards.
  * Displays all available themes with visual previews.
+ *
+ * Each card resolves through the same path as the live theme
+ * (resolveDisplayedColorScheme: base palette -> brand/glass window palette ->
+ * accent gradient), remembered per card, so the preview shows the accent that
+ * selecting the card will actually produce — including the default Lavender
+ * theme's coral/cyan brand accent, gray surfaces and dynamic colors.
  */
 @Composable
 fun ThemePicker(
@@ -61,6 +71,8 @@ fun ThemePicker(
   selectedCustomThemeName: String,
   isDarkMode: Boolean,
   amoledMode: Boolean,
+  grayMode: Boolean,
+  accentGradientStops: List<Color>,
   onThemeSelected: (AppTheme, Offset) -> Unit,
   onAddCustomTheme: () -> Unit,
   onCustomThemeSelected: (CustomThemeDefinition, Offset) -> Unit,
@@ -68,6 +80,9 @@ fun ThemePicker(
   onDeleteCustomTheme: (String) -> Unit,
   modifier: Modifier = Modifier,
 ) {
+  val context = LocalContext.current
+  val glass = LocalSoftGlassActive.current
+  val uiMode = LocalConfiguration.current.uiMode
   val listState = rememberLazyListState()
   val initialFocusRequester =
     rememberTvInitialFocusRequester(requestKey = selectedCustomThemeName.ifBlank { currentTheme.name })
@@ -106,12 +121,17 @@ fun ThemePicker(
         ThemePreviewCard(
           label = stringResource(theme.titleRes),
           colorScheme =
-            remember(theme, isDarkMode, amoledMode) {
-              when {
-                isDarkMode && amoledMode -> theme.getAmoledColorScheme()
-                isDarkMode -> theme.getDarkColorScheme()
-                else -> theme.getLightColorScheme()
-              }
+            remember(theme, isDarkMode, amoledMode, grayMode, glass, accentGradientStops, uiMode) {
+              resolveDisplayedColorScheme(
+                context = context,
+                appTheme = theme,
+                customTheme = null,
+                useDarkTheme = isDarkMode,
+                amoledMode = amoledMode,
+                grayMode = grayMode,
+                glass = glass,
+                accentGradientStops = accentGradientStops,
+              ).first
             },
           isSelected = isSelected,
           onClick = { position -> onThemeSelected(theme, position) },
@@ -131,8 +151,17 @@ fun ThemePicker(
         ThemePreviewCard(
           label = theme.name,
           colorScheme =
-            remember(theme, isDarkMode, amoledMode) {
-              if (isDarkMode) theme.darkColorScheme(amoledMode) else theme.lightColorScheme()
+            remember(theme, currentTheme, isDarkMode, amoledMode, grayMode, glass, accentGradientStops, uiMode) {
+              resolveDisplayedColorScheme(
+                context = context,
+                appTheme = currentTheme,
+                customTheme = theme,
+                useDarkTheme = isDarkMode,
+                amoledMode = amoledMode,
+                grayMode = grayMode,
+                glass = glass,
+                accentGradientStops = accentGradientStops,
+              ).first
             },
           isSelected = isSelected,
           onClick = { position -> onCustomThemeSelected(theme, position) },

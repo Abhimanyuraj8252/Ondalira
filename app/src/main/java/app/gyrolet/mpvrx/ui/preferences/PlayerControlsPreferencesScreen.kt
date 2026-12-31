@@ -78,8 +78,6 @@ enum class ControlRegion(
   BOTTOM_LEFT(R.string.pref_layout_bottom_left_controls),
   PORTRAIT_BOTTOM(R.string.pref_layout_portrait_bottom_controls),
 
-  // TODO(string): pref_layout_portrait_top_controls ("Portrait Top Controls") —
-  // strings.xml is owned by another change right now, so this reuses the closest label.
   PORTRAIT_TOP(R.string.pref_layout_portrait_top_controls),
   ;
 

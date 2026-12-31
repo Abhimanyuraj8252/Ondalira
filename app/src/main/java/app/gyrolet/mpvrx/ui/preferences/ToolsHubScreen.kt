@@ -261,7 +261,9 @@ internal object ToolsHubCatalog {
         target = WatchInboxScreen,
       ),
       HubToolItem(
-        id = "profiles",
+        // Unique ID (was a duplicate of Playback Profiles' "profiles");
+        // tools.run whitelisting requires stable unique tool IDs.
+        id = "user_profiles",
         title = "Profiles & Guest Mode",
         category = "Power",
         summary = "Personal, Anime, Study, Kids & History-Free Guest mode",
@@ -455,6 +457,7 @@ object ToolsHubScreen : Screen {
                   style = MaterialTheme.typography.labelMedium,
                   fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                   maxLines = 1,
+                  overflow = TextOverflow.Ellipsis,
                   softWrap = false,
                   modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
                 )
@@ -492,6 +495,7 @@ object ToolsHubScreen : Screen {
                   style = MaterialTheme.typography.labelMedium,
                   color = cs.onSurface,
                   maxLines = 1,
+                  overflow = TextOverflow.Ellipsis,
                   softWrap = false,
                 )
               }

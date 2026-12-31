@@ -511,7 +511,7 @@ data class ControlLayoutEditorScreen(
                       enabled = true,
                       onClick = { updateSelectedButtons { it - button } },
                       badgeIcon = Icons.RoundedFilled.RemoveCircle,
-                      badgeColor = Color(0xFFEF5350),
+                      badgeColor = MaterialTheme.colorScheme.error,
                     )
                   }
                 }

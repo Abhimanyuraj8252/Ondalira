@@ -42,6 +42,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.gyrolet.mpvrx.preferences.YtdlPreferences
 import app.gyrolet.mpvrx.presentation.components.AppAlertDialog
@@ -238,7 +239,7 @@ object DownloadTemplatesScreen : ScrollableSettingsScreen {
                         namingRule = "$namingRule $token".trim().take(120)
                         prefs.edit().putString("naming_rule", namingRule).apply()
                       },
-                      label = { Text(token, style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false) },
+                      label = { Text(token, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     )
                   }
                   Spacer(modifier = Modifier.width(8.dp))
@@ -294,7 +295,7 @@ object DownloadTemplatesScreen : ScrollableSettingsScreen {
                         subSchedule = sched
                         DownloadSubscriptionStore.applySchedule(context, sched, subWifiOnly)
                       },
-                      label = { Text(sched.label, maxLines = 1, softWrap = false) },
+                      label = { Text(sched.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     )
                   }
                   Spacer(Modifier.width(8.dp))
@@ -337,7 +338,7 @@ object DownloadTemplatesScreen : ScrollableSettingsScreen {
                       shape = AppShapeScale.medium,
                       selected = subPreset == id,
                       onClick = { subPreset = id },
-                      label = { Text(label, maxLines = 1, softWrap = false) },
+                      label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     )
                   }
                   Spacer(Modifier.width(8.dp))
@@ -487,6 +488,7 @@ object DownloadTemplatesScreen : ScrollableSettingsScreen {
 
     if (editorOpen) {
       AppAlertDialog(
+        scrollableBody = true,
         onDismissRequest = { editorOpen = false },
         title = { Text("Create yt-dlp Template") },
         text = {

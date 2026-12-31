@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -30,6 +31,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -46,6 +48,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -225,12 +228,12 @@ fun AddToPlaylistDialog(
               androidx.compose.ui.res
                 .stringResource(app.gyrolet.mpvrx.R.string.ui_existing_playlists),
             style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.primary,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
           )
 
           LazyColumn(
-            modifier = Modifier.fillMaxWidth().height(300.dp),
+            modifier = Modifier.fillMaxWidth().heightIn(max = 300.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
             contentPadding = PaddingValues(vertical = 4.dp),
           ) {
@@ -316,12 +319,19 @@ private fun PlaylistItemCard(
       if (isWorking) {
         CircularProgressIndicator(modifier = Modifier.size(32.dp), strokeWidth = 3.dp)
       } else {
-        Icon(
-          imageVector = Icons.RoundedFilled.PlaylistPlay,
-          contentDescription = null,
-          modifier = Modifier.size(40.dp),
-          tint = MaterialTheme.colorScheme.primary,
-        )
+        Surface(
+          shape = AppShapeScale.medium,
+          color = MaterialTheme.colorScheme.secondaryContainer,
+          contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+        ) {
+          Box(modifier = Modifier.size(40.dp), contentAlignment = Alignment.Center) {
+            Icon(
+              imageVector = Icons.RoundedFilled.PlaylistPlay,
+              contentDescription = null,
+              modifier = Modifier.size(22.dp),
+            )
+          }
+        }
       }
       Spacer(modifier = Modifier.width(12.dp))
       Column(
@@ -339,6 +349,8 @@ private fun PlaylistItemCard(
           text = pluralStringResource(R.plurals.playlist_item_count_value, option.itemCount, option.itemCount),
           style = MaterialTheme.typography.bodySmall,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
         )
       }
     }
@@ -375,22 +387,33 @@ private fun EmptyPlaylistsMessage(
       horizontalAlignment = Alignment.CenterHorizontally,
       verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-      Icon(
-        imageVector = Icons.RoundedFilled.PlaylistAdd,
-        contentDescription = null,
-        modifier = Modifier.size(48.dp),
-        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-      )
+      Surface(
+        shape = AppShapeScale.large,
+        color = MaterialTheme.colorScheme.secondaryContainer,
+        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+      ) {
+        Box(modifier = Modifier.size(56.dp), contentAlignment = Alignment.Center) {
+          Icon(
+            imageVector = Icons.RoundedFilled.PlaylistAdd,
+            contentDescription = null,
+            modifier = Modifier.size(28.dp),
+          )
+        }
+      }
       Text(
         text = title,
         style = MaterialTheme.typography.titleMedium,
-        fontWeight = FontWeight.Bold,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        fontWeight = FontWeight.SemiBold,
+        color = MaterialTheme.colorScheme.onSurface,
+        textAlign = TextAlign.Center,
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
       )
       Text(
         text = subtitle,
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = TextAlign.Center,
       )
     }
   }

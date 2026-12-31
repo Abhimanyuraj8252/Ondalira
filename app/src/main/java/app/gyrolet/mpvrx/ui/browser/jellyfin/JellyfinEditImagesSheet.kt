@@ -36,6 +36,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -660,8 +661,10 @@ fun JellyfinEditImagesSheet(
             }
           }
           else -> {
-            items(currentImages.size) { index ->
-              val img = currentImages[index]
+            itemsIndexed(
+              currentImages,
+              key = { _, img -> "${img.imageType}:${img.imageIndex}:${img.url}" },
+            ) { index, img ->
               CurrentServerImageCard(
                 image = img,
                 aspectRatio = aspectRatio,
@@ -682,8 +685,8 @@ fun JellyfinEditImagesSheet(
             Text(
               text = "Choose from Providers",
               style = MaterialTheme.typography.titleMedium,
-              fontWeight = FontWeight.Bold,
-              color = MaterialTheme.colorScheme.primary,
+              fontWeight = FontWeight.SemiBold,
+              color = MaterialTheme.colorScheme.onSurface,
             )
 
             Row(
@@ -770,7 +773,13 @@ fun JellyfinEditImagesSheet(
             }
           }
           else -> {
-            items(filteredCandidates) { candidate ->
+            items(
+              filteredCandidates,
+              key = { candidate ->
+                "${candidate.providerName}:${candidate.url ?: candidate.remoteUrl}:" +
+                  "${candidate.width}x${candidate.height}:${candidate.fileSize}"
+              },
+            ) { candidate ->
               RemoteImageCandidateCard(
                 image = candidate,
                 aspectRatio = aspectRatio,

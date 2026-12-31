@@ -22,6 +22,14 @@ fun LoadingState(
   title: String = stringResource(R.string.ui_scanning_for_videos),
   message: String = "",
   modifier: Modifier = Modifier,
+  action: (@Composable () -> Unit)? = null,
 ) {
-  BrowserStateContent(icon = icon, title = title, message = message, modifier = modifier, loading = true)
+  BrowserStateContent(
+    icon = icon,
+    title = title,
+    message = message,
+    modifier = modifier,
+    loading = true,
+    action = action,
+  )
 }

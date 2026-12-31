@@ -34,6 +34,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.gyrolet.mpvrx.ui.icons.AppIcon
 import app.gyrolet.mpvrx.ui.icons.Icon
@@ -94,13 +95,13 @@ internal fun BrowserStateContent(
         Surface(
           modifier = Modifier.size(60.dp),
           shape = MaterialTheme.shapes.extraLarge,
-          color = MaterialTheme.colorScheme.primaryContainer,
+          color = MaterialTheme.colorScheme.secondaryContainer,
         ) {
           Icon(
             imageVector = icon,
             contentDescription = null,
             modifier = Modifier.padding(MaterialTheme.spacing.medium),
-            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+            tint = MaterialTheme.colorScheme.onSecondaryContainer,
           )
         }
       }
@@ -111,6 +112,8 @@ internal fun BrowserStateContent(
         style = MaterialTheme.typography.titleLarge,
         textAlign = TextAlign.Center,
         color = MaterialTheme.colorScheme.onSurface,
+        maxLines = 3,
+        overflow = TextOverflow.Ellipsis,
       )
 
       if (message.isNotBlank()) {

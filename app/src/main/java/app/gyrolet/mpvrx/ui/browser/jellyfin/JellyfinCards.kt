@@ -136,6 +136,7 @@ import app.gyrolet.mpvrx.ui.theme.AppMotion
 import app.gyrolet.mpvrx.ui.theme.ConnectedLayout
 import app.gyrolet.mpvrx.ui.theme.ConnectedShapeTokens
 import app.gyrolet.mpvrx.ui.theme.LocalDarkAppColorScheme
+import app.gyrolet.mpvrx.ui.theme.ondaliraRatingAmber
 import app.gyrolet.mpvrx.ui.theme.rememberConnectedShape
 import app.gyrolet.mpvrx.ui.tv.focusableWhen
 import app.gyrolet.mpvrx.ui.tv.tvFocusMemory
@@ -561,7 +562,7 @@ private fun CarouselItemScope.JellyfinHeroSlide(
                 Icon(
                   imageVector = Icons.RoundedFilled.Star,
                   contentDescription = null,
-                  tint = Color(0xFFFFC107),
+                  tint = ondaliraRatingAmber,
                   modifier = Modifier.size(12.dp),
                 )
                 Text(

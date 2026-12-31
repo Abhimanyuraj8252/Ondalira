@@ -5,7 +5,6 @@ import argparse, hashlib, json, os, re, shutil, stat, subprocess, zipfile
 from pathlib import Path
 
 FILES = ('manifest.json', 'main.mjs')
-LIMIT = 1024 * 1024
 
 def require(ok, why):
     if not ok:
@@ -20,17 +19,16 @@ def read(path):
         result = {}
         for name in FILES:
             f = path/name
-            require(not f.is_symlink() and f.is_file() and f.stat().st_size <= LIMIT, 'invalid source')
+            require(not f.is_symlink() and f.is_file(), 'invalid source')
             result[name] = f.read_bytes()
     else:
-        require(path.stat().st_size <= 3*LIMIT, 'oversize archive')
         with zipfile.ZipFile(path) as z:
             require(sorted(z.namelist()) == sorted(FILES), 'unexpected or duplicate entry')
             result = {}
             for info in z.infolist():
                 require(stat.S_IFMT(info.external_attr >> 16) in (0, stat.S_IFREG), 'non-regular entry')
-                require(info.file_size <= LIMIT and info.compress_type == zipfile.ZIP_STORED and not info.flag_bits & 1,
-                        'requires bounded plain stored entries')
+                require(info.compress_type == zipfile.ZIP_STORED and not info.flag_bits & 1,
+                        'requires plain stored entries')
                 result[info.filename] = z.read(info)
     m = json.loads(result[FILES[0]].decode(), object_pairs_hook=unique)
     require(set(m) == {'id','name','version','schemaVersion','hostApi','runtime','entry','actions','permissions'},'invalid manifest fields')
@@ -48,7 +46,7 @@ def validate_action(data):
     script = isinstance(data, dict) and data.get('operation') == 'javascript'
     if script:
         source = data.get('source')
-        require(isinstance(source,str) and source.strip() and len(source.encode()) <= 2048 and '\0' not in source, 'invalid script')
+        require(isinstance(source,str) and source.strip() and '\0' not in source, 'invalid script')
     require(type(data) is dict and set(data) == {'api','id','title','label','operation'} | ({'source'} if script else set()), 'invalid action fields')
     require(type(data['api']) is int and data['api'] == 1, 'unsupported API')
     require(type(data['id']) is str and re.fullmatch('[a-z][a-z0-9-]{0,39}', data['id']), 'bad action ID')
@@ -61,15 +59,12 @@ def validate_action(data):
 
 def read_action(path):
     require(path.is_file() and not path.is_symlink(), 'select a local file')
-    with path.open('rb') as source:
-        raw = source.read(4097)
-    require(len(raw) <= 4096, 'action exceeds 4096 bytes')
+    raw = path.read_bytes()
     return validate_action(json.loads(raw.decode(), object_pairs_hook=unique))
 
 def pack_action(path):
     data = read_action(path)
     content = json.dumps(data,ensure_ascii=False,separators=(',',':')).encode()
-    require(len(content)<=4096,'normalized action too large')
     manifest = dict(api=1,id=data['id'],entry='action.json',sha256=hashlib.sha256(content).hexdigest())
     target = path.with_suffix('.vqp')
     with zipfile.ZipFile(target,'x') as archive:
@@ -78,11 +73,10 @@ def pack_action(path):
     return target
 
 def inspect_action(path):
-    require(path.stat().st_size<=8192,'action package too large')
     with zipfile.ZipFile(path) as archive:
         require(archive.namelist()==['manifest.json','action.json'],'unexpected entries')
-        for item,limit in zip(archive.infolist(),(512,4096)):
-            require(item.compress_type==zipfile.ZIP_STORED and 0<item.file_size<=limit and item.compress_size==item.file_size,'bad entry')
+        for item in archive.infolist():
+            require(item.compress_type==zipfile.ZIP_STORED and 0<item.file_size and item.compress_size==item.file_size,'bad entry')
         content=archive.read('action.json')
         data=validate_action(json.loads(content.decode(),object_pairs_hook=unique))
         manifest=json.loads(archive.read('manifest.json').decode(),object_pairs_hook=unique)

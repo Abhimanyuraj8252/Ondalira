@@ -143,10 +143,8 @@ import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 import kotlin.math.abs
 import kotlin.math.cos
-import kotlin.math.exp
 import kotlin.math.floor
 import kotlin.math.roundToInt
-import kotlin.math.roundToLong
 import kotlin.math.sin
 
 private const val BACKING_LEAD_IN_MS = 120L
@@ -241,16 +239,24 @@ fun LyricsView(
   val openTranslateSheet: () -> Unit = onOpenTranslateSheet ?: { showTranslateDialogLocal = true }
 
   val paused by PlaybackSession.propBoolean["pause"].collectAsState()
+  val pausedForCache by PlaybackSession.propBoolean["paused-for-cache"].collectAsState()
+  val seeking by PlaybackSession.propBoolean["seeking"].collectAsState()
   val playbackSpeed by PlaybackSession.propFloat["speed"].collectAsState()
+  val audioDelaySeconds by PlaybackSession.propDouble["audio-delay"].collectAsState()
   val syncOffsetMs = state.syncOffsetMs
   val hasSyncedLyrics = !state.lyrics?.synced.isNullOrEmpty()
-  // Position polls arrive every 50-500ms; per-letter animation needs a per-frame clock.
+  // Lyrics follow the heard audio: sync offset minus mpv audio-delay.
+  val lyricsShiftMs =
+    app.gyrolet.mpvrx.utils.media.LyricsUtils.lyricsShiftMs(syncOffsetMs, audioDelaySeconds)
+  // Position polls arrive every 100-500ms; per-letter animation needs a per-frame clock.
+  // Buffering/seeking freeze extrapolation inside the clock (mpv keeps
+  // `pause` false through both), so isPlaying only carries user pause.
   val smoothPositionMs =
     rememberSmoothedPositionMs(
-      rawPositionMs = { (precisePosition.value * 1000).toLong() + syncOffsetMs },
+      rawPositionMs = { (precisePosition.value * 1000).toLong() },
       isPlaying = paused == false && hasSyncedLyrics,
       speed = playbackSpeed ?: 1f,
-      syncOffsetMs = syncOffsetMs,
+      shiftMs = lyricsShiftMs,
     )
   val activeLineIndex by remember(state.lyrics, smoothPositionMs) {
     derivedStateOf {
@@ -701,7 +707,7 @@ fun LyricsView(
                     InstrumentalDots(
                       positionMs = smoothPositionMs,
                       active = isActiveLine,
-                      isPlaying = paused == false,
+                      isPlaying = paused == false && pausedForCache != true && seeking != true,
                       fontSize = lyricFontSize,
                       color = activeColor,
                       textAlign = rowTextAlign,
@@ -1439,6 +1445,12 @@ fun LyricsView(
                           .padding(horizontal = 4.dp),
                       verticalAlignment = Alignment.CenterVertically,
                     ) {
+                      // Direction: positive offset = lyrics earlier, negative = lyrics
+                      // later. TODO(lyrics-sync-strings): label the direction in words
+                      // once strings exist (lyrics_sync_earlier / lyrics_sync_later and
+                      // lyrics_sync_earlier_by / lyrics_sync_later_by for accessibility);
+                      // lyrics_editor_earlier/later cannot be reused — they move a
+                      // timestamp the opposite way. Numeric labels stay until then.
                       SyncOffsetButton(
                         label = "-0.5s",
                         modifier = Modifier.weight(1f),
@@ -1989,72 +2001,76 @@ private fun SyncOffsetButton(
 
 /**
  * Interpolates the polled playback position with the display frame clock so letter reveals stay
- * fluid between position updates. Backward jumps (seeks) snap; forward extrapolation is capped so
- * a stalled poll cannot run ahead.
+ * fluid between position updates. The maths lives in
+ * [app.gyrolet.mpvrx.utils.media.LyricsPositionClock]: monotonic while playing, extrapolation
+ * capped at 800 ms of wall time scaled by speed, frozen while mpv is buffering
+ * (`paused-for-cache`) or seeking — both keep `pause` false, so [isPlaying] alone cannot
+ * see them — and a [shiftMs] step (sync offset / audio-delay) snaps by exactly its delta.
  *
- * [rawPositionMs] is read only inside effects, so position polls do not recompose the caller.
+ * [rawPositionMs] is the unshifted media position, read only inside effects, so position
+ * polls do not recompose the caller. Poll rates are unchanged (500 ms, 100 ms with
+ * controls visible); paused lyrics run no frame loop at all.
  */
 @Composable
 internal fun rememberSmoothedPositionMs(
   rawPositionMs: () -> Long,
   isPlaying: Boolean,
   speed: Float,
-  syncOffsetMs: Int = 0,
+  shiftMs: Long = 0L,
 ): State<Long> {
   val currentRawPositionMs by rememberUpdatedState(rawPositionMs)
-  val smoothed = remember { mutableLongStateOf(Snapshot.withoutReadObservation(rawPositionMs)) }
+  val currentSpeed by rememberUpdatedState(speed)
+  val currentShiftMs by rememberUpdatedState(shiftMs)
+  val pausedForCache by PlaybackSession.propBoolean["paused-for-cache"].collectAsState()
+  val seeking by PlaybackSession.propBoolean["seeking"].collectAsState()
+  val currentPausedForCache by rememberUpdatedState(pausedForCache)
+  val currentSeeking by rememberUpdatedState(seeking)
+  val clock =
+    remember {
+      app.gyrolet.mpvrx.utils.media.LyricsPositionClock(
+        initialRawPositionMs = Snapshot.withoutReadObservation(rawPositionMs),
+        initialShiftMs = shiftMs,
+      )
+    }
+  val smoothed = remember { mutableLongStateOf(clock.positionMs) }
 
-  LaunchedEffect(isPlaying, speed, syncOffsetMs) {
-    val playbackRate = speed.coerceIn(0.1f, 8f).toDouble()
+  LaunchedEffect(isPlaying) {
     if (!isPlaying) {
-      snapshotFlow { currentRawPositionMs() }.collect { smoothed.longValue = it }
+      // Paused: follow the raw position (scrubs included) with no frame
+      // loop. The clock still sees every sample so resuming extrapolates
+      // from the right anchor and shift steps snap instead of lagging.
+      snapshotFlow { currentRawPositionMs() to currentShiftMs }
+        .collect { (rawMs, shift) ->
+          smoothed.longValue =
+            clock.onFrame(
+              frameUptimeMs = android.os.SystemClock.uptimeMillis(),
+              rawPositionMs = rawMs,
+              state = app.gyrolet.mpvrx.utils.media.LyricsClockState.PAUSED,
+              speed = currentSpeed,
+              shiftMs = shift,
+            )
+        }
       return@LaunchedEffect
     }
 
-    var observedRawMs = currentRawPositionMs()
-    var anchorRawMs = observedRawMs.toDouble()
-    var renderedMs =
-      if (abs(smoothed.longValue - observedRawMs) > 400L) {
-        observedRawMs.toDouble()
-      } else {
-        maxOf(smoothed.longValue.toDouble(), observedRawMs.toDouble())
-      }
-    smoothed.longValue = renderedMs.roundToLong()
-    var anchorFrameNanos = 0L
-    var previousFrameNanos = 0L
-
     while (isActive) {
       withFrameNanos { frameNanos ->
-        if (previousFrameNanos == 0L) {
-          anchorFrameNanos = frameNanos
-          previousFrameNanos = frameNanos
-          smoothed.longValue = renderedMs.roundToLong()
-          return@withFrameNanos
-        }
-
-        val rawMs = currentRawPositionMs()
-        var snappedToPoll = false
-        if (rawMs != observedRawMs) {
-          val anchorElapsedMs = (frameNanos - anchorFrameNanos) / 1_000_000.0
-          val expectedRawMs = anchorRawMs + (anchorElapsedMs * playbackRate).coerceAtMost(800.0)
-          if (rawMs < observedRawMs || abs(rawMs - expectedRawMs) > 400.0) {
-            renderedMs = rawMs.toDouble()
-            snappedToPoll = true
+        val state =
+          when {
+            currentSeeking == true -> app.gyrolet.mpvrx.utils.media.LyricsClockState.SEEKING
+            currentPausedForCache == true -> app.gyrolet.mpvrx.utils.media.LyricsClockState.BUFFERING
+            else -> app.gyrolet.mpvrx.utils.media.LyricsClockState.PLAYING
           }
-          observedRawMs = rawMs
-          anchorRawMs = rawMs.toDouble()
-          anchorFrameNanos = frameNanos
-        }
-
-        val elapsedFromAnchorMs = (frameNanos - anchorFrameNanos) / 1_000_000.0
-        val targetMs = anchorRawMs + (elapsedFromAnchorMs * playbackRate).coerceAtMost(800.0)
-        val frameDeltaMs = ((frameNanos - previousFrameNanos) / 1_000_000.0).coerceIn(0.0, 50.0)
-        val predictedMs = renderedMs + frameDeltaMs * playbackRate
-        val correction = 1.0 - exp(-frameDeltaMs / 120.0)
-        val correctedMs = predictedMs + (targetMs - predictedMs) * correction
-        renderedMs = if (snappedToPoll) targetMs else maxOf(renderedMs, correctedMs)
-        smoothed.longValue = renderedMs.roundToLong()
-        previousFrameNanos = frameNanos
+        smoothed.longValue =
+          clock.onFrame(
+            // Frame time is monotonic (uptime-based); a changed raw value
+            // is timestamped at the frame that first observes it.
+            frameUptimeMs = frameNanos / 1_000_000L,
+            rawPositionMs = currentRawPositionMs(),
+            state = state,
+            speed = currentSpeed,
+            shiftMs = currentShiftMs,
+          )
       }
     }
   }

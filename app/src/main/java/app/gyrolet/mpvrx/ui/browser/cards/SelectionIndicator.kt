@@ -203,9 +203,9 @@ internal fun SelectionIndicator(
           val scale = scaleState.value
           scaleX = scale
           scaleY = scale
-        }.background(MaterialTheme.colorScheme.tertiary, CircleShape)
+        }.background(MaterialTheme.colorScheme.primary, CircleShape)
         .padding(4.dp),
   ) {
-    Icon(Icons.RoundedFilled.Check, null, tint = MaterialTheme.colorScheme.onTertiary)
+    Icon(Icons.RoundedFilled.Check, null, tint = MaterialTheme.colorScheme.onPrimary)
   }
 }

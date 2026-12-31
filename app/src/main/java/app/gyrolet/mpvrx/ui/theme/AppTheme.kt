@@ -81,6 +81,11 @@ data class CustomThemeDefinition(
     // "light" background, no single ink can clear 4.5:1 against both it and the
     // fixed white surfaceContainer, and the background is what onSurface sits on.
     val ink = Color(0xFF16222B).withMinimumContrastAgainst(listOf(backgroundLight))
+    // Muted ink follows the same rule: background alone. Deriving against both
+    // surfaceVariant and the background is an impossible target when the user
+    // picks a dark "light" background (no color clears 4.5:1 against both),
+    // and the blend then lands somewhere readable on neither.
+    val inkMuted = Color(0xFF5D6D79).withMinimumContrastAgainst(listOf(backgroundLight))
     return lightColorScheme(
       primary = primary,
       surfaceTint = primary,
@@ -117,7 +122,7 @@ data class CustomThemeDefinition(
       surface = backgroundLight,
       onSurface = ink,
       surfaceVariant = surfaceVariant,
-      onSurfaceVariant = Color(0xFF5D6D79).withMinimumContrastAgainst(listOf(surfaceVariant, backgroundLight)),
+      onSurfaceVariant = inkMuted,
       outline = Color(0xFFB5A99B),
       outlineVariant = Color(0xFFE3D9CE),
       inverseSurface = backgroundDark,
@@ -166,6 +171,8 @@ data class CustomThemeDefinition(
     // Same as the light scheme: background alone, so a light "dark" background
     // still gets a readable ink instead of an impossible both-surfaces target.
     val ink = Color(0xFFEAF1F6).withMinimumContrastAgainst(listOf(backgroundDark))
+    // Muted ink likewise: background alone (see the light scheme).
+    val inkMuted = Color(0xFF9AB0BE).withMinimumContrastAgainst(listOf(backgroundDark))
     return darkColorScheme(
       primary = primary,
       surfaceTint = primary,
@@ -202,7 +209,7 @@ data class CustomThemeDefinition(
       surface = backgroundDark,
       onSurface = ink,
       surfaceVariant = surfaceVariant,
-      onSurfaceVariant = Color(0xFF9AB0BE).withMinimumContrastAgainst(listOf(surfaceVariant, backgroundDark)),
+      onSurfaceVariant = inkMuted,
       outline = Color(0xFF536977),
       outlineVariant = Color(0xFF283A47),
       inverseSurface = backgroundLight,

@@ -57,6 +57,7 @@ import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.player.controls.components.tvFocusGroup
 import app.gyrolet.mpvrx.ui.player.controls.components.tvFocusHighlight
+import app.gyrolet.mpvrx.ui.theme.ondaliraRatingAmber
 import app.gyrolet.mpvrx.ui.tv.tvFocusMemory
 
 private val SeerrWarningContainer = Color(0xFFBF360C)
@@ -121,7 +122,7 @@ fun SeerrMediaCard(
           Surface(
             shape = RoundedCornerShape(6.dp),
             color = Color.Black.copy(alpha = 0.72f),
-            contentColor = Color(0xFFFFC107),
+            contentColor = ondaliraRatingAmber,
             modifier = Modifier.padding(1.dp),
           ) {
             Row(
@@ -132,7 +133,7 @@ fun SeerrMediaCard(
                 imageVector = Icons.RoundedFilled.Star,
                 contentDescription = null,
                 modifier = Modifier.size(11.dp),
-                tint = Color(0xFFFFC107),
+                tint = ondaliraRatingAmber,
               )
               Spacer(modifier = Modifier.width(2.dp))
               Text(

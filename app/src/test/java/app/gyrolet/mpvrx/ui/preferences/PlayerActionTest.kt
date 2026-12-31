@@ -53,7 +53,7 @@ class PlayerActionTest {
     assertFalse(action.writes)
     assertEquals(action, Json.decodeFromString<PlayerAction>(Json.encodeToString(action)))
     assertTrue(runCatching { action.copy(source = null) }.isFailure)
-    assertTrue(runCatching { action.copy(source = "é".repeat(1025)) }.isFailure)
+    assertTrue(runCatching { action.copy(source = "é".repeat(100_000)) }.isSuccess) // no artificial source cap
     assertTrue(runCatching { action.copy(operation = "bookmark") }.isFailure)
     assertEquals("42s", TimeScript.validateResult("42s"))
     for (bad in listOf("", "a".repeat(81), "A\u202eB", "two\nlines")) {

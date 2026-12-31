@@ -42,6 +42,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.gyrolet.mpvrx.domain.download.formatBytes
 import app.gyrolet.mpvrx.domain.media.CompressionPreset
@@ -217,8 +218,10 @@ object LocalMediaStudioScreen : ScrollableSettingsScreen {
               Surface(
                 onClick = { activeTool = idx },
                 shape = RoundedCornerShape(14.dp),
-                color = if (selected) cs.primary else androidx.compose.ui.graphics.Color.Transparent,
-                contentColor = if (selected) cs.onPrimary else cs.onSurfaceVariant,
+                color =
+                  if (selected) cs.primaryContainer.copy(alpha = 0.6f)
+                  else androidx.compose.ui.graphics.Color.Transparent,
+                contentColor = if (selected) cs.onPrimaryContainer else cs.onSurfaceVariant,
                 modifier = Modifier.weight(1f),
               ) {
                 Column(
@@ -232,6 +235,7 @@ object LocalMediaStudioScreen : ScrollableSettingsScreen {
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                     maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     softWrap = false,
                   )
                 }
@@ -288,14 +292,14 @@ object LocalMediaStudioScreen : ScrollableSettingsScreen {
                   shape = AppShapeScale.medium,
                   selected = !audioOnly,
                   onClick = { audioOnly = false },
-                  label = { Text("Video + Audio MP4", maxLines = 1, softWrap = false) },
+                  label = { Text("Video + Audio MP4", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 )
                 FilterChip(
                   colors = OndaliraControls.filterColors(),
                   shape = AppShapeScale.medium,
                   selected = audioOnly,
                   onClick = { audioOnly = true },
-                  label = { Text("Audio Only M4A", maxLines = 1, softWrap = false) },
+                  label = { Text("Audio Only M4A", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 )
                 Spacer(modifier = Modifier.width(8.dp))
               }
@@ -326,7 +330,7 @@ object LocalMediaStudioScreen : ScrollableSettingsScreen {
                     shape = AppShapeScale.medium,
                     selected = subFrom == fmt,
                     onClick = { subFrom = fmt },
-                    label = { Text(fmt.extension.uppercase(), maxLines = 1, softWrap = false) },
+                    label = { Text(fmt.extension.uppercase(), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                   )
                 }
                 Spacer(modifier = Modifier.width(8.dp))
@@ -342,7 +346,7 @@ object LocalMediaStudioScreen : ScrollableSettingsScreen {
                     shape = AppShapeScale.medium,
                     selected = subTo == fmt,
                     onClick = { subTo = fmt },
-                    label = { Text(fmt.extension.uppercase(), maxLines = 1, softWrap = false) },
+                    label = { Text(fmt.extension.uppercase(), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                   )
                 }
                 Spacer(modifier = Modifier.width(8.dp))

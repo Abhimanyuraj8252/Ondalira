@@ -7,7 +7,11 @@ import androidx.compose.ui.window.DialogProperties
 import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.icons.AppIcon
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import androidx.compose.foundation.background
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -19,12 +23,82 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import app.gyrolet.mpvrx.R
+import app.gyrolet.mpvrx.ui.components.AppToast
+
+/** Quiet selected state for plugin chips: container tint instead of a solid primary fill. */
+@Composable
+internal fun pluginChipColors() =
+  FilterChipDefaults.filterChipColors(
+    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+    labelColor = MaterialTheme.colorScheme.onSurface,
+    iconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+    selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+    selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+    selectedTrailingIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+  )
+
+/**
+ * Checksum/hash display that never overflows: the hex is grouped in 8-char blocks so it wraps at
+ * clean boundaries on narrow screens, stays selectable, and copies the raw (ungrouped) value.
+ */
+@Composable
+internal fun PluginHashText(label: String, hash: String, modifier: Modifier = Modifier) {
+  val colors = MaterialTheme.colorScheme
+  val context = LocalContext.current
+  val copyLabel = stringResource(R.string.ui_copy)
+  Surface(
+    shape = RoundedCornerShape(12.dp),
+    color = colors.surfaceContainerHigh,
+    modifier = modifier.fillMaxWidth(),
+  ) {
+    Column(
+      Modifier.padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 10.dp),
+      verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+      Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+          label,
+          style = MaterialTheme.typography.labelMedium,
+          fontWeight = FontWeight.SemiBold,
+          color = colors.onSurfaceVariant,
+          modifier = Modifier.weight(1f),
+        )
+        IconButton(
+          onClick = {
+            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            cm.setPrimaryClip(ClipData.newPlainText(label, hash))
+            AppToast.makeText(context, context.getString(R.string.plugin_checksum_copied), AppToast.LENGTH_SHORT).show()
+          },
+          modifier = Modifier.size(36.dp),
+        ) {
+          Icon(Icons.RoundedFilled.ContentCopy, contentDescription = copyLabel, Modifier.size(17.dp), tint = colors.primary)
+        }
+      }
+      SelectionContainer {
+        Text(
+          hash.chunked(8).joinToString(" "),
+          style = MaterialTheme.typography.bodySmall.copy(lineHeight = 19.sp),
+          fontFamily = FontFamily.Monospace,
+          color = colors.onSurface,
+          softWrap = true,
+          modifier = Modifier.padding(end = 8.dp),
+        )
+      }
+    }
+  }
+}
 
 @Composable
 internal fun PluginBanner(count: Int, enabled: Int, paused: Boolean, toggle: (Boolean) -> Unit) {
@@ -69,12 +143,36 @@ internal fun PluginBanner(count: Int, enabled: Int, paused: Boolean, toggle: (Bo
   }
 }
 
+/**
+ * Honest non-executable marker: shown when [BundleActions.supported] is false
+ * (e.g. lua/wasm/theme-json runtime or a network.request permission), so an
+ * import-only bundle is never presented as something that will run.
+ */
+@Composable
+internal fun PluginImportOnlyBadge() {
+  val colors = MaterialTheme.colorScheme
+  Surface(
+    shape = RoundedCornerShape(8.dp),
+    color = colors.errorContainer.copy(alpha = 0.75f),
+  ) {
+    Text(
+      text = "Import only — will not run",
+      style = MaterialTheme.typography.labelSmall,
+      fontWeight = FontWeight.SemiBold,
+      color = colors.onErrorContainer,
+      modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
+      maxLines = 1,
+    )
+  }
+}
+
 @Composable
 internal fun PluginCard(
   title: String,
   kind: String,
   status: String,
   active: Boolean,
+  importOnly: Boolean = false,
   open: () -> Unit,
 ) {
   val colors = MaterialTheme.colorScheme
@@ -82,17 +180,9 @@ internal fun PluginCard(
   val accent = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.folderColorFor(title)
   val isEnabled = active || status.contains("Enabled", ignoreCase = true) || status.contains("Active", ignoreCase = true)
   val statusBg =
-    if (isEnabled) {
-      androidx.compose.ui.graphics.Color(0xFF1E9E63).copy(alpha = 0.16f)
-    } else {
-      colors.surfaceContainerHigh
-    }
+    if (isEnabled) colors.primaryContainer.copy(alpha = 0.55f) else colors.surfaceContainerHigh
   val statusFg =
-    if (isEnabled) {
-      androidx.compose.ui.graphics.Color(0xFF28B874)
-    } else {
-      colors.onSurfaceVariant
-    }
+    if (isEnabled) colors.onPrimaryContainer else colors.onSurfaceVariant
   Surface(
     onClick = open,
     modifier = Modifier.fillMaxWidth(),
@@ -132,8 +222,8 @@ internal fun PluginCard(
             title,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.Bold,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
             color = colors.onSurface,
           )
           Text(
@@ -149,7 +239,7 @@ internal fun PluginCard(
       Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
       ) {
         Surface(
           shape = RoundedCornerShape(8.dp),
@@ -164,25 +254,7 @@ internal fun PluginCard(
             maxLines = 1,
           )
         }
-        Row(
-          verticalAlignment = Alignment.CenterVertically,
-          horizontalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-          Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-          ) {
-            Icon(Icons.RoundedFilled.Info, null, Modifier.size(14.dp), tint = colors.onSurfaceVariant)
-            Text("Details", style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
-          }
-          Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-          ) {
-            Icon(Icons.RoundedFilled.Settings, null, Modifier.size(14.dp), tint = colors.onSurfaceVariant)
-            Text("Manage", style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
-          }
-        }
+        if (importOnly) PluginImportOnlyBadge()
       }
     }
   }
@@ -192,28 +264,29 @@ internal fun PluginCard(
 internal fun PluginDetails(title: String, subtitle: String, dismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
   Dialog(onDismissRequest = dismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
     val colors = MaterialTheme.colorScheme
+    val maxSheetHeight = minOf(760, LocalConfiguration.current.screenHeightDp - 36).coerceAtLeast(280).dp
     Surface(
-      modifier = Modifier.padding(horizontal = 14.dp, vertical = 18.dp).widthIn(max = 560.dp).fillMaxWidth().heightIn(max = 760.dp),
+      modifier = Modifier.padding(horizontal = 14.dp, vertical = 18.dp).widthIn(max = 560.dp).fillMaxWidth().heightIn(max = maxSheetHeight),
       shape = MaterialTheme.shapes.extraLarge, color = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.dialogColor(),
       border = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardBorder(),
     ) {
       Column {
         Row(
-          Modifier.fillMaxWidth().background(colors.primaryContainer)
+          Modifier.fillMaxWidth().background(colors.primaryContainer.copy(alpha = 0.45f))
             .padding(start = 18.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
           verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
           Image(painterResource(R.drawable.ondalira_dragon), null, Modifier.size(40.dp))
           Text("Plugin settings", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium,
-            color = colors.onPrimaryContainer, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            fontWeight = FontWeight.SemiBold, color = colors.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
           FilledTonalIconButton(onClick = dismiss) {
             Icon(Icons.RoundedFilled.Close, contentDescription = "Close plugin settings")
           }
         }
         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(16.dp),
           verticalArrangement = Arrangement.spacedBy(10.dp)) {
-          Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-          Text(subtitle, style = MaterialTheme.typography.labelLarge, color = colors.primary)
+          Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = colors.onSurface)
+          Text(subtitle, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = colors.onSurfaceVariant)
           content()
         }
       }
@@ -223,8 +296,8 @@ internal fun PluginDetails(title: String, subtitle: String, dismiss: () -> Unit,
 
 @Composable
 internal fun PluginGroup(label: String, content: @Composable ColumnScope.() -> Unit) {
-  Text(label, Modifier.padding(start = 4.dp, top = 6.dp), style = MaterialTheme.typography.labelLarge,
-    color = MaterialTheme.colorScheme.onSurfaceVariant)
+  Text(label, Modifier.padding(start = 4.dp, top = 6.dp), style = MaterialTheme.typography.titleSmall,
+    fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
   Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
     Column(Modifier.fillMaxWidth(), content = content)
   }
@@ -239,7 +312,7 @@ internal fun PluginRow(label: String, icon: AppIcon, enabled: Boolean = true, de
     Row(Modifier.fillMaxWidth().heightIn(min = 54.dp).padding(horizontal = 16.dp, vertical = 10.dp),
       verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
       Icon(icon, null, Modifier.size(22.dp), tint = tint)
-      Text(label, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall,
+      Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge,
         color = if (destructive || !enabled) tint else colors.onSurface)
       Icon(Icons.RoundedFilled.ChevronRight, null, Modifier.size(18.dp), tint = colors.onSurfaceVariant)
     }
@@ -252,7 +325,7 @@ internal fun PluginAccess(enabled: Boolean, paused: Boolean, change: () -> Unit)
     Row(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically,
       horizontalArrangement = Arrangement.spacedBy(12.dp)) {
       Column(Modifier.weight(1f)) {
-        Text(if (enabled) "Permission granted" else "Allow plugin", style = MaterialTheme.typography.titleMedium)
+        Text(if (enabled) "Permission granted" else "Allow plugin", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
         Text(if (paused) "All plugins are paused" else if (enabled) "Turn off to revoke access" else "Disabled",
           style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
       }

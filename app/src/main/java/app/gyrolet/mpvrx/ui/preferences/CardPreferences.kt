@@ -46,6 +46,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -104,7 +105,7 @@ fun PreferenceCard(
         containerColor = baseFill,
         selectedContainerColor =
           androidx.compose.ui.graphics
-            .lerp(baseFill, colors.primary, 0.10f),
+            .lerp(baseFill, colors.primaryContainer, 0.55f),
         reduceMotion = reduceMotion || lowEnd,
       )
     }
@@ -373,8 +374,9 @@ fun PreferenceSectionHeader(
       text = title,
       modifier = Modifier.semantics { heading() },
       style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 0.1.sp),
-      color = cs.primary,
+      color = cs.onSurface,
       maxLines = 2,
+      overflow = TextOverflow.Ellipsis,
     )
   }
 }

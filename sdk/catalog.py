@@ -13,8 +13,8 @@ from cryptography.hazmat.primitives.asymmetric import padding, rsa
 def sign(key, revision, packages):
     if not isinstance(key, rsa.RSAPrivateKey) or not 2048 <= key.key_size <= 4096:
         raise ValueError('Use a separate 2048–4096 bit RSA publisher key')
-    if not 1 <= revision <= 2147483647 or not 1 <= len(packages) <= 12:
-        raise ValueError('Use a positive 32-bit revision and 1–12 actions')
+    if not 1 <= revision <= 2147483647 or not packages:
+        raise ValueError('Use a positive 32-bit revision and at least one action')
     inspect = runpy.run_path(str(Path(__file__).with_name('vqp')))['inspect_action']
     ids = [inspect(p)['id'] for p in packages]
     if len(set(ids)) != len(ids):
@@ -25,8 +25,6 @@ def sign(key, revision, packages):
     ]), separators=(',', ':')).encode()
     signature = key.sign(body, padding.PKCS1v15(), hashes.SHA256())
     raw = b'\n'.join((base64.b64encode(public), base64.b64encode(signature), body))
-    if len(raw) > 131072:
-        raise ValueError('Catalog exceeds 128 KiB')
     return raw, hashlib.sha256(public).hexdigest()
 
 if __name__ == '__main__':

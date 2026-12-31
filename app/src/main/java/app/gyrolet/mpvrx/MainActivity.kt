@@ -485,6 +485,9 @@ open class MainActivity : AppCompatActivity() {
       LocalRootBackStack provides typedBackstack,
     ) {
       val hasNavEntries = typedBackstack.isNotEmpty()
+      // Pending plugin requests (files.pick/export, library.edit, tools.run):
+      // host confirmation surface; nothing executes without the user's tap.
+      app.gyrolet.mpvrx.ui.preferences.PluginRequestSurface(includeNavigation = true)
 
       LaunchedEffect(hasNavEntries) {
         if (!hasNavEntries) {

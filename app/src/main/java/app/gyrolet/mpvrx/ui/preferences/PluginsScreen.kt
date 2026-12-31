@@ -53,11 +53,11 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.gyrolet.mpvrx.BuildConfig
 import app.gyrolet.mpvrx.R
 import app.gyrolet.mpvrx.preferences.AdvancedPreferences
 import app.gyrolet.mpvrx.preferences.AppearancePreferences
-import app.gyrolet.mpvrx.preferences.BackupInputStream
 import app.gyrolet.mpvrx.preferences.preference.collectAsState
 import app.gyrolet.mpvrx.presentation.components.AppAlertDialog as AlertDialog
 import app.gyrolet.mpvrx.presentation.components.AppDialogTextButton as TextButton
@@ -106,7 +106,8 @@ private data class PendingScriptImport(
 
 private data class PendingBundleV2Import(
   val bundle: InstalledBundleV2,
-  val archiveBytes: ByteArray,
+  /** Staged on disk; large bundles are never held in memory. Deleted after install/dismiss. */
+  val stagedFile: File,
 )
 
 @Serializable
@@ -167,12 +168,16 @@ object PluginsScreen : ScrollableSettingsScreen {
       logsVersion++
     }
 
-    fun inspectBytes(rawName: String, bytes: ByteArray, origin: String) {
+    // V2 bundles are inspected streamed from the staged file (large asset
+    // packs never enter memory). Legacy script and API 1 formats are
+    // inherently in-memory and read the staged file's bytes.
+    fun inspectStagedFile(rawName: String, staged: File, origin: String) {
       val ext = rawName.substringAfterLast('.', "").lowercase(Locale.ROOT)
-      val digest = PluginPlatformV2.sha256Hex(bytes)
+      val digest = PluginPlatformV2.sha256Hex(staged)
 
       // 1) Quick Scene exact reference bundle check
       if (digest == QuickScene.HASH) {
+        staged.delete()
         reviewQuickScene = true
         builtinDetails = true
         failed = false
@@ -181,43 +186,69 @@ object PluginsScreen : ScrollableSettingsScreen {
       }
 
       // 2) Standalone legacy mpv script (.lua / .js / .mjs)
-      if (ext in setOf("lua", "js", "mjs") && bytes.firstOrNull() != '{'.code.toByte()) {
-        runCatching {
-          require(bytes.size in 1..PluginPlatformV2.MAX_SCRIPT_BYTES) {
-            "Script exceeds ${PluginPlatformV2.MAX_SCRIPT_BYTES / 1024} KiB limit."
+      if (ext in setOf("lua", "js", "mjs")) {
+        val bytes = staged.readBytes()
+        staged.delete()
+        if (bytes.firstOrNull() != '{'.code.toByte()) {
+          runCatching {
+            require(bytes.isNotEmpty()) { "Script file is empty." }
+            val safeName = PluginPlatformV2.sanitizeScriptFilename(rawName)
+            val text = bytes.decodeToString(throwOnInvalidSequence = true)
+            PendingScriptImport(safeName, bytes, digest, text.take(2000), origin)
+          }.onSuccess {
+            pendingScript = it
+            failed = false
+          }.onFailure { err ->
+            failed = true
+            statusMessage = err.message ?: "Invalid script file."
           }
-          val safeName = PluginPlatformV2.sanitizeScriptFilename(rawName)
-          val text = bytes.decodeToString(throwOnInvalidSequence = true)
-          PendingScriptImport(safeName, bytes, digest, text.take(2000), origin)
-        }.onSuccess {
-          pendingScript = it
-          failed = false
-        }.onFailure { err ->
-          failed = true
-          statusMessage = err.message ?: "Invalid script file."
+          return
         }
+        // JSON in a script-named file falls through to API 1 below.
+        val api1 = runCatching { ActionPackage.read(bytes) }.getOrNull()
+        if (api1 != null) {
+          pendingApi1Action = api1 to "$origin · ${bytes.size} bytes\nSHA-256 · $digest"
+          failed = false
+          return
+        }
+        failed = true
+        statusMessage = "Rejected: not a valid plugin package"
         return
       }
 
-      // 3) Try strict API 1 ActionPackage (.vqp / .json) first
-      val api1 = runCatching { ActionPackage.read(bytes) }.getOrNull()
-      if (api1 != null) {
-        pendingApi1Action = api1 to "$origin · ${bytes.size} bytes\nSHA-256 · $digest"
-        failed = false
+      // 3) API 1 ActionPackage: flat JSON, or zip with exactly manifest+action.
+      val entryNames = PluginPlatformV2.archiveEntryNames(staged)
+      if (ext == "json" || entryNames == listOf("manifest.json", "action.json")) {
+        val bytes = staged.readBytes()
+        staged.delete()
+        val api1 = runCatching { ActionPackage.read(bytes) }.getOrNull()
+        if (api1 != null) {
+          pendingApi1Action = api1 to "$origin · ${bytes.size} bytes\nSHA-256 · $digest"
+          failed = false
+          return
+        }
+        failed = true
+        statusMessage = "Rejected: not a valid API 1 plugin package"
+        PluginActivityLog.record(context, rawName.take(40), "import_rejected", "invalid API 1 package")
+        logsVersion++
         return
       }
 
-      // 4) Try full Section 14.4 V2 manifest bundle (.vqp / .zip)
-      PluginPlatformV2.inspectBundleArchive(bytes, origin).onSuccess { inspected ->
-        pendingBundle = PendingBundleV2Import(inspected, bytes)
+      // 4) Full Section 14.4 V2 manifest bundle (.vqp / .zip), streamed.
+      PluginPlatformV2.inspectBundleArchiveFile(staged, origin).onSuccess { inspected ->
+        pendingBundle = PendingBundleV2Import(inspected, staged)
         failed = false
       }.onFailure { err ->
+        staged.delete()
         failed = true
         statusMessage = "Rejected: ${err.message ?: "invalid plugin package"}"
         PluginActivityLog.record(context, rawName.take(40), "import_rejected", err.message ?: "invalid")
         logsVersion++
       }
     }
+
+    fun stagingFile(): File =
+      File(File(context.cacheDir, "plugin_imports").apply { mkdirs() }, java.util.UUID.randomUUID().toString() + ".bin")
 
     val unifiedPicker =
       rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -227,19 +258,19 @@ object PluginsScreen : ScrollableSettingsScreen {
           failed = false
           scope.launch {
             try {
-              val (name, bytes) =
+              val (name, staged) =
                 withContext(Dispatchers.IO) {
                   var displayName = uri.lastPathSegment.orEmpty().substringAfterLast('/')
                   context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
                     if (cursor.moveToFirst()) displayName = cursor.getString(0) ?: displayName
                   }
-                  val data =
-                    checkNotNull(context.contentResolver.openInputStream(uri)).use {
-                      BackupInputStream(it, PluginPlatformV2.MAX_BUNDLE_ZIP_BYTES.toLong()).readBytes()
-                    }
-                  displayName to data
+                  val staged = stagingFile()
+                  checkNotNull(context.contentResolver.openInputStream(uri)).use { input ->
+                    staged.outputStream().use { output -> input.copyTo(output, 64 * 1024) }
+                  }
+                  displayName to staged
                 }
-              inspectBytes(name, bytes, "Local file ($name)")
+              withContext(Dispatchers.IO) { inspectStagedFile(name, staged, "Local file ($name)") }
             } catch (cancelled: CancellationException) {
               throw cancelled
             } catch (e: Exception) {
@@ -262,7 +293,7 @@ object PluginsScreen : ScrollableSettingsScreen {
                 withContext(Dispatchers.IO) {
                   val data =
                     checkNotNull(context.contentResolver.openInputStream(uri)).use {
-                      BackupInputStream(it, SceneRecipe.MAX_BYTES.toLong()).readBytes()
+                      it.readBytes()
                     }
                   sceneRecipeJson.decodeFromString(SceneRecipe.serializer(), data.decodeToString(throwOnInvalidSequence = true))
                 }
@@ -335,11 +366,15 @@ object PluginsScreen : ScrollableSettingsScreen {
               busy = true
               statusMessage = ""
               scope.launch {
-                val fetched = withContext(Dispatchers.IO) { PluginPlatformV2.fetchRemoteFile(targetUrl) }
+                val staged = stagingFile()
+                val fetched = withContext(Dispatchers.IO) { PluginPlatformV2.fetchRemoteFileToFile(targetUrl, staged) }
                 busy = false
-                fetched.onSuccess { bytes ->
-                  inspectBytes(targetUrl.substringAfterLast('/'), bytes, "GitHub raw URL")
+                fetched.onSuccess { file ->
+                  scope.launch(Dispatchers.IO) {
+                    inspectStagedFile(targetUrl.substringAfterLast('/'), file, "GitHub raw URL")
+                  }
                 }.onFailure { err ->
+                  staged.delete()
                   failed = true
                   statusMessage = "URL import rejected: ${err.message}"
                 }
@@ -360,16 +395,21 @@ object PluginsScreen : ScrollableSettingsScreen {
         text = {
           Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(action.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            Text(info, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
+            SelectionContainer {
+              Text(info, style = MaterialTheme.typography.labelSmall, fontFamily = FontFamily.Monospace, color = cs.onSurfaceVariant, softWrap = true)
+            }
             Text("Operation: ${action.operation}  ·  ID: ${action.id}", style = MaterialTheme.typography.bodySmall)
             if (action.script) {
               Text(
-                "Runs inside AndroidX JavaScriptSandbox (32 MiB heap · 750 ms timeout · 512 B return cap). Review source before enabling:",
+                "Runs inside AndroidX JavaScriptSandbox (32 MiB heap · 750 ms timeout). Review source before enabling:",
                 style = MaterialTheme.typography.bodySmall,
                 color = cs.primary,
               )
-              Surface(shape = RoundedCornerShape(12.dp), color = cs.surfaceContainerHigh) {
-                Text(action.source.orEmpty(), style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace, modifier = Modifier.padding(10.dp))
+              Surface(shape = RoundedCornerShape(12.dp), color = cs.surfaceContainerHigh, modifier = Modifier.fillMaxWidth()) {
+                SelectionContainer {
+                  Text(action.source.orEmpty(), style = MaterialTheme.typography.labelSmall, fontFamily = FontFamily.Monospace, softWrap = true,
+                    modifier = Modifier.padding(10.dp).heightIn(max = 200.dp).verticalScroll(rememberScrollState()))
+                }
               }
             }
             Text("Installs DISABLED by default. No silent activation.", style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
@@ -403,17 +443,26 @@ object PluginsScreen : ScrollableSettingsScreen {
     pendingBundle?.let { candidate ->
       val m = candidate.bundle.manifest
       AlertDialog(
-        onDismissRequest = { pendingBundle = null },
+        onDismissRequest = {
+          candidate.stagedFile.delete()
+          pendingBundle = null
+        },
         scrollableBody = true,
         title = { Text("Review Plugin Bundle") },
         text = {
           Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(m.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             Text("${m.id}  ·  v${m.version}  ·  ${m.runtime}", style = MaterialTheme.typography.labelSmall, color = cs.primary)
-            Text("Source: ${candidate.bundle.sourceLabel}  ·  ${candidate.bundle.sizeBytes} bytes", style = MaterialTheme.typography.bodySmall)
-            SelectionContainer {
-              Text("SHA-256: ${candidate.bundle.sha256}", style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
+            if (!BundleActions.supported(m)) {
+              PluginImportOnlyBadge()
+              Text(
+                "This bundle can be imported and inspected, but Ondalira will not execute it: its runtime or requested permissions have no in-app execution support.",
+                style = MaterialTheme.typography.bodySmall,
+                color = cs.error,
+              )
             }
+            Text("Source: ${candidate.bundle.sourceLabel}  ·  ${candidate.bundle.sizeBytes} bytes", style = MaterialTheme.typography.bodySmall)
+            PluginHashText("SHA-256", candidate.bundle.sha256)
             Text("Files (${candidate.bundle.files.size}): ${candidate.bundle.files.joinToString()}", style = MaterialTheme.typography.bodySmall)
             Text(
               "Requested Permissions (${m.permissions.size}): ${if (m.permissions.isEmpty()) "None" else m.permissions.joinToString()}",
@@ -425,26 +474,48 @@ object PluginsScreen : ScrollableSettingsScreen {
             }
             Text("Entry Preview (${m.entry}):", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
             Surface(shape = RoundedCornerShape(12.dp), color = cs.surfaceContainerHigh, modifier = Modifier.fillMaxWidth()) {
-              Text(
-                candidate.bundle.entryPreview,
-                style = MaterialTheme.typography.bodySmall,
-                fontFamily = FontFamily.Monospace,
-                modifier = Modifier.padding(10.dp),
-              )
+              SelectionContainer {
+                Text(
+                  candidate.bundle.entryPreview,
+                  style = MaterialTheme.typography.labelSmall,
+                  fontFamily = FontFamily.Monospace,
+                  softWrap = true,
+                  modifier = Modifier.padding(10.dp).heightIn(max = 200.dp).verticalScroll(rememberScrollState()),
+                )
+              }
             }
             Text("Installs DISABLED with permissions set to Deny.", style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
           }
         },
         confirmButton = {
           TextButton(onClick = {
-            bundles = PluginBundleV2Store.install(context, candidate.bundle, candidate.archiveBytes)
-            logsVersion++
-            pendingBundle = null
-            activeTab = 0
-            statusMessage = "Installed bundle '${m.name}' (disabled, permissions denied)."
+            val staged = candidate.stagedFile
+            scope.launch {
+              val installed = withContext(Dispatchers.IO) {
+                PluginBundleV2Store.installFromFile(context, candidate.bundle, staged)
+              }
+              staged.delete()
+              installed.onSuccess { next ->
+                bundles = next
+                logsVersion++
+                pendingBundle = null
+                activeTab = 0
+                failed = false
+                statusMessage = "Installed bundle '${m.name}' (disabled, permissions denied)."
+              }.onFailure { err ->
+                failed = true
+                statusMessage = "Install failed: ${err.message ?: "could not copy package"}"
+                pendingBundle = null
+              }
+            }
           }) { Text("Install Disabled") }
         },
-        dismissButton = { TextButton(onClick = { pendingBundle = null }) { Text("Cancel") } },
+        dismissButton = {
+          TextButton(onClick = {
+            candidate.stagedFile.delete()
+            pendingBundle = null
+          }) { Text("Cancel") }
+        },
       )
     }
 
@@ -458,16 +529,17 @@ object PluginsScreen : ScrollableSettingsScreen {
           Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(candidate.fileName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             Text("Source: ${candidate.origin}  ·  ${candidate.bytes.size} bytes", style = MaterialTheme.typography.bodySmall)
-            SelectionContainer {
-              Text("SHA-256: ${candidate.sha256}", style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
-            }
+            PluginHashText("SHA-256", candidate.sha256)
             Text(
               "Trust warning: Legacy mpv Lua/JS scripts run inside libmpv outside the Ondalira JS sandbox. Only import scripts you trust and enable them separately in Developer → Legacy Scripts.",
               style = MaterialTheme.typography.bodySmall,
               color = cs.error,
             )
             Surface(shape = RoundedCornerShape(12.dp), color = cs.surfaceContainerHigh, modifier = Modifier.fillMaxWidth()) {
-              Text(candidate.sourcePreview, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace, modifier = Modifier.padding(10.dp))
+              SelectionContainer {
+                Text(candidate.sourcePreview, style = MaterialTheme.typography.labelSmall, fontFamily = FontFamily.Monospace, softWrap = true,
+                  modifier = Modifier.padding(10.dp).heightIn(max = 200.dp).verticalScroll(rememberScrollState()))
+              }
             }
           }
         },
@@ -597,8 +669,8 @@ object PluginsScreen : ScrollableSettingsScreen {
               Surface(
                 onClick = { activeTab = idx },
                 shape = RoundedCornerShape(14.dp),
-                color = if (selected) cs.primary else Color.Transparent,
-                contentColor = if (selected) cs.onPrimary else cs.onSurfaceVariant,
+                color = if (selected) cs.primaryContainer.copy(alpha = 0.65f) else Color.Transparent,
+                contentColor = if (selected) cs.onPrimaryContainer else cs.onSurfaceVariant,
                 modifier = Modifier.weight(1f),
               ) {
                 Column(
@@ -612,7 +684,7 @@ object PluginsScreen : ScrollableSettingsScreen {
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                     maxLines = 1,
-                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
                   )
                 }
               }
@@ -748,7 +820,13 @@ object PluginsScreen : ScrollableSettingsScreen {
                     b.enabled -> "Active · ${b.grantScope}"
                     else -> "Disabled"
                   }
-                PluginCard(b.manifest.name, "${b.manifest.runtime} · v${b.manifest.version}", statusLabel, b.enabled && !paused) {
+                PluginCard(
+                  b.manifest.name,
+                  "${b.manifest.runtime} · v${b.manifest.version}",
+                  statusLabel,
+                  b.enabled && !paused,
+                  importOnly = !BundleActions.supported(b.manifest),
+                ) {
                   selectedBundle = b
                 }
               }
@@ -767,10 +845,10 @@ object PluginsScreen : ScrollableSettingsScreen {
               pendingApi1Action = action to "Verified publisher · ${catalog.signer}\nRevision ${catalog.revision}"
             }
             PluginGroup("Install Requirements & Contract") {
-              Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("• API 1 Action (.vqp ≤ 8 KB / .json ≤ 4 KB): Runs sandboxed in JavaScriptSandbox.", style = MaterialTheme.typography.bodySmall)
-                Text("• V2 Bundle (.vqp / .zip ≤ 512 KB): Requires manifest.json + entry module (js-module, lua-restricted, theme-json, recipe-json, wasm). Executable binaries (.so/.dex/.apk/.jar/.sh) are strictly blocked.", style = MaterialTheme.typography.bodySmall)
-                Text("• Legacy Scripts (.lua / .js / .mjs ≤ 128 KB): Saved to scripts/ for explicit activation in Developer → Legacy Scripts.", style = MaterialTheme.typography.bodySmall)
+              Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("• API 1 Action (.vqp / .json, no fixed size cap): Runs sandboxed in JavaScriptSandbox.", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+                Text("• V2 Bundle (.vqp / .zip, no fixed size cap): Requires manifest.json + entry module (js-module, lua-restricted, theme-json, recipe-json, wasm). Executable binaries (.so/.dex/.apk/.jar/.sh) are strictly blocked.", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+                Text("• Legacy Scripts (.lua / .js / .mjs, no fixed size cap): Saved to scripts/ for explicit activation in Developer → Legacy Scripts.", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
               }
             }
           }
@@ -787,12 +865,12 @@ object PluginsScreen : ScrollableSettingsScreen {
               PluginRow("input.conf Editor", Icons.RoundedFilled.Settings) { stack.navigateTo(ConfigEditorScreen(ConfigEditorScreen.ConfigType.INPUT_CONF)) }
             }
             PluginGroup("Runtime Compatibility Matrix (Host API 1)") {
-              Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("• API 1 JavaScript Sandbox: Supported (AndroidX JavaScriptSandbox, 32 MiB heap, 750 ms deadline, 512 B return cap)", style = MaterialTheme.typography.bodySmall)
-                Text("• Signed Action Catalogs: Supported (RSA-3072 SHA256withRSA, pinned SHA-256 fingerprint, anti-downgrade)", style = MaterialTheme.typography.bodySmall)
-                Text("• V2 Chapters: bookmark recipes and sandboxed onPosition modules. Archive validation (zip-slip, bomb, collision, binary payload rejection)", style = MaterialTheme.typography.bodySmall)
-                Text("• Legacy mpv Lua / JS: Supported (outside sandbox — explicit user enable required)", style = MaterialTheme.typography.bodySmall)
-                Text("• TypeScript / Lua-SDK / WASM / AIDL Companion: Starter SDK contracts shipped under sdk/samples/", style = MaterialTheme.typography.bodySmall)
+              Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("• API 1 JavaScript Sandbox: Supported (AndroidX JavaScriptSandbox, 32 MiB heap, 750 ms deadline)", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+                Text("• Signed Action Catalogs: Supported (RSA-3072 SHA256withRSA, pinned SHA-256 fingerprint, anti-downgrade)", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+                Text("• V2 Chapters: bookmark recipes and sandboxed onPosition modules. Archive validation (zip-slip, bomb, collision, binary payload rejection)", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+                Text("• Legacy mpv Lua / JS: Supported (outside sandbox — explicit user enable required)", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+                Text("• TypeScript / Lua-SDK / WASM / AIDL Companion: Starter SDK contracts only under sdk/samples/ — import/contract only, not executed in-app (legacy mpv Lua above is the separate Developer trust zone)", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
               }
             }
           }
@@ -929,21 +1007,120 @@ object PluginsScreen : ScrollableSettingsScreen {
               ) {
                 listOf("Deny", "Allow once", "While enabled", "Always").forEach { scopeOpt ->
                   FilterChip(
-                    colors = OndaliraControls.filterColors(),
+                    colors = pluginChipColors(),
                     shape = AppShapeScale.medium,
                     enabled = scopeOpt == "Deny" || (executable && b.failureCount < 3),
                     selected = b.grantScope == scopeOpt,
                     onClick = {
-                      val updated = b.copy(grantScope = scopeOpt, enabled = scopeOpt != "Deny")
-                      val next = bundles.map { if (it.manifest.id == b.manifest.id) updated else it }
-                      PluginBundleV2Store.saveAll(context, next)
-                      bundles = next
-                      selectedBundle = updated
+                      // Grant scope is saved first, then enable/disable goes
+                      // through the registry (PluginBundleV2Store.setEnabled):
+                      // enabling is refused with a clear reason when the
+                      // catalog entry is inconsistent or a dependency is
+                      // missing/disabled/below its minimum version.
+                      val granted = bundles.map {
+                        if (it.manifest.id == b.manifest.id) it.copy(grantScope = scopeOpt) else it
+                      }
+                      PluginBundleV2Store.saveAll(context, granted)
+                      PluginBundleV2Store.setEnabled(context, b.manifest.id, scopeOpt != "Deny")
+                        .onSuccess { next ->
+                          bundles = next
+                          selectedBundle = next.firstOrNull { it.manifest.id == b.manifest.id }
+                          failed = false
+                          statusMessage = if (scopeOpt == "Deny") {
+                            "'${b.manifest.name}' disabled and permissions denied."
+                          } else {
+                            "'${b.manifest.name}' enabled · $scopeOpt"
+                          }
+                        }
+                        .onFailure { err ->
+                          bundles = PluginBundleV2Store.all(context)
+                          selectedBundle = bundles.firstOrNull { it.manifest.id == b.manifest.id }
+                          failed = true
+                          statusMessage = err.message ?: "Could not enable '${b.manifest.name}'."
+                        }
                       PluginActivityLog.record(context, b.manifest.id, "grant_scope", scopeOpt)
                       logsVersion++
                     },
                     label = { Text(scopeOpt) },
                   )
+                }
+              }
+            }
+            if (b.manifest.settings.isNotEmpty()) {
+              PluginGroup("Plugin Settings") {
+                var settingsVersion by remember(b.manifest.id) { mutableIntStateOf(0) }
+                val values = remember(b.manifest.id, settingsVersion) {
+                  PluginSettingsStore.read(context.filesDir, b.manifest)
+                }
+                Column(
+                  modifier = Modifier.padding(12.dp),
+                  verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                  if ("settings.own" !in b.manifest.permissions) {
+                    Text(
+                      "This plugin declares settings without the settings.own permission; values are read-only.",
+                      style = MaterialTheme.typography.bodySmall,
+                      color = cs.error,
+                    )
+                  }
+                  b.manifest.settings.forEach { spec ->
+                    val value = values[spec.key] ?: spec.defaultValue
+                    when (spec.type) {
+                      "boolean" -> Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth(),
+                      ) {
+                        Text(spec.title, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                        IconSwitch(
+                          checked = value == "true",
+                          enabled = "settings.own" in b.manifest.permissions,
+                          onCheckedChange = { checked ->
+                            PluginSettingsStore.applyMutations(
+                              context.filesDir, b.manifest, mapOf(spec.key to checked.toString()),
+                            ).onSuccess { settingsVersion++ }
+                              .onFailure { err ->
+                                failed = true
+                                statusMessage = err.message ?: "Setting update refused."
+                              }
+                          },
+                        )
+                      }
+                      else -> {
+                        var draft by remember(b.manifest.id, spec.key, settingsVersion) {
+                          mutableStateOf(value)
+                        }
+                        Row(
+                          verticalAlignment = Alignment.CenterVertically,
+                          horizontalArrangement = Arrangement.spacedBy(8.dp),
+                          modifier = Modifier.fillMaxWidth(),
+                        ) {
+                          AppTextField(
+                            value = draft,
+                            onValueChange = { draft = it },
+                            label = { Text(spec.title) },
+                            singleLine = true,
+                            enabled = "settings.own" in b.manifest.permissions,
+                            modifier = Modifier.weight(1f),
+                          )
+                          TextButton(
+                            enabled = "settings.own" in b.manifest.permissions && draft != value,
+                            onClick = {
+                              PluginSettingsStore.applyMutations(
+                                context.filesDir, b.manifest, mapOf(spec.key to draft),
+                              ).onSuccess {
+                                settingsVersion++
+                                failed = false
+                                statusMessage = "Setting '${spec.title}' saved."
+                              }.onFailure { err ->
+                                failed = true
+                                statusMessage = err.message ?: "Setting update refused."
+                              }
+                            },
+                          ) { Text("Save") }
+                        }
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -953,18 +1130,17 @@ object PluginsScreen : ScrollableSettingsScreen {
                 Text("Host API: ${b.manifest.hostApi.min}..${b.manifest.hostApi.max}", style = MaterialTheme.typography.bodySmall)
                 Text("Files: ${b.files.joinToString()}", style = MaterialTheme.typography.bodySmall)
                 Text("Permissions: ${b.manifest.permissions.ifEmpty { listOf("None") }.joinToString()}", style = MaterialTheme.typography.bodySmall)
-                SelectionContainer {
-                  Text("SHA-256: ${b.sha256}", style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
-                }
+                PluginHashText("SHA-256", b.sha256)
               }
             }
             PluginGroup("Entry Preview (${b.manifest.entry})") {
               SelectionContainer {
                 Text(
                   b.entryPreview,
-                  style = MaterialTheme.typography.bodySmall,
+                  style = MaterialTheme.typography.labelSmall,
                   fontFamily = FontFamily.Monospace,
-                  modifier = Modifier.padding(14.dp).heightIn(max = 220.dp),
+                  softWrap = true,
+                  modifier = Modifier.padding(14.dp).heightIn(max = 220.dp).verticalScroll(rememberScrollState()),
                 )
               }
             }
@@ -1020,13 +1196,21 @@ object PluginsScreen : ScrollableSettingsScreen {
             PluginGroup("About") {
               PluginRow(if (technical) "Hide package details" else "Package details", Icons.RoundedFilled.Info) { technical = !technical }
               if (technical) {
-                SelectionContainer {
-                  Text(
-                    "Native action · No scripts\ndev.ondalira.samples.quickscene\nLocal package checksum (SHA-256)\n${QuickScene.HASH}",
-                    modifier = Modifier.padding(16.dp),
-                    style = MaterialTheme.typography.bodySmall,
-                    fontFamily = FontFamily.Monospace,
-                  )
+                Column(
+                  Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                  verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                  Text("Native action · No scripts", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+                  SelectionContainer {
+                    Text(
+                      "dev.ondalira.samples.quickscene",
+                      style = MaterialTheme.typography.labelSmall,
+                      fontFamily = FontFamily.Monospace,
+                      color = cs.onSurfaceVariant,
+                      softWrap = true,
+                    )
+                  }
+                  PluginHashText("Local package checksum (SHA-256)", QuickScene.HASH)
                 }
               }
             }
@@ -1061,17 +1245,24 @@ private fun PluginGuideDialog(onDismiss: () -> Unit) {
   AlertDialog(
     onDismissRequest = onDismiss,
     scrollableBody = true,
-    title = { Text("Ondalira Plugin Developer Guide") },
+    title = {
+      Text(
+        "Ondalira Plugin Developer Guide",
+        style = MaterialTheme.typography.titleLarge,
+        fontWeight = FontWeight.Bold,
+        color = cs.onSurface,
+      )
+    },
     text = {
       Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         GuideSectionCard(
           title = "1. Supported Formats",
           items =
             listOf(
-              ".vqp (API 1, ≤ 8 KB) — Flat manifest + action.json sandboxed player actions",
-              ".vqp / .zip (V2 Bundle, ≤ 512 KB) — manifest.json + entry module (js-module, lua-restricted, theme-json, recipe-json, wasm)",
-              ".json (≤ 4 KB) — Standalone API 1 bookmark / timestamp / JS formatter definition",
-              ".lua / .js / .mjs (≤ 128 KB) — Legacy libmpv scripts copied to scripts/ (separate trust zone)",
+              ".vqp (API 1) — Flat manifest + action.json sandboxed player actions",
+              ".vqp / .zip (V2 Bundle) — manifest.json + entry module; only js-module and recipe-json execute, lua-restricted / theme-json / wasm are import/validation only and do not run",
+              ".json — Standalone API 1 bookmark / timestamp / JS formatter definition",
+              ".lua / .js / .mjs — Legacy libmpv scripts copied to scripts/ (separate trust zone)",
               "Signed Catalogs — RSA-3072 verified raw.githubusercontent.com feeds with pinned SHA-256 fingerprint",
             ),
         )
@@ -1079,12 +1270,12 @@ private fun PluginGuideDialog(onDismiss: () -> Unit) {
           title = "2. Languages & Runtimes You Can Use",
           items =
             listOf(
-              "JavaScript (ES Modules) — Runs safely inside AndroidX JavaScriptSandbox (API 1)",
-              "TypeScript — Compile externally to JS bundle using sdk/samples/typescript-panel/",
-              "Lua — Restricted SDK sample + full legacy mpv Lua scripts under Developer",
-              "JSON — Declarative manifests, bookmark presets, and theme/panel definitions",
-              "Rust / C / C++ → WebAssembly — Sample marker validator under sdk/samples/wasm-markers/",
-              "Kotlin / Java (AIDL Companion APK) — Deep integrations without loading DEX into Ondalira",
+              "JavaScript (js-module) — Runs inside AndroidX JavaScriptSandbox; entry must be the sync host format: export function onAction(ctx, action) { ... } returning a short string or JSON.stringify({type, text, commands})",
+              "TypeScript — Source-only reference (sdk/samples/typescript-panel/); compile externally and port the entry to the sync onAction(ctx, action) host format — the sample's async fake-host API does not execute in Ondalira",
+              "Lua — Import/contract only in V2 bundles: lua-restricted does not execute in Ondalira (static safety scan only). Full legacy mpv Lua scripts run only under Developer, a separate trust zone",
+              "JSON — Declarative manifests, bookmark presets and recipe-json actions execute; theme-json is schema validation only and executes no code",
+              "Rust / C / C++ → WebAssembly — Import/contract only: there is no in-app WASM runtime, so wasm bundles (sdk/samples/wasm-markers/) do not execute",
+              "Kotlin / Java (AIDL Companion APK) — Contract only: companion APKs are not executed or loaded by Ondalira (no DEX loading into the player)",
             ),
         )
         GuideSectionCard(
@@ -1093,7 +1284,7 @@ private fun PluginGuideDialog(onDismiss: () -> Unit) {
             listOf(
               "Player → Chapters / Notes: Custom timestamp loggers, scene bookmarks, intro/outro markers",
               "Playback & Automation: Speed/track helpers, subtitle formatters, chapter navigation tools",
-              "UI & Discovery: Theme token definitions, smart collections, pinned player actions",
+              "UI & Discovery: Smart collections, pinned player actions, player panels (ui.panel) and theme tokens via the js-module ui.theme command — theme-json bundles themselves are validation-only",
               "Trusted Scripts: Full mpv.conf, input.conf & libmpv Lua/JS hooks under Developer tab",
               "External Sharing: Package your plugin with sdk/vqp and share via GitHub raw URL or local .vqp file",
             ),
@@ -1113,7 +1304,7 @@ private fun PluginGuideDialog(onDismiss: () -> Unit) {
           title = "5. Security, Sandbox & Recovery Rules",
           items =
             listOf(
-              "Sandbox limits: 32 MiB isolate heap · 750 ms timeout · 512 B return cap",
+              "Sandbox budgets: 32 MiB isolate heap · 750 ms timeout · no fixed package/script size cap",
               "Blocked payloads: Zip-slip (`..`), case collisions, decompression bombs, and `.so`/`.dex`/`.apk`/`.jar`/`.sh` binaries",
               "Auto-Quarantine: Failing scripts disable automatically with error logged under Recovery",
               "Safe Mode: Emergency kill switch pauses every extension & revokes temporary grants instantly",
@@ -1139,10 +1330,18 @@ private fun GuideSectionCard(
     border = BorderStroke(0.75.dp, cs.outlineVariant.copy(alpha = 0.25f)),
     modifier = Modifier.fillMaxWidth(),
   ) {
-    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-      Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = cs.primary)
+    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+      Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = cs.onSurface)
       items.forEach { line ->
-        Text("• $line", style = MaterialTheme.typography.bodySmall, color = cs.onSurface)
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+          Text("•", style = MaterialTheme.typography.bodySmall, color = cs.primary)
+          Text(
+            line,
+            style = MaterialTheme.typography.bodySmall.copy(lineHeight = 18.sp),
+            color = cs.onSurfaceVariant,
+            modifier = Modifier.weight(1f),
+          )
+        }
       }
     }
   }

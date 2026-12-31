@@ -21,15 +21,15 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.PagerState
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.gyrolet.mpvrx.R
 import app.gyrolet.mpvrx.domain.navidrome.NavidromeAlbum
 import app.gyrolet.mpvrx.domain.navidrome.NavidromeArtist
 import app.gyrolet.mpvrx.domain.navidrome.NavidromeMusicTab
@@ -46,6 +46,7 @@ import app.gyrolet.mpvrx.ui.browser.music.SharedCompactTrackGridSection
 import app.gyrolet.mpvrx.ui.browser.music.SharedMusicCarouselSection
 import app.gyrolet.mpvrx.ui.browser.music.SharedMusicGridCard
 import app.gyrolet.mpvrx.ui.browser.music.SharedMusicTrackListItem
+import app.gyrolet.mpvrx.ui.browser.states.LoadingState
 import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.player.PlaybackSession
 import app.gyrolet.mpvrx.ui.utils.NavigationPager
@@ -90,9 +91,10 @@ fun NavidromeMusicView(
       when (tab) {
         NavidromeMusicTab.HOME -> {
           if (uiState.isLoading && uiState.jumpBackIn.isEmpty() && uiState.playlists.isEmpty()) {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-              CircularProgressIndicator()
-            }
+            LoadingState(
+              icon = Icons.RoundedFilled.Audiotrack,
+              title = stringResource(R.string.ui_music),
+            )
           } else {
             NavidromeHomeContent(
               uiState = uiState,
@@ -110,9 +112,10 @@ fun NavidromeMusicView(
 
         NavidromeMusicTab.TRACKS -> {
           if (uiState.isLoading && uiState.tracks.isEmpty()) {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-              CircularProgressIndicator()
-            }
+            LoadingState(
+              icon = Icons.RoundedFilled.Audiotrack,
+              title = stringResource(R.string.ui_music),
+            )
           } else {
             val sortedTracks =
               remember(uiState.tracks, uiState.sortField, uiState.sortOrder) {
@@ -206,9 +209,10 @@ fun NavidromeMusicView(
 
         NavidromeMusicTab.ALBUMS -> {
           if (uiState.isLoading && uiState.albums.isEmpty()) {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-              CircularProgressIndicator()
-            }
+            LoadingState(
+              icon = Icons.RoundedFilled.Audiotrack,
+              title = stringResource(R.string.ui_music),
+            )
           } else {
             val sortedAlbums =
               remember(uiState.albums, uiState.sortField, uiState.sortOrder) {
@@ -278,9 +282,10 @@ fun NavidromeMusicView(
 
         NavidromeMusicTab.ARTISTS -> {
           if (uiState.isLoading && uiState.artists.isEmpty()) {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-              CircularProgressIndicator()
-            }
+            LoadingState(
+              icon = Icons.RoundedFilled.Audiotrack,
+              title = stringResource(R.string.ui_music),
+            )
           } else {
             val sortedArtists =
               remember(uiState.artists, uiState.sortField, uiState.sortOrder) {
@@ -348,9 +353,10 @@ fun NavidromeMusicView(
 
         NavidromeMusicTab.PLAYLISTS -> {
           if (uiState.isLoading && uiState.playlists.isEmpty()) {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-              CircularProgressIndicator()
-            }
+            LoadingState(
+              icon = Icons.RoundedFilled.Audiotrack,
+              title = stringResource(R.string.ui_music),
+            )
           } else {
             val sortedPlaylists =
               remember(uiState.playlists, uiState.sortField, uiState.sortOrder) {

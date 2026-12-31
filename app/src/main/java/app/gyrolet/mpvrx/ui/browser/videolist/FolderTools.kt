@@ -5,6 +5,8 @@ import androidx.compose.ui.Alignment
 import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.presentation.components.AppTextField
+import app.gyrolet.mpvrx.presentation.components.AppAlertDialog as AlertDialog
+import app.gyrolet.mpvrx.presentation.components.AppDialogTextButton as TextButton
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -130,9 +132,18 @@ internal fun FolderTools(
   }
   Dialog(onDismissRequest = dismiss) {
     Surface(shape = MaterialTheme.shapes.extraLarge, color = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.dialogColor(), border = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardBorder()) {
-      Column(Modifier.fillMaxWidth().fillMaxHeight(.9f).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+      Column(
+        Modifier.widthIn(max = 640.dp).fillMaxWidth().fillMaxHeight(.9f).padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+      ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-          Text("Folder tools", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+          Text(
+            "Folder tools",
+            Modifier.weight(1f),
+            style = MaterialTheme.typography.titleLarge,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+          )
           IconButton(onClick = dismiss) { Icon(Icons.RoundedFilled.Close, "Close folder tools") }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -155,10 +166,20 @@ internal fun FolderTools(
               }
               result?.let { report ->
                 item { Text("Matching groups: " + report.groups.size + " · Extra copies: " + formatBytes(report.bytes) + " · Skipped: " + report.skipped) }
-                items(report.groups) { group ->
+                items(
+                  report.groups,
+                  key = { group -> group.firstOrNull()?.path ?: group.hashCode().toString() },
+                ) { group ->
                   OutlinedCard(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(12.dp)) {
-                      group.forEach { file -> Text(file.name + if (file.path in pinned) " · Pinned" else "") }
+                      group.forEach { file ->
+                        Text(
+                          file.name + if (file.path in pinned) " · Pinned" else "",
+                          style = MaterialTheme.typography.bodyMedium,
+                          maxLines = 2,
+                          overflow = TextOverflow.Ellipsis,
+                        )
+                      }
                     }
                   }
                 }
@@ -169,7 +190,7 @@ internal fun FolderTools(
               if (list == null) item { LinearProgressIndicator() }
               else {
                 item { Text("Recognized episodes: " + list.size + ". Edit a series name to regroup. Gaps are inferred between known numbers.") }
-                items(list) { row ->
+                items(list, key = { it.slot.index }) { row ->
                   val slot = row.slot
                   val video = videos.getOrNull(slot.index) ?: return@items
                   row.missing?.let { gap ->
@@ -199,7 +220,7 @@ internal fun FolderTools(
                   } else "${matches.size} of ${entries.size} files · $order",
                     style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                 }
-                items(matches) { item ->
+                items(matches, key = { it.video.path }) { item ->
                   ReviewItem(item.video, { onPlay(item.video) }, if (item.video.path in pinned) "Unpin" else "Pin",
                     if (mode == "Pinned") null else item.progressPercentage) { onPin(item.video) }
                 }

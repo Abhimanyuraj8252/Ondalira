@@ -514,7 +514,7 @@ fun FolderCard(
             color =
               when {
                 isActive -> MaterialTheme.colorScheme.primary
-                isRecentlyPlayed -> MaterialTheme.colorScheme.tertiary
+                isRecentlyPlayed -> MaterialTheme.colorScheme.secondary
                 else -> MaterialTheme.colorScheme.onSurface.onWallpaper()
               },
             maxLines = maxLines,
@@ -645,7 +645,7 @@ fun FolderCard(
               color =
                 when {
                   isActive -> MaterialTheme.colorScheme.primary
-                  isRecentlyPlayed -> MaterialTheme.colorScheme.tertiary
+                  isRecentlyPlayed -> MaterialTheme.colorScheme.secondary
                   else -> MaterialTheme.colorScheme.onSurface.onWallpaper()
                 },
               maxLines = maxLines,

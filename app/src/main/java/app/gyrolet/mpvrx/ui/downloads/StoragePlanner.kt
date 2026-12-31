@@ -18,6 +18,8 @@ import androidx.compose.ui.unit.dp
 import app.gyrolet.mpvrx.domain.download.*
 import app.gyrolet.mpvrx.preferences.DownloadPreferences
 import app.gyrolet.mpvrx.presentation.components.AppTextField as OutlinedTextField
+import app.gyrolet.mpvrx.presentation.components.AppAlertDialog as AlertDialog
+import app.gyrolet.mpvrx.presentation.components.AppDialogTextButton as TextButton
 import java.io.File
 import java.security.MessageDigest
 import kotlinx.coroutines.Dispatchers
@@ -130,7 +132,13 @@ internal fun StoragePlanner(
             Row(verticalAlignment = Alignment.CenterVertically) {
               Column(Modifier.weight(1f)) {
                 Text(file.name, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text(formatBytes(file.bytes), style = MaterialTheme.typography.bodySmall)
+                Text(
+                  formatBytes(file.bytes),
+                  style = MaterialTheme.typography.bodySmall,
+                  color = MaterialTheme.colorScheme.onSurfaceVariant,
+                  maxLines = 1,
+                  overflow = TextOverflow.Ellipsis,
+                )
               }
               FilterChip(selected = file.key in pins, onClick = {
                 pins = if (file.key in pins) pins - file.key else pins + file.key

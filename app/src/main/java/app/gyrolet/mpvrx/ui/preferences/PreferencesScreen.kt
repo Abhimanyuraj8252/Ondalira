@@ -287,7 +287,7 @@ object PreferencesScreen : ScrollableSettingsScreen {
             ) {
               Surface(
                 shape = RoundedCornerShape(10.dp),
-                color = Color(0xFF0E918C).copy(alpha = 0.14f),
+                color = colorScheme.primary.copy(alpha = 0.14f),
               ) {
                 Box(modifier = Modifier.size(36.dp), contentAlignment = Alignment.Center) {
                   androidx.compose.foundation.Image(

@@ -23,8 +23,12 @@ class Round3BatchesTest {
     assertTrue(PluginInvocationBroker.isSessionCurrent("sess_a", "sess_a"))
     assertFalse(PluginInvocationBroker.isSessionCurrent("sess_a", "sess_b"))
 
-    assertTrue(PluginInvocationBroker.checkStorageQuota(9L * 1024 * 1024, 512L * 1024).withinLimit)
-    assertFalse(PluginInvocationBroker.checkStorageQuota(10L * 1024 * 1024, 1L).withinLimit)
+    // No artificial cap: far beyond the old 10 MiB limit fits when the
+    // device volume actually has the space; only a full disk refuses.
+    assertTrue(PluginInvocationBroker.checkStorageQuota(100L * 1024 * 1024, 1024L * 1024 * 1024).withinLimit)
+    assertTrue(PluginInvocationBroker.checkStorageQuota(1024L, 1024L).withinLimit)
+    assertFalse(PluginInvocationBroker.checkStorageQuota(1025L, 1024L).withinLimit)
+    assertTrue(PluginInvocationBroker.checkStorageQuota(0L, 0L).withinLimit)
 
     assertFalse(PluginInvocationBroker.recordFailure("p1"))
     assertFalse(PluginInvocationBroker.recordFailure("p1"))

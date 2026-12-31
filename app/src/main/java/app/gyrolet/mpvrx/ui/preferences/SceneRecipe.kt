@@ -19,6 +19,5 @@ internal data class SceneRecipe(
 
   companion object {
     const val MAX_LABEL_LENGTH = 48
-    const val MAX_BYTES = 2048
   }
 }

@@ -1140,7 +1140,17 @@ private fun PreparedPillRows(
 ) {
   val script = prepared.script
   val slots = script.slots.coerceAtMost(metrics.maxSlots)
-  val top by remember(script, state) { derivedStateOf { script.topAt(state.model.positionMs + state.model.offsetMs) } }
+  val top by remember(script, state) {
+    derivedStateOf {
+      script.topAt(
+        app.gyrolet.mpvrx.utils.media.LyricsUtils.lyricsPositionMs(
+          state.model.positionMs,
+          state.model.offsetMs,
+          state.model.audioDelayMs,
+        ),
+      )
+    }
+  }
   val lead = remember(script) { Animatable(top.toFloat()) }
   val trail = remember(script) { Animatable(top.toFloat()) }
   LaunchedEffect(top, script, reduced) {
@@ -1215,6 +1225,8 @@ private fun PillLyricRow(
   val paused by remember(state) { derivedStateOf { state.model.paused } }
   val seekTick by remember(state) { derivedStateOf { state.model.seekTick } }
   val offsetMs by remember(state) { derivedStateOf { state.model.offsetMs } }
+  val audioDelayMs by remember(state) { derivedStateOf { state.model.audioDelayMs } }
+  val extrapolationFrozen by remember(state) { derivedStateOf { state.model.extrapolationFrozen } }
   val pausedPosition by remember(state) { derivedStateOf { state.model.positionMs.takeIf { state.model.paused } } }
   val canSeek by remember(state) { derivedStateOf { state.model.canSeek } }
   val density = LocalDensity.current
@@ -1234,7 +1246,14 @@ private fun PillLyricRow(
   val head = remember(prepared) { mutableFloatStateOf(0f) }
   val showsDots by remember(prepared, state) {
     derivedStateOf {
-      row.dots || row.breakFrom?.let { state.model.positionMs + state.model.offsetMs >= it } == true
+      row.dots ||
+        row.breakFrom?.let {
+          app.gyrolet.mpvrx.utils.media.LyricsUtils.lyricsPositionMs(
+            state.model.positionMs,
+            state.model.offsetMs,
+            state.model.audioDelayMs,
+          ) >= it
+        } == true
     }
   }
   val swept = live && prepared.spans.isNotEmpty() && !showsDots
@@ -1258,19 +1277,37 @@ private fun PillLyricRow(
       0f
     }
   }
-  LaunchedEffect(prepared, paused, pausedPosition, seekTick, offsetMs, swept, reduced) {
+  LaunchedEffect(
+    prepared,
+    paused,
+    pausedPosition,
+    seekTick,
+    offsetMs,
+    audioDelayMs,
+    extrapolationFrozen,
+    swept,
+    reduced,
+  ) {
     var previousFrame = 0L
     do {
       val moving =
         withFrameNanos { now ->
           val model = state.model
+          // Buffering/seeking keep `pause` false; freeze extrapolation
+          // there instead of sweeping ahead of the heard audio. The
+          // 250 ms cap is wall time, already scaled by speed below.
           val elapsed =
-            if (!model.paused && model.canControl && model.positionUpdatedAt > 0) {
+            if (!model.paused && !model.extrapolationFrozen && model.canControl && model.positionUpdatedAt > 0) {
               ((SystemClock.uptimeMillis() - model.positionUpdatedAt).coerceIn(0L, 250L) * model.speed).toLong()
             } else {
               0L
             }
-          val time = model.positionMs + elapsed + model.offsetMs
+          val time =
+            app.gyrolet.mpvrx.utils.media.LyricsUtils.lyricsPositionMs(
+              model.positionMs + elapsed,
+              model.offsetMs,
+              model.audioDelayMs,
+            )
           head.floatValue = if (swept) lyricCharacterPosition(row.text.length, prepared.spans, time) else 0f
           val dt = if (previousFrame == 0L) 0.016f else ((now - previousFrame) / 1_000_000_000f).coerceIn(0f, 0.064f)
           previousFrame = now
@@ -1315,13 +1352,25 @@ private fun PillLyricRow(
         contentDescription = row.text
         if (row.line != null && canSeek && !showsDots) {
           onClick(seekLabel) {
-            host.seekTo(row.line.time.toLong() - state.model.offsetMs, generation)
+            host.seekTo(
+              app.gyrolet.mpvrx.utils.media.LyricsUtils.mediaPositionForLyricsMs(
+                row.line.time.toLong(),
+                state.model.offsetMs,
+                state.model.audioDelayMs,
+              ),
+              generation,
+            )
             true
           }
         }
       }.drawWithContent {
         if (dots.value > 0f) {
-          val time = state.model.positionMs + state.model.offsetMs
+          val time =
+            app.gyrolet.mpvrx.utils.media.LyricsUtils.lyricsPositionMs(
+              state.model.positionMs,
+              state.model.offsetMs,
+              state.model.audioDelayMs,
+            )
           val start = row.breakFrom ?: row.startMs
           val end = row.breakTo ?: row.endMs
           val amount = (((time - start).toFloat() / (end - start).coerceAtLeast(1)) * 3 + 1).coerceIn(1f, 3f)

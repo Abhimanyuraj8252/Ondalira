@@ -449,10 +449,7 @@ private fun GlassStyleOptionCard(
                 )
               } else {
                 androidx.compose.ui.graphics.Brush.linearGradient(
-                  listOf(
-                    androidx.compose.ui.graphics.Color(0xFF1A252E),
-                    androidx.compose.ui.graphics.Color(0xFF23323E),
-                  ),
+                  listOf(colors.surfaceContainerHigh, colors.surfaceContainer),
                 )
               },
             ),
@@ -466,18 +463,20 @@ private fun GlassStyleOptionCard(
               .clip(RoundedCornerShape(10.dp))
               .background(
                 if (optical) {
-                  androidx.compose.ui.graphics.Color(0x66FFFFFF)
+                  androidx.compose.ui.graphics.Color.White.copy(alpha = 0.4f)
                 } else {
-                  androidx.compose.ui.graphics.Color(0xFF142029)
+                  colors.surfaceContainerLow
                 },
               ).padding(horizontal = 8.dp, vertical = 6.dp),
           horizontalArrangement = Arrangement.SpaceBetween,
           verticalAlignment = Alignment.CenterVertically,
         ) {
-          Icon(Icons.RoundedFilled.Home, null, Modifier.size(13.dp), tint = androidx.compose.ui.graphics.Color.White)
-          Icon(Icons.RoundedFilled.Audiotrack, null, Modifier.size(13.dp), tint = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.8f))
-          Icon(Icons.RoundedFilled.GridView, null, Modifier.size(13.dp), tint = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.8f))
-          Icon(Icons.RoundedFilled.AccountCircle, null, Modifier.size(13.dp), tint = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.8f))
+          val iconTint =
+            if (optical) androidx.compose.ui.graphics.Color.White else colors.onSurfaceVariant
+          Icon(Icons.RoundedFilled.Home, null, Modifier.size(13.dp), tint = iconTint)
+          Icon(Icons.RoundedFilled.Audiotrack, null, Modifier.size(13.dp), tint = iconTint.copy(alpha = 0.8f))
+          Icon(Icons.RoundedFilled.GridView, null, Modifier.size(13.dp), tint = iconTint.copy(alpha = 0.8f))
+          Icon(Icons.RoundedFilled.AccountCircle, null, Modifier.size(13.dp), tint = iconTint.copy(alpha = 0.8f))
         }
       }
     }

@@ -42,10 +42,11 @@ class AuditRemediationTest {
       ),
     )
     assertTrue(BundleActions.supported(manifest))
-    val tooMany = manifest.copy(
-      actions = (1..5).map { PluginActionSpec("a$it", "player.chapters", "Act $it") },
+    // No actions-per-bundle count limit (old 1..4 cap removed).
+    val many = manifest.copy(
+      actions = (1..25).map { PluginActionSpec("a$it", "player.chapters", "Act $it") },
     )
-    assertFalse(BundleActions.supported(tooMany))
+    assertTrue(BundleActions.supported(many))
 
     val jsCode = """export function onAction(ctx, action) { return JSON.stringify({type:"bookmark",text:action.title + " @" + Math.floor(ctx.positionMs/1000) + "s"}); }"""
     val manifestJson = """{"schemaVersion":1,"id":"dev.ondalira.multi","name":"Multi Action","version":"1.0.0","runtime":"js-module","entry":"index.mjs","permissions":["player.read","ui.action","markers.write"],"actions":[{"id":"a1","slot":"player.chapters","title":"Mark Intro"},{"id":"a2","slot":"player.more","title":"Mark Recap"}]}""".toByteArray()
@@ -57,7 +58,7 @@ class AuditRemediationTest {
     }
     val zipBytes = baos.toByteArray()
     val sha = PluginPlatformV2.sha256Hex(zipBytes)
-    val installed = InstalledBundleV2(manifest, sha, zipBytes.size, listOf("manifest.json", "index.mjs"), jsCode)
+    val installed = InstalledBundleV2(manifest, sha, zipBytes.size.toLong(), listOf("manifest.json", "index.mjs"), jsCode)
     val decoded = BundleActions.decodeAction(installed, zipBytes, "a2")
     assertEquals("a2", decoded.spec.id)
     assertEquals(BundleActions.JsEntryKind.ON_ACTION, decoded.jsEntryKind)
@@ -316,7 +317,7 @@ class AuditRemediationTest {
         zip.putNextEntry(ZipEntry("index.mjs")); zip.write(js.toByteArray()); zip.closeEntry()
       }
       val bytes = baos.toByteArray()
-      val installed = InstalledBundleV2(manifest, PluginPlatformV2.sha256Hex(bytes), bytes.size, listOf("manifest.json", "index.mjs"), js)
+      val installed = InstalledBundleV2(manifest, PluginPlatformV2.sha256Hex(bytes), bytes.size.toLong(), listOf("manifest.json", "index.mjs"), js)
       val decoded = BundleActions.decodeAction(installed, bytes, "onSessionEnd")
       assertEquals(BundleActions.JsEntryKind.ON_EVENT, decoded.jsEntryKind)
       assertFalse(decoded.allowsBookmarkWrite)

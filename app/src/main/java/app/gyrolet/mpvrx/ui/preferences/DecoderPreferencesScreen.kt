@@ -221,6 +221,7 @@ object DecoderPreferencesScreen : ScrollableSettingsScreen {
 
         if (showGpuNextWarning) {
           AlertDialog(
+            scrollableBody = true,
             onDismissRequest = { showGpuNextWarning = false },
             title = { Text(stringResource(R.string.pref_decoder_gpu_next_enable_title)) },
             text = {

@@ -20,7 +20,7 @@ import androidx.compose.ui.unit.dp
 
 internal fun Modifier.cardOverlay(
   shape: Shape = RoundedCornerShape(6.dp),
-  containerColor: Color = Color(0xBD0B1218),
+  containerColor: Color = Color.Black.copy(alpha = 0.74f),
 ): Modifier =
   this
     .clip(shape)

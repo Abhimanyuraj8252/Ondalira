@@ -555,8 +555,8 @@ private fun IconBuilder(
               }.semantics { contentDescription = label }
               .padding(4.dp)
               .border(
-                width = 2.dp,
-                color = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
+                width = 1.5.dp,
+                color = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.6f) else Color.Transparent,
                 shape = RoundedCornerShape(20.dp),
               ).padding(4.dp),
           contentAlignment = Alignment.Center,

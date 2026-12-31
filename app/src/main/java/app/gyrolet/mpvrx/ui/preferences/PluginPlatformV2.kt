@@ -4,6 +4,8 @@ package app.gyrolet.mpvrx.ui.preferences
 import android.content.Context
 import java.io.ByteArrayInputStream
 import java.io.File
+import java.io.FileInputStream
+import java.io.InputStream
 import java.net.URI
 import java.security.MessageDigest
 import java.text.SimpleDateFormat
@@ -31,6 +33,16 @@ data class PluginActionSpec(
   val title: String,
 )
 
+/** One plugin-owned setting declared in the manifest; rendered by the host (settings.own). */
+@Serializable
+data class PluginSettingSpec(
+  val key: String,
+  val title: String,
+  /** boolean | string | number */
+  val type: String = "string",
+  val defaultValue: String = "",
+)
+
 @Serializable
 data class PluginManifestV2(
   val schemaVersion: Int = 1,
@@ -45,13 +57,17 @@ data class PluginManifestV2(
   val permissions: List<String> = emptyList(),
   val allowedDomains: List<String> = emptyList(),
   val actions: List<PluginActionSpec> = emptyList(),
+  /** Other plugins that must be installed (and enabled) before this one runs. */
+  val dependencies: List<PluginDependency> = emptyList(),
+  /** Plugin-owned settings; requires the settings.own permission. */
+  val settings: List<PluginSettingSpec> = emptyList(),
 )
 
 @Serializable
 data class InstalledBundleV2(
   val manifest: PluginManifestV2,
   val sha256: String,
-  val sizeBytes: Int,
+  val sizeBytes: Long,
   val files: List<String>,
   val entryPreview: String,
   val sourceLabel: String = "Local unsigned package",
@@ -71,11 +87,19 @@ data class PluginLogEvent(
 )
 
 object PluginPlatformV2 {
-  const val MAX_BUNDLE_ZIP_BYTES = 512 * 1024 // 512 KiB compressed archive limit
-  const val MAX_UNPACKED_BYTES = 2 * 1024 * 1024 // 2 MiB total unpacked cap
-  const val MAX_ARCHIVE_ENTRIES = 64
-  const val MAX_SCRIPT_BYTES = 128 * 1024 // 128 KiB standalone .lua / .js / .mjs cap
+  // No fixed developer-facing package/script size caps (the old 512 KiB bundle,
+  // 128 KiB script, 8 KiB / 4 KiB API 1 limits are removed). The only size
+  // guard left is an adaptive decompression-abuse budget: an archive may
+  // unpack to at most max(64 MiB, 100x its compressed size). Legitimate large
+  // assets (already-compressed media, big scripts) pass; zip bombs that
+  // expand far beyond their compressed size do not.
+  private const val DECOMPRESSION_FLOOR_BYTES = 64L * 1024 * 1024
+  private const val DECOMPRESSION_MAX_RATIO = 100L
   const val SUPPORTED_HOST_API = 1
+
+  /** True when [unpackedBytes] is abusive expansion of a [compressedBytes] archive. */
+  fun isDecompressionAbuse(compressedBytes: Long, unpackedBytes: Long): Boolean =
+    unpackedBytes > maxOf(DECOMPRESSION_FLOOR_BYTES, compressedBytes.coerceAtLeast(0L) * DECOMPRESSION_MAX_RATIO)
 
   val supportedRuntimes = setOf("js-module", "lua-restricted", "theme-json", "recipe-json", "wasm")
 
@@ -138,24 +162,98 @@ object PluginPlatformV2 {
         uri.rawPath.drop(1).split('/').let { it.size >= 4 && it.none { seg -> seg in setOf("", ".", "..") } }
     }.getOrDefault(false)
 
+  /** Streamed SHA-256 of a file; never loads it into memory. */
+  fun sha256Hex(file: File): String {
+    val digest = MessageDigest.getInstance("SHA-256")
+    FileInputStream(file).use { input ->
+      val buf = ByteArray(64 * 1024)
+      while (true) {
+        val read = input.read(buf)
+        if (read < 0) break
+        digest.update(buf, 0, read)
+      }
+    }
+    return digest.digest().joinToString("") { "%02x".format(it) }
+  }
+
+  private fun validateManifest(manifest: PluginManifestV2) {
+    require(manifest.schemaVersion == 1) { "Unsupported manifest schemaVersion: ${manifest.schemaVersion}" }
+    require(idRegex.matches(manifest.id)) { "Invalid plugin ID: ${manifest.id}" }
+    require(manifest.name.isNotBlank() && manifest.name.length <= 120) { "Plugin name must be 1..120 characters." }
+    require(manifest.hostApi.min <= SUPPORTED_HOST_API && manifest.hostApi.max >= SUPPORTED_HOST_API) {
+      "Incompatible hostApi range (${manifest.hostApi.min}..${manifest.hostApi.max}); this host supports API $SUPPORTED_HOST_API."
+    }
+    require(manifest.runtime in supportedRuntimes) {
+      "Unsupported runtime '${manifest.runtime}'. Supported: ${supportedRuntimes.joinToString()}"
+    }
+    require(manifest.permissions.all { it in knownPermissions }) { "Unknown permission" }
+    require(PluginRegistry.parseVersion(manifest.version) != null) {
+      "Plugin version '${manifest.version}' is not semantic (major.minor.patch)."
+    }
+    require(manifest.dependencies.none { it.id == manifest.id }) { "Plugin cannot depend on itself." }
+    require(manifest.dependencies.all { idRegex.matches(it.id) }) { "Invalid dependency plugin ID." }
+    require(manifest.dependencies.distinctBy { it.id }.size == manifest.dependencies.size) {
+      "Duplicate dependency entries."
+    }
+    require(manifest.dependencies.all { it.minVersion.isBlank() || PluginRegistry.parseVersion(it.minVersion) != null }) {
+      "Dependency minVersion must be semantic (major.minor.patch)."
+    }
+    require(manifest.settings.isEmpty() || "settings.own" in manifest.permissions) {
+      "Manifest declares settings but not the settings.own permission."
+    }
+    require(manifest.settings.distinctBy { it.key }.size == manifest.settings.size) {
+      "Duplicate setting keys."
+    }
+    require(
+      manifest.settings.all {
+        it.key.matches(Regex("^[A-Za-z0-9_.-]{1,64}$")) && it.title.isNotBlank() &&
+          it.type in setOf("boolean", "string", "number")
+      },
+    ) { "Invalid setting declaration (key, title or type)." }
+    require(isSafeArchivePath(manifest.entry)) { "Unsafe entry path: ${manifest.entry}" }
+  }
+
   /**
-   * Validates a full Section 14.4 `.vqp`/`.zip` plugin archive containing `manifest.json` + entry module.
-   * Rejects zip-slip traversal, duplicate/case-colliding paths, decompression bombs, unsupported API ranges,
-   * and missing entry files. Never executes any code during inspection.
+   * Validates a Section 14.4 `.vqp`/`.zip` plugin archive (manifest.json + entry module).
+   * Streamed two-pass inspection: pass 1 validates every entry (zip-slip, duplicate/
+   * case-colliding paths, executable payloads, decompression abuse) while discarding
+   * asset bytes; pass 2 reads only the entry module. Large asset packs are never held
+   * in memory. The manifest and entry module themselves are read fully (the entry is
+   * sandbox-scanned), so a gigantic single entry script still needs RAM for that entry.
+   * Never executes any code during inspection.
    */
   fun inspectBundleArchive(
     bytes: ByteArray,
     sourceLabel: String = "Local unsigned package",
   ): Result<InstalledBundleV2> =
-    runCatching {
-      require(bytes.size in 1..MAX_BUNDLE_ZIP_BYTES) {
-        "Archive size must be between 1 byte and ${MAX_BUNDLE_ZIP_BYTES / 1024} KiB."
-      }
-      val fileBytes = linkedMapOf<String, ByteArray>()
-      val seenLower = hashSetOf<String>()
-      var totalUnpacked = 0
+    if (bytes.isEmpty()) {
+      Result.failure(IllegalArgumentException("Archive is empty."))
+    } else {
+      inspectBundleArchiveStream({ ByteArrayInputStream(bytes) }, bytes.size.toLong(), sha256Hex(bytes), sourceLabel)
+    }
 
-      ZipInputStream(ByteArrayInputStream(bytes)).use { zip ->
+  /** Streamed-to-disk variant for large bundles; see [inspectBundleArchive]. */
+  fun inspectBundleArchiveFile(
+    file: File,
+    sourceLabel: String = "Local unsigned package",
+  ): Result<InstalledBundleV2> = runCatching {
+    require(file.isFile && file.length() > 0L) { "Archive is empty." }
+    inspectBundleArchiveStream({ FileInputStream(file) }, file.length(), sha256Hex(file), sourceLabel).getOrThrow()
+  }
+
+  private fun inspectBundleArchiveStream(
+    openStream: () -> InputStream,
+    compressedBytes: Long,
+    sha256: String,
+    sourceLabel: String,
+  ): Result<InstalledBundleV2> =
+    runCatching {
+      val names = linkedSetOf<String>()
+      val seenLower = hashSetOf<String>()
+      var manifestBytes: ByteArray? = null
+      var totalUnpacked = 0L
+
+      ZipInputStream(openStream()).use { zip ->
         while (true) {
           val entry = zip.nextEntry ?: break
           if (entry.isDirectory) {
@@ -163,47 +261,40 @@ object PluginPlatformV2 {
             zip.closeEntry()
             continue
           }
-          require(fileBytes.size < MAX_ARCHIVE_ENTRIES) { "Too many files in archive (max $MAX_ARCHIVE_ENTRIES)." }
           val name = entry.name
           require(isSafeArchivePath(name)) { "Unsafe path rejected: $name" }
-          val lower = name.lowercase(Locale.ROOT)
-          require(seenLower.add(lower)) { "Duplicate or case-colliding file rejected: $name" }
+          require(seenLower.add(name.lowercase(Locale.ROOT))) {
+            "Duplicate or case-colliding file rejected: $name"
+          }
           val lowerExt = name.substringAfterLast('.', "").lowercase(Locale.ROOT)
           require(lowerExt !in setOf("so", "dex", "apk", "jar", "exe", "sh")) {
             "Executable binary payload rejected: $name"
           }
-
-          val buf = ByteArray(8192)
-          val out = java.io.ByteArrayOutputStream()
+          val keep = name == "manifest.json"
+          val out = if (keep) java.io.ByteArrayOutputStream() else null
+          val buf = ByteArray(64 * 1024)
           while (true) {
             val read = zip.read(buf)
             if (read < 0) break
             totalUnpacked += read
-            require(totalUnpacked <= MAX_UNPACKED_BYTES) {
-              "Archive exceeds unpacked limit (${MAX_UNPACKED_BYTES / 1024} KiB)."
+            require(!isDecompressionAbuse(compressedBytes, totalUnpacked)) {
+              "Archive rejected: decompression abuse (unpacked far beyond its compressed size)."
             }
-            out.write(buf, 0, read)
+            out?.write(buf, 0, read)
           }
-          fileBytes[name] = out.toByteArray()
+          if (keep) manifestBytes = out!!.toByteArray()
+          names += name
           zip.closeEntry()
         }
       }
 
-      val manifestBytes = fileBytes["manifest.json"] ?: error("Missing root manifest.json")
-      val manifestRaw = manifestBytes.decodeToString(throwOnInvalidSequence = true)
+      val manifestRaw = (manifestBytes ?: error("Missing root manifest.json"))
+        .decodeToString(throwOnInvalidSequence = true)
       val manifest = json.decodeFromString(PluginManifestV2.serializer(), manifestRaw)
-      require(manifest.schemaVersion == 1) { "Unsupported manifest schemaVersion: ${manifest.schemaVersion}" }
-      require(idRegex.matches(manifest.id)) { "Invalid plugin ID: ${manifest.id}" }
-      require(manifest.name.isNotBlank() && manifest.name.length <= 120) { "Plugin name must be 1..120 characters." }
-      require(manifest.hostApi.min <= SUPPORTED_HOST_API && manifest.hostApi.max >= SUPPORTED_HOST_API) {
-        "Incompatible hostApi range (${manifest.hostApi.min}..${manifest.hostApi.max}); this host supports API $SUPPORTED_HOST_API."
-      }
-      require(manifest.runtime in supportedRuntimes) {
-        "Unsupported runtime '${manifest.runtime}'. Supported: ${supportedRuntimes.joinToString()}"
-      }
-      require(manifest.permissions.all { it in knownPermissions }) { "Unknown permission" }
-      require(isSafeArchivePath(manifest.entry)) { "Unsafe entry path: ${manifest.entry}" }
-      val entryBytes = fileBytes[manifest.entry] ?: error("Manifest entry file not found in archive: ${manifest.entry}")
+      validateManifest(manifest)
+      require(manifest.entry in names) { "Manifest entry file not found in archive: ${manifest.entry}" }
+      val entryBytes = readEntryBytes(openStream, manifest.entry)
+        ?: error("Manifest entry file not found in archive: ${manifest.entry}")
       val entryPreview =
         if (manifest.runtime == "wasm") {
           "WebAssembly binary · ${entryBytes.size} bytes · SHA-256 ${sha256Hex(entryBytes).take(16)}…"
@@ -216,9 +307,9 @@ object PluginPlatformV2 {
 
       InstalledBundleV2(
         manifest = manifest,
-        sha256 = sha256Hex(bytes),
-        sizeBytes = bytes.size,
-        files = fileBytes.keys.toList().sorted(),
+        sha256 = sha256,
+        sizeBytes = compressedBytes,
+        files = names.sorted(),
         entryPreview = entryPreview,
         sourceLabel = sourceLabel,
         enabled = false,
@@ -226,7 +317,36 @@ object PluginPlatformV2 {
       )
     }
 
-  fun fetchRemoteFile(url: String): Result<ByteArray> =
+  /** Reads one named entry from an archive file, streaming past everything else. */
+  fun readEntryBytes(file: File, entryName: String): ByteArray? =
+    readEntryBytes({ FileInputStream(file) }, entryName)
+
+  private fun readEntryBytes(openStream: () -> InputStream, entryName: String): ByteArray? {
+    ZipInputStream(openStream()).use { zip ->
+      while (true) {
+        val entry = zip.nextEntry ?: return null
+        if (entry.name == entryName && !entry.isDirectory) return zip.readBytes()
+        zip.closeEntry()
+      }
+    }
+  }
+
+  /** Entry names of a zip archive, streamed without retaining any payload. */
+  fun archiveEntryNames(file: File): List<String> =
+    runCatching {
+      val names = mutableListOf<String>()
+      ZipInputStream(FileInputStream(file)).use { zip ->
+        while (true) {
+          val entry = zip.nextEntry ?: break
+          if (!entry.isDirectory) names += entry.name
+          zip.closeEntry()
+        }
+      }
+      names
+    }.getOrDefault(emptyList())
+
+  /** Downloads a plugin file streamed to [dest]; the body is never held in memory. */
+  fun fetchRemoteFileToFile(url: String, dest: File): Result<File> =
     runCatching {
       require(isValidSinglePluginUrl(url)) {
         "Only clean HTTPS raw.githubusercontent.com plugin URLs (.vqp, .json, .lua, .js, .mjs) are allowed."
@@ -240,8 +360,12 @@ object PluginPlatformV2 {
       client.newCall(Request.Builder().url(url.trim()).build()).execute().use { response ->
         require(response.code == 200) { "Server returned HTTP ${response.code}" }
         val body = checkNotNull(response.body) { "Empty response body" }
-        val maxLen = MAX_BUNDLE_ZIP_BYTES.toLong()
-        app.gyrolet.mpvrx.preferences.BackupInputStream(body.byteStream(), maxLen).use { it.readBytes() }
+        dest.parentFile?.mkdirs()
+        body.byteStream().use { input ->
+          dest.outputStream().use { output -> input.copyTo(output, 64 * 1024) }
+        }
+        require(dest.length() > 0L) { "Empty response body" }
+        dest
       }
     }
 
@@ -256,7 +380,7 @@ object PluginPlatformV2 {
     buildString {
       appendLine("Ondalira Plugin Diagnostics (Redacted)")
       appendLine("App: $appVersion | Android API: $apiLevel | ABI: $abi")
-      appendLine("Host Plugin API: $SUPPORTED_HOST_API | Sandbox: 32 MiB heap / 750 ms / 512 B cap")
+      appendLine("Host Plugin API: $SUPPORTED_HOST_API | Sandbox: 32 MiB heap / 750 ms / 1 MiB return budget")
       appendLine()
       appendLine("API 1 Actions (${actions.size}):")
       actions.forEach {
@@ -309,6 +433,43 @@ object PluginBundleV2Store {
     val dir = File(File(context.filesDir, "ondalira_plugins_v2"), safeFolder)
     dir.mkdirs()
     File(dir, "package.vqp").writeBytes(archiveBytes)
+    return finishInstall(context, bundle)
+  }
+
+  /**
+   * Streamed install for large bundles: verifies the staged file still hashes to the
+   * reviewed bundle, copies it to disk in chunks (never in memory) via a temp file +
+   * rename, so a failed copy leaves any previous version intact.
+   */
+  fun installFromFile(context: Context, bundle: InstalledBundleV2, stagedFile: File): Result<List<InstalledBundleV2>> =
+    runCatching {
+      require(stagedFile.isFile && stagedFile.length() == bundle.sizeBytes) {
+        "Staged package size changed since review; import it again."
+      }
+      require(PluginPlatformV2.sha256Hex(stagedFile) == bundle.sha256) {
+        "Staged package changed since review; import it again."
+      }
+      val safeFolder = bundle.manifest.id.replace(Regex("""[^a-zA-Z0-9._-]"""), "_")
+      val dir = File(File(context.filesDir, "ondalira_plugins_v2"), safeFolder)
+      dir.mkdirs()
+      val tmp = File(dir, "package.vqp.tmp")
+      try {
+        FileInputStream(stagedFile).use { input ->
+          tmp.outputStream().use { output -> input.copyTo(output, 64 * 1024) }
+        }
+        val target = File(dir, "package.vqp")
+        if (!tmp.renameTo(target)) {
+          tmp.copyTo(target, overwrite = true)
+          tmp.delete()
+        }
+      } catch (e: Exception) {
+        tmp.delete()
+        throw e
+      }
+      finishInstall(context, bundle)
+    }
+
+  private fun finishInstall(context: Context, bundle: InstalledBundleV2): List<InstalledBundleV2> {
     val next = listOf(bundle.copy(enabled = false, grantScope = "Deny")) + all(context).filterNot { it.manifest.id == bundle.manifest.id }
     saveAll(context, next)
     PluginActivityLog.record(context, bundle.manifest.id, "installed", "v${bundle.manifest.version} (${bundle.manifest.runtime}, ${bundle.sizeBytes} B)")
@@ -325,6 +486,18 @@ object PluginBundleV2Store {
     PluginActivityLog.record(context, pluginId, "uninstalled", if (deleteData) "Removed package & private data" else "Removed package (kept data)")
     return next
   }
+
+  /**
+   * Persisted enable/disable through the registry: enabling is refused when
+   * the catalog entry is inconsistent or dependencies are unsatisfied;
+   * disabling always succeeds. Returns the new catalog, or a failure with a
+   * clear reason (never throws for a refused enable).
+   */
+  fun setEnabled(context: Context, pluginId: String, enabled: Boolean): Result<List<InstalledBundleV2>> =
+    PluginRegistry.withEnabled(all(context), pluginId, enabled).onSuccess { next ->
+      saveAll(context, next)
+      PluginActivityLog.record(context, pluginId, if (enabled) "enabled" else "disabled", "Registry state change")
+    }
 
   fun pauseAll(context: Context): List<InstalledBundleV2> {
     val next = all(context).map { it.copy(enabled = false) }

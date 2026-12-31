@@ -877,6 +877,7 @@ private fun PremiumStyleCell(
   onClick: () -> Unit,
 ) {
   val shape = RoundedCornerShape(18.dp)
+  val displayName = premiumStyleDisplayName(style)
   val borderColor =
     if (selected) MaterialTheme.colorScheme.primary
     else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f)
@@ -890,7 +891,7 @@ private fun PremiumStyleCell(
         .semantics {
           role = Role.RadioButton
           this.selected = selected
-          contentDescription = premiumStyleDisplayName(style)
+          contentDescription = displayName
         }
         .padding(horizontal = 10.dp, vertical = 10.dp),
     horizontalAlignment = Alignment.CenterHorizontally,

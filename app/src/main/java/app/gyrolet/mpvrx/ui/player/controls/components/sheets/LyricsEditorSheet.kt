@@ -275,6 +275,7 @@ fun LyricsEditorSheet(
   val rawPosition = viewModel.precisePosition.collectAsStateWithLifecycle()
   val paused by PlaybackSession.propBoolean["pause"].collectAsState()
   val speed by PlaybackSession.propFloat["speed"].collectAsState()
+  val audioDelaySeconds by PlaybackSession.propDouble["audio-delay"].collectAsState()
   val seekable by PlaybackSession.propBoolean["seekable"].collectAsState()
   val context = LocalContext.current
   val resources = androidx.compose.ui.platform.LocalResources.current
@@ -298,16 +299,22 @@ fun LyricsEditorSheet(
         if (seconds.isFinite()) (seconds * 1000.0).roundToLong().coerceAtLeast(0) else 0L
       }
     }
+  // Stamps are taken against the heard audio, so mpv audio-delay
+  // subtracts here too; buffering/seeking freeze the clock's
+  // extrapolation instead of stamping a position not yet heard.
   val positionMs =
     rememberSmoothedPositionMs(
       rawPositionMs = { sampledPositionMs.value },
       isPlaying = paused == false && playbackReady && sameTrack,
       speed = speed ?: 1f,
+      shiftMs =
+        app.gyrolet.mpvrx.utils.media.LyricsUtils.lyricsShiftMs(0, audioDelaySeconds),
     )
-  val singingLine by remember(draft, sameTrack, sampledPositionMs) {
+  val singingLine by remember(draft, sameTrack, positionMs) {
     derivedStateOf {
       if (sameTrack) {
-        val position = sampledPositionMs.value
+        val position = positionMs.value
+        // Draft stamps may be out of order mid-edit, so no binary search here.
         draft.lines.indexOfLast { line -> line.timeMs?.let { it <= position } == true }
       } else {
         -1

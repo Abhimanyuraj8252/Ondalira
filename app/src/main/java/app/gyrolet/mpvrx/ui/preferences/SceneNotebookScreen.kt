@@ -41,6 +41,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.gyrolet.mpvrx.database.MpvRxDatabase
 import app.gyrolet.mpvrx.domain.media.LocalMediaStudioEngine
@@ -220,7 +221,7 @@ object SceneNotebookScreen : ScrollableSettingsScreen {
                   shape = AppShapeScale.medium,
                   selected = selectedTag == tag,
                   onClick = { selectedTag = tag },
-                  label = { Text(tag, maxLines = 1, softWrap = false) },
+                  label = { Text(tag, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 )
               }
               Spacer(modifier = Modifier.width(8.dp))
@@ -298,7 +299,7 @@ object SceneNotebookScreen : ScrollableSettingsScreen {
               shape = AppShapeScale.medium,
               selected = filterTag == tag,
               onClick = { filterTag = tag },
-              label = { Text(tag, maxLines = 1, softWrap = false) },
+              label = { Text(tag, maxLines = 1, overflow = TextOverflow.Ellipsis) },
             )
           }
           Spacer(modifier = Modifier.width(8.dp))

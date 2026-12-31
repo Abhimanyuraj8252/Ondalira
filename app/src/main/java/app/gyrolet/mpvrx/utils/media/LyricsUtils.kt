@@ -11,6 +11,9 @@ import app.gyrolet.mpvrx.domain.lyrics.SyncedWord
 import app.gyrolet.mpvrx.data.lyrics.providers.TtmlLyrics
 import app.gyrolet.mpvrx.data.lyrics.providers.withBackgroundVocals
 import java.util.regex.Pattern
+import kotlin.math.abs
+import kotlin.math.exp
+import kotlin.math.roundToLong
 
 object LyricsUtils {
   // The fractional component is optional in standard LRC. In particular, many embedded USLT
@@ -196,7 +199,7 @@ object LyricsUtils {
 
           val entry =
             SyncedLine(
-              time = shifted(timestamp),
+              time = (timestamp.toLong() - lrcOffsetMs.toLong()).coerceIn(0L, Int.MAX_VALUE.toLong()).toInt(),
               line = finalLine,
               translation = inlineTranslation,
               words =
@@ -367,26 +370,308 @@ object LyricsUtils {
   }
 
   /**
+   * mpv's `audio-delay` in milliseconds. Positive delays the heard audio
+   * behind the media clock, negative plays it ahead of it. A missing or
+   * non-finite property (core not up yet) means no delay.
+   */
+  fun audioDelayMs(audioDelaySeconds: Double?): Long =
+    audioDelaySeconds
+      ?.takeIf { it.isFinite() }
+      ?.let { (it * 1_000.0).roundToLong() } ?: 0L
+
+  /**
+   * The one shift every lyrics surface applies to the media position:
+   * the user's per-track sync offset minus mpv's `audio-delay`, so the
+   * lyrics follow the audio actually heard. Positive offset = lyrics
+   * earlier; positive audio-delay = audio heard later, so it subtracts.
+   */
+  fun lyricsShiftMs(
+    syncOffsetMs: Int,
+    audioDelayMs: Long,
+  ): Long = syncOffsetMs.toLong() - audioDelayMs
+
+  /** [lyricsShiftMs] for callers holding the raw `audio-delay` property (seconds). */
+  fun lyricsShiftMs(
+    syncOffsetMs: Int,
+    audioDelaySeconds: Double?,
+  ): Long = lyricsShiftMs(syncOffsetMs, audioDelayMs(audioDelaySeconds))
+
+  /** Media position mapped onto the lyrics timeline (see [lyricsShiftMs]). */
+  fun lyricsPositionMs(
+    positionMs: Long,
+    syncOffsetMs: Int = 0,
+    audioDelayMs: Long = 0L,
+  ): Long = positionMs + lyricsShiftMs(syncOffsetMs, audioDelayMs)
+
+  /**
+   * Inverse of [lyricsPositionMs]: the media position to seek to so the
+   * line stamped [lyricsMs] is heard at that stamp.
+   */
+  fun mediaPositionForLyricsMs(
+    lyricsMs: Long,
+    syncOffsetMs: Int = 0,
+    audioDelayMs: Long = 0L,
+  ): Long = lyricsMs - lyricsShiftMs(syncOffsetMs, audioDelayMs)
+
+  /**
+   * Last index whose stamp is at or before [targetMs], or -1. Binary
+   * search: callers run this per frame against hundreds of lines, where
+   * the old scan from the top cost O(active line) every frame. Stamps
+   * must be non-decreasing — every producer sorts or preserves order —
+   * and duplicate stamps resolve to the last duplicate, as the scan did.
+   */
+  private inline fun activeIndexByTime(
+    size: Int,
+    targetMs: Long,
+    timeAt: (Int) -> Long,
+  ): Int {
+    var low = 0
+    var high = size - 1
+    var active = -1
+    while (low <= high) {
+      val middle = (low + high) ushr 1
+      if (timeAt(middle) <= targetMs) {
+        active = middle
+        low = middle + 1
+      } else {
+        high = middle - 1
+      }
+    }
+    return active
+  }
+
+  /**
    * [offsetMs] is the user's per-track sync offset, added to the playback
    * position: positive lights lines up earlier (lyrics shifted ahead, for
    * lyrics that lag behind the singing), negative lights them up later
-   * (for lyrics that run ahead of the singing).
+   * (for lyrics that run ahead of the singing). [audioDelayMs] subtracts
+   * (see [lyricsShiftMs]); surfaces that already shifted the position
+   * pass 0 for both.
    */
   fun getActiveLineIndex(
     syncedLines: List<SyncedLine>?,
     positionMs: Long,
     offsetMs: Int = 0,
+    audioDelayMs: Long = 0L,
   ): Int {
     if (syncedLines.isNullOrEmpty()) return -1
-    val targetTime = positionMs + offsetMs
-    var activeIndex = -1
-    for (i in syncedLines.indices) {
-      if (syncedLines[i].time <= targetTime) {
-        activeIndex = i
-      } else {
-        break
-      }
+    val targetTime = lyricsPositionMs(positionMs, offsetMs, audioDelayMs)
+    return activeIndexByTime(syncedLines.size, targetTime) { syncedLines[it].time.toLong() }
+  }
+
+  /**
+   * Word-level twin of [getActiveLineIndex]: last word stamped at or
+   * before the (shifted) position, or -1 before the first word. Word
+   * stamps within a line are non-decreasing in every timed source.
+   */
+  fun getActiveWordIndex(
+    words: List<SyncedWord>?,
+    positionMs: Long,
+    offsetMs: Int = 0,
+    audioDelayMs: Long = 0L,
+  ): Int {
+    if (words.isNullOrEmpty()) return -1
+    val targetTime = lyricsPositionMs(positionMs, offsetMs, audioDelayMs)
+    return activeIndexByTime(words.size, targetTime) { words[it].time.toLong() }
+  }
+}
+
+/** How the lyrics clock may move between position polls. */
+enum class LyricsClockState {
+  /** Audio is advancing: extrapolate from the last sample. */
+  PLAYING,
+
+  /** User pause (or no synced lyrics): follow the raw position exactly. */
+  PAUSED,
+
+  /**
+   * mpv `paused-for-cache`: audio has stopped but `pause` stays false.
+   * Extrapolation freezes and the rendered position settles back onto
+   * the last sample instead of running ahead of the heard audio.
+   */
+  BUFFERING,
+
+  /**
+   * mpv `seeking`: extrapolation freezes; the rendered position snaps
+   * to the seek target the raw position reports.
+   */
+  SEEKING,
+}
+
+/**
+ * Testable smoothing clock behind the lyrics UI. Position polls land
+ * every 500 ms (100 ms with controls visible); per-letter animation
+ * needs a per-frame position, so between polls this extrapolates from
+ * the last sample on a monotonic (uptime) clock:
+ *
+ * - Extrapolation is capped at [EXTRAPOLATION_CAP_WALL_MS] of *wall*
+ *   time, scaled by playback speed. The old cap was 800 media-ms at
+ *   every speed, so at 2x the lyrics stalled 200 ms of every 500 ms
+ *   poll and at 0.5x they could run 1.6 s of wall time ahead.
+ * - Rendered position is monotonic while playing (seeks excepted) and
+ *   never creeps past the capped target while a poll is late.
+ * - [LyricsClockState.BUFFERING] / [LyricsClockState.SEEKING] freeze
+ *   extrapolation; neither is visible in mpv's `pause` flag.
+ * - A shift change (sync offset or audio-delay) snaps the rendered
+ *   position by exactly the delta. The old clock restarted on offset
+ *   changes and kept `max(rendered, raw)`, so a -0.1 s step was
+ *   swallowed until playback caught up and +0.1 s landed late.
+ *
+ * [onFrame] takes the sample explicitly: [rawPositionMs] is the latest
+ * polled media position (unshifted) and [frameUptimeMs] the monotonic
+ * time it is observed at, which becomes the sample timestamp when the
+ * value changes. Pure logic, no Android types, so unit tests drive it
+ * with synthetic frames.
+ */
+class LyricsPositionClock(
+  initialRawPositionMs: Long,
+  initialShiftMs: Long = 0L,
+) {
+  private var renderedMs = (initialRawPositionMs + initialShiftMs).toDouble()
+  private var shiftMs = initialShiftMs
+
+  // Last accepted sample: unshifted media position + when it was seen.
+  private var anchorRawMs = initialRawPositionMs.toDouble()
+  private var anchorSampleUptimeMs: Long? = null
+  private var observedRawMs = initialRawPositionMs
+
+  private var lastFrameUptimeMs: Long? = null
+  private var lastState: LyricsClockState? = null
+  private var lastRate: Double? = null
+
+  // After a freeze or speed change the first fresh sample re-anchors
+  // without the seek-snap check: the rendered lead built up before the
+  // freeze is not a seek, and snapping back for it would jitter.
+  private var snapCheckArmed = true
+
+  /** Current smoothed lyrics position. */
+  val positionMs: Long get() = renderedMs.roundToLong()
+
+  fun onFrame(
+    frameUptimeMs: Long,
+    rawPositionMs: Long,
+    state: LyricsClockState,
+    speed: Float,
+    shiftMs: Long,
+  ): Long {
+    val rate = sanitizeSpeed(speed)
+    val frameDeltaMs =
+      lastFrameUptimeMs
+        ?.let { (frameUptimeMs - it).toDouble().coerceIn(0.0, MAX_FRAME_DELTA_MS) }
+        ?: 0.0
+    lastFrameUptimeMs = frameUptimeMs
+    if (anchorSampleUptimeMs == null) anchorSampleUptimeMs = frameUptimeMs
+
+    if (shiftMs != this.shiftMs) {
+      // Offset / audio-delay step: move by exactly the delta, now.
+      renderedMs += (shiftMs - this.shiftMs).toDouble()
+      this.shiftMs = shiftMs
     }
-    return activeIndex
+
+    val stateChanged = lastState != null && lastState != state
+    // Compare the sanitized rate: a NaN speed must not read as a change
+    // on every frame (NaN != NaN), which would freeze the clock.
+    val speedChanged = lastRate?.let { abs(it - rate) > SPEED_CHANGE_EPSILON } ?: false
+    if (state == LyricsClockState.PLAYING && (stateChanged || speedChanged)) {
+      // Re-anchor extrapolation at the rendered position so a resume or
+      // speed change continues from what is on screen; the next real
+      // sample re-anchors to the media clock and monotonic holding
+      // absorbs any lead the freeze left behind.
+      anchorRawMs = renderedMs - this.shiftMs
+      anchorSampleUptimeMs = frameUptimeMs
+      snapCheckArmed = false
+    } else if (stateChanged) {
+      // Entering a frozen state anchors to the last real sample, so
+      // BUFFERING settles onto the heard position instead of holding
+      // whatever lead extrapolation had built up.
+      anchorRawMs = observedRawMs.toDouble()
+      anchorSampleUptimeMs = frameUptimeMs
+      snapCheckArmed = false
+    }
+    lastState = state
+    lastRate = rate
+
+    var snapped = false
+    if (rawPositionMs != observedRawMs) {
+      snapped =
+        when (state) {
+          LyricsClockState.PAUSED,
+          LyricsClockState.SEEKING,
+          -> true
+          LyricsClockState.BUFFERING ->
+            abs(rawPositionMs + this.shiftMs - renderedMs) > SNAP_THRESHOLD_MS
+          LyricsClockState.PLAYING -> {
+            val expectedRawMs = anchorRawMs + extrapolatedMs(frameUptimeMs, rate)
+            rawPositionMs < observedRawMs ||
+              (snapCheckArmed &&
+                abs(rawPositionMs - expectedRawMs) > SNAP_THRESHOLD_MS * rate.coerceAtLeast(1.0))
+          }
+        }
+      observedRawMs = rawPositionMs
+      anchorRawMs = rawPositionMs.toDouble()
+      anchorSampleUptimeMs = frameUptimeMs
+      snapCheckArmed = true
+      if (snapped) renderedMs = (rawPositionMs + this.shiftMs).toDouble()
+    }
+
+    renderedMs =
+      when (state) {
+        LyricsClockState.PAUSED,
+        LyricsClockState.SEEKING,
+        -> (rawPositionMs + this.shiftMs).toDouble()
+        LyricsClockState.BUFFERING -> {
+          // Settle onto the frozen sample (may ease backwards if the
+          // extrapolation had run ahead when the cache stalled), but
+          // never advance past it: no extrapolation while buffering.
+          val targetMs = anchorRawMs + this.shiftMs
+          if (snapped || frameDeltaMs <= 0.0) {
+            if (snapped) targetMs else renderedMs
+          } else {
+            renderedMs + (targetMs - renderedMs) * correction(frameDeltaMs)
+          }
+        }
+        LyricsClockState.PLAYING -> {
+          val targetMs = anchorRawMs + this.shiftMs + extrapolatedMs(frameUptimeMs, rate)
+          if (snapped) {
+            targetMs
+          } else {
+            val predictedMs = renderedMs + frameDeltaMs * rate
+            val correctedMs = predictedMs + (targetMs - predictedMs) * correction(frameDeltaMs)
+            // Monotonic, and never creep past the target (or past the
+            // current lead) while a poll is late.
+            maxOf(renderedMs, minOf(correctedMs, maxOf(targetMs, renderedMs)))
+          }
+        }
+      }
+    return positionMs
+  }
+
+  /** Media-ms extrapolated from the anchor, capped in wall time. */
+  private fun extrapolatedMs(
+    frameUptimeMs: Long,
+    rate: Double,
+  ): Double {
+    val anchorUptimeMs = anchorSampleUptimeMs ?: return 0.0
+    val elapsedWallMs = (frameUptimeMs - anchorUptimeMs).toDouble().coerceAtLeast(0.0)
+    return minOf(elapsedWallMs, EXTRAPOLATION_CAP_WALL_MS) * rate
+  }
+
+  private fun correction(frameDeltaMs: Double): Double =
+    if (frameDeltaMs <= 0.0) 0.0 else 1.0 - exp(-frameDeltaMs / CORRECTION_TAU_MS)
+
+  private fun sanitizeSpeed(speed: Float): Double =
+    // mpv's own speed range; the old 0.1-8 clamp made lyrics lag at
+    // the higher speeds the speed sheet allows.
+    speed.takeIf { it.isFinite() }?.toDouble()?.coerceIn(MIN_SPEED, MAX_SPEED) ?: 1.0
+
+  companion object {
+    /** Wall-time extrapolation budget between polls, before speed scaling. */
+    const val EXTRAPOLATION_CAP_WALL_MS = 800.0
+    const val SNAP_THRESHOLD_MS = 400.0
+    private const val CORRECTION_TAU_MS = 120.0
+    private const val MAX_FRAME_DELTA_MS = 50.0
+    private const val MIN_SPEED = 0.01
+    private const val MAX_SPEED = 100.0
+    private const val SPEED_CHANGE_EPSILON = 0.001
   }
 }

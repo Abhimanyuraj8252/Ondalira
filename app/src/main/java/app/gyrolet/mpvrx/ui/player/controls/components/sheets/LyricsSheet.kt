@@ -420,7 +420,13 @@ fun LyricsSheet(
 
       Spacer(modifier = Modifier.height(12.dp))
 
-      // Footer: Sync Offset Controls
+      // Footer: Sync Offset Controls. Direction: positive offset =
+      // lyrics earlier, negative = lyrics later.
+      // TODO(lyrics-sync-strings): use lyrics_sync_earlier /
+      // lyrics_sync_later (and *_by variants for accessibility) plus a
+      // formatted lyrics_sync_offset_value readout once those strings
+      // exist; lyrics_editor_earlier/later move a timestamp the
+      // opposite way and must not be reused here.
       AnimatedVisibility(visible = state.lyrics?.synced?.isNotEmpty() == true) {
         Row(
           modifier = Modifier.fillMaxWidth(),

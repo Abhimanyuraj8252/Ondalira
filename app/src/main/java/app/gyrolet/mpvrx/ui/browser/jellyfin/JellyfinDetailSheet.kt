@@ -11,6 +11,7 @@ package app.gyrolet.mpvrx.ui.browser.jellyfin
 
 import app.gyrolet.mpvrx.ui.theme.OndaliraSurface
 import app.gyrolet.mpvrx.ui.theme.AppShapeScale
+import app.gyrolet.mpvrx.ui.theme.accentAmber
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
@@ -497,7 +498,7 @@ fun JellyfinDetailSheet(
                 Icon(
                   imageVector = Icons.RoundedFilled.Star,
                   contentDescription = null,
-                  tint = Color(0xFFFFC107),
+                  tint = MaterialTheme.colorScheme.accentAmber(),
                   modifier = Modifier.size(14.dp),
                 )
                 Text(

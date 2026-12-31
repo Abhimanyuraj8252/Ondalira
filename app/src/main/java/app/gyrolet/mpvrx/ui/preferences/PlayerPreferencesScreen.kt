@@ -1419,6 +1419,7 @@ object PlayerPreferencesScreen : ScrollableSettingsScreen {
     }
     if (showTvSeekCustomDialog) {
       AlertDialog(
+        scrollableBody = true,
         onDismissRequest = { showTvSeekCustomDialog = false },
         title = { Text(stringResource(R.string.pref_tv_seek_duration_title)) },
         text = {
@@ -1456,6 +1457,7 @@ object PlayerPreferencesScreen : ScrollableSettingsScreen {
     }
     if (showTemplateDialog) {
       AlertDialog(
+        scrollableBody = true,
         onDismissRequest = { showTemplateDialog = false },
         title = {
           Text(

@@ -79,7 +79,6 @@ import app.gyrolet.mpvrx.ui.player.controls.components.sheets.SleepTimerSheet
 import app.gyrolet.mpvrx.ui.player.controls.components.sheets.SubtitlesSheet
 import app.gyrolet.mpvrx.ui.player.controls.components.sheets.VideoQualitySheet
 import app.gyrolet.mpvrx.ui.player.controls.components.sheets.VideoZoomSheet
-import app.gyrolet.mpvrx.ui.player.controls.components.sheets.VisualizerStyleSheet
 import app.gyrolet.mpvrx.ui.theme.AppMotion
 import app.gyrolet.mpvrx.ui.tv.TvDocumentUris
 import app.gyrolet.mpvrx.ui.tv.TvPickerActivity
@@ -891,16 +890,6 @@ private fun PlayerSheetContent(
         onOpenOutput = { onShowSheet(Sheets.AudioOutput) },
       )
 
-    Sheets.VisualizerStyle -> {
-      val audioPreferences = koinInject<app.gyrolet.mpvrx.preferences.AudioPreferences>()
-      val audioVisualizerStyle by audioPreferences.audioVisualizerStyle.collectAsState()
-      VisualizerStyleSheet(
-        selectedStyle = audioVisualizerStyle,
-        onSelectStyle = { audioPreferences.audioVisualizerStyle.set(it) },
-        onDismissRequest = onDismissRequest,
-      )
-    }
-
     Sheets.Lyrics -> {
       app.gyrolet.mpvrx.ui.player.controls.components.sheets.LyricsSheet(
         viewModel = viewModel,
@@ -1164,6 +1153,11 @@ private fun ChaptersSheetWithBookmarks(
               }) { androidx.compose.material3.Text(actionSpec.title) }
             }
           }
+          // ui.panel surface: last broker-approved plugin panel, if any.
+          app.gyrolet.mpvrx.ui.preferences.PluginPanelSurface()
+          // Pending plugin requests confirmable from the player (tool
+          // navigation waits for the main UI surface).
+          app.gyrolet.mpvrx.ui.preferences.PluginRequestSurface(includeNavigation = false)
           val buttons: List<app.gyrolet.mpvrx.ui.preferences.PlayerAction?> = if (builtin) listOf(null) + actions else actions
           buttons.forEach { action ->
             androidx.compose.material3.TextButton(enabled = !saving, onClick = {

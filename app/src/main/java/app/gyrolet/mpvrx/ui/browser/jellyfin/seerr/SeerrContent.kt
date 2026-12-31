@@ -29,10 +29,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -55,12 +51,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.gyrolet.mpvrx.R
 import app.gyrolet.mpvrx.domain.jellyfin.JellyfinServer
 import app.gyrolet.mpvrx.presentation.components.pullrefresh.PullRefreshBox
 import app.gyrolet.mpvrx.ui.browser.components.BrowserTopBar
+import app.gyrolet.mpvrx.ui.browser.states.EmptyState
+import app.gyrolet.mpvrx.ui.browser.states.LoadingState
 import app.gyrolet.mpvrx.ui.components.InlineSearchBar
 import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
@@ -266,88 +263,38 @@ fun SeerrContent(
         focusRequestKey = uiState.isConnected to uiState.isLoadingContent,
       ) {
         if (!uiState.isConnected) {
-          // Not Connected CTA
-          Box(
-            modifier =
-              Modifier
-                .fillMaxSize()
-                .padding(24.dp),
-            contentAlignment = Alignment.Center,
-          ) {
-            Card(
-              shape = RoundedCornerShape(24.dp),
-              colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-              elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-              modifier = Modifier.fillMaxWidth(),
-            ) {
-              Column(
+          EmptyState(
+            icon = Icons.RoundedFilled.Explore,
+            title = stringResource(R.string.seerr_not_connected),
+            message = stringResource(R.string.seerr_connect_cta),
+            action = {
+              Button(
+                onClick = { viewModel.openConnectionDialog() },
+                shape = RoundedCornerShape(12.dp),
                 modifier =
                   Modifier
                     .fillMaxWidth()
-                    .padding(28.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(16.dp),
+                    .tvFocusHighlight(RoundedCornerShape(12.dp), clipToShape = false),
               ) {
-                Surface(
-                  shape = CircleShape,
-                  color = MaterialTheme.colorScheme.primaryContainer,
-                  modifier = Modifier.size(64.dp),
-                ) {
-                  Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                      Icons.RoundedFilled.Explore,
-                      contentDescription = null,
-                      tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                      modifier = Modifier.size(32.dp),
-                    )
-                  }
-                }
-
-                Text(
-                  text = stringResource(R.string.seerr_not_connected),
-                  style = MaterialTheme.typography.titleMedium,
-                  fontWeight = FontWeight.Bold,
-                  textAlign = TextAlign.Center,
-                )
-
-                Text(
-                  text = stringResource(R.string.seerr_connect_cta),
-                  style = MaterialTheme.typography.bodyMedium,
-                  color = MaterialTheme.colorScheme.onSurfaceVariant,
-                  textAlign = TextAlign.Center,
-                )
-
-                Button(
-                  onClick = { viewModel.openConnectionDialog() },
-                  colors =
-                    ButtonDefaults.buttonColors(
-                      containerColor = MaterialTheme.colorScheme.primary,
-                      contentColor = MaterialTheme.colorScheme.onPrimary,
-                    ),
-                  shape = RoundedCornerShape(12.dp),
-                  modifier = Modifier.fillMaxWidth().tvFocusHighlight(RoundedCornerShape(12.dp), clipToShape = false),
-                ) {
-                  Icon(Icons.RoundedFilled.Link, contentDescription = null, modifier = Modifier.size(18.dp))
-                  Spacer(modifier = Modifier.width(8.dp))
-                  Text(stringResource(R.string.seerr_connect_server), fontWeight = FontWeight.Bold)
-                }
+                Icon(Icons.RoundedFilled.Link, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(stringResource(R.string.seerr_connect_server), fontWeight = FontWeight.SemiBold)
               }
-            }
-          }
+            },
+          )
         } else if (isSearching) {
           // Search Results View
           if (uiState.isSearching) {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-              CircularProgressIndicator()
-            }
+            LoadingState(
+              icon = Icons.RoundedFilled.Search,
+              title = stringResource(R.string.seerr_discover),
+            )
           } else if (uiState.searchResults.isEmpty() && uiState.searchQuery.isNotBlank()) {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-              Text(
-                text = "No results found for \"${uiState.searchQuery}\"",
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-              )
-            }
+            EmptyState(
+              icon = Icons.RoundedFilled.Search,
+              title = stringResource(R.string.ui_no_results_found),
+              message = stringResource(R.string.jellyfin_no_results_message, uiState.searchQuery),
+            )
           } else {
             LazyVerticalGrid(
               columns = GridCells.Adaptive(130.dp),

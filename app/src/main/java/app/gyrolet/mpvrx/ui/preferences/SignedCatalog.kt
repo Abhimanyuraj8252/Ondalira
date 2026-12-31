@@ -15,7 +15,6 @@ private data class CatalogPayload(val api: Int, val revision: Int, val packages:
 
 internal data class SignedCatalog(val signer: String, val revision: Int, val actions: List<PlayerAction>) {
   companion object {
-    const val LIMIT = 131072
     fun validUrl(url: String): Boolean = runCatching {
       val uri = URI(url)
       url.length <= 512 && uri.scheme == "https" && uri.rawAuthority == "raw.githubusercontent.com" &&
@@ -24,7 +23,7 @@ internal data class SignedCatalog(val signer: String, val revision: Int, val act
     }.getOrDefault(false)
 
     fun verify(raw: String, pin: String): SignedCatalog {
-      require(raw.encodeToByteArray().size <= LIMIT && pin.matches(Regex("[0-9a-f]{64}")))
+      require(raw.isNotEmpty() && pin.matches(Regex("[0-9a-f]{64}")))
       val parts = raw.split('\n', limit = 3)
       require(parts.size == 3 && parts[0].length <= 1024 && parts[1].length <= 1024)
       val decoder = Base64.getDecoder()
@@ -37,7 +36,7 @@ internal data class SignedCatalog(val signer: String, val revision: Int, val act
       verifier.update(parts[2].encodeToByteArray())
       require(verifier.verify(decoder.decode(parts[1])))
       val payload = Json.decodeFromString<CatalogPayload>(parts[2])
-      require(payload.api == 1 && payload.revision > 0 && payload.packages.size in 1..12)
+      require(payload.api == 1 && payload.revision > 0 && payload.packages.isNotEmpty())
       val actions = payload.packages.map { ActionPackage.read(decoder.decode(it)) }
       require(actions.distinctBy { it.id }.size == actions.size)
       return SignedCatalog(pin, payload.revision, actions)

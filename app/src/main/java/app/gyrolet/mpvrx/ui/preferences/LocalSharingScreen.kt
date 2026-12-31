@@ -611,7 +611,7 @@ object LocalSharingScreen : ScrollableSettingsScreen {
                     selected = expiryMinutes == mins,
                     enabled = !running,
                     onClick = { expiryMinutes = mins },
-                    label = { Text(label, maxLines = 1, softWrap = false) },
+                    label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                   )
                 }
                 Spacer(modifier = Modifier.width(8.dp))

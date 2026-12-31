@@ -63,6 +63,7 @@ import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.player.controls.components.tvContextMenu
 import app.gyrolet.mpvrx.ui.player.controls.components.tvFocusHighlight
 import app.gyrolet.mpvrx.ui.theme.AppShapeScale
+import app.gyrolet.mpvrx.ui.theme.ondaliraRatingAmber
 import app.gyrolet.mpvrx.utils.storage.FileTypeUtils
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.filter
@@ -383,7 +384,7 @@ fun M3UVideoCard(
                     .padding(4.dp)
                     .size(10.dp)
                     .clip(CircleShape)
-                    .background(SourceWarningAmber)
+                    .background(ondaliraRatingAmber)
                     .border(1.dp, MaterialTheme.colorScheme.surfaceContainerHigh, CircleShape),
               )
             }
@@ -534,6 +535,3 @@ private fun M3UMetadataChip(
     overflow = TextOverflow.Ellipsis,
   )
 }
-
-/** Amber reads as "needs attention" rather than a hard error, on both light and dark themes. */
-private val SourceWarningAmber = Color(0xFFFFB300)

@@ -18,7 +18,7 @@ object PluginRuntimeSandbox {
   val compatibilityMatrix: List<RuntimeCompatEntry> =
     listOf(
       RuntimeCompatEntry("recipe-json", "Visual Recipe (JSON)", "Active", true, "Runs authorized chapter/bookmark recipes (1–4 actions) in Chapters."),
-      RuntimeCompatEntry("js-module", "JS Module (.mjs)", "Bounded (Sandbox)", true, "Isolated AndroidX JavaScriptSandbox supporting onPosition(positionMs) & onAction(ctx, action); 32 MiB heap, 750 ms cap, no network/FS bridge."),
+      RuntimeCompatEntry("js-module", "JS Module (.mjs)", "Bounded (Sandbox)", true, "Isolated AndroidX JavaScriptSandbox supporting onPosition(positionMs) & onAction(ctx, action); 32 MiB heap, 750 ms budget, no network/FS bridge. No fixed script/package size cap."),
       RuntimeCompatEntry("theme-json", "Theme Tokens (JSON)", "Import / Validate Only", true, "Schema-validated semantic colors & layout presets. Executes no code."),
       RuntimeCompatEntry("lua-restricted", "Lua Restricted SDK", "Import / Static-Check Only", false, "Static-checked on import; host mpv Lua runs only in the trusted Developer zone."),
       RuntimeCompatEntry("wasm", "WebAssembly (.wasm)", "Preview Contract Only", false, "Manifest validated only; no in-app WASM execution runtime."),
@@ -60,9 +60,7 @@ object PluginRuntimeSandbox {
       val hit = regex.find(source)
       if (hit != null) findings += "Blocked call: ${hit.value.trim()}"
     }
-    if (source.encodeToByteArray().size > PluginPlatformV2.MAX_SCRIPT_BYTES) {
-      findings += "Script exceeds ${PluginPlatformV2.MAX_SCRIPT_BYTES / 1024} KiB limit"
-    }
+    // No fixed script size cap; only dangerous host-escape patterns are rejected.
     return SandboxScanResult(allowed = findings.isEmpty(), findings = findings)
   }
 

@@ -50,6 +50,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.text.input.TextObfuscationMode
 import androidx.compose.ui.unit.dp
 import app.gyrolet.mpvrx.R
@@ -1708,6 +1709,7 @@ object AiIntegrationScreen : ScrollableSettingsScreen {
                   text = langName,
                   style = MaterialTheme.typography.labelSmall,
                   maxLines = 1,
+                  overflow = TextOverflow.Ellipsis,
                   color = MaterialTheme.colorScheme.onPrimary,
                 )
                 Spacer(modifier = Modifier.width(4.dp))

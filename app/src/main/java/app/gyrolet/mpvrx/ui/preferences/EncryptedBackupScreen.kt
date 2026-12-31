@@ -43,6 +43,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.room.withTransaction
 import app.gyrolet.mpvrx.database.MpvRxDatabase
@@ -712,7 +713,7 @@ object EncryptedBackupScreen : ScrollableSettingsScreen {
                         shape = AppShapeScale.medium,
                         selected = restoreMode == mode,
                         onClick = { restoreMode = mode },
-                        label = { Text(mode.label, maxLines = 1, softWrap = false) },
+                        label = { Text(mode.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                       )
                     }
                     Spacer(Modifier.width(8.dp))

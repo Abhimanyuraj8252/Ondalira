@@ -19,7 +19,7 @@
 <label for="op">When tapped</label>
 <select id="op"><option value="bookmark">Save a bookmark</option><option value="timestamp">Show elapsed seconds</option><option value="javascript">Format time with JavaScript</option></select>
 <div hidden id="sourcebox"><label for="source">Function body</label>
-<textarea id="source" spellcheck="false" rows="6" maxlength="2048" style="width:100%;background:#181920;color:inherit;padding:12px;border-radius:12px"></textarea>
+<textarea id="source" spellcheck="false" rows="6" style="width:100%;background:#181920;color:inherit;padding:12px;border-radius:12px"></textarea>
 <div class="hint">Return a single line of up to 80 characters using positionMs. Test in Android Plugins.</div></div>
 <label for="title">Button title</label><input id="title" maxlength="40" value="Mark for revision">
 <label for="label">Timestamp label</label><input id="label" maxlength="40" value="Review">
@@ -52,8 +52,7 @@ el('source').value=defaultSource
 function validate(a){
  const js=a?.operation==='javascript'
  const fields=js?'api,id,label,operation,source,title':'api,id,label,operation,title'
- if(js&&(typeof a.source!=='string'||!a.source.trim()||a.source.includes('\0')||new TextEncoder().encode(a.source).length>2048))return 'Use a nonempty function body up to 2048 bytes.'
- if(new TextEncoder().encode(JSON.stringify(a,null,2)).length>4096)return 'Reduce the definition to 4 KB.'
+ if(js&&(typeof a.source!=='string'||!a.source.trim()||a.source.includes('\0')))return 'Use a nonempty function body.'
  if(!a||Object.keys(a).sort().join()!==fields||a.api!==1||!['bookmark','timestamp','javascript'].includes(a.operation))return 'Choose an API 1 player action.'
  if(typeof a.id!=='string'||!/^[a-z][a-z0-9-]{0,39}$/.test(a.id))return 'Enter a valid ID with up to 40 characters.'
  for(const s of [a.title,a.label]){
@@ -137,12 +136,11 @@ el('file').onchange=async e=>{
  if(!f)return
  e.target.value=''
  try{
-   if(f.size>4096)throw Error()
    const raw=new TextDecoder('utf-8',{fatal:true}).decode(await f.arrayBuffer())
    const a=JSON.parse(raw)
    if(validate(a)||raw.replace(/"(?:[^"\\]|\\.)*"/g,'').split(':').length!==Object.keys(a).length+1)throw Error()
    applyAction(a)
- }catch{el('notice').textContent='Cannot open this file. Choose a valid API 1 action up to 4 KB.'}
+ }catch{el('notice').textContent='Cannot open this file. Choose a valid API 1 action.'}
 }
 refresh()
 </script>

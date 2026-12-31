@@ -23,7 +23,6 @@ internal object ActionPackage {
 
   fun pack(action: PlayerAction): ByteArray {
     val content = Json.encodeToString(action).encodeToByteArray()
-    require(content.size <= 4096)
     val manifest = ActionManifest(1, action.id, ENTRY, hash(content))
     val output = ByteArrayOutputStream()
     ZipOutputStream(output).use { zip ->
@@ -56,16 +55,17 @@ internal object ActionPackage {
   }
 
   private fun decode(bytes: ByteArray): PlayerAction {
-    require(bytes.size in 1..4096)
+    require(bytes.isNotEmpty())
     val raw = bytes.decodeToString(throwOnInvalidSequence = true)
     val action = Json.decodeFromString<PlayerAction>(raw)
     checkFields(raw, if (action.script) 6 else 5)
-    require(Json.encodeToString(action).encodeToByteArray().size <= 4096)
     return action
   }
 
+  // No fixed package size cap (old 8 KiB .vqp / 4 KiB .json limits removed);
+  // structural integrity (entry order, STORED, CRC, manifest digest) is still enforced.
   fun read(bytes: ByteArray): PlayerAction {
-    require(bytes.size in 1..8192)
+    require(bytes.isNotEmpty())
     if (bytes.first() != 80.toByte()) return decode(bytes)
     val buf = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
     val end = bytes.size - 22
@@ -77,12 +77,12 @@ internal object ActionPackage {
     var local = 0
     fun u16(i: Int) = buf.getShort(i).toInt() and 65535
     ZipInputStream(bytes.inputStream()).use { zip ->
-      fun part(name: String, limit: Int): ByteArray {
+      fun part(name: String): ByteArray {
         require(buf.getInt(central) == 0x02014b50 && buf.getInt(central + 42) == local)
         require(u16(central + 28) == name.length && u16(central + 10) == 0)
         require(bytes.copyOfRange(central + 46, central + 46 + name.length).contentEquals(name.encodeToByteArray()))
         val entry = checkNotNull(zip.nextEntry)
-        require(entry.name == name && entry.method == ZipEntry.STORED && entry.size in 1L..limit.toLong())
+        require(entry.name == name && entry.method == ZipEntry.STORED && entry.size in 1L..Int.MAX_VALUE.toLong())
         val size = entry.size.toInt()
         require(buf.getInt(central + 20) == size && buf.getInt(central + 24) == size &&
           buf.getInt(central + 16) == entry.crc.toInt())
@@ -90,10 +90,10 @@ internal object ActionPackage {
         central += 46 + name.length + u16(central + 30) + u16(central + 32)
         return zip.readBytes().also { require(it.size == size) }
       }
-      val raw = part(MANIFEST, 512).decodeToString(throwOnInvalidSequence = true)
+      val raw = part(MANIFEST).decodeToString(throwOnInvalidSequence = true)
       checkFields(raw, 4)
       val manifest = Json.decodeFromString<ActionManifest>(raw)
-      val content = part(ENTRY, 4096)
+      val content = part(ENTRY)
       require(central == end && local == start && zip.nextEntry == null)
       val action = decode(content)
       require(manifest == ActionManifest(1, action.id, ENTRY, hash(content)))

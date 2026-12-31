@@ -41,6 +41,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
@@ -70,7 +71,10 @@ import app.gyrolet.mpvrx.ui.preferences.components.SwitchPreference
 import app.gyrolet.mpvrx.ui.preferences.components.ThemePicker
 import app.gyrolet.mpvrx.ui.theme.CustomThemeDefinition
 import app.gyrolet.mpvrx.ui.theme.DarkMode
+import app.gyrolet.mpvrx.ui.theme.LocalSoftGlassActive
 import app.gyrolet.mpvrx.ui.theme.LocalThemeTransitionState
+import app.gyrolet.mpvrx.ui.theme.parseAccentGradientColors
+import app.gyrolet.mpvrx.ui.theme.resolveDisplayedColorScheme
 import app.gyrolet.mpvrx.ui.theme.WALLPAPER_DERIVED_THEME_NAME
 import app.gyrolet.mpvrx.ui.utils.LocalBackStack
 import app.gyrolet.mpvrx.ui.utils.navigateTo
@@ -110,6 +114,9 @@ object AppearancePreferencesScreen : ScrollableSettingsScreen {
     val themeTransition = LocalThemeTransitionState.current
 
     val darkMode by preferences.darkMode.collectAsState()
+    val amoledMode by preferences.amoledMode.collectAsState()
+    val accentGradientEnabled by preferences.accentGradientEnabled.collectAsState()
+    val accentGradientColors by preferences.accentGradientColors.collectAsState()
     val appTheme by preferences.appTheme.collectAsState()
     val customTheme by preferences.customTheme.collectAsState()
     val selectedCustomThemeName by preferences.selectedCustomThemeName.collectAsState()
@@ -150,6 +157,31 @@ object AppearancePreferencesScreen : ScrollableSettingsScreen {
         DarkMode.Gray -> true
         DarkMode.Light -> false
         DarkMode.System -> systemDarkTheme
+      }
+
+    // Previews resolve through the live theme's own path, so the dark-mode
+    // tiles and theme cards show the colors selecting them will really give
+    // (brand accent, gray/AMOLED surfaces, glass panels, gradient accent).
+    val glassActive = LocalSoftGlassActive.current
+    val accentGradientStops =
+      remember(accentGradientEnabled, accentGradientColors) {
+        if (accentGradientEnabled) parseAccentGradientColors(accentGradientColors) else emptyList()
+      }
+    val uiMode = LocalConfiguration.current.uiMode
+    val modePreviewSchemes =
+      remember(context, appTheme, selectedCustomTheme, amoledMode, glassActive, accentGradientStops, uiMode) {
+        fun preview(useDarkTheme: Boolean, grayMode: Boolean) =
+          resolveDisplayedColorScheme(
+            context = context,
+            appTheme = appTheme,
+            customTheme = selectedCustomTheme,
+            useDarkTheme = useDarkTheme,
+            amoledMode = amoledMode,
+            grayMode = grayMode,
+            glass = glassActive,
+            accentGradientStops = accentGradientStops,
+          ).first
+        Triple(preview(false, false), preview(true, false), preview(true, true))
       }
 
     if (pendingThumbnailMode != null) {
@@ -305,20 +337,15 @@ object AppearancePreferencesScreen : ScrollableSettingsScreen {
                     DarkMode.entries.forEach { mode ->
                       val isSelected = darkMode == mode
                       val glass = app.gyrolet.mpvrx.ui.theme.LocalSoftGlassActive.current
-                      val previewBg =
+                      val previewScheme =
                         when (mode) {
-                          DarkMode.Light -> androidx.compose.ui.graphics.Color(0xFFF6EFE3)
-                          DarkMode.Dark -> androidx.compose.ui.graphics.Color(0xFF07141D)
-                          DarkMode.Gray -> androidx.compose.ui.graphics.Color(0xFF23292E)
-                          DarkMode.System -> androidx.compose.ui.graphics.Color(0xFF162530)
+                          DarkMode.Light -> modePreviewSchemes.first
+                          DarkMode.Dark -> modePreviewSchemes.second
+                          DarkMode.Gray -> modePreviewSchemes.third
+                          DarkMode.System -> modePreviewSchemes.second
                         }
-                      val previewBar =
-                        when (mode) {
-                          DarkMode.Light -> androidx.compose.ui.graphics.Color(0xFFFFF9EF)
-                          DarkMode.Dark -> androidx.compose.ui.graphics.Color(0xFF162530)
-                          DarkMode.Gray -> androidx.compose.ui.graphics.Color(0xFF394249)
-                          DarkMode.System -> androidx.compose.ui.graphics.Color(0xFF243745)
-                        }
+                      val previewBg = previewScheme.background
+                      val previewBar = previewScheme.surfaceContainer
                       androidx.compose.material3.Surface(
                         onClick = {
                           if (darkMode != mode && themeTransition?.isAnimating != true) {
@@ -370,7 +397,7 @@ object AppearancePreferencesScreen : ScrollableSettingsScreen {
                                   Modifier
                                     .fillMaxWidth(0.5f)
                                     .height(42.dp)
-                                    .background(androidx.compose.ui.graphics.Color(0xFFF6EFE3)),
+                                    .background(modePreviewSchemes.first.background),
                               )
                             }
                             androidx.compose.foundation.layout.Column(
@@ -432,13 +459,14 @@ object AppearancePreferencesScreen : ScrollableSettingsScreen {
 
                   PreferenceDivider()
 
-                  val amoledMode by preferences.amoledMode.collectAsState()
                   ThemePicker(
                     currentTheme = appTheme,
                     customThemes = pickerThemes,
                     selectedCustomThemeName = selectedCustomThemeName,
                     isDarkMode = isDarkMode,
                     amoledMode = amoledMode,
+                    grayMode = darkMode == DarkMode.Gray,
+                    accentGradientStops = accentGradientStops,
                     onThemeSelected = { theme, position ->
                       if ((theme != appTheme || selectedCustomThemeName.isNotBlank()) &&
                         themeTransition?.isAnimating != true

@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -26,9 +27,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -48,8 +52,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -80,8 +84,8 @@ fun CastRemoteControllerScreen(
           Brush.verticalGradient(
             colors =
               listOf(
-                Color(0xFF162A3B),
-                Color(0xFF081019),
+                MaterialTheme.colorScheme.surfaceContainerHighest,
+                MaterialTheme.colorScheme.background,
               ),
           ),
         ),
@@ -89,7 +93,10 @@ fun CastRemoteControllerScreen(
     Column(
       modifier =
         Modifier
-          .fillMaxSize()
+          .align(Alignment.Center)
+          .fillMaxHeight()
+          .widthIn(max = 560.dp)
+          .fillMaxWidth()
           .windowInsetsPadding(WindowInsets.safeDrawing)
           .padding(horizontal = 24.dp, vertical = 16.dp),
       horizontalAlignment = Alignment.CenterHorizontally,
@@ -102,7 +109,7 @@ fun CastRemoteControllerScreen(
           Icon(
             Icons.RoundedFilled.KeyboardArrowDown,
             contentDescription = "Close",
-            tint = Color.White,
+            tint = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.size(32.dp),
           )
         }
@@ -110,8 +117,12 @@ fun CastRemoteControllerScreen(
         Text(
           text = castState.deviceName ?: "Cast",
           style = MaterialTheme.typography.labelSmall,
-          color = Color.White.copy(alpha = 0.7f),
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
           letterSpacing = 1.sp,
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
+          textAlign = TextAlign.Center,
+          modifier = Modifier.weight(1f, fill = false),
         )
         Spacer(modifier = Modifier.weight(1f))
         IconButton(onClick = onStopCasting) {
@@ -127,16 +138,17 @@ fun CastRemoteControllerScreen(
       Spacer(modifier = Modifier.height(32.dp))
 
       Column(
-        modifier = Modifier.weight(1f).fillMaxWidth(),
+        modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
       ) {
         Text(
           text = castState.title,
           style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
-          color = Color.White,
+          color = MaterialTheme.colorScheme.onSurface,
           maxLines = 2,
           overflow = TextOverflow.Ellipsis,
+          textAlign = TextAlign.Center,
           modifier = Modifier.fillMaxWidth(),
         )
 
@@ -190,7 +202,7 @@ private fun CastSeekBar(
       SliderDefaults.colors(
         thumbColor = MaterialTheme.colorScheme.primary,
         activeTrackColor = MaterialTheme.colorScheme.primary,
-        inactiveTrackColor = Color.White.copy(alpha = 0.2f),
+        inactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.2f),
       ),
     modifier =
       Modifier
@@ -202,10 +214,10 @@ private fun CastSeekBar(
     modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
     horizontalArrangement = Arrangement.SpaceBetween,
   ) {
-    Text(formatCastTime(displayPosition.toLong()), color = Color.White.copy(alpha = 0.6f), fontSize = 12.sp)
+    Text(formatCastTime(displayPosition.toLong()), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
     Text(
       formatCastTime((duration - displayPosition).toLong().coerceAtLeast(0)),
-      color = Color.White.copy(alpha = 0.6f),
+      color = MaterialTheme.colorScheme.onSurfaceVariant,
       fontSize = 12.sp,
     )
   }
@@ -227,7 +239,7 @@ private fun CastPlaybackControls(
       Icon(
         Icons.RoundedFilled.FastRewind,
         contentDescription = "Rewind 10s",
-        tint = Color.White,
+        tint = MaterialTheme.colorScheme.onSurface,
         modifier = Modifier.size(32.dp),
       )
     }
@@ -267,7 +279,7 @@ private fun CastPlaybackControls(
       Icon(
         Icons.RoundedFilled.FastForward,
         contentDescription = "Forward 30s",
-        tint = Color.White,
+        tint = MaterialTheme.colorScheme.onSurface,
         modifier = Modifier.size(32.dp),
       )
     }
@@ -280,7 +292,7 @@ private fun CastOptionsRow(onShowSpeed: () -> Unit) {
     modifier =
       Modifier
         .clip(RoundedCornerShape(50))
-        .background(Color.White.copy(alpha = 0.1f))
+        .background(MaterialTheme.colorScheme.secondaryContainer)
         .padding(vertical = 4.dp, horizontal = 8.dp),
     horizontalArrangement = Arrangement.spacedBy(4.dp),
     verticalAlignment = Alignment.CenterVertically,
@@ -306,10 +318,16 @@ private fun CastOptionButton(
       Icon(
         imageVector = icon,
         contentDescription = label,
-        tint = Color.White.copy(alpha = 0.8f),
+        tint = MaterialTheme.colorScheme.onSecondaryContainer,
         modifier = Modifier.size(24.dp),
       )
-      Text(label, color = Color.White, style = MaterialTheme.typography.labelMedium)
+      Text(
+        label,
+        color = MaterialTheme.colorScheme.onSecondaryContainer,
+        style = MaterialTheme.typography.labelMedium,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+      )
     }
   }
 }
@@ -340,7 +358,7 @@ private fun CastVolumeSlider(
           Icons.RoundedFilled.VolumeUp
         },
       contentDescription = "Volume",
-      tint = Color.White.copy(alpha = 0.6f),
+      tint = MaterialTheme.colorScheme.onSurfaceVariant,
       modifier = Modifier.size(24.dp),
     )
     Slider(
@@ -354,7 +372,7 @@ private fun CastVolumeSlider(
         SliderDefaults.colors(
           thumbColor = MaterialTheme.colorScheme.primary,
           activeTrackColor = MaterialTheme.colorScheme.primary,
-          inactiveTrackColor = Color.White.copy(alpha = 0.2f),
+          inactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.2f),
         ),
       modifier =
         Modifier
@@ -363,7 +381,7 @@ private fun CastVolumeSlider(
     )
     Text(
       text = "${(volumeSliderValue * 100).toInt()}%",
-      color = Color.White.copy(alpha = 0.6f),
+      color = MaterialTheme.colorScheme.onSurfaceVariant,
       fontSize = 12.sp,
       modifier = Modifier.width(36.dp),
     )

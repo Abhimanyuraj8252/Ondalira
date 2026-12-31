@@ -27,34 +27,6 @@ import kotlinx.coroutines.withContext
 import kotlin.math.sin
 
 @Composable
-internal fun BlobOverlay(
-  modifier: Modifier = Modifier,
-  palette: VisualizerPalette,
-  isSheetOpen: Boolean = false,
-  features: AudioFeatures,
-) = VisualizerOverlay(
-  modifier = modifier,
-  palette = palette,
-  isSheetOpen = isSheetOpen,
-  features = features,
-  factory = { ctx, features, p -> BlobVisualizerView(ctx, features, p) },
-)
-
-@Composable
-internal fun GalaxyOverlay(
-  modifier: Modifier = Modifier,
-  palette: VisualizerPalette,
-  isSheetOpen: Boolean = false,
-  features: AudioFeatures,
-) = VisualizerOverlay(
-  modifier = modifier,
-  palette = palette,
-  isSheetOpen = isSheetOpen,
-  features = features,
-  factory = { ctx, features, p -> GalaxyVisualizerView(ctx, features, p) },
-)
-
-@Composable
 internal fun ParticleOverlay(
   modifier: Modifier = Modifier,
   palette: VisualizerPalette,

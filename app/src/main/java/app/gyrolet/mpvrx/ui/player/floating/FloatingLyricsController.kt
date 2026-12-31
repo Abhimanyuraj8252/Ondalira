@@ -71,6 +71,10 @@ internal data class FloatingLyricsModel(
   val plain: List<String> = emptyList(),
   val lineIndex: Int = -1,
   val offsetMs: Int = 0,
+  /** mpv `audio-delay`; lyrics subtract it to follow the heard audio. */
+  val audioDelayMs: Long = 0L,
+  /** Buffering (`paused-for-cache`) or seeking: no extrapolation. */
+  val extrapolationFrozen: Boolean = false,
   val positionMs: Long = 0L,
   val positionUpdatedAt: Long = 0L,
   val speed: Float = 1f,
@@ -110,6 +114,8 @@ internal class FloatingLyricsController(
     val durationMs: Long?,
     val seekable: Boolean,
     val speed: Float,
+    val audioDelayMs: Long,
+    val extrapolationFrozen: Boolean,
   )
 
   private data class Metadata(
@@ -373,6 +379,7 @@ internal class FloatingLyricsController(
             .ifBlank { context.getString(R.string.app_name) },
         artist = track.item.artist.orEmpty(),
         artworkAccent = current.artworkAccent,
+        audioDelayMs = current.audioDelayMs,
         paused = PlaybackSession.state.value.paused,
         durationMs = (track.item.durationSeconds?.toLong() ?: 0L).coerceAtLeast(0L) * 1_000,
       )
@@ -546,6 +553,11 @@ internal class FloatingLyricsController(
                   properties.double("duration")?.takeIf { it.isFinite() && it > 0.0 }?.let { (it * 1_000).toLong() },
                   properties.string("seekable") == "yes",
                   properties.double("speed")?.takeIf { it.isFinite() && it > 0.0 }?.toFloat() ?: 1f,
+                  LyricsUtils.audioDelayMs(properties.double("audio-delay")),
+                  // mpv keeps `pause` false through both; without this the
+                  // pill extrapolated ahead of the heard audio.
+                  properties.string("paused-for-cache") == "yes" ||
+                    properties.string("seeking") == "yes",
                 )
               }
             }
@@ -558,7 +570,7 @@ internal class FloatingLyricsController(
               val now = SystemClock.uptimeMillis()
               val predicted =
                 current.positionMs +
-                  if (!current.paused && current.positionUpdatedAt > 0L) {
+                  if (!current.paused && !current.extrapolationFrozen && current.positionUpdatedAt > 0L) {
                     ((now - current.positionUpdatedAt).coerceAtLeast(0L) * current.speed).toLong()
                   } else {
                     0L
@@ -576,9 +588,17 @@ internal class FloatingLyricsController(
                 canControl = ready,
                 canSeek = ready && clock?.seekable == true,
                 paused = session.paused,
+                audioDelayMs = clock?.audioDelayMs ?: current.audioDelayMs,
+                extrapolationFrozen = clock?.extrapolationFrozen ?: current.extrapolationFrozen,
                 canPrevious = ready && PlaybackQueueReducer.peekPrevious(queue) != null,
                 canNext = ready && PlaybackQueueReducer.peekNext(queue) != null,
-                lineIndex = LyricsUtils.getActiveLineIndex(current.lines, position, current.offsetMs),
+                lineIndex =
+                  LyricsUtils.getActiveLineIndex(
+                    current.lines,
+                    position,
+                    current.offsetMs,
+                    clock?.audioDelayMs ?: current.audioDelayMs,
+                  ),
               )
             }
           }
@@ -612,7 +632,7 @@ internal class FloatingLyricsController(
         offsetMs = offsetMs,
         loading = loading,
         errorMessage = error,
-        lineIndex = LyricsUtils.getActiveLineIndex(lines, it.positionMs, offsetMs),
+        lineIndex = LyricsUtils.getActiveLineIndex(lines, it.positionMs, offsetMs, it.audioDelayMs),
       )
     }
   }

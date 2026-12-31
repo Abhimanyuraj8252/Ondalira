@@ -11,6 +11,7 @@ package app.gyrolet.mpvrx.ui.browser.jellyfin.seerr
 
 import app.gyrolet.mpvrx.ui.theme.OndaliraSurface
 import app.gyrolet.mpvrx.ui.theme.AppShapeScale
+import app.gyrolet.mpvrx.ui.theme.ondaliraRatingAmber
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -377,7 +378,7 @@ fun SeerrDetailSheet(
                 Surface(
                   shape = RoundedCornerShape(6.dp),
                   color = Color.Black.copy(alpha = 0.75f),
-                  contentColor = Color(0xFFFFC107),
+                  contentColor = ondaliraRatingAmber,
                 ) {
                   Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -386,7 +387,7 @@ fun SeerrDetailSheet(
                     Icon(
                       Icons.RoundedFilled.Star,
                       contentDescription = null,
-                      tint = Color(0xFFFFC107),
+                      tint = ondaliraRatingAmber,
                       modifier = Modifier.size(12.dp),
                     )
                     Spacer(modifier = Modifier.width(3.dp))

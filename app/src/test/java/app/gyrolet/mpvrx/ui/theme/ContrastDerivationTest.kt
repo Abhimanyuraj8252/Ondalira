@@ -47,6 +47,7 @@ class ContrastDerivationTest {
             Triple("onTertiaryContainer", scheme.onTertiaryContainer, scheme.tertiaryContainer),
             Triple("onBackground", scheme.onBackground, scheme.background),
             Triple("onSurface", scheme.onSurface, scheme.surface),
+            Triple("onSurfaceVariant", scheme.onSurfaceVariant, scheme.background),
           )) {
           val ratio = on.contrastRatio(fill)
           assertTrue("${theme.name} $mode $role contrast $ratio < 4.5", ratio >= 4.5f)
@@ -103,5 +104,10 @@ class ContrastDerivationTest {
       )
     assertTrue(definition.lightColorScheme().onSurface.contrastRatio(Color(0xFF10202E)) >= 4.5f)
     assertTrue(definition.darkColorScheme().onSurface.contrastRatio(Color(0xFFF6EFE3)) >= 4.5f)
+    // Muted ink is derived against the background alone too: against both the
+    // fixed surfaceVariant and an inverted background no color can clear
+    // 4.5:1, so the background (what it mostly sits on) must win.
+    assertTrue(definition.lightColorScheme().onSurfaceVariant.contrastRatio(Color(0xFF10202E)) >= 4.5f)
+    assertTrue(definition.darkColorScheme().onSurfaceVariant.contrastRatio(Color(0xFFF6EFE3)) >= 4.5f)
   }
 }

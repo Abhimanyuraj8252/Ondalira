@@ -2,16 +2,24 @@
 package app.gyrolet.mpvrx.ui.preferences
 
 import android.content.Context
+import android.os.StatFs
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
+/**
+ * Result of a plugin-storage space check. There is no artificial per-profile
+ * or per-plugin cap: [withinLimit] only says whether the incoming bytes fit
+ * in the space actually free on the device volume right now
+ * ([availableBytes]; [Long.MAX_VALUE] when the free space cannot be read, in
+ * which case the write itself surfaces any real disk-full error).
+ */
 data class PluginQuotaStatus(
-  val usedBytes: Long,
-  val limitBytes: Long = PluginInvocationBroker.DEFAULT_PROFILE_STORAGE_LIMIT_BYTES,
-  val withinLimit: Boolean = usedBytes <= limitBytes,
+  val incomingBytes: Long,
+  val availableBytes: Long,
+  val withinLimit: Boolean,
 )
 
 @Serializable
@@ -25,11 +33,11 @@ private data class PersistedBrokerState(
  * Thread-safe, process-restart-persistent invocation broker implementing Section 14.4/14.6 guarantees:
  * - Single-use grant consumption (prevents duplicate replay across concurrent taps & restarts)
  * - Stale media-session rejection
- * - Per-profile 10 MiB measured storage quota check
+ * - Disk-space based plugin storage check (no artificial cap; only a
+ *   genuinely full device volume refuses a write, with a clear error)
  * - Automatic quarantine after 3 consecutive failures (persisted across restarts)
  */
 object PluginInvocationBroker {
-  const val DEFAULT_PROFILE_STORAGE_LIMIT_BYTES = 10L * 1024L * 1024L
   const val QUARANTINE_FAILURE_THRESHOLD = 3
   private const val MAX_PERSISTED_INVOCATION_IDS = 512
   private const val PREFS_NAME = "ondalira_plugin_broker"
@@ -100,11 +108,26 @@ object PluginInvocationBroker {
   fun isSessionCurrent(snapshotSessionId: String?, activeSessionId: String?): Boolean =
     !snapshotSessionId.isNullOrBlank() && snapshotSessionId == activeSessionId
 
-  fun checkStorageQuota(currentUsedBytes: Long, incomingBytes: Long): PluginQuotaStatus {
-    val total = currentUsedBytes.coerceAtLeast(0L) + incomingBytes.coerceAtLeast(0L)
-    return PluginQuotaStatus(usedBytes = total, withinLimit = total <= DEFAULT_PROFILE_STORAGE_LIMIT_BYTES)
+  /**
+   * Pure space check: the write fits iff the incoming (net-growth) bytes fit
+   * in the volume's currently available space. No fixed cap is applied, so a
+   * profile may use as much plugin storage as the device actually has free.
+   */
+  fun checkStorageQuota(incomingBytes: Long, availableBytes: Long): PluginQuotaStatus {
+    val incoming = incomingBytes.coerceAtLeast(0L)
+    val available = availableBytes.coerceAtLeast(0L)
+    return PluginQuotaStatus(
+      incomingBytes = incoming,
+      availableBytes = available,
+      withinLimit = incoming <= available,
+    )
   }
 
+  /** Free bytes on the volume holding [dir], or null when it cannot be read. */
+  fun availableSpaceBytes(dir: File): Long? =
+    runCatching { StatFs(dir.absolutePath).availableBytes }.getOrNull()
+
+  /** Measured plugin bytes for display/reporting only; never a gate. */
   fun measureProfileStorageBytes(context: Context, profileId: String): Long {
     val safeProfile = profileId.replace(Regex("[^a-z0-9_-]"), "_")
     val roots = listOf(
@@ -120,9 +143,17 @@ object PluginInvocationBroker {
     return dir.listFiles()?.sumOf(::directoryBytes) ?: 0L
   }
 
-  fun checkProfileStorageQuota(context: Context, profileId: String, incomingBytes: Long): PluginQuotaStatus {
-    val used = measureProfileStorageBytes(context, profileId)
-    return checkStorageQuota(used, incomingBytes)
+  /**
+   * Disk-space based check for a plugin storage write of [incomingBytes] net
+   * growth. Deliberately does not walk/measure existing plugin storage: the
+   * only limit is the free space on the app-files volume, so this stays O(1)
+   * on low-end devices however much a plugin has stored. When the free space
+   * cannot be read the write is allowed through and the filesystem reports
+   * any real disk-full failure at write time.
+   */
+  fun checkProfileStorageQuota(context: Context, incomingBytes: Long): PluginQuotaStatus {
+    val available = availableSpaceBytes(context.filesDir) ?: Long.MAX_VALUE
+    return checkStorageQuota(incomingBytes, available)
   }
 
   fun recordFailure(pluginId: String): Boolean {

@@ -327,12 +327,9 @@ fun PlaylistCard(
         )
       }
     } else if (typeBadge != null) {
-      val (chipColor, chipBgColor) =
-        if (playlist.isM3uPlaylist) {
-          Pair(materialTheme.tertiary, materialTheme.tertiaryContainer)
-        } else {
-          Pair(materialTheme.primary, materialTheme.primaryContainer)
-        }
+      // Quiet secondary chip for every playlist type; the label itself carries the distinction.
+      val chipColor = materialTheme.onSecondaryContainer
+      val chipBgColor = materialTheme.secondaryContainer
 
       Text(
         text = typeBadge,
@@ -342,6 +339,8 @@ fun PlaylistCard(
             .background(chipBgColor, AppShapeScale.small)
             .padding(horizontal = 8.dp, vertical = 4.dp),
         color = chipColor,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
       )
     } else {
       sources.forEach { protocol ->
