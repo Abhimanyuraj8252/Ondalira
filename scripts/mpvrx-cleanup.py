@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Trigger: owner-approved one-shot MPVRX cleanup run.
 """
 Ondalira MPVRX-removal cleanup (DRAFT - review PLAN.md before running).
 
