@@ -328,7 +328,7 @@ data class ConfigEditorScreen(
           IconButton(
             onClick = { saveConfig() },
             enabled = hasUnsavedChanges,
-            modifier = Modifier.padding(horizontal = 6.dp).size(40.dp),
+            modifier = Modifier.padding(horizontal = 4.dp).size(48.dp),
             colors =
               IconButtonDefaults.iconButtonColors(
                 containerColor =
@@ -346,7 +346,7 @@ data class ConfigEditorScreen(
                 disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.38f),
                 disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
               ),
-            shape = RoundedCornerShape(8.dp),
+            shape = MaterialTheme.shapes.medium,
           ) {
             Icon(
               imageVector = Icons.RoundedFilled.Check,

@@ -23,7 +23,7 @@ import app.gyrolet.mpvrx.ui.theme.LocalSoftGlassActive
  */
 @Composable
 fun themedSegmentedButtonColors(
-  activeContainerAlpha: Float = 0.96f,
+  activeContainerAlpha: Float = 1f,
   borderAlpha: Float = 0.50f,
 ): SegmentedButtonColors {
   val colorScheme = MaterialTheme.colorScheme
@@ -32,7 +32,7 @@ fun themedSegmentedButtonColors(
     activeContainerColor = colorScheme.primary.copy(alpha = if (glass) 0.88f else activeContainerAlpha.coerceAtLeast(0.9f)),
     activeContentColor = colorScheme.onPrimary,
     activeBorderColor = colorScheme.primary.copy(alpha = 0.55f),
-    inactiveContainerColor = if (glass) colorScheme.surfaceContainer.copy(alpha = 0.45f) else Color.Transparent,
+    inactiveContainerColor = if (glass) colorScheme.surfaceContainer.copy(alpha = 0.45f) else colorScheme.surfaceContainer,
     inactiveContentColor = colorScheme.onSurfaceVariant,
     inactiveBorderColor = colorScheme.outlineVariant.copy(alpha = borderAlpha),
   )

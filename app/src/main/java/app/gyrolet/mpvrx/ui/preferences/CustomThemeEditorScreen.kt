@@ -4,6 +4,7 @@
 
 package app.gyrolet.mpvrx.ui.preferences
 
+import app.gyrolet.mpvrx.ui.theme.OndaliraControls
 import app.gyrolet.mpvrx.ui.theme.ondaliraHeader
 import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
@@ -164,6 +165,7 @@ data class CustomThemeEditorScreen(
     }
 
     Scaffold(
+      containerColor = OndaliraControls.pageColor(),
       topBar = {
         TopAppBar(
           modifier = androidx.compose.ui.Modifier.ondaliraHeader(),

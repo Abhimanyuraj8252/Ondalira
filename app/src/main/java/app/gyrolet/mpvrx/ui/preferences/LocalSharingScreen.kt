@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.gyrolet.mpvrx.ui.preferences
 
+import app.gyrolet.mpvrx.ui.theme.OndaliraControls
+import app.gyrolet.mpvrx.ui.theme.AppShapeScale
 import androidx.compose.ui.graphics.asImageBitmap
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -430,6 +432,7 @@ object LocalSharingScreen : ScrollableSettingsScreen {
     }
 
     Scaffold(
+      containerColor = OndaliraControls.pageColor(),
       topBar = {
         SettingsTopAppBar(
           title = androidx.compose.ui.res.stringResource(app.gyrolet.mpvrx.R.string.ond_title_local_sharing),
@@ -603,6 +606,8 @@ object LocalSharingScreen : ScrollableSettingsScreen {
               ) {
                 listOf(15 to "15 min", 60 to "1 hour", 120 to "2 hours").forEach { (mins, label) ->
                   FilterChip(
+                    colors = OndaliraControls.filterColors(),
+                    shape = AppShapeScale.medium,
                     selected = expiryMinutes == mins,
                     enabled = !running,
                     onClick = { expiryMinutes = mins },

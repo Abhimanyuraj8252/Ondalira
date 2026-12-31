@@ -48,7 +48,8 @@ internal fun ConnectedInfoSurface(
     Surface(
       modifier = modifier.fillMaxWidth(),
       shape = shape,
-      color = MaterialTheme.colorScheme.surfaceContainerLow,
+      border = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardBorder(),
+      color = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardColor(),
       contentColor = MaterialTheme.colorScheme.onSurface,
       content = content,
     )
@@ -57,11 +58,12 @@ internal fun ConnectedInfoSurface(
       onClick = onClick,
       modifier = modifier.fillMaxWidth().appPressFeedback(interactionSource, pressedScale = 0.985f),
       shape = shape,
+      border = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardBorder(),
       color =
         animatedConnectedContainerColor(
           selected = false,
           pressed = pressed,
-          containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+          containerColor = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardColor(),
         ),
       interactionSource = interactionSource,
       contentColor = MaterialTheme.colorScheme.onSurface,

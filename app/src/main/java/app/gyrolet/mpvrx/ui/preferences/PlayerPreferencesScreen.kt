@@ -9,6 +9,7 @@
 
 package app.gyrolet.mpvrx.ui.preferences
 
+import app.gyrolet.mpvrx.ui.theme.OndaliraControls
 import android.content.ComponentName
 import android.content.pm.PackageManager
 import androidx.compose.foundation.layout.Arrangement
@@ -84,6 +85,7 @@ object PlayerPreferencesScreen : ScrollableSettingsScreen {
     var showTvSeekCustomDialog by remember { mutableStateOf(false) }
     var tvSeekCustomDraft by remember { mutableStateOf("") }
     Scaffold(
+      containerColor = OndaliraControls.pageColor(),
       contentWindowInsets = settingsContentWindowInsets(),
       topBar = {
         SettingsTopAppBar(

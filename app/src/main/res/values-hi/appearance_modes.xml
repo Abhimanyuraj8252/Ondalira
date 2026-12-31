@@ -1,0 +1,9 @@
+<resources>
+  <string name="pref_appearance_darkmode_gray">स्लेटी</string>
+  <string name="pref_audio_visualizer_style_orbital">ऑर्बिटल</string>
+  <string name="pref_liquid_glass_mode_auto">ऑटो</string>
+  <string name="pref_liquid_glass_mode_full">पूर्ण</string>
+  <string name="pref_liquid_glass_mode_balanced">संतुलित</string>
+  <string name="pref_liquid_glass_mode_solid">अपारदर्शी</string>
+  <string name="pref_liquid_glass_mode_auto_hint">ऑटो आपके डिवाइस और थीम के हिसाब से सबसे उपयुक्त मोड चुनता है</string>
+</resources>

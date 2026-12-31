@@ -1,0 +1,9 @@
+<resources>
+  <string name="pref_appearance_darkmode_gray">グレー</string>
+  <string name="pref_audio_visualizer_style_orbital">軌道</string>
+  <string name="pref_liquid_glass_mode_auto">自動</string>
+  <string name="pref_liquid_glass_mode_full">フル</string>
+  <string name="pref_liquid_glass_mode_balanced">バランス</string>
+  <string name="pref_liquid_glass_mode_solid">不透明</string>
+  <string name="pref_liquid_glass_mode_auto_hint">自動では端末とテーマに合わせて最適なモードを選択します</string>
+</resources>

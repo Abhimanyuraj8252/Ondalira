@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.gyrolet.mpvrx.ui.preferences.components
 
+import app.gyrolet.mpvrx.ui.theme.OndaliraControls
+import app.gyrolet.mpvrx.ui.theme.AppShapeScale
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -128,6 +130,8 @@ internal fun PlayerLayoutPreview(
           Text(title, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         FilterChip(
+          colors = OndaliraControls.filterColors(),
+          shape = AppShapeScale.medium,
           selected = playlist,
           onClick = { onPlaylistChange(!playlist) },
           label = { Text(stringResource(R.string.ui_playlist)) },

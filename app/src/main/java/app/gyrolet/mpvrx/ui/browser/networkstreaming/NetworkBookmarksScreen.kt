@@ -119,9 +119,10 @@ private fun BookmarkQuickCard(
   onClick: () -> Unit,
 ) {
   Card(
-    modifier = Modifier.width(208.dp).clip(RoundedCornerShape(8.dp)).clickable(onClick = onClick),
-    shape = RoundedCornerShape(8.dp),
-    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+    modifier = Modifier.width(208.dp).clip(MaterialTheme.shapes.large).clickable(onClick = onClick),
+    shape = MaterialTheme.shapes.large,
+    border = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardBorder(),
+    colors = CardDefaults.cardColors(containerColor = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardColor()),
   ) {
     Column(
       modifier = Modifier.padding(16.dp),
@@ -235,8 +236,9 @@ private fun BookmarkManageCard(
   Card(
     onClick = onOpen,
     modifier = Modifier.fillMaxWidth(),
-    shape = RoundedCornerShape(8.dp),
-    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+    shape = MaterialTheme.shapes.large,
+    border = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardBorder(),
+    colors = CardDefaults.cardColors(containerColor = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardColor()),
   ) {
     Row(
       modifier = Modifier.fillMaxWidth().padding(14.dp),

@@ -363,8 +363,8 @@ data object SecureFolderScreen : BottomOverlayAwareScreen {
                   columns = GridCells.Fixed(videoGridColumns),
                   state = gridState,
                   contentPadding = PaddingValues(start = 8.dp, end = 8.dp, bottom = bottomClearance + 16.dp),
-                  horizontalArrangement = Arrangement.spacedBy(2.dp),
-                  verticalArrangement = Arrangement.spacedBy(2.dp),
+                  horizontalArrangement = Arrangement.spacedBy(6.dp),
+                  verticalArrangement = Arrangement.spacedBy(6.dp),
                   modifier = Modifier.fillMaxSize(),
                 ) {
                   items(sortedSecureMediaVideos, key = { it.first.id }) { (entity, video) ->

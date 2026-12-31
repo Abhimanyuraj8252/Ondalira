@@ -20,8 +20,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import app.gyrolet.mpvrx.preferences.AppearancePreferences
-import app.gyrolet.mpvrx.preferences.preference.collectAsState
 import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.blur.HazeBlurStyle
@@ -29,7 +27,6 @@ import dev.chrisbanes.haze.blur.HazeColorEffect
 import dev.chrisbanes.haze.blur.hazeBlur
 import dev.chrisbanes.haze.blur.material3.Material3
 import dev.chrisbanes.haze.hazeSource
-import org.koin.compose.koinInject
 
 /**
  * Shares the app content behind every popup with Haze. Popups live in their own windows, so
@@ -93,7 +90,7 @@ internal fun rememberPopupBlur(
 ): PopupBlur? {
   val backdrop = LocalPopupBackdrop.current
   // Frosted popups are part of the Liquid glass look; with it off they keep their plain surface.
-  val liquidGlassEnabled by koinInject<AppearancePreferences>().liquidGlassEnabled.collectAsState()
+  val liquidGlassEnabled = app.gyrolet.mpvrx.ui.theme.LocalSoftGlassActive.current
   if (!enabled || !liquidGlassEnabled || backdrop == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return null
   DisposableEffect(backdrop) {
     backdrop.acquire()

@@ -9,6 +9,8 @@
 
 package app.gyrolet.mpvrx.ui.browser.playlist
 
+import app.gyrolet.mpvrx.ui.theme.OndaliraControls
+import app.gyrolet.mpvrx.ui.theme.AppShapeScale
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.animation.AnimatedVisibility
@@ -1332,6 +1334,8 @@ private fun M3UPlaylistFilterRow(
   ) {
     item {
       FilterChip(
+        colors = OndaliraControls.filterColors(),
+        shape = AppShapeScale.medium,
         selected = selectedFilter == M3U_FILTER_ALL,
         onClick = { onFilterSelected(M3U_FILTER_ALL) },
         label = {
@@ -1346,6 +1350,8 @@ private fun M3UPlaylistFilterRow(
     if (hasFavorites) {
       item {
         FilterChip(
+          colors = OndaliraControls.filterColors(),
+          shape = AppShapeScale.medium,
           selected = selectedFilter == M3U_FILTER_FAVORITES,
           onClick = { onFilterSelected(M3U_FILTER_FAVORITES) },
           label = {
@@ -1360,6 +1366,8 @@ private fun M3UPlaylistFilterRow(
 
     items(categories, key = { it }) { category ->
       FilterChip(
+        colors = OndaliraControls.filterColors(),
+        shape = AppShapeScale.medium,
         selected = selectedFilter == category,
         onClick = { onFilterSelected(category) },
         label = {

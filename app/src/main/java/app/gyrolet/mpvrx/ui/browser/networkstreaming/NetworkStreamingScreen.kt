@@ -9,6 +9,7 @@
 
 package app.gyrolet.mpvrx.ui.browser.networkstreaming
 
+import app.gyrolet.mpvrx.ui.theme.AppShapeScale
 import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -791,6 +792,7 @@ private fun AddMediaDialog(
     },
     confirmButton = {
       Button(
+        shape = AppShapeScale.large,
         onClick = {
           if (inputUrl.isNotBlank()) {
             onSubmit(inputUrl.trim())
@@ -1040,7 +1042,7 @@ private fun NetworkSectionHeader(
 
 @Composable
 private fun NetworkAddButton(labelRes: Int, onClick: () -> Unit) {
-  FilledTonalButton(onClick = onClick) {
+  FilledTonalButton(shape = AppShapeScale.large, onClick = onClick) {
     Icon(Icons.RoundedFilled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
     Text(stringResource(labelRes), modifier = Modifier.padding(start = 6.dp))
   }

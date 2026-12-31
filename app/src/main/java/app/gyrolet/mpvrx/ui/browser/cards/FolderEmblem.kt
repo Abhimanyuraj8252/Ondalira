@@ -7,12 +7,16 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.painter.Painter
 import app.gyrolet.mpvrx.presentation.components.rememberAssetLogoPainter
 import app.gyrolet.mpvrx.ui.icons.AppIcon
@@ -257,7 +261,7 @@ private val APP_NAME_PREFIXES: List<Pair<String, FolderEmblem>> =
 
 /**
  * The folder glyph shown when a folder has no thumbnail. Unless [customIcon] replaces it, a folder
- * with a well-known name carries its emblem, centred on the folder body at low opacity.
+ * with a well-known name carries its emblem, centred on the folder body on a raised front panel.
  */
 @Composable
 internal fun FolderPlaceholderIcon(
@@ -270,24 +274,45 @@ internal fun FolderPlaceholderIcon(
 ) {
   val emblem = remember(name, path, customIcon) { if (customIcon == null) folderEmblemFor(name, path) else null }
   val painter = emblem?.let { rememberAssetLogoPainter(it.assetPath) }
-  val semanticTint = remember(name, path, customIcon) {
-    if (customIcon == null) app.gyrolet.mpvrx.ui.theme.OndaliraSurface.folderColorFor("$name $path") else tint
+  if (customIcon != null) {
+    Icon(customIcon, contentDescription = contentDescription, modifier = modifier, tint = tint)
+    return
   }
-  val emblemColor = Color(0xFF0B1726).copy(alpha = 0.72f)
-  val emblemFilter = remember(emblemColor) { ColorFilter.tint(emblemColor) }
+  val semanticTint =
+    remember(name) {
+      app.gyrolet.mpvrx.ui.theme.OndaliraSurface
+        .folderColorFor(name)
+    }
+  val emblemFilter = remember { ColorFilter.tint(Color(0xDF071C2A)) }
   Icon(
-    customIcon ?: Icons.RoundedFilled.Folder,
+    Icons.RoundedFilled.Folder,
     contentDescription = contentDescription,
+    tint = lerp(semanticTint, Color.Black, 0.23f),
     modifier =
-      if (painter == null) {
-        modifier
-      } else {
-        modifier.drawWithContent {
+      modifier.drawWithCache {
+        val side = size.minDimension
+        val origin = Offset((size.width - side) / 2f, (size.height - side) / 2f)
+        val front = origin + Offset(side * 0.074f, side * 0.325f)
+        val body = Size(side * 0.852f, side * 0.525f)
+        val radius = CornerRadius(side * 0.085f)
+        val face =
+          Brush.verticalGradient(
+            listOf(lerp(semanticTint, Color.White, 0.38f), semanticTint),
+            startY = front.y,
+            endY = front.y + body.height,
+          )
+        onDrawWithContent {
           drawContent()
-          drawFolderEmblem(painter, emblemFilter)
+          drawRoundRect(
+            Color.White.copy(alpha = 0.72f),
+            origin + Offset(side * 0.13f, side * 0.28f),
+            Size(side * 0.74f, side * 0.18f),
+            CornerRadius(side * 0.04f),
+          )
+          drawRoundRect(face, front, body, radius)
+          if (painter != null) drawFolderEmblem(painter, emblemFilter)
         }
       },
-    tint = semanticTint,
   )
 }
 
@@ -311,8 +336,7 @@ private fun DrawScope.drawFolderEmblem(
   }
 }
 
-private const val EMBLEM_SCALE = 0.34f
-private const val EMBLEM_ALPHA = 0.38f
+private const val EMBLEM_SCALE = 0.38f
 
 // The folder's tab takes the top of the glyph, so its body is centred one unit below the middle.
-private const val EMBLEM_BODY_OFFSET = 1f / 24f
+private const val EMBLEM_BODY_OFFSET = 2f / 24f

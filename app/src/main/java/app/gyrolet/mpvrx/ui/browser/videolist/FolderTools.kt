@@ -129,7 +129,7 @@ internal fun FolderTools(
     return
   }
   Dialog(onDismissRequest = dismiss) {
-    Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerLow) {
+    Surface(shape = MaterialTheme.shapes.extraLarge, color = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.dialogColor(), border = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardBorder()) {
       Column(Modifier.fillMaxWidth().fillMaxHeight(.9f).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
           Text("Folder tools", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)

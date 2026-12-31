@@ -9,6 +9,7 @@
 
 package app.gyrolet.mpvrx.ui.player.controls.components.sheets
 
+import app.gyrolet.mpvrx.ui.theme.AppShapeScale
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -101,6 +102,7 @@ fun VideoZoomSheet(
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
       ) {
         Button(
+          shape = AppShapeScale.large,
           onClick = { playerPreferences.defaultVideoZoom.set(zoom) },
           enabled = zoomControlEnabled && zoom != defaultZoom,
           modifier = Modifier.weight(1f).heightIn(min = 48.dp),
@@ -109,6 +111,7 @@ fun VideoZoomSheet(
         }
 
         FilledTonalButton(
+          shape = AppShapeScale.large,
           onClick = {
             if (zoomControlEnabled) {
               zoom = 0f

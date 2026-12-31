@@ -9,6 +9,8 @@
 
 package app.gyrolet.mpvrx.ui.preferences
 
+import app.gyrolet.mpvrx.ui.theme.OndaliraControls
+import app.gyrolet.mpvrx.ui.theme.AppShapeScale
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import android.app.ActivityManager
@@ -96,7 +98,7 @@ object AboutScreen : ScrollableSettingsScreen {
     var panel by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
     if (panel.isNotEmpty()) {
       androidx.activity.compose.BackHandler { panel = "" }
-      Scaffold(topBar = { SettingsTopAppBar(panel, { panel = "" }) }) { inset ->
+      Scaffold(containerColor = OndaliraControls.pageColor(), topBar = { SettingsTopAppBar(panel, { panel = "" }) }) { inset ->
         Column(Modifier.settingsScaffoldPadding(inset).verticalScroll(rememberScrollState())
           .padding(settingsContentPadding()).padding(horizontal = 16.dp, vertical = 12.dp),
           verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -119,7 +121,7 @@ object AboutScreen : ScrollableSettingsScreen {
               Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Open source", style = MaterialTheme.typography.titleLarge)
                 Text("AGPL-3.0-or-later · Based on mpvRx by Ritesh Pandit and contributors")
-                Button(onClick = { backstack.navigateTo(LibrariesScreen) }) { Text("Third-party licenses") }
+                Button(shape = AppShapeScale.large, onClick = { backstack.navigateTo(LibrariesScreen) }) { Text("Third-party licenses") }
               }
             }
           } else {
@@ -130,7 +132,7 @@ object AboutScreen : ScrollableSettingsScreen {
                   Text(line.substringBefore(':'), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                   if (':' in line) Text(line.substringAfter(':').trim())
                 }
-                Button(onClick = { SafeClipboard.copyPlainText(context, "Device info", info) }) { Text("Copy device info") }
+                Button(shape = AppShapeScale.large, onClick = { SafeClipboard.copyPlainText(context, "Device info", info) }) { Text("Copy device info") }
               }
             }
           }
@@ -147,6 +149,7 @@ object AboutScreen : ScrollableSettingsScreen {
         null
       }
     Scaffold(
+      containerColor = OndaliraControls.pageColor(),
       topBar = {
         SettingsTopAppBar(
           title = stringResource(id = R.string.pref_about_title),

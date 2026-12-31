@@ -9,6 +9,7 @@
 
 package app.gyrolet.mpvrx.ui.browser.components
 
+import app.gyrolet.mpvrx.ui.theme.AppShapeScale
 import android.content.res.Configuration
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
@@ -91,7 +92,7 @@ internal fun BrowserBottomActionButton(
         .padding(bottom = LocalNavigationBarHeight.current),
     tonalElevation = 3.dp,
   ) {
-    Button(onClick = onClick, modifier = Modifier.fillMaxWidth().padding(16.dp)) {
+    Button(shape = AppShapeScale.large, onClick = onClick, modifier = Modifier.fillMaxWidth().padding(16.dp)) {
       Text(label)
     }
   }

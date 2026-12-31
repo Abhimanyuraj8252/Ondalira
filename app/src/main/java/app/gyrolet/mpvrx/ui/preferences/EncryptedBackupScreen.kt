@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.gyrolet.mpvrx.ui.preferences
 
+import app.gyrolet.mpvrx.ui.theme.OndaliraControls
+import app.gyrolet.mpvrx.ui.theme.AppShapeScale
 import android.content.Context
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -618,6 +620,7 @@ object EncryptedBackupScreen : ScrollableSettingsScreen {
       }
 
     Scaffold(
+      containerColor = OndaliraControls.pageColor(),
       topBar = {
         SettingsTopAppBar(
           title = androidx.compose.ui.res.stringResource(app.gyrolet.mpvrx.R.string.ond_title_encrypted_backup),
@@ -705,6 +708,8 @@ object EncryptedBackupScreen : ScrollableSettingsScreen {
                   ) {
                     BackupRestoreMode.entries.forEach { mode ->
                       FilterChip(
+                        colors = OndaliraControls.filterColors(),
+                        shape = AppShapeScale.medium,
                         selected = restoreMode == mode,
                         onClick = { restoreMode = mode },
                         label = { Text(mode.label, maxLines = 1, softWrap = false) },

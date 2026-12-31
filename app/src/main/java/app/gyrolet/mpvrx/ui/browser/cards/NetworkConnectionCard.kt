@@ -9,6 +9,7 @@
 
 package app.gyrolet.mpvrx.ui.browser.cards
 
+import app.gyrolet.mpvrx.ui.theme.AppShapeScale
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -66,8 +67,12 @@ fun NetworkConnectionCard(
   Surface(
     modifier = modifier.fillMaxWidth(),
     shape = MaterialTheme.shapes.extraLarge,
-    color = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardColor(),
-    border = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardBorder(),
+    color =
+      app.gyrolet.mpvrx.ui.theme.OndaliraSurface
+        .cardColor(elevated = isConnected),
+    border =
+      app.gyrolet.mpvrx.ui.theme.OndaliraSurface
+        .cardBorder(selected = isConnected),
   ) {
     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
       Row(
@@ -75,11 +80,16 @@ fun NetworkConnectionCard(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
       ) {
-        Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.secondaryContainer) {
+        Surface(
+          shape = MaterialTheme.shapes.medium,
+          color =
+            app.gyrolet.mpvrx.ui.theme.OndaliraSurface
+              .softAccentPillColor(),
+        ) {
           Icon(
             imageVector = Icons.RoundedFilled.FolderOpen,
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSecondaryContainer,
+            tint = MaterialTheme.colorScheme.primary,
             modifier = Modifier.padding(10.dp).size(20.dp),
           )
         }
@@ -176,6 +186,7 @@ fun NetworkConnectionCard(
             },
         )
         FilledTonalButton(
+          shape = AppShapeScale.large,
           onClick = { if (isConnected) onBrowse(connection) else onConnect(connection) },
           enabled = !isConnecting,
         ) {

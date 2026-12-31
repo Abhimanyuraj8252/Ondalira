@@ -11,6 +11,8 @@
 
 package app.gyrolet.mpvrx.ui.preferences
 
+import app.gyrolet.mpvrx.ui.theme.OndaliraControls
+import app.gyrolet.mpvrx.ui.theme.AppShapeScale
 import android.app.Application
 import android.content.Context
 import android.content.Intent
@@ -308,6 +310,7 @@ object FoldersPreferencesScreen : ScrollableSettingsScreen {
     val mediaGroupSize = mediaGroupOffset + HIDDEN_SCAN_ROW_COUNT + SCAN_FILTER_ROW_COUNT
 
     Scaffold(
+      containerColor = OndaliraControls.pageColor(),
       topBar = {
         BrowserTopBar(
           title = stringResource(R.string.pref_folders_title),
@@ -670,6 +673,7 @@ object FolderBlacklistScreen : Screen {
     BackHandler(enabled = selectionState.isInSelectionMode) { selectionState = selectionState.clear() }
 
     Scaffold(
+      containerColor = OndaliraControls.pageColor(),
       topBar = {
         BrowserTopBar(
           title = stringResource(R.string.pref_blacklist_title),
@@ -834,6 +838,7 @@ object FolderWhitelistScreen : Screen {
     BackHandler(enabled = selectionState.isInSelectionMode) { selectionState = selectionState.clear() }
 
     Scaffold(
+      containerColor = OndaliraControls.pageColor(),
       topBar = {
         BrowserTopBar(
           title = stringResource(R.string.pref_whitelist_title),
@@ -1022,6 +1027,7 @@ private fun FolderListAddBar(
         .padding(horizontal = 16.dp, vertical = 12.dp),
   ) {
     Button(
+      shape = AppShapeScale.large,
       onClick = onClick,
       modifier =
         modifier
@@ -1314,6 +1320,7 @@ private fun PlayStoreLockedFolderRow(
         )
       }
       FilledTonalButton(
+        shape = AppShapeScale.large,
         onClick = onAllow,
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
       ) {

@@ -121,21 +121,15 @@ private fun TopBarActionChip(
   tint: Color,
 ) {
   val glass = app.gyrolet.mpvrx.ui.theme.LocalSoftGlassActive.current
-  val chipShape = CircleShape
+  val chipShape = if (glass) CircleShape else MaterialTheme.shapes.medium
   val chipFill = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.actionChipColor(glass)
-  val chipBorderColor =
-    if (glass) {
-      Color.White.copy(alpha = if (app.gyrolet.mpvrx.ui.theme.OndaliraSurface.isLight) 0.55f else 0.16f)
-    } else {
-      MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
-    }
   Box(
     modifier =
       Modifier
         .size(42.dp)
         .clip(chipShape)
         .background(chipFill, chipShape)
-        .border(0.85.dp, chipBorderColor, chipShape),
+        .border(app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardBorder(), chipShape),
     contentAlignment = Alignment.Center,
   ) {
     Icon(
@@ -460,12 +454,7 @@ private fun NormalTopBar(
                   forceHeadlineSmall -> MaterialTheme.typography.headlineSmallEmphasized.copy(fontWeight = FontWeight.ExtraBold)
                   else -> MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold)
                 },
-              color =
-                if (title == stringResource(R.string.app_name)) {
-                  MaterialTheme.colorScheme.onSurface.onWallpaper()
-                } else {
-                  MaterialTheme.colorScheme.onSurface.onWallpaper()
-                },
+              color = MaterialTheme.colorScheme.onSurface.onWallpaper(),
               maxLines = 1,
               overflow = TextOverflow.Ellipsis,
             )

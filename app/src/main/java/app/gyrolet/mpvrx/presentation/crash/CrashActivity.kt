@@ -9,6 +9,7 @@
 
 package app.gyrolet.mpvrx.presentation.crash
 
+import app.gyrolet.mpvrx.ui.theme.AppShapeScale
 import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -349,6 +350,7 @@ class CrashActivity : AppCompatActivity() {
           }
 
           Button(
+            shape = AppShapeScale.large,
             onClick = ::restartApplication,
             modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
             enabled = !resetting,
@@ -358,6 +360,7 @@ class CrashActivity : AppCompatActivity() {
             Text(stringResource(R.string.crash_screen_restart))
           }
           OutlinedButton(
+            shape = AppShapeScale.large,
             onClick = ::closeApplication,
             modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
             enabled = !resetting,
@@ -421,6 +424,7 @@ class CrashActivity : AppCompatActivity() {
               }
               HorizontalDivider()
               FilledTonalButton(
+                shape = AppShapeScale.large,
                 onClick = ::shareReport,
                 enabled = reportFile != null,
                 modifier = Modifier.fillMaxWidth(),
@@ -430,6 +434,7 @@ class CrashActivity : AppCompatActivity() {
                 Text(stringResource(R.string.crash_screen_share))
               }
               FilledTonalButton(
+                shape = AppShapeScale.large,
                 onClick = ::saveReport,
                 enabled = reportFile != null && !savingReport,
                 modifier = Modifier.fillMaxWidth(),

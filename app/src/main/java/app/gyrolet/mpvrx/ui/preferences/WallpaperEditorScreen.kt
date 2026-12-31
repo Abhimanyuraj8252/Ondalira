@@ -9,6 +9,8 @@
 
 package app.gyrolet.mpvrx.ui.preferences
 
+import app.gyrolet.mpvrx.ui.theme.OndaliraControls
+import app.gyrolet.mpvrx.ui.theme.AppShapeScale
 import app.gyrolet.mpvrx.ui.theme.ondaliraHeader
 import android.graphics.Bitmap
 import androidx.activity.compose.BackHandler
@@ -371,6 +373,8 @@ data class WallpaperEditorScreen(
             ) {
               items(ASPECT_RATIO_PRESETS, key = { it.label }) { preset ->
                 FilterChip(
+                  colors = OndaliraControls.filterColors(),
+                  shape = AppShapeScale.medium,
                   selected = previewAspect == preset.ratio,
                   onClick = { previewAspect = preset.ratio },
                   label = {
@@ -649,6 +653,7 @@ data class WallpaperEditorScreen(
             horizontalArrangement = Arrangement.End,
           ) {
             OutlinedButton(
+              shape = AppShapeScale.large,
               onClick = {
                 zoom = 1f
                 offsetX = 0f

@@ -558,7 +558,7 @@ data class LuaScriptEditorScreen(
                     shape = CircleShape,
                     colors =
                       IconButtonDefaults.iconButtonColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        containerColor = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.actionChipColor(),
                         contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                       ),
                   ) {
@@ -578,7 +578,7 @@ data class LuaScriptEditorScreen(
                     shape = CircleShape,
                     colors =
                       IconButtonDefaults.iconButtonColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        containerColor = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.actionChipColor(),
                         contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                       ),
                   ) {
@@ -597,7 +597,7 @@ data class LuaScriptEditorScreen(
                         shape = CircleShape,
                         colors =
                           IconButtonDefaults.iconButtonColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            containerColor = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.actionChipColor(),
                             contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                           ),
                       ) {
@@ -1014,7 +1014,7 @@ private fun ScriptExtensionSegment(
     animatedConnectedContainerColor(
       selected = selected,
       pressed = pressed,
-      containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+      containerColor = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.actionChipColor(),
       selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
       reduceMotion = reduceMotion,
     )

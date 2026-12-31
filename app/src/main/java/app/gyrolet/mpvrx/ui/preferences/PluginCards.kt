@@ -194,12 +194,12 @@ internal fun PluginDetails(title: String, subtitle: String, dismiss: () -> Unit,
     val colors = MaterialTheme.colorScheme
     Surface(
       modifier = Modifier.padding(horizontal = 14.dp, vertical = 18.dp).widthIn(max = 560.dp).fillMaxWidth().heightIn(max = 760.dp),
-      shape = RoundedCornerShape(26.dp), color = colors.surface,
-      border = BorderStroke(1.dp, colors.outlineVariant),
+      shape = MaterialTheme.shapes.extraLarge, color = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.dialogColor(),
+      border = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardBorder(),
     ) {
       Column {
         Row(
-          Modifier.fillMaxWidth().background(Brush.horizontalGradient(listOf(colors.primaryContainer, colors.surfaceContainer)))
+          Modifier.fillMaxWidth().background(colors.primaryContainer)
             .padding(start = 18.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
           verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {

@@ -46,10 +46,10 @@ fun AppDropdownMenu(
   scrollState: ScrollState = rememberScrollState(),
   properties: PopupProperties = PopupProperties(focusable = true),
   shape: Shape = AppComboBoxDefaults.MenuShape,
-  containerColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
+  containerColor: Color = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.dialogColor(),
   tonalElevation: Dp = MenuDefaults.TonalElevation,
   shadowElevation: Dp = MenuDefaults.ShadowElevation,
-  border: BorderStroke? = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
+  border: BorderStroke? = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardBorder(),
   content: @Composable ColumnScope.() -> Unit,
 ) {
   val popupBlur = rememberPopupBlur(containerColor, shape, enabled = expanded)
@@ -118,7 +118,7 @@ fun AppDropdownMenuItem(
       selected = selected,
       pressed = pressed,
       enabled = enabled,
-      containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+      containerColor = Color.Transparent,
     )
   val contentColor =
     if (selected) {
@@ -132,7 +132,7 @@ fun AppDropdownMenuItem(
     onClick = onClick,
     modifier =
       modifier
-        .padding(horizontal = 6.dp, vertical = 2.dp)
+        .padding(horizontal = 4.dp, vertical = 1.dp)
         .appPressFeedback(interactionSource, enabled = enabled, pressedScale = 0.985f)
         .clip(rowShape)
         .background(rowColor),

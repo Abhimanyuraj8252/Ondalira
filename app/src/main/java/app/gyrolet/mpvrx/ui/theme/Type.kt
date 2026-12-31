@@ -239,7 +239,7 @@ fun typographyWithFontFamily(
         titleMedium.copy(
           fontFamily = fontFamily,
           fontWeight = FontWeight.SemiBold,
-          fontSize = 15.5.sp,
+          fontSize = 16.sp,
           lineHeight = 21.sp,
           letterSpacing = (-0.1).sp,
         ),
@@ -263,7 +263,7 @@ fun typographyWithFontFamily(
         bodyMedium.copy(
           fontFamily = fontFamily,
           fontWeight = FontWeight.Normal,
-          fontSize = 13.5.sp,
+          fontSize = 14.sp,
           lineHeight = 19.sp,
           letterSpacing = 0.1.sp,
         ),
@@ -287,7 +287,7 @@ fun typographyWithFontFamily(
         labelMedium.copy(
           fontFamily = fontFamily,
           fontWeight = FontWeight.SemiBold,
-          fontSize = 11.5.sp,
+          fontSize = 12.sp,
           lineHeight = 15.sp,
           letterSpacing = 0.35.sp,
         ),
@@ -295,7 +295,7 @@ fun typographyWithFontFamily(
         labelSmall.copy(
           fontFamily = fontFamily,
           fontWeight = FontWeight.Medium,
-          fontSize = 10.5.sp,
+          fontSize = 11.sp,
           lineHeight = 14.sp,
           letterSpacing = 0.3.sp,
         ),

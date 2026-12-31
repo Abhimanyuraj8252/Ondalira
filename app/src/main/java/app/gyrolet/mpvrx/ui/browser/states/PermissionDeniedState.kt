@@ -361,13 +361,13 @@ fun PermissionDeniedState(
       modifier
         .fillMaxSize()
         .padding(
-          top = if (isTelevision) 32.dp else 16.dp,
-          bottom = if (isTelevision) 32.dp else 48.dp,
+          top = if (isTelevision) 32.dp else 4.dp,
+          bottom = if (isTelevision) 32.dp else 12.dp,
         ),
   ) {
     Surface(
       modifier = Modifier.fillMaxSize(),
-      color = MaterialTheme.colorScheme.background,
+      color = app.gyrolet.mpvrx.ui.theme.wallpaperAwareBackgroundColor(),
     ) {
       Box(
         modifier = Modifier.fillMaxSize(),
@@ -380,22 +380,27 @@ fun PermissionDeniedState(
               .fillMaxWidth()
               .fillMaxHeight()
               .padding(
-                horizontal = if (isTelevision) 48.dp else 24.dp,
-                vertical = 16.dp,
+                horizontal = if (isTelevision) 48.dp else 20.dp,
+                vertical = if (isTelevision) 16.dp else 8.dp,
               ),
           horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-          // Step progress dots
+          // Keep the step count with the progress indicator, outside the scrolling form.
           Row(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(top = 8.dp),
+            modifier = Modifier.padding(vertical = 8.dp),
           ) {
+            Text(
+              text = "${stepIndex + 1} / ${steps.size}",
+              style = MaterialTheme.typography.labelLarge,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
             steps.forEachIndexed { index, _ ->
               val isCurrent = index == stepIndex
               val indicatorWidth by
                 animateDpAsState(
-                  targetValue = if (isCurrent) 28.dp else 8.dp,
+                  targetValue = if (isCurrent) 40.dp else 16.dp,
                   animationSpec = if (reduceMotion) AppMotion.ReducedDp else AppMotion.Spatial.SnappyDp,
                   label = "onboarding progress width",
                 )
@@ -415,7 +420,7 @@ fun PermissionDeniedState(
                 color = indicatorColor,
                 modifier =
                   Modifier
-                    .height(8.dp)
+                    .height(5.dp)
                     .width(indicatorWidth),
               ) {}
             }
@@ -471,74 +476,47 @@ fun PermissionDeniedState(
                     OnboardingStep.FINISH -> Icons.RoundedFilled.CheckCircle
                   }
 
-                val window = androidx.compose.ui.platform.LocalConfiguration.current
-                if (step == OnboardingStep.STORAGE && !isTelevision && window.screenHeightDp >= 640) {
-                  val compactArtwork = window.screenHeightDp < 720 || window.screenWidthDp < 360
-                  androidx.compose.foundation.Image(
-                    painter = androidx.compose.ui.res.painterResource(R.drawable.ondalira_splash),
-                    contentDescription = stringResource(R.string.app_name),
-                    contentScale = androidx.compose.ui.layout.ContentScale.Fit,
-                    modifier = if (compactArtwork) {
-                      Modifier.size(width = 72.dp, height = 90.dp)
-                    } else {
-                      Modifier.size(width = 112.dp, height = 140.dp)
-                    },
-                  )
-                } else Surface(
-                  modifier = Modifier.size(72.dp),
-                  shape = AppShapeScale.extraLarge,
-                  color = MaterialTheme.colorScheme.primaryContainer,
-                  tonalElevation = 2.dp,
-                ) {
-                  Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier.fillMaxSize(),
-                  ) {
-                    Icon(
-                      imageVector = stepIcon,
-                      contentDescription = null,
-                      modifier = Modifier.size(36.dp),
-                      tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                    )
-                  }
-                }
-
-                Spacer(modifier = Modifier.height(16.dp))
-
                 val pageTitle =
                   when (step) {
                     OnboardingStep.FINISH -> stringResource(R.string.onboarding_all_set_title)
                     OnboardingStep.CONFIGURATION -> stringResource(R.string.onboarding_configuration_title)
                     else -> stringResource(R.string.ui_app_permissions)
                   }
-                Surface(
-                  shape = androidx.compose.foundation.shape.RoundedCornerShape(50),
-                  color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f),
-                  border = BorderStroke(0.9.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.42f)),
+                Row(
+                  verticalAlignment = Alignment.CenterVertically,
+                  horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
+                  if (step == OnboardingStep.STORAGE) {
+                    androidx.compose.foundation.Image(
+                      painter = androidx.compose.ui.res.painterResource(R.drawable.ondalira_dragon),
+                      contentDescription = stringResource(R.string.app_name),
+                      modifier = Modifier.size(44.dp),
+                    )
+                  } else {
+                    Surface(
+                      modifier = Modifier.size(44.dp),
+                      shape = AppShapeScale.medium,
+                      color = MaterialTheme.colorScheme.primaryContainer,
+                    ) {
+                      Icon(
+                        imageVector = stepIcon,
+                        contentDescription = null,
+                        modifier = Modifier.padding(10.dp),
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                      )
+                    }
+                  }
                   Text(
-                    text = "STEP ${steps.indexOf(step) + 1} OF ${steps.size}",
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                    text = pageTitle,
+                    style = MaterialTheme.typography.titleLarge.copy(
+                      fontFamily = expressiveDisplayFontForText(pageTitle),
+                      fontWeight = FontWeight.Bold,
+                    ),
+                    color = MaterialTheme.colorScheme.onSurface,
                   )
                 }
 
                 Spacer(modifier = Modifier.height(10.dp))
-
-                Text(
-                  text = pageTitle,
-                  style =
-                    MaterialTheme.typography.displaySmall.copy(
-                      fontFamily = expressiveDisplayFontForText(pageTitle),
-                      fontWeight = FontWeight.Bold,
-                    ),
-                  textAlign = if (isTelevision) TextAlign.Center else TextAlign.Start,
-                  color = MaterialTheme.colorScheme.onSurface,
-                )
-
-                Spacer(modifier = Modifier.height(8.dp))
 
                 Text(
                   text =
@@ -552,7 +530,7 @@ fun PermissionDeniedState(
                   color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
 
-                Spacer(modifier = Modifier.height(28.dp))
+                Spacer(modifier = Modifier.height(14.dp))
 
                 when (step) {
                   OnboardingStep.STORAGE ->
@@ -1020,38 +998,22 @@ private fun PermissionSectionCard(
 ) {
   val isTelevision = DeviceFormFactor.isTelevision(LocalContext.current)
   val cardBgColor by animateColorAsState(
-    targetValue =
-      if (isGranted) {
-        MaterialTheme.colorScheme.surfaceContainerLowest
-      } else {
-        MaterialTheme.colorScheme.surfaceContainer
-      },
+    targetValue = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardColor(selected = isGranted),
     animationSpec = if (AppMotion.shouldReduceMotion()) snap() else AppMotion.Effect.Color,
     label = "card_bg",
   )
-
-  val borderModifier =
-    if (!isGranted) {
-      Modifier.border(
-        width = 1.dp,
-        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-        shape = AppShapeScale.largeIncreased,
-      )
-    } else {
-      Modifier
-    }
 
   Card(
     modifier =
       modifier
         .fillMaxWidth()
-        .then(borderModifier)
         .tvFocusHighlight(
           AppShapeScale.largeIncreased,
           enabled = !isGranted,
           focusedScale = 1.025f,
         ).clip(AppShapeScale.largeIncreased)
         .clickable(enabled = !isGranted, onClick = onClick),
+    border = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardBorder(selected = isGranted),
     colors = CardDefaults.cardColors(containerColor = cardBgColor),
     shape = AppShapeScale.largeIncreased,
   ) {
@@ -1059,7 +1021,7 @@ private fun PermissionSectionCard(
       modifier =
         Modifier
           .fillMaxWidth()
-          .padding(18.dp),
+          .padding(horizontal = 16.dp, vertical = 14.dp),
       verticalAlignment = Alignment.CenterVertically,
     ) {
       // Left Icon Container

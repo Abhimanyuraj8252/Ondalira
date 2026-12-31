@@ -361,7 +361,7 @@ class LyricsRepository(
       if (!forceRefresh && !forceOnline) {
         cache.get(cacheKey)?.let { existing ->
           if (!allowOnline ||
-            existing.embeddedLyrics?.isValid() == true ||
+            (existing.embeddedLyrics?.timing() ?: LyricsTiming.PLAIN) >= LyricsTiming.LINE ||
             !audioPreferences.lyricsAutoFetchOnline.get() ||
             existing.preferredOnlineProvider == requestedProvider
           ) {
@@ -377,12 +377,14 @@ class LyricsRepository(
       val embedded = edited ?: EmbeddedLyricsExtractor.extractEmbeddedLyrics(context, mediaPath)
 
       // Never delay usable embedded/local lyrics for an automatic provider search.
-      // An explicit Search Online action can override this preference.
+      // Plain unsynced embedded text is not usable for highlight/scroll, so it does
+      // not block the automatic search; user-edited lyrics always win untouched.
+      val embeddedIsSynced = (embedded?.timing() ?: LyricsTiming.PLAIN) >= LyricsTiming.LINE
       val online =
         if (allowOnline &&
           (
             forceOnline ||
-              (audioPreferences.lyricsAutoFetchOnline.get() && embedded?.isValid() != true)
+              (audioPreferences.lyricsAutoFetchOnline.get() && edited == null && !embeddedIsSynced)
           )
         ) {
           fetchOnlineLyrics(
@@ -418,6 +420,10 @@ class LyricsRepository(
       val defaultSelected =
         when {
           forceOnline && online.lyrics?.isValid() == true -> LyricsSourceType.ONLINE
+          edited == null &&
+            online.lyrics?.isValid() == true &&
+            online.lyrics.timing() > (embedded?.timing() ?: LyricsTiming.PLAIN) ->
+            LyricsSourceType.ONLINE
           embedded != null && embedded.isValid() -> embedded.sourceType
           online.lyrics != null && online.lyrics.isValid() -> LyricsSourceType.ONLINE
           else -> LyricsSourceType.EMBEDDED

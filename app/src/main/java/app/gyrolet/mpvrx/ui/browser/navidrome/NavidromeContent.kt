@@ -251,11 +251,15 @@ fun NavidromeContent(
           containerColor = Color.Transparent,
           contentColor = MaterialTheme.colorScheme.primary,
           edgePadding = 8.dp,
+          indicator = {},
           divider = {},
         ) {
           musicTabs.forEachIndexed { index, tab ->
             val selected = selectedTabIndex == index
             Tab(
+              modifier = app.gyrolet.mpvrx.ui.theme.OndaliraControls.tab(selected),
+              selectedContentColor = MaterialTheme.colorScheme.onPrimary,
+              unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
               selected = selected,
               onClick = { navigateMusicTab(index) },
               text = {

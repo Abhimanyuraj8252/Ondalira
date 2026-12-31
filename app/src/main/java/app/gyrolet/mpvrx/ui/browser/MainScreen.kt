@@ -259,7 +259,7 @@ object MainScreen : Screen, TvEdgeToEdgeScreen {
     val showProfileTab by appearancePreferences.showProfileTab.collectAsState()
     val showNetworkTab by appearancePreferences.showNetworkTab.collectAsState()
     val showJellyfinTab by appearancePreferences.showJellyfinTab.collectAsState()
-    val liquidGlassEnabled by appearancePreferences.liquidGlassEnabled.collectAsState()
+    val liquidGlassEnabled = app.gyrolet.mpvrx.ui.theme.LocalSoftGlassActive.current
     val legacyNavigationBar by appearancePreferences.legacyNavigationBar.collectAsState()
     val progressiveNavigationBlur by appearancePreferences.progressiveNavigationBlur.collectAsState()
     val appBackgroundBackdrop = LocalAppBackgroundBackdrop.current
@@ -1238,10 +1238,9 @@ internal fun ExpressivePillNavigationBar(
   }
 
   val surfaceColor = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.barColor(glass = app.gyrolet.mpvrx.ui.theme.LocalSoftGlassActive.current)
-  val accentColor = MaterialTheme.colorScheme.primary
   val mutedColor = MaterialTheme.colorScheme.onSurfaceVariant
-  val selectedSurface = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.softAccentPillColor(accentColor, app.gyrolet.mpvrx.ui.theme.LocalSoftGlassActive.current)
-  val selectedContent = accentColor
+  val selectedSurface = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.pillColor(selected = true)
+  val selectedContent = MaterialTheme.colorScheme.onPrimary
 
   val tabRow: @Composable (Boolean) -> Unit = { active ->
     Row(

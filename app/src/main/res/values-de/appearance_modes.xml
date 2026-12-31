@@ -1,0 +1,9 @@
+<resources>
+  <string name="pref_appearance_darkmode_gray">Grau</string>
+  <string name="pref_audio_visualizer_style_orbital">Orbital</string>
+  <string name="pref_liquid_glass_mode_auto">Automatisch</string>
+  <string name="pref_liquid_glass_mode_full">Voll</string>
+  <string name="pref_liquid_glass_mode_balanced">Ausgewogen</string>
+  <string name="pref_liquid_glass_mode_solid">Deckend</string>
+  <string name="pref_liquid_glass_mode_auto_hint">Die Automatik wählt den besten Modus für Gerät und Design</string>
+</resources>

@@ -378,7 +378,7 @@ fun FolderCard(
               .onSizeChanged { size -> onGridContentHeightChanged?.invoke(size.height) },
           horizontalAlignment = horizontalAlignment,
         ) {
-          val aspect = 20f / 17f
+          val aspect = if (showFolderThumbnails || thumbnail != null) 1.5f else 2.15f
 
           Box(
             modifier =
@@ -560,7 +560,7 @@ fun FolderCard(
           modifier =
             Modifier
               .fillMaxWidth()
-              .padding(horizontal = 12.dp, vertical = 10.dp),
+              .padding(horizontal = 12.dp, vertical = 7.dp),
           verticalAlignment = Alignment.CenterVertically,
         ) {
           Box(
@@ -572,7 +572,7 @@ fun FolderCard(
                   if (thumbnail != null) {
                     Color.Transparent
                   } else {
-                    semanticColor.copy(alpha = if (app.gyrolet.mpvrx.ui.theme.OndaliraSurface.isLight) 0.16f else 0.22f)
+                    Color.Transparent
                   },
                 )
                 .tvFocusHighlight(RoundedCornerShape(13.dp), focusedScale = 1.03f)
@@ -597,7 +597,7 @@ fun FolderCard(
                 contentDescription =
                   androidx.compose.ui.res
                     .stringResource(app.gyrolet.mpvrx.R.string.ui_folder),
-                modifier = placeholderIconSize?.let { Modifier.size(it.coerceAtMost(32.dp)) } ?: Modifier.size(30.dp),
+                modifier = placeholderIconSize?.let { Modifier.size(it.coerceAtMost(32.dp)) } ?: Modifier.size(40.dp),
                 tint = semanticColor,
               )
             }

@@ -130,7 +130,8 @@ internal fun SettingsTopAppBar(
       if (onClose == null && stack.lastOrNull() != SettingsSearchScreen && LocalShowSettingsBackArrow.current) {
         IconButton(onClick = { stack.navigateTo(SettingsSearchScreen) }) {
           Surface(
-            shape = CircleShape,
+            shape = if (glass) CircleShape else MaterialTheme.shapes.medium,
+            border = OndaliraSurface.cardBorder(),
             color = OndaliraSurface.actionChipColor(glass),
             modifier = Modifier.size(36.dp),
           ) {

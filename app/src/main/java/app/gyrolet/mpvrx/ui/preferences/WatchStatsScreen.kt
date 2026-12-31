@@ -2,6 +2,7 @@
 
 package app.gyrolet.mpvrx.ui.preferences
 
+import app.gyrolet.mpvrx.ui.theme.OndaliraControls
 import android.graphics.Bitmap
 import android.net.Uri
 import androidx.compose.animation.core.animateFloatAsState
@@ -766,6 +767,7 @@ internal fun TopMediaLeaderboardBentoCard(
           R.string.watch_stats_audio,
         ).forEachIndexed { index, labelRes ->
           FilterChip(
+            colors = OndaliraControls.filterColors(),
             modifier = Modifier.weight(1f),
             selected = mediaFilter == index,
             onClick = { onFilterChange(index) },
@@ -795,6 +797,7 @@ internal fun TopMediaLeaderboardBentoCard(
       ) {
         listOf("Play time", "Sessions").forEachIndexed { index, label ->
           FilterChip(
+            colors = OndaliraControls.filterColors(),
             modifier = Modifier.weight(1f),
             selected = bySessions == (index == 1),
             onClick = { onOrderChange(index == 1) },

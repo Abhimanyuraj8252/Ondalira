@@ -9,6 +9,8 @@
 
 package app.gyrolet.mpvrx.ui.browser.jellyfin
 
+import app.gyrolet.mpvrx.ui.theme.OndaliraControls
+import app.gyrolet.mpvrx.ui.theme.AppShapeScale
 import android.net.Uri
 import android.text.format.Formatter
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -591,6 +593,8 @@ fun JellyfinEditImagesSheet(
           val count = typeCounts[type] ?: 0
           val label = if (count > 0) "${imageTypeDisplayLabel(type)} ($count)" else imageTypeDisplayLabel(type)
           FilterChip(
+            colors = OndaliraControls.filterColors(),
+            shape = AppShapeScale.medium,
             selected = activeType == type,
             onClick = {
               selectedType = type
@@ -687,6 +691,8 @@ fun JellyfinEditImagesSheet(
               horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
               FilterChip(
+                colors = OndaliraControls.filterColors(),
+                shape = AppShapeScale.medium,
                 selected = includeAllLanguages,
                 onClick = {
                   val next = !includeAllLanguages
@@ -696,6 +702,8 @@ fun JellyfinEditImagesSheet(
                 label = { Text("All languages") },
               )
               FilterChip(
+                colors = OndaliraControls.filterColors(),
+                shape = AppShapeScale.medium,
                 selected = sortOrder == RemoteImageSort.LARGEST,
                 onClick = {
                   sortOrder =
@@ -706,12 +714,16 @@ fun JellyfinEditImagesSheet(
               )
               if (providers.size > 1) {
                 FilterChip(
+                  colors = OndaliraControls.filterColors(),
+                  shape = AppShapeScale.medium,
                   selected = selectedProvider == null,
                   onClick = { selectedProvider = null },
                   label = { Text("All providers") },
                 )
                 providers.forEach { provider ->
                   FilterChip(
+                    colors = OndaliraControls.filterColors(),
+                    shape = AppShapeScale.medium,
                     selected = selectedProvider == provider,
                     onClick = { selectedProvider = if (selectedProvider == provider) null else provider },
                     label = { Text(provider) },
@@ -742,7 +754,7 @@ fun JellyfinEditImagesSheet(
                   color = MaterialTheme.colorScheme.error,
                   style = MaterialTheme.typography.bodySmall,
                 )
-                OutlinedButton(onClick = { loadRemoteImages() }) { Text("Retry") }
+                OutlinedButton(shape = AppShapeScale.large, onClick = { loadRemoteImages() }) { Text("Retry") }
               }
             }
           }
@@ -816,6 +828,7 @@ fun JellyfinEditImagesSheet(
       },
       confirmButton = {
         Button(
+          shape = AppShapeScale.large,
           onClick = { applyRemoteImage(candidate) },
           enabled = !isBusy,
         ) {
@@ -849,6 +862,7 @@ fun JellyfinEditImagesSheet(
       text = { Text("Delete this ${imageTypeDisplayLabel(img.imageType).lowercase()} image from the server?") },
       confirmButton = {
         Button(
+          shape = AppShapeScale.large,
           onClick = { deleteServerImage(img) },
           enabled = !isBusy,
           colors =

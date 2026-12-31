@@ -6,6 +6,8 @@
  */
 package app.gyrolet.mpvrx.ui.editor
 
+import app.gyrolet.mpvrx.ui.theme.OndaliraControls
+import app.gyrolet.mpvrx.ui.theme.AppShapeScale
 import app.gyrolet.mpvrx.ui.theme.ondaliraHeader
 import android.content.Context
 import android.content.Intent
@@ -283,6 +285,7 @@ private fun ExternalTextEditorScreen(
   }
 
   Scaffold(
+    containerColor = OndaliraControls.pageColor(),
     topBar = {
       TopAppBar(
         modifier = androidx.compose.ui.Modifier.ondaliraHeader(),
@@ -311,14 +314,15 @@ private fun ExternalTextEditorScreen(
             verticalArrangement = Arrangement.spacedBy(8.dp),
           ) {
             Button(
+              shape = AppShapeScale.large,
               enabled = dirty && canWriteOriginal && !busy,
               onClick = { writeDocument(uri, closeOnSuccess = false) },
             ) { Text(stringResource(R.string.ui_save)) }
-            OutlinedButton(enabled = !busy, onClick = { createCopy.launch(fileName) }) {
+            OutlinedButton(shape = AppShapeScale.large, enabled = !busy, onClick = { createCopy.launch(fileName) }) {
               Text("Save as…")
             }
             if (isMpvConfig || isInputConfig) {
-              OutlinedButton(enabled = !busy, onClick = { showImport = true }) {
+              OutlinedButton(shape = AppShapeScale.large, enabled = !busy, onClick = { showImport = true }) {
                 Text(stringResource(R.string.ui_import))
               }
             }

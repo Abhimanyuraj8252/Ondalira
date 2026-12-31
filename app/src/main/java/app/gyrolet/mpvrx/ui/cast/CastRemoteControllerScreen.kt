@@ -80,8 +80,8 @@ fun CastRemoteControllerScreen(
           Brush.verticalGradient(
             colors =
               listOf(
-                Color.Black.copy(alpha = 0.85f),
-                Color.Black.copy(alpha = 0.95f),
+                Color(0xFF162A3B),
+                Color(0xFF081019),
               ),
           ),
         ),
@@ -248,12 +248,12 @@ private fun CastPlaybackControls(
       contentAlignment = Alignment.Center,
     ) {
       if (castState.isBuffering || (castState.isConnecting && !castState.isConnected)) {
-        CircularProgressIndicator(modifier = Modifier.size(40.dp), color = Color.White, strokeWidth = 3.dp)
+        CircularProgressIndicator(modifier = Modifier.size(40.dp), color = MaterialTheme.colorScheme.onPrimary, strokeWidth = 3.dp)
       } else {
         Icon(
           imageVector = if (castState.isPlaying) Icons.RoundedFilled.Pause else Icons.RoundedFilled.PlayArrow,
           contentDescription = if (castState.isPlaying) "Pause" else "Play",
-          tint = Color.White,
+          tint = MaterialTheme.colorScheme.onPrimary,
           modifier = Modifier.size(36.dp),
         )
       }
@@ -301,7 +301,7 @@ private fun CastOptionButton(
   label: String,
   onClick: () -> Unit,
 ) {
-  IconButton(onClick = onClick) {
+  androidx.compose.material3.TextButton(onClick = onClick) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
       Icon(
         imageVector = icon,
@@ -309,7 +309,7 @@ private fun CastOptionButton(
         tint = Color.White.copy(alpha = 0.8f),
         modifier = Modifier.size(24.dp),
       )
-      Text(label, color = Color.White.copy(alpha = 0.6f), fontSize = 9.sp)
+      Text(label, color = Color.White, style = MaterialTheme.typography.labelMedium)
     }
   }
 }

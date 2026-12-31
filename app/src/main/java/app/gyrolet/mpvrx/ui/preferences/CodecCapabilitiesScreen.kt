@@ -9,6 +9,7 @@
 
 package app.gyrolet.mpvrx.ui.preferences
 
+import app.gyrolet.mpvrx.ui.theme.OndaliraControls
 import app.gyrolet.mpvrx.ui.theme.ondaliraHeader
 import android.content.Context
 import android.media.MediaCodecInfo
@@ -637,6 +638,7 @@ object CodecCapabilitiesScreen : ScrollableSettingsScreen {
     }
 
     Scaffold(
+      containerColor = OndaliraControls.pageColor(),
       topBar = {
         TopAppBar(
           modifier = androidx.compose.ui.Modifier.ondaliraHeader(),
@@ -854,6 +856,7 @@ object CodecCapabilitiesScreen : ScrollableSettingsScreen {
               verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
               FilterChip(
+                colors = OndaliraControls.filterColors(),
                 selected = selectedFilter == CodecFilter.ALL,
                 onClick = { selectedFilter = CodecFilter.ALL },
                 label = { Text(stringResource(R.string.pref_codecs_filter_all, codecs.size)) },
@@ -882,12 +885,14 @@ object CodecCapabilitiesScreen : ScrollableSettingsScreen {
                   ),
               )
               FilterChip(
+                colors = OndaliraControls.filterColors(),
                 selected = selectedFilter == CodecFilter.VIDEO,
                 onClick = { selectedFilter = CodecFilter.VIDEO },
                 label = { Text(stringResource(R.string.pref_codecs_filter_video, videoCount)) },
                 shape = RoundedCornerShape(12.dp),
               )
               FilterChip(
+                colors = OndaliraControls.filterColors(),
                 selected = selectedFilter == CodecFilter.AUDIO,
                 onClick = { selectedFilter = CodecFilter.AUDIO },
                 label = { Text(stringResource(R.string.pref_codecs_filter_audio, audioCount)) },

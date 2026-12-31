@@ -32,7 +32,6 @@ object OndaliraSurface {
     selected: Boolean = false,
     elevated: Boolean = false,
     glass: Boolean = LocalSoftGlassActive.current,
-    wallpaper: Boolean = LocalAppWallpaperActive.current,
   ): Color {
     val cs = MaterialTheme.colorScheme
     if (glass) {
@@ -45,20 +44,20 @@ object OndaliraSurface {
           else -> ondaliraSoftGlassDarkFill
         }
       return when {
-        selected -> androidx.compose.ui.graphics.lerp(base, cs.primary, if (light) 0.16f else 0.22f)
+        selected ->
+          androidx.compose.ui.graphics
+            .lerp(base, cs.primary, if (light) 0.16f else 0.22f)
         elevated -> base.copy(alpha = (base.alpha + 0.10f).coerceAtMost(0.88f))
         else -> base
       }
     }
-    if (wallpaper) {
-      val base = if (elevated) cs.surfaceContainerHigh else cs.surfaceContainer
-      return when {
-        selected -> androidx.compose.ui.graphics.lerp(base.copy(alpha = 0.88f), cs.primary, 0.14f)
-        else -> base.copy(alpha = 0.82f)
-      }
-    }
     val base = if (elevated) cs.surfaceContainerHigh else cs.surfaceContainer
-    return if (selected) androidx.compose.ui.graphics.lerp(base, cs.primary, 0.12f) else base
+    return if (selected) {
+      androidx.compose.ui.graphics
+        .lerp(base, cs.primary, 0.12f)
+    } else {
+      base
+    }
   }
 
   @Composable
@@ -77,7 +76,7 @@ object OndaliraSurface {
       val rimBottom = if (light) Color(0x2E16222B) else Color(0x10FFFFFF)
       return BorderStroke(
         width = 0.85.dp,
-        brush = Brush.verticalGradient(listOf(rimTop, rimBottom)),
+        brush = Brush.linearGradient(listOf(rimTop, rimBottom, rimBottom, rimTop.copy(alpha = rimTop.alpha * 0.6f))),
       )
     }
     return BorderStroke(0.85.dp, cs.outlineVariant.copy(alpha = 0.65f))
@@ -109,7 +108,8 @@ object OndaliraSurface {
     return if (glass) {
       accent.copy(alpha = if (light) 0.18f else 0.24f)
     } else {
-      androidx.compose.ui.graphics.lerp(cs.surfaceContainerHigh, accent, if (light) 0.15f else 0.20f)
+      androidx.compose.ui.graphics
+        .lerp(cs.surfaceContainerHigh, accent, if (light) 0.15f else 0.20f)
     }
   }
 
@@ -170,7 +170,10 @@ object OndaliraSurface {
       "download" in lower -> Color(0xFF4FB3BF)
       "movie" in lower || "film" in lower -> Color(0xFFD96F62)
       "anime" in lower || "video" in lower || "series" in lower || "tv" in lower -> Color(0xFF569CD6)
-      "insta" in lower || "photo" in lower || "pic" in lower || "camera" in lower || "dcim" in lower -> Color(0xFFD7B64C)
+      "insta" in lower || "photo" in lower || "pic" in lower || "camera" in lower || "dcim" in lower ->
+        Color(
+          0xFFD7B64C,
+        )
       "whatsapp" in lower || "music" in lower || "audio" in lower -> Color(0xFF69C186)
       "record" in lower || "screen" in lower || "telegram" in lower -> Color(0xFF8B7EC8)
       else -> folderPalette[(key.hashCode() and 0x7FFFFFFF) % folderPalette.size]

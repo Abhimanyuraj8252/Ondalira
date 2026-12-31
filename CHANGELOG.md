@@ -2,6 +2,16 @@
 
 These notes are written in plain English and focus on what changed for real use.
 
+## 3.5.2 — Android interface update
+
+- Use a consistent visual style across setup, the browser, settings, creator tools, media servers, sync and download controls. Glass can now show the shared backdrop behind nested pages. Solid mode skips popup blur.
+- Keep permission actions in view on small phones. Settings tiles and tool grids adapt to display size and larger fonts.
+- Find files with more compact folder rows, layered folder symbols and clearer sorting controls. Search fields, selection chips, menus, dialogs and sheets now share the same styling.
+- Read inactive lyrics more easily and see live audio levels on supported players when artwork is missing. The orbital display respects pause, reduced motion and foreground visibility.
+- Updated video controls, cast controls, image viewer overlays and playback panels.
+
+For most Android phones, choose the arm64-v8a APK. Choose universal if you are unsure. Install over the signed 3.5.1 app to retain settings. Version 3.5.0 used a different certificate. Back up data before migrating from that version.
+
 ## 3.4.0 — Pulse
 
 **Release date:** December 13, 2026 · [Compare every change since 3.3.0 →](https://github.com/Riteshp2001/mpvRx/compare/v3.3.0...v3.4.0)

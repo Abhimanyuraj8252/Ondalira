@@ -9,6 +9,8 @@
 
 package app.gyrolet.mpvrx.ui.downloads
 
+import app.gyrolet.mpvrx.ui.theme.OndaliraControls
+import app.gyrolet.mpvrx.ui.theme.AppShapeScale
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.BackHandler
@@ -48,8 +50,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import app.gyrolet.mpvrx.presentation.components.AppDropdownMenu as DropdownMenu
+import app.gyrolet.mpvrx.presentation.components.AppDropdownMenuItem as DropdownMenuItem
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.FilterChip
 import kotlinx.coroutines.Dispatchers
@@ -302,6 +304,7 @@ object DownloadsScreen : BottomOverlayAwareScreen {
     }
 
     Scaffold(
+      containerColor = OndaliraControls.pageColor(),
       contentWindowInsets = FabPlacement.scaffoldInsets(),
       topBar = {
         BrowserTopBar(
@@ -371,7 +374,7 @@ object DownloadsScreen : BottomOverlayAwareScreen {
                   }
                 }
               }
-              FilterChip(selected = alphabetical, onClick = { alphabetical = !alphabetical }, label = { Text("Completed A–Z") })
+              FilterChip(colors = OndaliraControls.filterColors(), shape = AppShapeScale.medium, selected = alphabetical, onClick = { alphabetical = !alphabetical }, label = { Text("Completed A–Z") })
             }
           }
         }

@@ -394,8 +394,8 @@ data class PlaylistAddVideosScreen(
               columns = GridCells.Fixed(columns),
               modifier = Modifier.fillMaxSize(),
               contentPadding = itemContentPadding,
-              horizontalArrangement = Arrangement.spacedBy(2.dp),
-              verticalArrangement = Arrangement.spacedBy(4.dp),
+              horizontalArrangement = Arrangement.spacedBy(6.dp),
+              verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
               items(
                 count = sortedFolders.size,

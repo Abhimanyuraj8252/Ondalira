@@ -9,6 +9,7 @@
 
 package app.gyrolet.mpvrx.ui.browser.networkstreaming
 
+import app.gyrolet.mpvrx.ui.theme.AppShapeScale
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -74,6 +75,7 @@ fun SyncplayPanel(syncplayManager: SyncplayManager = koinInject()) {
   ) {
     item {
       Card(
+        shape = AppShapeScale.large,
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
       ) {
@@ -100,6 +102,7 @@ fun SyncplayPanel(syncplayManager: SyncplayManager = koinInject()) {
       if (!mismatch.isNullOrBlank()) {
         item {
           Card(
+            shape = AppShapeScale.large,
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer),
           ) {
@@ -114,6 +117,7 @@ fun SyncplayPanel(syncplayManager: SyncplayManager = koinInject()) {
       }
       item {
         Card(
+          shape = AppShapeScale.large,
           modifier = Modifier.fillMaxWidth(),
           colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
         ) {
@@ -133,6 +137,7 @@ fun SyncplayPanel(syncplayManager: SyncplayManager = koinInject()) {
 
       items(state.users, key = { it }) { user ->
         Card(
+          shape = AppShapeScale.large,
           modifier = Modifier.fillMaxWidth(),
           colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
         ) {
@@ -146,6 +151,7 @@ fun SyncplayPanel(syncplayManager: SyncplayManager = koinInject()) {
 
       item {
         Button(
+          shape = AppShapeScale.large,
           onClick = { syncplayManager.disconnect() },
           modifier = Modifier.fillMaxWidth(),
         ) {
@@ -266,6 +272,7 @@ fun SyncplayPanel(syncplayManager: SyncplayManager = koinInject()) {
         val parsedPort = port.toIntOrNull()
         val endpoint = parsedPort?.let { runCatching { SyncplayEndpoint.parse(host, it) }.getOrNull() }
         Button(
+          shape = AppShapeScale.large,
           onClick = {
             parsedPort?.let {
               syncplayManager.connect(host.trim(), it, username.trim(), room.trim(), password)

@@ -651,7 +651,7 @@ private fun MiniPlayerContent(
           .height(64.dp)
           .drawBehind {
             val progressFraction = progressFraction()
-            val barH = 2.5.dp.toPx()
+            val barH = 3.dp.toPx()
             val barY = size.height - barH
             drawRect(
               color = progressColor.copy(alpha = 0.14f),
@@ -784,13 +784,13 @@ private fun MiniPlayerContent(
           )
         },
         enabled = !tossed,
-        modifier = Modifier.size(44.dp),
+        modifier = Modifier.size(48.dp),
       ) {
         Surface(
           shape = CircleShape,
           color = MaterialTheme.colorScheme.primary,
           contentColor = MaterialTheme.colorScheme.onPrimary,
-          modifier = Modifier.size(36.dp),
+          modifier = Modifier.size(40.dp),
         ) {
           Box(contentAlignment = Alignment.Center) {
             AnimatedIcon(

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.gyrolet.mpvrx.ui.preferences
 
+import app.gyrolet.mpvrx.ui.theme.OndaliraControls
 import android.content.Context
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
@@ -66,6 +67,7 @@ object OfflineAccessibilityScreen : ScrollableSettingsScreen {
     var highContrastActive by remember { mutableStateOf(prefs.getBoolean("high_contrast_captions", false)) }
 
     Scaffold(
+      containerColor = OndaliraControls.pageColor(),
       topBar = {
         SettingsTopAppBar(
           title = "Offline Accessibility",

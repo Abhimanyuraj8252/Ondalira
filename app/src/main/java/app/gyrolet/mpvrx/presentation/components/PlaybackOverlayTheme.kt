@@ -51,7 +51,7 @@ import app.gyrolet.mpvrx.ui.theme.AppMotion
 // Keep video overlays readable over bright frames, independent of the library theme.
 internal val LocalPlaybackSheets = staticCompositionLocalOf { false }
 internal val LocalOverlayStyle = staticCompositionLocalOf { false }
-internal val TrackShape = RoundedCornerShape(10.dp)
+internal val TrackShape = RoundedCornerShape(14.dp)
 
 @Composable
 internal fun PlaybackOverlayTheme(glass: Boolean = playerGlassSurfaceEnabled(), content: @Composable () -> Unit) {
@@ -80,6 +80,7 @@ internal fun PlaybackOverlayTheme(glass: Boolean = playerGlassSurfaceEnabled(), 
   }
   val shapes = remember { Shapes(small = TrackShape, medium = TrackShape, large = TrackShape, extraLarge = RoundedCornerShape(16.dp)) }
   CompositionLocalProvider(
+    app.gyrolet.mpvrx.ui.theme.LocalSoftGlassActive provides glass,
     LocalOverlayStyle provides true,
     LocalCompactSheetControls provides true,
     LocalContentColor provides Color.White,
@@ -94,7 +95,7 @@ internal fun PlaybackOverlayTheme(glass: Boolean = playerGlassSurfaceEnabled(), 
 internal fun PlaybackOverlay(
   onDismissRequest: () -> Unit,
   modifier: Modifier = Modifier,
-  railWidth: Dp = 444.dp,
+  railWidth: Dp = 408.dp,
   useFrostedGlass: Boolean = true,
   content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -105,9 +106,9 @@ internal fun PlaybackOverlay(
       Box(
         Modifier.matchParentSize()
           .drawWithCache {
-            val side = Brush.horizontalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.88f)))
+            val side = Brush.horizontalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.58f)))
             val top = Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.60f), Color.Transparent))
-            val shade = Color.Black.copy(alpha = if (size.width > size.height) 0.34f else 0.60f)
+            val shade = Color.Black.copy(alpha = if (size.width > size.height) 0.16f else 0.32f)
             onDrawBehind {
               drawRect(side)
               drawRect(shade)
@@ -141,7 +142,7 @@ internal fun PlaybackOverlay(
               .padding(horizontal = 10.dp, vertical = 6.dp)
           } else {
             Modifier
-              .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.94f), panelShape)
+              .background(MaterialTheme.colorScheme.surface, panelShape)
               .border(1.dp, panelRim, panelShape)
               .padding(horizontal = 10.dp, vertical = 6.dp)
           }

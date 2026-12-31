@@ -89,10 +89,10 @@ class AppearancePreferences(
   val amoledMode = preferenceStore.getBoolean("amoled_mode", false)
   val enableBounceAnimation = preferenceStore.getBoolean("enable_bounce_animation", false)
 
-  // Soft Optical Liquid Glass is the approved default look (Auto mode adapts cost to the
-  // device; list rows use cheap alpha/rim tokens, real backdrop blur stays on floating bars).
-  // Only an explicitly stored choice overrides this default, so turning it off still sticks.
-  val liquidGlassEnabled = preferenceStore.getBoolean("liquid_glass_enabled", true)
+  // Liquid Glass is opt-in only: it applies when the user turns it on in Appearance
+  // (Opaque/Solid vs Optical/Liquid Glass). The solid UI carries the full premium look
+  // by itself; glass adds the optical layer on top. A stored choice always wins.
+  val liquidGlassEnabled = preferenceStore.getBoolean("liquid_glass_enabled", false)
   val liquidGlassMode = preferenceStore.getEnum("liquid_glass_mode", LiquidGlassMode.Auto)
   val liquidGlassInHdr = preferenceStore.getBoolean("liquid_glass_in_hdr", false)
   val liquidGlassInVideoPlayer = preferenceStore.getBoolean("liquid_glass_in_video_player", true)

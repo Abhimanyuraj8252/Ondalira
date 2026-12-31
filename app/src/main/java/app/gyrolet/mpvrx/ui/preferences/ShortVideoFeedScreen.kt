@@ -304,7 +304,7 @@ object ShortVideoFeedScreen : ScrollableSettingsScreen {
           contentAlignment = Alignment.Center,
         ) {
           Surface(
-            shape = RoundedCornerShape(24.dp),
+            shape = MaterialTheme.shapes.extraLarge,
             color = cs.surfaceContainer,
             border = BorderStroke(1.dp, cs.primary.copy(alpha = 0.42f)),
             modifier = Modifier.fillMaxWidth(),

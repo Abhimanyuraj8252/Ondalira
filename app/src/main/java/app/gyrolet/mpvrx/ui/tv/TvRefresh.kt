@@ -9,6 +9,7 @@
 
 package app.gyrolet.mpvrx.ui.tv
 
+import app.gyrolet.mpvrx.ui.theme.AppShapeScale
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -100,6 +101,7 @@ private fun TvRefreshButton(
   modifier: Modifier = Modifier,
 ) {
   FilledTonalButton(
+    shape = AppShapeScale.large,
     onClick = onClick,
     modifier = modifier.tvFocusHighlight(CircleShape, focusedScale = 1.06f),
     contentPadding = ButtonDefaults.ButtonWithIconContentPadding,

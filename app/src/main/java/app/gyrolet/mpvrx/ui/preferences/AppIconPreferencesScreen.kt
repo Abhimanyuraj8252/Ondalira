@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.gyrolet.mpvrx.ui.preferences
 
+import app.gyrolet.mpvrx.ui.theme.OndaliraControls
+import app.gyrolet.mpvrx.ui.theme.AppShapeScale
 import android.app.Activity
 import android.content.Context
 import android.os.Build
@@ -46,8 +48,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.AlertDialogDefaults
+import app.gyrolet.mpvrx.presentation.components.AppAlertDialog as AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -90,7 +91,6 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import app.gyrolet.mpvrx.R
 import app.gyrolet.mpvrx.ui.components.ColorPickerMode
 import app.gyrolet.mpvrx.ui.components.ExpressiveColorPicker
-import app.gyrolet.mpvrx.ui.components.rememberPopupBlur
 import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.theme.AppConnectedShapeTokens
@@ -150,6 +150,7 @@ object AppIconPreferencesScreen : ScrollableSettingsScreen {
     }
 
     Scaffold(
+      containerColor = OndaliraControls.pageColor(),
       topBar = {
         SettingsTopAppBar(
           title = stringResource(R.string.pref_app_icon_title),
@@ -299,6 +300,7 @@ object AppIconPreferencesScreen : ScrollableSettingsScreen {
             }
           }
           Button(
+            shape = AppShapeScale.large,
             onClick = {
               // Freeze the real launcher alias. Both custom and preset picks go through confirmation.
               if (canApply) {
@@ -326,14 +328,12 @@ object AppIconPreferencesScreen : ScrollableSettingsScreen {
     }
 
     confirming?.let { target ->
-      val popupBlur = rememberPopupBlur(AlertDialogDefaults.containerColor, AlertDialogDefaults.shape)
       AlertDialog(
         onDismissRequest = {
           confirming = null
           confirmingCustomColor = null
         },
-        modifier = popupBlur?.modifier ?: Modifier,
-        containerColor = popupBlur?.surfaceColor ?: AlertDialogDefaults.containerColor,
+        scrollableBody = true,
         title = { Text(stringResource(R.string.app_icon_confirm_title)) },
         text = {
           Text(

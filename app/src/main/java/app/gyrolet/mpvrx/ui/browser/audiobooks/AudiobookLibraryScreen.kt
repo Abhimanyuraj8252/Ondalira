@@ -9,6 +9,8 @@
 
 package app.gyrolet.mpvrx.ui.browser.audiobooks
 
+import app.gyrolet.mpvrx.ui.theme.OndaliraControls
+import app.gyrolet.mpvrx.ui.theme.AppShapeScale
 import android.app.Application
 import android.graphics.BitmapFactory
 import android.net.Uri
@@ -458,6 +460,7 @@ fun AudiobookLibraryContent(isMusicTabMode: Boolean = false) {
       ) {
         filters.forEachIndexed { index, label ->
           FilterChip(
+            colors = OndaliraControls.filterColors(),
             selected = filter == index,
             shape = rememberConnectedShape(index, filters.size, ConnectedLayout.Horizontal),
             onClick = {
@@ -526,7 +529,7 @@ fun AudiobookLibraryContent(isMusicTabMode: Boolean = false) {
                 modifier = Modifier.padding(16.dp),
                 style = MaterialTheme.typography.titleLargeEmphasized,
               )
-              Button(onClick = { absModel.refresh() }) {
+              Button(shape = AppShapeScale.large, onClick = { absModel.refresh() }) {
                 Text(stringResource(R.string.ui_refresh))
               }
             }

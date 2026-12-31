@@ -9,6 +9,8 @@
 
 package app.gyrolet.mpvrx.presentation.crash
 
+import app.gyrolet.mpvrx.ui.theme.OndaliraControls
+import app.gyrolet.mpvrx.ui.theme.AppShapeScale
 import android.content.Context
 import android.content.Intent
 import android.os.Process
@@ -387,12 +389,16 @@ internal fun DebugLogsScreen(onNavigateBack: () -> Unit) {
           horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
           FilterChip(
+            colors = OndaliraControls.filterColors(),
+            shape = AppShapeScale.medium,
             selected = selectedLevels.size == DebugLogLevel.entries.size,
             onClick = { selectedLevels = DebugLogLevel.entries.toSet() },
             label = { Text("All ${sourceEntries.size}") },
           )
           DebugLogLevel.entries.forEach { level ->
             FilterChip(
+              colors = OndaliraControls.filterColors(),
+              shape = AppShapeScale.medium,
               selected = level in selectedLevels,
               onClick = {
                 selectedLevels =

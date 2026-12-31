@@ -96,7 +96,7 @@ fun AppWallpaperHost(content: @Composable () -> Unit) {
   val wallpaperScaleMode by preferences.customWallpaperScaleMode.collectAsState()
   val wallpaperBlur by preferences.customWallpaperBlur.collectAsState()
   val wallpaperAlpha by preferences.customWallpaperAlpha.collectAsState()
-  val liquidGlassEnabled by preferences.liquidGlassEnabled.collectAsState()
+  val liquidGlassEnabled = LocalSoftGlassActive.current
   // The navigation pill, mini player and selection bars all refract this background, so it is
   // captured whenever glass is on, the legacy navigation bar included.
   val backgroundBackdrop = if (liquidGlassEnabled) rememberLayerBackdrop() else null
@@ -142,6 +142,7 @@ fun AppWallpaperHost(content: @Composable () -> Unit) {
   val animationShown =
     activeBackground.type != BackgroundType.NONE && (!wallpaperActive || activeBackground.overWallpaper)
   val isLightTheme = MaterialTheme.colorScheme.background.luminance() >= 0.5f
+  val showOpticalBackdrop = liquidGlassEnabled && !wallpaperActive && !animationShown
   val wallpaperLuminance =
     produceState(initialValue = 0.4f, wallpaper) {
       value = if (wallpaper == null) 0.4f else withContext(Dispatchers.Default) { wallpaper.estimateLuminance() }
@@ -158,7 +159,14 @@ fun AppWallpaperHost(content: @Composable () -> Unit) {
           .matchParentSize()
           .playerSheetWallpaper(MaterialTheme.colorScheme.background)
           .then(if (backgroundBackdrop != null) Modifier.layerBackdrop(backgroundBackdrop) else Modifier)
-          .background(MaterialTheme.colorScheme.background),
+          .background(MaterialTheme.colorScheme.background)
+          .then(
+            if (showOpticalBackdrop) {
+              Modifier.opticalBackdrop(MaterialTheme.colorScheme.background, MaterialTheme.colorScheme.primary, isLightTheme)
+            } else {
+              Modifier
+            },
+          ),
     ) {
       // Fade the wallpaper in together with the content so the launch hands off from the splash
       // as one crossfade instead of the wallpaper hard-cutting in before the content. Saving a new
@@ -198,7 +206,7 @@ fun AppWallpaperHost(content: @Composable () -> Unit) {
       }
     }
     CompositionLocalProvider(
-      LocalAppWallpaperActive provides (wallpaperActive || animationShown),
+      LocalAppWallpaperActive provides (wallpaperActive || animationShown || showOpticalBackdrop),
       LocalAppBackgroundBackdrop provides backgroundBackdrop,
       LocalLightTextOnWallpaper provides lightTextOnWallpaper,
     ) {

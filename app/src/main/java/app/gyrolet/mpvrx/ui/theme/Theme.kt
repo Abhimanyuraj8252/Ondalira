@@ -393,20 +393,25 @@ fun MpvrxTheme(
       )
     }
 
-  // Provide theme transition state first, OUTSIDE MaterialExpressiveTheme
+  // Keep explicit custom and dynamic palettes intact. Default optical controls use
+  // cooler accents than the coral and cyan actions on opaque surfaces.
+  val useBrand = appTheme == AppTheme.Lavender && customThemeDefinition == null
+  val resolvedDark = darkColorScheme.windowPalette(useBrand, softGlassActive, true, isGrayTheme)
+  val resolvedScheme = if (useDarkTheme) resolvedDark else colorScheme.windowPalette(useBrand, softGlassActive, false, false)
+
   CompositionLocalProvider(
     LocalSpacing provides Spacing(),
     LocalThemeTransitionState provides transitionState,
     LocalMotionPolicy provides rememberMotionPolicy(),
     LocalAppFontFamily provides resolvedFontFamily,
     LocalEmphasizedTypography provides emphasizedTypography,
-    LocalDarkAppColorScheme provides darkColorScheme,
+    LocalDarkAppColorScheme provides resolvedDark,
     LocalIsGrayTheme provides isGrayTheme,
     LocalSoftGlassActive provides softGlassActive,
   ) {
     ThemeTransitionContent {
       MaterialExpressiveTheme(
-        colorScheme = colorScheme,
+        colorScheme = resolvedScheme,
         typography = typography,
         shapes = AppShapes,
         motionScheme = MotionScheme.expressive(),
@@ -427,6 +432,34 @@ fun MpvrxTheme(
       )
     }
   }
+}
+
+internal fun ColorScheme.windowPalette(brand: Boolean, glass: Boolean, dark: Boolean, gray: Boolean): ColorScheme {
+  val accent = when {
+    !brand -> primary
+    glass && dark -> Color(0xFF97DAFF)
+    glass -> Color(0xFF0064BB)
+    gray -> Color(0xFF99DEB0)
+    dark -> Color(0xFF54E1E9)
+    else -> Color(0xFFBC392C)
+  }
+  val panel = when {
+    !glass -> surfaceContainer
+    !dark -> ondaliraSoftGlassLightFill
+    gray -> ondaliraSoftGlassGrayFill
+    else -> ondaliraSoftGlassDarkFill
+  }
+  val container = if (brand) androidx.compose.ui.graphics.lerp(surface, accent, if (dark) 0.24f else 0.14f) else primaryContainer
+  return copy(
+    primary = accent,
+    onPrimary = accent.accessibleContentColor(),
+    primaryContainer = container,
+    onPrimaryContainer = container.accessibleContentColor(),
+    surfaceTint = accent,
+    surfaceContainer = panel,
+    surfaceContainerLow = if (glass) panel.copy(alpha = 0.72f) else surfaceContainerLow,
+    surfaceContainerHigh = if (glass) panel.copy(alpha = 0.86f) else surfaceContainerHigh,
+  )
 }
 
 private fun ColorScheme.ondaliraSurfaces(

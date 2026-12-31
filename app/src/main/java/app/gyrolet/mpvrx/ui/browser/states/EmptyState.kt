@@ -10,6 +10,7 @@
 package app.gyrolet.mpvrx.ui.browser.states
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -74,17 +75,24 @@ internal fun BrowserStateContent(
           .fillMaxWidth()
           .then(scrollModifier)
           .padding(MaterialTheme.spacing.medium)
-          .background(MaterialTheme.colorScheme.surfaceContainerLow, MaterialTheme.shapes.extraLarge)
-          .padding(MaterialTheme.spacing.large)
+          .background(
+            app.gyrolet.mpvrx.ui.theme.OndaliraSurface
+              .cardColor(),
+            MaterialTheme.shapes.extraLarge,
+          ).border(
+            app.gyrolet.mpvrx.ui.theme.OndaliraSurface
+              .cardBorder(),
+            MaterialTheme.shapes.extraLarge,
+          ).padding(MaterialTheme.spacing.large)
           .semantics { if (loading) liveRegion = LiveRegionMode.Polite },
       horizontalAlignment = Alignment.CenterHorizontally,
       verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.medium),
     ) {
       if (loading && !reduceMotion) {
-        LoadingIndicator(modifier = Modifier.size(66.dp))
+        LoadingIndicator(modifier = Modifier.size(60.dp))
       } else {
         Surface(
-          modifier = Modifier.size(66.dp),
+          modifier = Modifier.size(60.dp),
           shape = MaterialTheme.shapes.extraLarge,
           color = MaterialTheme.colorScheme.primaryContainer,
         ) {

@@ -336,7 +336,7 @@ object RecentlyPlayedScreen : Screen {
                     }
                   },
                   shape = SegmentedButtonDefaults.itemShape(index, MediaLibraryType.entries.size),
-                  colors = themedSegmentedButtonColors(),
+                  colors = themedSegmentedButtonColors(borderAlpha = 0.72f),
                 ) {
                   Text(
                     text =

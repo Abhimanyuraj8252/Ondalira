@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.gyrolet.mpvrx.ui.player.ytdlp
 
+import app.gyrolet.mpvrx.ui.theme.AppShapeScale
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
@@ -145,6 +146,7 @@ internal fun YtdlpCookieControls(
       )
     }
     Button(
+      shape = AppShapeScale.large,
       modifier = Modifier.fillMaxWidth(),
       enabled = !busy,
       onClick = {

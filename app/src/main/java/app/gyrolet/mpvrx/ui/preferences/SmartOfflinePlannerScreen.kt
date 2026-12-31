@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.gyrolet.mpvrx.ui.preferences
 
+import app.gyrolet.mpvrx.ui.theme.OndaliraControls
+import app.gyrolet.mpvrx.ui.theme.AppShapeScale
 import android.content.Context
 import android.os.Environment
 import android.os.StatFs
@@ -144,6 +146,7 @@ object SmartOfflinePlannerScreen : ScrollableSettingsScreen {
       }
 
     Scaffold(
+      containerColor = OndaliraControls.pageColor(),
       topBar = {
         SettingsTopAppBar(
           title = "Offline Planner & Cleanup",
@@ -213,6 +216,8 @@ object SmartOfflinePlannerScreen : ScrollableSettingsScreen {
                 ) {
                   listOf(512 to "512 MB", 1024 to "1 GB", 2048 to "2 GB", 5120 to "5 GB").forEach { (mb, label) ->
                     FilterChip(
+                      colors = OndaliraControls.filterColors(),
+                      shape = AppShapeScale.medium,
                       selected = budgetMb == mb,
                       onClick = {
                         budgetMb = mb

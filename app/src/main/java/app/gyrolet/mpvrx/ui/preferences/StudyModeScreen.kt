@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.gyrolet.mpvrx.ui.preferences
 
+import app.gyrolet.mpvrx.ui.theme.OndaliraControls
+import app.gyrolet.mpvrx.ui.theme.AppShapeScale
 import android.content.Context
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -149,6 +151,7 @@ object StudyModeScreen : ScrollableSettingsScreen {
     }
 
     Scaffold(
+      containerColor = OndaliraControls.pageColor(),
       contentWindowInsets = settingsContentWindowInsets(),
       topBar = {
         SettingsTopAppBar(title = "Study Mode & Dialogue Loop", onBack = { backstack.popSafely() })
@@ -292,6 +295,7 @@ object StudyModeScreen : ScrollableSettingsScreen {
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
               Button(
+                shape = AppShapeScale.large,
                 onClick = {
                   val next =
                     listOf(
@@ -312,6 +316,7 @@ object StudyModeScreen : ScrollableSettingsScreen {
                 Text("Add Card")
               }
               OutlinedButton(
+                shape = AppShapeScale.large,
                 onClick = { exportMd.launch("ondalira_vocab.md") },
                 enabled = vocab.isNotEmpty(),
                 modifier = Modifier.weight(1f),

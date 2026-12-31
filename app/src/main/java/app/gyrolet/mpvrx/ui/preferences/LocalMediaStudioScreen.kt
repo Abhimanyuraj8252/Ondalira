@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.gyrolet.mpvrx.ui.preferences
 
+import app.gyrolet.mpvrx.ui.theme.OndaliraControls
+import app.gyrolet.mpvrx.ui.theme.AppShapeScale
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -176,6 +178,7 @@ object LocalMediaStudioScreen : ScrollableSettingsScreen {
       }
 
     Scaffold(
+      containerColor = OndaliraControls.pageColor(),
       contentWindowInsets = settingsContentWindowInsets(),
       topBar = {
         SettingsTopAppBar(
@@ -257,7 +260,7 @@ object LocalMediaStudioScreen : ScrollableSettingsScreen {
                 style = MaterialTheme.typography.bodySmall,
                 color = cs.onSurfaceVariant,
               )
-              OutlinedButton(onClick = { pickMedia.launch(arrayOf("video/*", "audio/*")) }, modifier = Modifier.fillMaxWidth()) {
+              OutlinedButton(shape = AppShapeScale.large, onClick = { pickMedia.launch(arrayOf("video/*", "audio/*")) }, modifier = Modifier.fillMaxWidth()) {
                 Text(if (sourceUriString.isBlank()) "Pick video or audio file" else "Change source file")
               }
               Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -281,11 +284,15 @@ object LocalMediaStudioScreen : ScrollableSettingsScreen {
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
               ) {
                 FilterChip(
+                  colors = OndaliraControls.filterColors(),
+                  shape = AppShapeScale.medium,
                   selected = !audioOnly,
                   onClick = { audioOnly = false },
                   label = { Text("Video + Audio MP4", maxLines = 1, softWrap = false) },
                 )
                 FilterChip(
+                  colors = OndaliraControls.filterColors(),
+                  shape = AppShapeScale.medium,
                   selected = audioOnly,
                   onClick = { audioOnly = true },
                   label = { Text("Audio Only M4A", maxLines = 1, softWrap = false) },
@@ -293,6 +300,7 @@ object LocalMediaStudioScreen : ScrollableSettingsScreen {
                 Spacer(modifier = Modifier.width(8.dp))
               }
               Button(
+                shape = AppShapeScale.large,
                 onClick = {
                   val suffix = if (audioOnly) "m4a" else "mp4"
                   exportMedia.launch("ondalira_clip_${System.currentTimeMillis()}.$suffix")
@@ -314,6 +322,8 @@ object LocalMediaStudioScreen : ScrollableSettingsScreen {
               ) {
                 SubtitleFormat.entries.forEach { fmt ->
                   FilterChip(
+                    colors = OndaliraControls.filterColors(),
+                    shape = AppShapeScale.medium,
                     selected = subFrom == fmt,
                     onClick = { subFrom = fmt },
                     label = { Text(fmt.extension.uppercase(), maxLines = 1, softWrap = false) },
@@ -328,6 +338,8 @@ object LocalMediaStudioScreen : ScrollableSettingsScreen {
               ) {
                 SubtitleFormat.entries.forEach { fmt ->
                   FilterChip(
+                    colors = OndaliraControls.filterColors(),
+                    shape = AppShapeScale.medium,
                     selected = subTo == fmt,
                     onClick = { subTo = fmt },
                     label = { Text(fmt.extension.uppercase(), maxLines = 1, softWrap = false) },
@@ -344,6 +356,7 @@ object LocalMediaStudioScreen : ScrollableSettingsScreen {
                 modifier = Modifier.fillMaxWidth(),
               )
               Button(
+                shape = AppShapeScale.large,
                 onClick = {
                   subOutput = LocalMediaStudioEngine.convertSubtitles(subInput, subFrom, subTo)
                   statusText = if (subOutput.isBlank()) "No valid cues parsed." else "Converted cleanly to ${subTo.extension.uppercase()}."
@@ -373,10 +386,11 @@ object LocalMediaStudioScreen : ScrollableSettingsScreen {
                 style = MaterialTheme.typography.bodySmall,
                 color = cs.onSurfaceVariant,
               )
-              OutlinedButton(onClick = { pickMedia.launch(arrayOf("video/*")) }, modifier = Modifier.fillMaxWidth()) {
+              OutlinedButton(shape = AppShapeScale.large, onClick = { pickMedia.launch(arrayOf("video/*")) }, modifier = Modifier.fillMaxWidth()) {
                 Text(if (sourceUriString.isBlank()) "Pick video file" else "Change video file")
               }
               Button(
+                shape = AppShapeScale.large,
                 onClick = { exportContactSheet.launch("ondalira_sheet_${System.currentTimeMillis()}.png") },
                 enabled = sourceUriString.isNotBlank() && !busy,
                 modifier = Modifier.fillMaxWidth(),
@@ -444,10 +458,11 @@ object LocalMediaStudioScreen : ScrollableSettingsScreen {
                 color = cs.primary,
                 fontWeight = FontWeight.Bold,
               )
-              OutlinedButton(onClick = { pickMedia.launch(arrayOf("video/*", "audio/*")) }, modifier = Modifier.fillMaxWidth()) {
+              OutlinedButton(shape = AppShapeScale.large, onClick = { pickMedia.launch(arrayOf("video/*", "audio/*")) }, modifier = Modifier.fillMaxWidth()) {
                 Text(if (sourceUriString.isBlank()) "Pick source video to compress" else "Change source video")
               }
               Button(
+                shape = AppShapeScale.large,
                 onClick = {
                   val ext = if (selectedPreset == CompressionPreset.AUDIO_ONLY) "m4a" else "mp4"
                   exportCompressed.launch("ondalira_${selectedPreset.name.lowercase()}_${System.currentTimeMillis()}.$ext")

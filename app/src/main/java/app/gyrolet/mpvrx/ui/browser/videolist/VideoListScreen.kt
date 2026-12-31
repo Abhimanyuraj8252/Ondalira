@@ -475,8 +475,8 @@ data class VideoListScreen(
               },
               shape =
                 androidx.compose.foundation.shape
-                  .RoundedCornerShape(28.dp),
-              tonalElevation = 6.dp,
+                  .RoundedCornerShape(16.dp),
+              tonalElevation = 0.dp,
             )
           } else {
             BrowserTopBar(

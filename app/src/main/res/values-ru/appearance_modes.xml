@@ -1,0 +1,9 @@
+<resources>
+  <string name="pref_appearance_darkmode_gray">Серый</string>
+  <string name="pref_audio_visualizer_style_orbital">Орбитальный</string>
+  <string name="pref_liquid_glass_mode_auto">Авто</string>
+  <string name="pref_liquid_glass_mode_full">Полный</string>
+  <string name="pref_liquid_glass_mode_balanced">Баланс</string>
+  <string name="pref_liquid_glass_mode_solid">Непрозрачный</string>
+  <string name="pref_liquid_glass_mode_auto_hint">Автоматический выбор режима с учётом устройства и темы</string>
+</resources>

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.gyrolet.mpvrx.ui.sync
 
+import app.gyrolet.mpvrx.ui.theme.OndaliraControls
+import app.gyrolet.mpvrx.ui.theme.AppShapeScale
 import android.text.format.DateUtils
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -16,8 +18,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import app.gyrolet.mpvrx.presentation.components.AppDropdownMenu as DropdownMenu
+import app.gyrolet.mpvrx.presentation.components.AppDropdownMenuItem as DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.IconButton
@@ -108,6 +110,7 @@ object DeviceSyncScreen : ScrollableSettingsScreen {
     }
 
     Scaffold(
+      containerColor = OndaliraControls.pageColor(),
       contentWindowInsets = settingsContentWindowInsets(),
       topBar = {
         SettingsTopAppBar(
@@ -325,7 +328,7 @@ private fun DeviceCard(
       horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
       if (device.paired) {
-        Button(onClick = onSync, enabled = !busy && device.reachable) {
+        Button(shape = AppShapeScale.large, onClick = onSync, enabled = !busy && device.reachable) {
           Icon(Icons.RoundedFilled.Sync, contentDescription = null, modifier = Modifier.size(18.dp))
           Spacer(Modifier.width(8.dp))
           Text(stringResource(R.string.sync_action_sync_now))
@@ -368,7 +371,7 @@ private fun DeviceCard(
           }
         }
       } else {
-        FilledTonalButton(onClick = onPair, enabled = !busy && device.reachable) {
+        FilledTonalButton(shape = AppShapeScale.large, onClick = onPair, enabled = !busy && device.reachable) {
           Icon(Icons.RoundedFilled.Link, contentDescription = null, modifier = Modifier.size(18.dp))
           Spacer(Modifier.width(8.dp))
           Text(stringResource(R.string.sync_action_pair))

@@ -9,6 +9,7 @@
 
 package app.gyrolet.mpvrx.ui.player.controls.components.sheets
 
+import app.gyrolet.mpvrx.ui.theme.AppShapeScale
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -264,7 +265,7 @@ private fun BarrierCard(
         Text(stringResource(message), style = MaterialTheme.typography.bodyMedium)
       }
       if (availability == MotionAvailability.NEEDS_RENDERER) {
-        FilledTonalButton(onClick = onEnableRenderer, modifier = Modifier.align(Alignment.End)) {
+        FilledTonalButton(shape = AppShapeScale.large, onClick = onEnableRenderer, modifier = Modifier.align(Alignment.End)) {
           Text(
             stringResource(
               if (BuildConfig.MPV_SUPPORTS_VULKAN) {

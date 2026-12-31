@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.gyrolet.mpvrx.ui.preferences
 
+import app.gyrolet.mpvrx.ui.theme.OndaliraControls
+import app.gyrolet.mpvrx.ui.theme.AppShapeScale
 import android.content.Context
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
@@ -450,6 +452,7 @@ object WatchInboxScreen : ScrollableSettingsScreen {
     }
 
     Scaffold(
+      containerColor = OndaliraControls.pageColor(),
       contentWindowInsets = settingsContentWindowInsets(),
       topBar = {
         SettingsTopAppBar(
@@ -579,6 +582,8 @@ object WatchInboxScreen : ScrollableSettingsScreen {
             "Downloads" to attentionDownloads.size,
           ).forEach { (label, count) ->
             FilterChip(
+              colors = OndaliraControls.filterColors(),
+              shape = AppShapeScale.medium,
               selected = tab == label,
               onClick = { tab = label },
               label = { Text("$label ($count)", maxLines = 1, softWrap = false) },

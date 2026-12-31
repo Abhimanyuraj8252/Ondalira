@@ -9,6 +9,7 @@
 
 package app.gyrolet.mpvrx.ui.preferences
 
+import app.gyrolet.mpvrx.ui.theme.OndaliraControls
 import app.gyrolet.mpvrx.ui.theme.ondaliraHeader
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -269,6 +270,7 @@ object CustomButtonScreen : ScrollableSettingsScreen {
       }
 
     Scaffold(
+      containerColor = OndaliraControls.pageColor(),
       topBar = {
         TopAppBar(
           modifier = androidx.compose.ui.Modifier.ondaliraHeader(),
@@ -1165,6 +1167,7 @@ fun ImportSelectionScreen(
   onDismiss: () -> Unit,
 ) {
   Scaffold(
+    containerColor = OndaliraControls.pageColor(),
     topBar = {
       TopAppBar(
         modifier = androidx.compose.ui.Modifier.ondaliraHeader(),
