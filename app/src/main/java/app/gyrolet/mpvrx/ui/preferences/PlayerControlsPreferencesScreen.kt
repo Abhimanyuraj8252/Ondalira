@@ -80,7 +80,7 @@ enum class ControlRegion(
 
   // TODO(string): pref_layout_portrait_top_controls ("Portrait Top Controls") —
   // strings.xml is owned by another change right now, so this reuses the closest label.
-  PORTRAIT_TOP(R.string.pref_layout_top_right_controls),
+  PORTRAIT_TOP(R.string.pref_layout_portrait_top_controls),
   ;
 
   val isPortrait: Boolean get() = this == PORTRAIT_BOTTOM || this == PORTRAIT_TOP
@@ -216,8 +216,8 @@ object PlayerControlsPreferencesScreen : ScrollableSettingsScreen {
                 ExpressivePreferenceItem(standalone = true) {
                   Column {
                     PreferenceCategoryWithEditButton(
-                      modifier = Modifier.settingsSearchTarget(R.string.pref_layout_top_right_controls),
-                      title = stringResource(R.string.pref_layout_top_right_controls),
+                      modifier = Modifier.settingsSearchTarget(R.string.pref_layout_portrait_top_controls),
+                      title = stringResource(R.string.pref_layout_portrait_top_controls),
                       onClick = { backstack.navigateTo(ControlLayoutEditorScreen(ControlRegion.PORTRAIT_TOP)) },
                     )
                     PreferenceIconSummary(buttons = portraitTopButtons)

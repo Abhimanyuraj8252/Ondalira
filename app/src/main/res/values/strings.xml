@@ -262,6 +262,7 @@
   <string name="pref_layout_bottom_right_controls">Bottom Right Controls</string>
   <string name="pref_layout_bottom_left_controls">Bottom Left Controls</string>
   <string name="pref_layout_portrait_bottom_controls">Portrait Bottom Controls</string>
+  <string name="pref_layout_portrait_top_controls">Portrait Top Controls</string>
   <string name="pref_layout_preview">Preview</string>
   <string name="player_layout_preset_title">Playback layout</string>
   <string name="pref_player">Player</string>
@@ -445,10 +446,15 @@
   <string name="audio_footer_show_artwork">Show album artwork</string>
   <string name="audio_footer_show_visualizer">Show visualizer</string>
   <string name="pref_audio_visualizer_style_orbital">Orbital</string>
-  <string name="pref_audio_visualizer_style_blob">Blob</string>
-  <string name="pref_audio_visualizer_style_galaxy">Galaxy</string>
-  <string name="pref_audio_visualizer_style_cuboid">Cuboid</string>
+  <string name="pref_audio_visualizer_style_blob">Liquid Orb</string>
+  <string name="pref_audio_visualizer_style_galaxy">Starfield</string>
+  <string name="pref_audio_visualizer_style_cuboid">Prism</string>
   <string name="pref_audio_visualizer_style_particle">Particles</string>
+  <string name="pref_audio_visualizer_style_aurora">Aurora Waves</string>
+  <string name="pref_audio_visualizer_style_neon_ring">Neon Ring</string>
+  <string name="pref_audio_visualizer_style_spectrum">Spectrum Bars</string>
+  <string name="audio_visualizer_immersive_title">Immersive visualizer</string>
+  <string name="audio_visualizer_immersive_subtitle">Full-screen visualizer, tap to show controls</string>
 
   <string name="pref_audio_visualizer_galaxy_credit">Inspired by Zain Raza on CodePen</string>
   <string name="pref_audio_ambient_mode_title">Ambient Mode</string>

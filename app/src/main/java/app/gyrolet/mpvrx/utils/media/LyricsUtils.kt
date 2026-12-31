@@ -16,8 +16,19 @@ object LyricsUtils {
   // The fractional component is optional in standard LRC. In particular, many embedded USLT
   // tags contain whole-second timestamps such as `[00:54]`; treating those as plain text leaks
   // the timestamp into the UI and disables the synced-line animations.
+  // A line may carry several leading timestamps (`[00:10.00][00:20.00]text`, the usual way a
+  // repeated chorus is written); each one becomes its own synced entry with the same text.
   private val LRC_LINE_REGEX =
-    Pattern.compile("^\\[(\\d{1,3}):(\\d{2})(?:[.:](\\d{1,3}))?](.*)$")
+    Pattern.compile("^((?:\\[\\d{1,3}:\\d{2}(?:[.:]\\d{1,3})?])+)(.*)$")
+  private val LRC_TIMESTAMP_REGEX = Regex("""\[(\d{1,3}):(\d{2})(?:[.:](\d{1,3}))?]""")
+
+  // `[offset:+500]` / `[offset:-250]`: a global shift in milliseconds. By the LRC convention a
+  // positive value makes lyrics appear sooner and a negative one later, so the effective time
+  // of every stamp is `stamp - offset`. The magnitude is clamped: a larger value is a broken
+  // tag (often seconds written where milliseconds belong), not a real correction.
+  private val LRC_OFFSET_REGEX = Regex("""^\[offset:\s*([+-]?\d{1,7})\s*]$""", RegexOption.IGNORE_CASE)
+  private const val MAX_LRC_OFFSET_MS = 60_000
+
   private val LRC_WORD_REGEX =
     Pattern.compile("<(\\d{1,3}):(\\d{2})(?:[.:](\\d{1,3}))?>([^<]*)")
   private val LRC_WORD_TAG_REGEX = Regex("<\\d{1,3}:\\d{2}(?:[.:]\\d{1,3})?>")
@@ -66,6 +77,17 @@ object LyricsUtils {
     val syncedLines = mutableListOf<SyncedLine>()
     val plainLines = mutableListOf<String>()
     var isSynced = false
+    // The offset tag normally sits in the header, but nothing guarantees that; read it before
+    // the lines so it applies to the whole file wherever it was written. First tag wins.
+    val lrcOffsetMs =
+      lyricsText
+        .lineSequence()
+        .mapNotNull { raw -> LRC_OFFSET_REGEX.matchEntire(raw.trim().trim('\uFEFF')) }
+        .firstOrNull()
+        ?.groupValues
+        ?.get(1)
+        ?.toIntOrNull()
+        ?.coerceIn(-MAX_LRC_OFFSET_MS, MAX_LRC_OFFSET_MS) ?: 0
 
     lyricsText.lines().forEach { rawLine ->
       // Embedded tags sometimes prefix each lyric with a vocalist channel (for example "v1:").
@@ -81,15 +103,25 @@ object LyricsUtils {
       val lineMatcher = LRC_LINE_REGEX.matcher(line)
       if (lineMatcher.matches()) {
         isSynced = true
-        val minutes = lineMatcher.group(1)?.toLong() ?: 0
-        val seconds = lineMatcher.group(2)?.toLong() ?: 0
-        val fraction = fractionToMillis(lineMatcher.group(3))
+        val timestamps =
+          LRC_TIMESTAMP_REGEX
+            .findAll(lineMatcher.group(1).orEmpty())
+            .map { stamp ->
+              val minutes = stamp.groupValues[1].toLongOrNull() ?: 0
+              val seconds = stamp.groupValues[2].toLongOrNull() ?: 0
+              val fraction = fractionToMillis(stamp.groupValues[3].takeIf { it.isNotEmpty() })
+              (minutes * 60 * 1000 + seconds * 1000 + fraction)
+                .coerceAtMost(Int.MAX_VALUE.toLong())
+                .toInt()
+            }.distinct()
+            .toList()
         val rawText =
-          (lineMatcher.group(4) ?: "").let { text ->
+          (lineMatcher.group(2) ?: "").let { text ->
             if (sourceType == LyricsSourceType.EMBEDDED) stripEmbeddedVocalistPrefix(text) else text.trim()
           }
 
-        val lineTimestamp = (minutes * 60 * 1000 + seconds * 1000 + fraction).toInt()
+        // Word tags are written against the first stamp; repeats shift from there.
+        val lineTimestamp = timestamps.first()
 
         val displayText = LRC_WORD_TAG_REGEX.replace(rawText, "").trim()
 
@@ -154,19 +186,39 @@ object LyricsUtils {
             }
           }
 
-        val lastLine = syncedLines.lastOrNull()
-        if (lastLine != null && lastLine.time == lineTimestamp && lastLine.translation == null) {
-          syncedLines[syncedLines.lastIndex] = lastLine.copy(translation = finalLine)
-        } else {
-          syncedLines.add(
+        // One entry per leading timestamp. Each repeat shifts the word tags by the same
+        // distance as its line stamp, and the file's [offset:] tag shifts every entry:
+        // positive offset = appear sooner, so it is subtracted (clamped at 0).
+        for (timestamp in timestamps) {
+          val shiftMs = timestamp.toLong() - lineTimestamp.toLong() - lrcOffsetMs.toLong()
+
+          fun shifted(timeMs: Int): Int = (timeMs.toLong() + shiftMs).coerceIn(0L, Int.MAX_VALUE.toLong()).toInt()
+
+          val entry =
             SyncedLine(
-              time = lineTimestamp,
+              time = shifted(timestamp),
               line = finalLine,
               translation = inlineTranslation,
-              words = if (lineWords.isNotEmpty()) lineWords else null,
-              endTime = explicitEndTimeMs,
-            ),
-          )
+              words =
+                lineWords
+                  .takeIf { it.isNotEmpty() }
+                  ?.map { word ->
+                    word.copy(time = shifted(word.time), endTime = word.endTime?.let { shifted(it) })
+                  },
+              endTime = explicitEndTimeMs?.let { shifted(it) },
+            )
+          val lastLine = syncedLines.lastOrNull()
+          // Two consecutive single-stamp lines sharing a stamp are a line and its
+          // translation. A multi-stamp repeat is the same line sung again, never that.
+          if (timestamps.size == 1 &&
+            lastLine != null &&
+            lastLine.time == entry.time &&
+            lastLine.translation == null
+          ) {
+            syncedLines[syncedLines.lastIndex] = lastLine.copy(translation = finalLine)
+          } else {
+            syncedLines.add(entry)
+          }
         }
       } else {
         if (!isSynced) {
@@ -314,6 +366,12 @@ object LyricsUtils {
     return out
   }
 
+  /**
+   * [offsetMs] is the user's per-track sync offset, added to the playback
+   * position: positive lights lines up earlier (lyrics shifted ahead, for
+   * lyrics that lag behind the singing), negative lights them up later
+   * (for lyrics that run ahead of the singing).
+   */
   fun getActiveLineIndex(
     syncedLines: List<SyncedLine>?,
     positionMs: Long,

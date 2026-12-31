@@ -149,9 +149,6 @@ class LyricsRepository(
     /** How many recordings to keep in hand. */
     private const val REMEMBERED_RECORDINGS = 100
 
-    /** How far past the end of the file a timed line may sit before the lyrics are another edit. */
-    private const val LENGTH_OVERRUN_MS = 12_000
-
     /** The video behind a playing path, when the path is a YouTube URL at all. */
     fun videoIdFrom(path: String?): String? =
       path
@@ -211,6 +208,26 @@ class LyricsRepository(
   private val cache = LruCache<CacheKey, LyricsResult>(64)
   private val providerCache = LyricsProviderCache(File(context.cacheDir, "lyrics/providers-v4"))
   private val editedLyricsStore = EditedLyricsStore(File(context.filesDir, "lyrics/edited-v1"))
+  private val syncOffsetStore = LyricsSyncOffsetStore(context)
+
+  /**
+   * The user's saved timing offset for this track from this source, clamped to
+   * ±10s; 0 when none was saved. Positive lights lines up earlier, negative
+   * later — see [LyricsSyncOffset] for the sign convention.
+   */
+  fun lyricsSyncOffset(
+    mediaPath: String,
+    selectedSource: LyricsSourceType,
+    onlineProvider: LyricsProvider?,
+  ): Int = syncOffsetStore.read(mediaPath, selectedSource, onlineProvider)
+
+  /** Saves the offset for this track+source; returns the clamped value stored. */
+  fun saveLyricsSyncOffset(
+    mediaPath: String,
+    selectedSource: LyricsSourceType,
+    onlineProvider: LyricsProvider?,
+    offsetMs: Int,
+  ): Int = syncOffsetStore.write(mediaPath, selectedSource, onlineProvider, offsetMs)
 
   /**
    * The recording behind a track, once something has worked it out.
@@ -358,16 +375,26 @@ class LyricsRepository(
     withContext(Dispatchers.IO) {
       val cacheKey = cacheKey(mediaPath, allowOnline)
       val requestedProvider = preferredProvider
+      val durationMs = (durationSeconds.toLong() * 1000).coerceIn(0, Int.MAX_VALUE.toLong()).toInt()
       if (!forceRefresh && !forceOnline) {
         cache.get(cacheKey)?.let { existing ->
-          if (!allowOnline ||
-            (existing.embeddedLyrics?.timing() ?: LyricsTiming.PLAIN) >= LyricsTiming.LINE ||
-            !audioPreferences.lyricsAutoFetchOnline.get() ||
-            existing.preferredOnlineProvider == requestedProvider
+          // An online answer cached while the duration was still unknown that
+          // fails the length bounds now that it is known must not be served
+          // from memory either; fall through and look again.
+          val existingOnlineFits = existing.onlineLyrics?.fitsLength(durationMs) ?: true
+          if (existingOnlineFits &&
+            (
+              !allowOnline ||
+                (existing.embeddedLyrics?.timing() ?: LyricsTiming.PLAIN) >= LyricsTiming.LINE ||
+                !audioPreferences.lyricsAutoFetchOnline.get() ||
+                existing.preferredOnlineProvider == requestedProvider
+            )
           ) {
             return@withContext existing
           }
-          switchProvider(mediaPath, requestedProvider, allowOnline)?.let { return@withContext it }
+          if (existingOnlineFits) {
+            switchProvider(mediaPath, requestedProvider, allowOnline)?.let { return@withContext it }
+          }
         }
       }
 
@@ -453,7 +480,8 @@ class LyricsRepository(
             },
           autoOnlineLyrics = autoResult,
           autoOnlineProvider = if (autoResult != null) online.provider else null,
-          onlineByProvider = previous?.onlineByProvider.orEmpty() + online.byProvider,
+          onlineByProvider =
+            previous?.onlineByProvider.orEmpty().filterValues { it.fitsLength(durationMs) } + online.byProvider,
           missingProviders = previous?.missingProviders.orEmpty(),
           failedProviders = previous?.failedProviders.orEmpty(),
           hasSavedEdits = edited != null,
@@ -484,7 +512,23 @@ class LyricsRepository(
     withContext(Dispatchers.IO) {
       if (forceRefresh && !mediaPath.isNullOrBlank()) providerCache.remove(mediaPath)
       val durationMs = (durationSeconds.toLong() * 1000).coerceIn(0, Int.MAX_VALUE.toLong()).toInt()
-      val saved = if (!forceRefresh && !mediaPath.isNullOrBlank()) providerCache.read(mediaPath) else emptyMap()
+      val saved =
+        if (!forceRefresh && !mediaPath.isNullOrBlank()) {
+          // An answer saved before the length sanity bounds existed (or against a
+          // then-unknown duration) that fails them now is a wrong answer: drop it
+          // from the cache so this lookup asks the provider again instead of
+          // serving — or being blocked by — the bad copy forever.
+          providerCache.read(mediaPath).filter { (source, lyrics) ->
+            val fits = lyrics.fitsLength(durationMs)
+            if (!fits) {
+              Log.d(TAG, "Dropping cached ${source.label} lyrics that do not fit this track's length")
+              providerCache.remove(mediaPath, source)
+            }
+            fits
+          }
+        } else {
+          emptyMap()
+        }
       cachedOnlineResult(saved, provider, durationMs)?.let { return@withContext it }
       if (rawTitle.isNullOrBlank()) return@withContext OnlineLyricsResult()
 
@@ -525,18 +569,17 @@ class LyricsRepository(
     provider: LyricsProvider?,
     durationMs: Int,
   ): OnlineLyricsResult? {
+    // Answers that fail the length sanity bounds are not offered to the picker either.
+    val fitting = answers.filterValues { it.fitsLength(durationMs) }
     if (provider != null) {
-      val lyrics = answers[provider]?.takeIf { it.fitsLength(durationMs) } ?: return null
-      return OnlineLyricsResult(provider, lyrics, false, answers)
+      val lyrics = fitting[provider] ?: return null
+      return OnlineLyricsResult(provider, lyrics, false, fitting)
     }
-    val candidates = LyricsProvider.available.mapNotNull { source -> answers[source]?.let { source to it } }
-    // Best timing grade wins; maxWith keeps the first of equals, so priority order breaks ties.
-    val winner =
-      candidates
-        .filter { (_, lyrics) -> lyrics.fitsLength(durationMs) }
-        .maxWithOrNull(compareBy<Pair<LyricsProvider, Lyrics>> { it.second.timing() })
-        ?: return null
-    return OnlineLyricsResult(winner.first, winner.second, true, answers)
+    val candidates = LyricsProvider.available.mapNotNull { source -> fitting[source]?.let { source to it } }
+    // Best timing grade wins; inside one grade the last line closest to the
+    // track length wins, with provider priority breaking near-ties.
+    val winner = LyricsLengthFit.selectBest(candidates, durationMs) ?: return null
+    return OnlineLyricsResult(winner.first, winner.second, true, fitting)
   }
 
   private suspend fun fetchProvider(
@@ -546,6 +589,8 @@ class LyricsRepository(
   ): ProviderOutcome =
     when (val outcome = registry.fetch(provider, query)) {
       is ProviderOutcome.Found ->
+        // Only a fitting answer is cached; a wrong-length one is reported as a
+        // miss so it is neither shown nor served from cache on the next play.
         if (outcome.lyrics.isValid() && outcome.lyrics.fitsLength(query.durationMs)) {
           val shaped = outcome.lyrics.withBackgroundVocals()
           currentCoroutineContext().ensureActive()
@@ -628,26 +673,21 @@ class LyricsRepository(
   }
 
   /**
-   * Whether timed lyrics could belong to a file this long.
-   *
-   * A different edit of the same song drifts or runs on past the end; a line
-   * stamped well beyond the end of the file is proof it is not this recording.
-   * Untimed lyrics, and files whose length is unknown, always fit.
+   * Whether timed lyrics could belong to a file this long — see
+   * [LyricsLengthFit.fitsLength] for the bounds (overrun past the end, a last
+   * line ending far too early, wrong-unit timestamps).
    */
-  private fun Lyrics.fitsLength(durationMs: Int): Boolean {
-    if (durationMs <= 0) return true
-    val last =
-      synced?.filter { it.line.isNotBlank() }?.maxOfOrNull { line ->
-        maxOf(line.time, line.words?.maxOfOrNull { it.time } ?: 0)
-      } ?: return true
-    return last.toLong() <= durationMs.toLong() + LENGTH_OVERRUN_MS
-  }
+  private fun Lyrics.fitsLength(durationMs: Int): Boolean = LyricsLengthFit.fitsLength(this, durationMs)
 
   /**
-   * Every provider is asked together; the best timing grade wins, then provider priority.
+   * Every provider is asked together; the best timing grade wins, then the
+   * last line closest to the track length, then provider priority.
    *
-   * Answers are read in priority order, so the first full word-timed one ends the race: nothing
-   * after it can beat it. A weaker answer is held while the rest still have time to do better.
+   * Answers are read in priority order, so the first full word-timed one that
+   * also ends near the track length ends the race: nothing after it can beat
+   * it by enough to matter. A word-timed answer from a visibly different edit
+   * (ending far from the track length) keeps the race open, and a weaker
+   * answer is held while the rest still have time to do better.
    */
   private suspend fun raceProviders(
     query: LyricsFetchQuery,
@@ -700,11 +740,20 @@ class LyricsRepository(
           seen[provider] = found
           val timing = found.timing()
           Log.d(TAG, "${provider.label}: $timing")
-          if (winner == null || timing > winnerTiming) {
+          val currentWinner = winner
+          if (currentWinner == null ||
+            LyricsLengthFit.isBetterCandidate(found, timing, currentWinner.second, winnerTiming, query.durationMs)
+          ) {
             winner = provider to found
             winnerTiming = timing
           }
-          if (timing == LyricsTiming.WORD) break
+          val raceWinner = winner
+          if (raceWinner != null &&
+            winnerTiming == LyricsTiming.WORD &&
+            LyricsLengthFit.isCloseEnoughToStopRace(raceWinner.second, query.durationMs)
+          ) {
+            break
+          }
         }
 
         if (winner != null) {

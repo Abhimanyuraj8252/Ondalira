@@ -1363,6 +1363,10 @@ class PlayerViewModel(
     val failedProviders: Set<app.gyrolet.mpvrx.domain.lyrics.LyricsProvider> = emptySet(),
     /** Whether this item may be looked up online at all (false for audiobooks). */
     val onlineEnabled: Boolean = false,
+    /**
+     * User timing offset for this track+source, restored on load and clamped
+     * to ±10s. Positive = lines light up earlier, negative = later.
+     */
     val syncOffsetMs: Int = 0,
     val errorMessage: String? = null,
     val hasSavedEdits: Boolean = false,
@@ -1711,10 +1715,11 @@ class PlayerViewModel(
       if (isNewTrack) {
         LyricsUiState(isLoading = true, onlineEnabled = allowOnline)
       } else {
+        // Keep the current offset while reloading the same track; the result
+        // below restores the saved offset for whatever source it lands on.
         lyricsUiState.value.copy(
           isLoading = true,
           errorMessage = null,
-          syncOffsetMs = 0,
           onlineEnabled = allowOnline,
         )
       }
@@ -1759,11 +1764,13 @@ class PlayerViewModel(
         val stillCurrentPath = currentLyricsPath()
         if (!PlaybackSession.isCurrentGeneration(generation) || stillCurrentPath != path) return@launch
 
+        val restoredOffsetMs =
+          lyricsRepository.lyricsSyncOffset(path, result.selectedSource, result.onlineProvider)
         val activeIndex =
           app.gyrolet.mpvrx.utils.media.LyricsUtils.getActiveLineIndex(
             syncedLines = result.activeLyrics?.synced,
             positionMs = (precisePosition.value * 1000).toLong(),
-            offsetMs = 0,
+            offsetMs = restoredOffsetMs,
           )
         val autoTranslate = allowOnline && audioPreferences.lyricsAutoTranslate.get()
         val defaultTargetLang = audioPreferences.lyricsTargetLanguage.get().ifBlank { "en" }
@@ -1787,7 +1794,7 @@ class PlayerViewModel(
             missingProviders = result.missingProviders,
             failedProviders = result.failedProviders,
             onlineEnabled = allowOnline,
-            syncOffsetMs = 0,
+            syncOffsetMs = restoredOffsetMs,
             hasSavedEdits = result.hasSavedEdits,
           )
 
@@ -1882,11 +1889,21 @@ class PlayerViewModel(
               current.availableSources
             }
           val activeLyrics = online ?: current.embeddedLyrics
+          val restoredOffsetMs =
+            if (online != null) {
+              lyricsRepository.lyricsSyncOffset(
+                path,
+                LyricsSourceType.ONLINE,
+                updated?.onlineProvider ?: fetched.provider,
+              )
+            } else {
+              current.syncOffsetMs
+            }
           val activeIndex =
             app.gyrolet.mpvrx.utils.media.LyricsUtils.getActiveLineIndex(
               syncedLines = activeLyrics?.synced,
               positionMs = (precisePosition.value * 1000).toLong(),
-              offsetMs = current.syncOffsetMs,
+              offsetMs = restoredOffsetMs,
             )
           val hasSynced = activeLyrics?.synced?.isNotEmpty() == true
 
@@ -1894,6 +1911,7 @@ class PlayerViewModel(
             current.copy(
               isLoading = false,
               isTranslationActive = false,
+              syncOffsetMs = restoredOffsetMs,
               onlineLyrics = online,
               lyrics = activeLyrics,
               originalLyrics = activeLyrics,
@@ -1925,11 +1943,13 @@ class PlayerViewModel(
     val updatedResult = lyricsRepository.switchSource(path, sourceType, allowOnline)
     if (updatedResult != null) {
       val activeLyrics = updatedResult.activeLyrics
+      val restoredOffsetMs =
+        lyricsRepository.lyricsSyncOffset(path, updatedResult.selectedSource, updatedResult.onlineProvider)
       val activeIndex =
         app.gyrolet.mpvrx.utils.media.LyricsUtils.getActiveLineIndex(
           syncedLines = activeLyrics?.synced,
           positionMs = (precisePosition.value * 1000).toLong(),
-          offsetMs = current.syncOffsetMs,
+          offsetMs = restoredOffsetMs,
         )
       val hasSynced = activeLyrics?.synced?.isNotEmpty() == true
 
@@ -1939,6 +1959,7 @@ class PlayerViewModel(
           originalLyrics = activeLyrics,
           isTranslationActive = false,
           selectedSource = updatedResult.selectedSource,
+          syncOffsetMs = restoredOffsetMs,
           activeLineIndex = activeIndex,
           fetchedProviders = updatedResult.onlineByProvider.keys,
           providerTimings = updatedResult.onlineByProvider.mapValues { it.value.timing() },
@@ -1978,6 +1999,8 @@ class PlayerViewModel(
     val cached = lyricsRepository.switchProvider(path, provider, allowOnline)
     if (cached != null && cached.onlineLyrics != null) {
       val activeLyrics = cached.onlineLyrics
+      val restoredOffsetMs =
+        lyricsRepository.lyricsSyncOffset(path, LyricsSourceType.ONLINE, cached.onlineProvider)
       lyricsUiState.value =
         current.copy(
           isLoading = false,
@@ -1992,7 +2015,8 @@ class PlayerViewModel(
           providerTimings = cached.onlineByProvider.mapValues { it.value.timing() },
           missingProviders = cached.missingProviders,
           failedProviders = cached.failedProviders,
-          activeLineIndex = currentActiveLineIndex(activeLyrics, current.syncOffsetMs),
+          syncOffsetMs = restoredOffsetMs,
+          activeLineIndex = currentActiveLineIndex(activeLyrics, restoredOffsetMs),
           availableSources =
             (current.availableSources + LyricsSourceType.ONLINE)
               .distinct(),
@@ -2033,6 +2057,16 @@ class PlayerViewModel(
         val online = updated?.onlineLyrics ?: fetched.lyrics
         val activeLyrics = online ?: current.embeddedLyrics
         val hasSynced = activeLyrics?.synced?.isNotEmpty() == true
+        val restoredOffsetMs =
+          if (online != null) {
+            lyricsRepository.lyricsSyncOffset(
+              path,
+              LyricsSourceType.ONLINE,
+              updated?.onlineProvider ?: fetched.provider,
+            )
+          } else {
+            current.syncOffsetMs
+          }
         val answeredLyrics = updated?.onlineByProvider ?: fetched.byProvider
         val answered = answeredLyrics.keys
         val failed =
@@ -2065,7 +2099,8 @@ class PlayerViewModel(
             providerTimings = answeredLyrics.mapValues { it.value.timing() },
             missingProviders = missing,
             failedProviders = failed,
-            activeLineIndex = currentActiveLineIndex(activeLyrics, current.syncOffsetMs),
+            syncOffsetMs = restoredOffsetMs,
+            activeLineIndex = currentActiveLineIndex(activeLyrics, restoredOffsetMs),
             errorMessage =
               if (online == null && provider != null) {
                 appContext.getString(R.string.lyrics_provider_not_found, provider.label)
@@ -2088,15 +2123,31 @@ class PlayerViewModel(
       offsetMs = offsetMs,
     )
 
+  /**
+   * Positive offset lights lines up earlier (lyrics shifted ahead, for lyrics
+   * lagging behind the singing); negative lights them up later (lyrics running
+   * ahead). Clamped to ±10s and saved per track+source, so the correction is
+   * still there next play instead of resetting to 0 on every load.
+   */
   fun adjustLyricsSyncOffset(deltaMs: Int) {
-    val newOffset = lyricsUiState.value.syncOffsetMs + deltaMs
+    val newOffset = persistLyricsSyncOffset(lyricsUiState.value.syncOffsetMs + deltaMs)
     lyricsUiState.value = lyricsUiState.value.copy(syncOffsetMs = newOffset)
     updateLyricsActiveLine()
   }
 
   fun resetLyricsSyncOffset() {
+    persistLyricsSyncOffset(0)
     lyricsUiState.value = lyricsUiState.value.copy(syncOffsetMs = 0)
     updateLyricsActiveLine()
+  }
+
+  /** Clamps and saves [offsetMs] for the track+source on screen; returns the stored value. */
+  private fun persistLyricsSyncOffset(offsetMs: Int): Int {
+    val state = lyricsUiState.value
+    val path = lyricsStatePath ?: currentLyricsPath()
+    // Nothing loaded yet means no source to key the offset to; clamp only.
+    val keyPath = if (state.lyrics == null) "" else path.orEmpty()
+    return lyricsRepository.saveLyricsSyncOffset(keyPath, state.selectedSource, state.onlineProvider, offsetMs)
   }
 
   fun updateLyricsActiveLine() {

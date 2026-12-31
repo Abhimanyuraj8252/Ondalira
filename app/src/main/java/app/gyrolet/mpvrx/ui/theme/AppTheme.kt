@@ -77,7 +77,10 @@ data class CustomThemeDefinition(
     val primary = primaryLight.withMinimumContrastAgainst(lightSurfaces, MINIMUM_UI_CONTRAST)
     val secondary = secondaryLight.withMinimumContrastAgainst(lightSurfaces, MINIMUM_UI_CONTRAST)
     val tertiary = tertiaryLight.withMinimumContrastAgainst(lightSurfaces, MINIMUM_UI_CONTRAST)
-    val ink = Color(0xFF16222B).withMinimumContrastAgainst(listOf(backgroundLight, surfaceContainer))
+    // Ink is derived against the background alone: if the user picks a dark
+    // "light" background, no single ink can clear 4.5:1 against both it and the
+    // fixed white surfaceContainer, and the background is what onSurface sits on.
+    val ink = Color(0xFF16222B).withMinimumContrastAgainst(listOf(backgroundLight))
     return lightColorScheme(
       primary = primary,
       surfaceTint = primary,
@@ -160,7 +163,9 @@ data class CustomThemeDefinition(
     val primary = primaryDark.withMinimumContrastAgainst(accentSurfaces, MINIMUM_UI_CONTRAST)
     val secondary = secondaryDark.withMinimumContrastAgainst(accentSurfaces, MINIMUM_UI_CONTRAST)
     val tertiary = tertiaryDark.withMinimumContrastAgainst(accentSurfaces, MINIMUM_UI_CONTRAST)
-    val ink = Color(0xFFEAF1F6).withMinimumContrastAgainst(listOf(backgroundDark, surfaceContainer))
+    // Same as the light scheme: background alone, so a light "dark" background
+    // still gets a readable ink instead of an impossible both-surfaces target.
+    val ink = Color(0xFFEAF1F6).withMinimumContrastAgainst(listOf(backgroundDark))
     return darkColorScheme(
       primary = primary,
       surfaceTint = primary,

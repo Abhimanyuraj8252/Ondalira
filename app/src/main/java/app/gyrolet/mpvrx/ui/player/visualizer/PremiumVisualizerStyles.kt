@@ -114,21 +114,9 @@ internal val PremiumStyleOrder: List<AudioVisualizerStyle> =
     AudioVisualizerStyle.Cuboid,
   )
 
-// TODO(strings): move these literals to strings.xml (see AudioVisualizerStyle) —
-// pref_audio_visualizer_style_aurora/_neon_ring/_spectrum, rename _blob to
-// "Liquid Orb", _galaxy to "Starfield", _cuboid to "Prism", plus
-// audio_visualizer_immersive_title/_subtitle for the sheet row below.
+@Composable
 internal fun premiumStyleDisplayName(style: AudioVisualizerStyle): String =
-  when (style) {
-    AudioVisualizerStyle.Particle -> "Particles"
-    AudioVisualizerStyle.Aurora -> "Aurora Waves"
-    AudioVisualizerStyle.NeonRing -> "Neon Ring"
-    AudioVisualizerStyle.Spectrum -> "Spectrum Bars"
-    AudioVisualizerStyle.Orbital -> "Orbital"
-    AudioVisualizerStyle.Blob -> "Liquid Orb"
-    AudioVisualizerStyle.Galaxy -> "Starfield"
-    AudioVisualizerStyle.Cuboid -> "Prism"
-  }
+  stringResource(style.title)
 
 @Composable
 internal fun PremiumCanvasVisualizer(
@@ -825,14 +813,14 @@ internal fun PremiumVisualizerStyleSheet(
           )
           Column(modifier = Modifier.weight(1f)) {
             Text(
-              text = "Immersive visualizer",
+              text = stringResource(R.string.audio_visualizer_immersive_title),
               style = MaterialTheme.typography.titleSmall,
               fontWeight = FontWeight.SemiBold,
               maxLines = 1,
               overflow = TextOverflow.Ellipsis,
             )
             Text(
-              text = "Full-screen visualizer, tap to show controls",
+              text = stringResource(R.string.audio_visualizer_immersive_subtitle),
               style = MaterialTheme.typography.bodySmall,
               color = MaterialTheme.colorScheme.onSurfaceVariant,
               maxLines = 1,

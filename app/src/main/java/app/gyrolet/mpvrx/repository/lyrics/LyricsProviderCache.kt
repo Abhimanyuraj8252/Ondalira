@@ -30,6 +30,16 @@ internal class LyricsProviderCache(
     }
   }
 
+  /** Drops one provider's saved answer, e.g. one that fails the length sanity check. */
+  @Synchronized
+  fun remove(
+    mediaPath: String,
+    provider: LyricsProvider,
+  ) {
+    if (mediaPath.isBlank()) return
+    AtomicFile(File(directory, "${trackKey(mediaPath)}_${provider.name}.json")).delete()
+  }
+
   @Synchronized
   fun read(mediaPath: String): Map<LyricsProvider, Lyrics> {
     if (mediaPath.isBlank()) return emptyMap()
