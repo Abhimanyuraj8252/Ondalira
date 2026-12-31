@@ -48,6 +48,7 @@ import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.player.controls.components.tvFocusHighlight
 import app.gyrolet.mpvrx.ui.theme.AppMotion
+import app.gyrolet.mpvrx.ui.theme.OndaliraSurface
 import app.gyrolet.mpvrx.ui.theme.appPressFeedback
 
 /**
@@ -88,7 +89,7 @@ fun WallpaperPresetCard(
           .size(width = 90.dp, height = 140.dp)
           .shadow(if (isSelected) 8.dp else 2.dp, shape, ambientColor = glow, spotColor = glow)
           .clip(shape)
-          .background(MaterialTheme.colorScheme.surfaceContainerLow)
+          .background(OndaliraSurface.insetColor())
           .border(
             width = if (isSelected) 3.dp else 1.dp,
             color = borderColor,

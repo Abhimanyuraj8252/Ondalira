@@ -189,6 +189,7 @@ import kotlin.math.sqrt
 import app.gyrolet.mpvrx.presentation.components.AppDialogTextButton as TextButton
 import app.gyrolet.mpvrx.presentation.components.AppTextField as OutlinedTextField
 import app.gyrolet.mpvrx.ui.utils.NavigationBackHandler as BackHandler
+import app.gyrolet.mpvrx.ui.theme.OndaliraSurface
 
 private fun MusicSong.toVideo(): Video =
   Video(
@@ -1711,7 +1712,7 @@ private fun ArtistAvatarImage(
     modifier =
       modifier
         .clip(CircleShape)
-        .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+        .background(OndaliraSurface.cardColor(elevated = true)),
     contentAlignment = Alignment.Center,
   ) {
     if (!url.isNullOrBlank()) {
@@ -1912,7 +1913,7 @@ private fun SongGridCard(
             .fillMaxWidth()
             .aspectRatio(1f)
             .clip(AppShapeScale.medium)
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+            .background(OndaliraSurface.cardColor(elevated = true)),
         contentAlignment = Alignment.Center,
       ) {
         LocalAlbumArtImage(
@@ -2136,7 +2137,7 @@ private fun AlbumGridCard(
             .fillMaxWidth()
             .aspectRatio(1f)
             .clip(AppShapeScale.medium)
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+            .background(OndaliraSurface.cardColor(elevated = true)),
         contentAlignment = Alignment.Center,
       ) {
         LocalAlbumArtImage(
@@ -2226,7 +2227,7 @@ private fun AlbumListCard(
           Modifier
             .size(coverArtSizeDp.dp)
             .clip(AppShapeScale.medium)
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+            .background(OndaliraSurface.cardColor(elevated = true)),
         contentAlignment = Alignment.Center,
       ) {
         LocalAlbumArtImage(
@@ -2502,7 +2503,7 @@ private fun PlaylistArtCollage(
       modifier
         .aspectRatio(1f)
         .clip(AppShapeScale.medium)
-        .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+        .background(OndaliraSurface.cardColor(elevated = true)),
     contentAlignment = Alignment.Center,
   ) {
     when (collageSongs.size) {

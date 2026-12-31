@@ -81,6 +81,7 @@ import app.gyrolet.mpvrx.ui.utils.LocalShowSettingsBackArrow
 import app.gyrolet.mpvrx.ui.utils.popSafely
 import app.gyrolet.mpvrx.utils.clipboard.SafeClipboard
 import kotlinx.serialization.Serializable
+import app.gyrolet.mpvrx.ui.theme.OndaliraSurface
 
 enum class CodecFilter {
   ALL,
@@ -705,7 +706,7 @@ object CodecCapabilitiesScreen : ScrollableSettingsScreen {
             modifier = Modifier.fillMaxWidth(),
             colors =
               CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                containerColor = OndaliraSurface.cardColor(elevated = true),
               ),
             shape = RoundedCornerShape(20.dp),
           ) {
@@ -935,7 +936,7 @@ object CodecCapabilitiesScreen : ScrollableSettingsScreen {
                   .padding(vertical = 16.dp),
               colors =
                 CardDefaults.cardColors(
-                  containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                  containerColor = OndaliraSurface.insetColor(),
                 ),
               shape = RoundedCornerShape(16.dp),
             ) {
@@ -1171,7 +1172,7 @@ private fun CodecDetailCard(
         .clickable { expanded = !expanded },
     colors =
       CardDefaults.cardColors(
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        containerColor = OndaliraSurface.insetColor(),
       ),
     shape = rememberConnectedShape(index, itemCount, ConnectedLayout.Vertical),
   ) {
@@ -1400,7 +1401,7 @@ private fun CodecDetailCard(
             ) {
               for (cf in codec.colorFormats) {
                 Surface(
-                  color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                  color = OndaliraSurface.cardColor(elevated = true),
                   shape = RoundedCornerShape(8.dp),
                 ) {
                   Text(
@@ -1429,7 +1430,7 @@ private fun CodecDetailCard(
             ) {
               for (sr in codec.sampleRates) {
                 Surface(
-                  color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                  color = OndaliraSurface.cardColor(elevated = true),
                   shape = RoundedCornerShape(8.dp),
                 ) {
                   Text(
@@ -1458,7 +1459,7 @@ private fun CodecDetailCard(
             ) {
               for (prof in codec.profilesAndLevels) {
                 Surface(
-                  color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                  color = OndaliraSurface.cardColor(elevated = true),
                   shape = RoundedCornerShape(8.dp),
                 ) {
                   Text(

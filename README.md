@@ -178,6 +178,17 @@ python3 sdk/vqp inspect my-action.vqp
 
 See [`sdk/README.md`](sdk/README.md) for the full contract, JS formatter sandbox limits (32 MiB isolate heap / 750 ms timeout / 512 B return cap), bookmark presets, and Ed25519 signature verification.
 
+### Extension points & Plugin Studio
+
+Plugins can render their own UI (button/text/toggle/slider, own colors) at
+stable extension points across the app, react to playback events, and call
+host commands. Build one without code in the in-app **Plugin Studio**
+(Settings → Plugins → Plugin Studio), browse every ID in the app
+(Settings → Plugins → All Extension IDs), or read the complete catalog —
+every ID, where it lives, and how to build a plugin — in
+[`docs/PLUGIN_SYSTEM.md`](docs/PLUGIN_SYSTEM.md). Turn on **Developer Mode**
+in Settings to tap any element in the app and get its extension-point ID.
+
 ---
 
 ## 🛠 Tech Stack

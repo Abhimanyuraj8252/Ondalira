@@ -82,6 +82,7 @@ import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import app.gyrolet.mpvrx.presentation.components.AppDropdownMenu as DropdownMenu
 import app.gyrolet.mpvrx.presentation.components.AppDropdownMenuItem as DropdownMenuItem
+import app.gyrolet.mpvrx.ui.theme.OndaliraSurface
 
 // The last preview rows seen per playlist. A card composed again (scrolled back into view, or on a
 // tab rebuilt after Settings covered it) draws its covers on the first frame instead of flashing
@@ -521,7 +522,7 @@ private fun YouTubePlaylistGridCard(
               .fillMaxWidth(0.90f)
               .aspectRatio(16f / 9f)
               .clip(AppShapeScale.medium)
-              .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+              .background(OndaliraSurface.wellColor()),
           contentAlignment = Alignment.Center,
         ) {
           if (secondThumbnail != null) {
@@ -547,7 +548,7 @@ private fun YouTubePlaylistGridCard(
             .fillMaxWidth()
             .aspectRatio(16f / 9f)
             .clip(AppShapeScale.medium)
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+            .background(OndaliraSurface.cardColor(elevated = true)),
         contentAlignment = Alignment.Center,
       ) {
         if (thumbnail != null) {

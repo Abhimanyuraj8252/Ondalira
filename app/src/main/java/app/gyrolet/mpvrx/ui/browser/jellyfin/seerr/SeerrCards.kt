@@ -57,6 +57,7 @@ import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.player.controls.components.tvFocusGroup
 import app.gyrolet.mpvrx.ui.player.controls.components.tvFocusHighlight
+import app.gyrolet.mpvrx.ui.theme.OndaliraSurface
 import app.gyrolet.mpvrx.ui.theme.ondaliraRatingAmber
 import app.gyrolet.mpvrx.ui.tv.tvFocusMemory
 
@@ -81,7 +82,7 @@ fun SeerrMediaCard(
           .tvFocusMemory(listOf("seerr", item.mediaType, item.id))
           .tvFocusHighlight(RoundedCornerShape(8.dp), clipToShape = false)
           .clip(RoundedCornerShape(8.dp))
-          .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+          .background(OndaliraSurface.wellColor())
           .clickable(onClick = onClick),
     ) {
       val posterUrl = item.getPosterUrl()
@@ -336,7 +337,7 @@ fun SeerrRequestCard(
           .tvFocusMemory(listOf("seerr-request", request.id))
           .tvFocusHighlight(RoundedCornerShape(10.dp), clipToShape = false)
           .clip(RoundedCornerShape(10.dp))
-          .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+          .background(OndaliraSurface.wellColor())
           .clickable(onClick = onClick),
     ) {
       val backdropUrl = request.media.getBackdropUrl() ?: request.media.getPosterUrl()

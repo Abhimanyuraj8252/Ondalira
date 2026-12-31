@@ -84,6 +84,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import org.koin.compose.koinInject
+import app.gyrolet.mpvrx.ui.theme.OndaliraSurface
 
 private sealed class InboxItemTarget {
   abstract val key: String
@@ -600,7 +601,7 @@ object WatchInboxScreen : ScrollableSettingsScreen {
           val message = lastUndo?.first.orEmpty()
           Surface(
             shape = RoundedCornerShape(16.dp),
-            color = cs.surfaceContainerHigh,
+            color = OndaliraSurface.cardColor(elevated = true),
             border = BorderStroke(0.85.dp, cs.primary.copy(alpha = 0.35f)),
             modifier = Modifier.fillMaxWidth(),
           ) {
@@ -796,8 +797,8 @@ object WatchInboxScreen : ScrollableSettingsScreen {
           item(key = "restore_footer") {
           Surface(
             shape = RoundedCornerShape(18.dp),
-            color = cs.surfaceContainer,
-            border = BorderStroke(0.8.dp, cs.outlineVariant.copy(alpha = 0.22f)),
+            color = OndaliraSurface.cardColor(),
+            border = OndaliraSurface.cardBorder(),
             modifier = Modifier.fillMaxWidth(),
           ) {
             Row(
@@ -905,7 +906,7 @@ private fun InboxSection(
           color = cs.onSurface,
         )
       }
-      Surface(shape = CircleShape, color = cs.surfaceContainerHigh) {
+      Surface(shape = CircleShape, color = OndaliraSurface.cardColor(elevated = true)) {
         Text(
           count.toString(),
           style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
@@ -919,8 +920,8 @@ private fun InboxSection(
     if (isEmpty) {
       Surface(
         shape = RoundedCornerShape(18.dp),
-        color = cs.surfaceContainer,
-        border = BorderStroke(0.8.dp, cs.outlineVariant.copy(alpha = 0.22f)),
+        color = OndaliraSurface.cardColor(),
+        border = OndaliraSurface.cardBorder(),
         modifier = Modifier.fillMaxWidth(),
       ) {
         Row(
@@ -928,7 +929,7 @@ private fun InboxSection(
           verticalAlignment = Alignment.CenterVertically,
           horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-          Surface(shape = CircleShape, color = cs.surfaceContainerHigh, modifier = Modifier.size(36.dp)) {
+          Surface(shape = CircleShape, color = OndaliraSurface.cardColor(elevated = true), modifier = Modifier.size(36.dp)) {
             Box(contentAlignment = Alignment.Center) {
               Icon(emptyIcon, null, Modifier.size(18.dp), tint = cs.onSurfaceVariant)
             }
@@ -960,7 +961,7 @@ private fun InboxItemCard(
   val cs = MaterialTheme.colorScheme
   Surface(
     shape = RoundedCornerShape(18.dp),
-    color = cs.surfaceContainer,
+    color = OndaliraSurface.cardColor(),
     border =
       BorderStroke(
         if (pinned) 1.dp else 0.85.dp,
@@ -1021,8 +1022,8 @@ private fun InboxItemCard(
         }
         Surface(
           shape = CircleShape,
-          color = cs.surfaceContainerHigh,
-          border = BorderStroke(0.75.dp, cs.outlineVariant.copy(alpha = 0.25f)),
+          color = OndaliraSurface.cardColor(elevated = true),
+          border = OndaliraSurface.cardBorder(),
           modifier = Modifier.clip(CircleShape).clickable(onClick = onAction),
         ) {
           Text(

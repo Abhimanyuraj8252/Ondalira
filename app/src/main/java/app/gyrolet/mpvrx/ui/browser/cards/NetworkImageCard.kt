@@ -66,6 +66,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.koin.compose.koinInject
 import app.gyrolet.mpvrx.ui.icons.Icon as AppIcon
+import app.gyrolet.mpvrx.ui.theme.OndaliraSurface
 
 @Composable
 fun NetworkImageCard(
@@ -201,7 +202,7 @@ private fun NetworkImageCardGridLayout(
             .fillMaxWidth()
             .aspectRatio(16f / 10f)
             .clip(AppShapeScale.medium)
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .background(OndaliraSurface.cardColor(elevated = true))
             .onSizeChanged(onThumbSizeChanged),
         contentAlignment = Alignment.Center,
       ) {
@@ -248,7 +249,7 @@ private fun NetworkImageCardGridLayout(
             color = MaterialTheme.colorScheme.onSurface,
             modifier =
               Modifier
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh, AppShapeScale.small)
+                .background(OndaliraSurface.cardColor(elevated = true), AppShapeScale.small)
                 .padding(horizontal = 8.dp, vertical = 4.dp),
           )
         }
@@ -259,7 +260,7 @@ private fun NetworkImageCardGridLayout(
             color = MaterialTheme.colorScheme.onSurface,
             modifier =
               Modifier
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh, AppShapeScale.small)
+                .background(OndaliraSurface.cardColor(elevated = true), AppShapeScale.small)
                 .padding(horizontal = 8.dp, vertical = 4.dp),
           )
         }
@@ -300,7 +301,7 @@ private fun NetworkImageCardListLayout(
           .width(128.dp)
           .aspectRatio(16f / 9f)
           .clip(AppShapeScale.medium)
-          .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+          .background(OndaliraSurface.cardColor(elevated = true))
           .onSizeChanged(onThumbSizeChanged),
       contentAlignment = Alignment.Center,
     ) {

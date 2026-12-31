@@ -92,6 +92,7 @@ import kotlinx.serialization.Serializable
 import org.koin.compose.koinInject
 import app.gyrolet.mpvrx.ui.components.AppToast as Toast
 import app.gyrolet.mpvrx.ui.utils.NavigationBackHandler as BackHandler
+import app.gyrolet.mpvrx.ui.theme.OndaliraSurface
 
 /** Where the picker sources its videos from. */
 private enum class AddSourceTab { LOCAL, NETWORK }
@@ -647,7 +648,7 @@ private fun NetworkConnectionPickerRow(
     onClick = onClick,
     modifier = modifier.fillMaxWidth(),
     shape = AppShapeScale.large,
-    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+    colors = CardDefaults.cardColors(containerColor = OndaliraSurface.cardColor()),
   ) {
     Row(
       modifier = Modifier.fillMaxWidth().padding(16.dp),

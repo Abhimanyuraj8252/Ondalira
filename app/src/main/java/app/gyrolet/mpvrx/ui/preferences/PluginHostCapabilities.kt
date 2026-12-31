@@ -274,7 +274,7 @@ internal object PluginHostCapabilities {
             "queueMove needs fromIndex/toIndex >= 0."
           }
           "downloadEnqueue" -> {
-            validateDownloadUrl(command.url).getOrThrow()
+            validateDownloadUrl(command.url).exceptionOrNull()?.let { throw it }
             require((command.title?.length ?: 0) <= 200) { "downloadEnqueue title too long." }
           }
           "subtitleAdd" -> {
@@ -286,7 +286,7 @@ internal object PluginHostCapabilities {
             if (hasUri) {
               // No http(s): mpv fetching a subtitle URL would be a network
               // bridge by the back door. Local/picked files only.
-              val uri = command.uri!!.trim()
+              val uri = command.uri.trim()
               val scheme = uri.substringBefore("://", "").lowercase()
               require(scheme in setOf("file", "content")) {
                 "subtitleAdd uri must be a file/content uri."
@@ -653,11 +653,13 @@ internal object PluginHostCapabilities {
   fun deliverPick(context: Context, request: PluginPendingRequest, uri: Uri): Result<Unit> =
     runCatching {
       requireStillDeclared(context, request)
-      runCatching {
+      try {
         context.contentResolver.takePersistableUriPermission(
           uri,
           Intent.FLAG_GRANT_READ_URI_PERMISSION,
         )
+      } catch (_: Throwable) {
+        // Best-effort: a non-persistable grant still allows the immediate read.
       }
       var name = uri.lastPathSegment?.substringAfterLast('/').orEmpty()
       var size = -1L

@@ -192,6 +192,7 @@ import org.koin.compose.koinInject
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import app.gyrolet.mpvrx.ui.utils.NavigationBackHandler as BackHandler
+import app.gyrolet.mpvrx.ui.theme.OndaliraSurface
 
 @Serializable
 object MainScreen : Screen, TvEdgeToEdgeScreen {
@@ -779,7 +780,7 @@ object MainScreen : Screen, TvEdgeToEdgeScreen {
                           shape = MaterialTheme.shapes.extraLarge,
                           colors =
                             androidx.compose.material3.CardDefaults.cardColors(
-                              containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                              containerColor = OndaliraSurface.insetColor(),
                             ),
                         ) {
                           Column(
@@ -833,7 +834,7 @@ object MainScreen : Screen, TvEdgeToEdgeScreen {
                           shape = MaterialTheme.shapes.extraLarge,
                           colors =
                             androidx.compose.material3.CardDefaults.cardColors(
-                              containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                              containerColor = OndaliraSurface.insetColor(),
                             ),
                         ) {
                           Column(
@@ -895,7 +896,7 @@ object MainScreen : Screen, TvEdgeToEdgeScreen {
                           shape = MaterialTheme.shapes.extraLarge,
                           colors =
                             androidx.compose.material3.CardDefaults.cardColors(
-                              containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                              containerColor = OndaliraSurface.insetColor(),
                             ),
                         ) {
                           Column(

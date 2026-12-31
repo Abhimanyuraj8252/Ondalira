@@ -52,6 +52,7 @@ import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.player.controls.components.tvFocusHighlight
 import app.gyrolet.mpvrx.ui.theme.AppShapeScale
+import app.gyrolet.mpvrx.ui.theme.OndaliraSurface
 import app.gyrolet.mpvrx.ui.utils.navigateTo
 import java.text.DateFormat
 import java.util.Date
@@ -269,7 +270,7 @@ fun SnapshotGridItem(
   Box(
     modifier =
       modifier
-        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+        .background(OndaliraSurface.cardColor(elevated = true))
         .tvFocusHighlight(AppShapeScale.none, focusedScale = 1.03f)
         .semantics { selected = isSelected }
         .combinedClickable(onClick = onClick, onLongClick = onLongClick),
@@ -432,7 +433,7 @@ fun SnapshotListItem(
       modifier =
         Modifier
           .size(56.dp)
-          .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+          .background(OndaliraSurface.cardColor(elevated = true)),
       contentAlignment = Alignment.Center,
     ) {
       if (thumbnail != null) {

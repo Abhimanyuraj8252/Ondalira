@@ -144,6 +144,7 @@ import app.gyrolet.mpvrx.presentation.components.AppAlertDialog as AlertDialog
 import app.gyrolet.mpvrx.presentation.components.AppDialogTextButton as TextButton
 import app.gyrolet.mpvrx.presentation.components.AppTextField as OutlinedTextField
 import app.gyrolet.mpvrx.ui.utils.NavigationBackHandler as BackHandler
+import app.gyrolet.mpvrx.ui.theme.OndaliraSurface
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -983,7 +984,7 @@ private fun AudiobookDetailsBottomSheet(
   ResponsiveBottomSheet(
     onDismissRequest = onDismiss,
     animateEntrance = false,
-    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+    containerColor = OndaliraSurface.insetColor(),
   ) {
     LazyColumn(
       modifier = Modifier.fillMaxWidth(),
@@ -1096,7 +1097,7 @@ private fun AudiobookDetailsBottomSheet(
           Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = rememberConnectedShape(index, details.size, ConnectedLayout.Vertical),
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            color = OndaliraSurface.cardColor(elevated = true),
           ) {
             Column(
               Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
@@ -1126,7 +1127,7 @@ private fun AudiobookDetailsBottomSheet(
           Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = rememberConnectedShape(index, items.size, ConnectedLayout.Vertical),
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            color = OndaliraSurface.cardColor(elevated = true),
           ) {
             Row(
               modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
@@ -1418,7 +1419,7 @@ private fun AudiobookOnlineSearchDialog(
           ) { result ->
             Surface(
               shape = RoundedCornerShape(8.dp),
-              color = MaterialTheme.colorScheme.surfaceContainerHigh,
+              color = OndaliraSurface.cardColor(elevated = true),
               modifier =
                 Modifier
                   .fillMaxWidth()
@@ -1613,7 +1614,7 @@ private fun AudiobookGridCard(
   Surface(
     onClick = onClick,
     shape = RoundedCornerShape(16.dp),
-    color = MaterialTheme.colorScheme.surfaceContainerLow,
+    color = OndaliraSurface.insetColor(),
     modifier = modifier.fillMaxWidth(),
   ) {
     Column(Modifier.fillMaxWidth().padding(8.dp)) {
@@ -1706,7 +1707,7 @@ private fun AudiobookListRow(
   Surface(
     onClick = onClick,
     shape = RoundedCornerShape(16.dp),
-    color = MaterialTheme.colorScheme.surfaceContainerLow,
+    color = OndaliraSurface.insetColor(),
     modifier = modifier.fillMaxWidth(),
   ) {
     Row(

@@ -59,6 +59,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import org.koin.compose.koinInject
+import app.gyrolet.mpvrx.ui.theme.OndaliraSurface
 
 @Serializable
 data class DownloadTemplate(
@@ -194,6 +195,7 @@ object DownloadTemplatesScreen : ScrollableSettingsScreen {
 
     Scaffold(
       containerColor = OndaliraControls.pageColor(),
+      contentWindowInsets = settingsContentWindowInsets(),
       topBar = {
         SettingsTopAppBar(
           title = androidx.compose.ui.res.stringResource(app.gyrolet.mpvrx.R.string.ond_title_download_templates),
@@ -210,7 +212,7 @@ object DownloadTemplatesScreen : ScrollableSettingsScreen {
           item {
             Surface(
               shape = RoundedCornerShape(22.dp),
-              color = cs.surfaceContainer,
+              color = OndaliraSurface.cardColor(),
               border = BorderStroke(1.dp, cs.primary.copy(alpha = 0.42f)),
               modifier = Modifier.fillMaxWidth().padding(horizontal = SettingsLayout.horizontalMargin, vertical = 10.dp),
             ) {
@@ -277,8 +279,8 @@ object DownloadTemplatesScreen : ScrollableSettingsScreen {
           item {
             Surface(
               shape = RoundedCornerShape(20.dp),
-              color = cs.surfaceContainer,
-              border = BorderStroke(0.85.dp, cs.outlineVariant.copy(alpha = 0.28f)),
+              color = OndaliraSurface.cardColor(),
+              border = OndaliraSurface.cardBorder(),
               modifier = Modifier.fillMaxWidth().padding(horizontal = SettingsLayout.horizontalMargin, vertical = 6.dp),
             ) {
               Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -416,8 +418,8 @@ object DownloadTemplatesScreen : ScrollableSettingsScreen {
                 subscriptions.forEach { sub ->
                   Surface(
                     shape = RoundedCornerShape(14.dp),
-                    color = cs.surfaceContainerHigh,
-                    border = BorderStroke(0.75.dp, cs.outlineVariant.copy(alpha = 0.24f)),
+                    color = OndaliraSurface.cardColor(elevated = true),
+                    border = OndaliraSurface.cardBorder(),
                     modifier = Modifier.fillMaxWidth(),
                   ) {
                     Row(
@@ -446,8 +448,8 @@ object DownloadTemplatesScreen : ScrollableSettingsScreen {
             val shape = RoundedCornerShape(18.dp)
             Surface(
               shape = shape,
-              color = cs.surfaceContainer,
-              border = BorderStroke(0.95.dp, cs.outlineVariant.copy(alpha = 0.45f)),
+              color = OndaliraSurface.cardColor(),
+              border = OndaliraSurface.cardBorder(),
               modifier = Modifier.fillMaxWidth().padding(horizontal = SettingsLayout.horizontalMargin, vertical = 4.dp),
             ) {
               Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {

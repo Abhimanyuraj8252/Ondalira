@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import app.gyrolet.mpvrx.R
 import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
+import app.gyrolet.mpvrx.ui.theme.OndaliraSurface
 import app.gyrolet.mpvrx.ui.theme.WallpaperPreset
 import app.gyrolet.mpvrx.ui.theme.createWallpaperPresetBitmap
 import app.gyrolet.mpvrx.ui.theme.loadWallpaperBitmap
@@ -97,7 +98,7 @@ internal fun WallpaperPreferenceCard(
           Modifier
             .size(width = 54.dp, height = 84.dp)
             .clip(thumbShape)
-            .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+            .background(OndaliraSurface.wellColor())
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, thumbShape),
         contentAlignment = Alignment.Center,
       ) {

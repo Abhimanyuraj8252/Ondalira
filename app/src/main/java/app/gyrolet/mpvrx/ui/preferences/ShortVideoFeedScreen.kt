@@ -66,6 +66,8 @@ import androidx.media3.ui.PlayerView
 import app.gyrolet.mpvrx.ui.components.AppToast
 import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
+import app.gyrolet.mpvrx.ui.theme.OndaliraControls
+import app.gyrolet.mpvrx.ui.theme.OndaliraSurface
 import app.gyrolet.mpvrx.ui.utils.LocalBackStack
 import app.gyrolet.mpvrx.ui.utils.popSafely
 import app.gyrolet.mpvrx.utils.history.HiddenHistory
@@ -290,6 +292,8 @@ object ShortVideoFeedScreen : ScrollableSettingsScreen {
     LaunchedEffect(speed) { exoPlayer.setPlaybackSpeed(speed) }
 
     Scaffold(
+      containerColor = OndaliraControls.pageColor(),
+      contentWindowInsets = settingsContentWindowInsets(),
       topBar = {
         SettingsTopAppBar(
           title = androidx.compose.ui.res.stringResource(app.gyrolet.mpvrx.R.string.ond_title_short_video_feed),
@@ -305,7 +309,7 @@ object ShortVideoFeedScreen : ScrollableSettingsScreen {
         ) {
           Surface(
             shape = MaterialTheme.shapes.extraLarge,
-            color = cs.surfaceContainer,
+            color = OndaliraSurface.cardColor(),
             border = BorderStroke(1.dp, cs.primary.copy(alpha = 0.42f)),
             modifier = Modifier.fillMaxWidth(),
           ) {

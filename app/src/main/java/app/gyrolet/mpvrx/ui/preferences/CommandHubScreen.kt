@@ -2,7 +2,6 @@
 package app.gyrolet.mpvrx.ui.preferences
 
 import app.gyrolet.mpvrx.ui.theme.OndaliraControls
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -49,6 +48,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
 import org.koin.compose.koinInject
+import app.gyrolet.mpvrx.ui.theme.OndaliraSurface
 
 internal data class CommandAction(
   val title: String,
@@ -139,6 +139,7 @@ object CommandHubScreen : ScrollableSettingsScreen {
 
     Scaffold(
       containerColor = OndaliraControls.pageColor(),
+      contentWindowInsets = settingsContentWindowInsets(),
       topBar = {
         SettingsTopAppBar(
           title = androidx.compose.ui.res.stringResource(app.gyrolet.mpvrx.R.string.ond_title_command_hub),
@@ -235,8 +236,8 @@ object CommandHubScreen : ScrollableSettingsScreen {
                 .clip(shape)
                 .clickable { backstack.navigateTo(action.target) },
             shape = shape,
-            color = cs.surfaceContainer,
-            border = BorderStroke(0.95.dp, cs.outlineVariant.copy(alpha = 0.45f)),
+            color = OndaliraSurface.cardColor(),
+            border = OndaliraSurface.cardBorder(),
           ) {
             Row(
               modifier = Modifier.fillMaxWidth().padding(14.dp),

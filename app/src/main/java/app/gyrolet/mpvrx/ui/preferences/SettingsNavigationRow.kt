@@ -42,6 +42,7 @@ import app.gyrolet.mpvrx.ui.icons.AppIcon
 import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.player.controls.components.tvFocusHighlight
+import app.gyrolet.mpvrx.ui.theme.OndaliraSurface
 import app.gyrolet.mpvrx.ui.theme.animatedConnectedContainerColor
 import app.gyrolet.mpvrx.ui.theme.appPressFeedback
 
@@ -73,7 +74,7 @@ internal fun SettingsNavigationRow(
       selected = false,
       pressed = pressed,
       enabled = interactive,
-      containerColor = colors.surfaceContainerLow,
+      containerColor = OndaliraSurface.insetColor(),
     )
   Row(
     modifier =

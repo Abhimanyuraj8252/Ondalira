@@ -67,6 +67,7 @@ import okhttp3.Request
 import org.koin.compose.koinInject
 import org.xmlpull.v1.XmlPullParser
 import java.io.StringReader
+import app.gyrolet.mpvrx.ui.theme.OndaliraSurface
 
 @Serializable
 data class PodcastEpisode(
@@ -300,6 +301,7 @@ object PodcastLibraryScreen : ScrollableSettingsScreen {
 
     Scaffold(
       containerColor = OndaliraControls.pageColor(),
+      contentWindowInsets = settingsContentWindowInsets(),
       topBar = {
         SettingsTopAppBar(
           title = androidx.compose.ui.res.stringResource(app.gyrolet.mpvrx.R.string.ond_title_podcasts),
@@ -316,7 +318,7 @@ object PodcastLibraryScreen : ScrollableSettingsScreen {
           item {
             Surface(
               shape = RoundedCornerShape(22.dp),
-              color = cs.surfaceContainer,
+              color = OndaliraSurface.cardColor(),
               border = BorderStroke(1.dp, cs.primary.copy(alpha = 0.42f)),
               modifier = Modifier.fillMaxWidth().padding(horizontal = SettingsLayout.horizontalMargin, vertical = 10.dp),
             ) {
@@ -364,8 +366,8 @@ object PodcastLibraryScreen : ScrollableSettingsScreen {
               val estBytes = plan.sumOf { it.estimatedTotalBytes }
               Surface(
                 shape = RoundedCornerShape(20.dp),
-                color = cs.surfaceContainer,
-                border = BorderStroke(0.85.dp, cs.outlineVariant.copy(alpha = 0.28f)),
+                color = OndaliraSurface.cardColor(),
+                border = OndaliraSurface.cardBorder(),
                 modifier = Modifier.fillMaxWidth().padding(horizontal = SettingsLayout.horizontalMargin, vertical = 6.dp),
               ) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -568,8 +570,8 @@ object PodcastLibraryScreen : ScrollableSettingsScreen {
               items(feed.episodes.distinctBy { it.id }, key = { "${feed.url}_${it.id}" }) { ep ->
                 Surface(
                   shape = RoundedCornerShape(16.dp),
-                  color = cs.surfaceContainer,
-                  border = BorderStroke(0.9.dp, cs.outlineVariant.copy(alpha = 0.4f)),
+                  color = OndaliraSurface.cardColor(),
+                  border = OndaliraSurface.cardBorder(),
                   modifier = Modifier.fillMaxWidth().padding(horizontal = SettingsLayout.horizontalMargin, vertical = 4.dp),
                 ) {
                   Row(

@@ -106,6 +106,7 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import kotlin.math.abs
 import app.gyrolet.mpvrx.ui.components.AppToast as Toast
+import app.gyrolet.mpvrx.ui.theme.OndaliraSurface
 
 /**
  * Launcher icon builder: a live preview, a swipeable row of backgrounds and the logos that read on
@@ -230,7 +231,7 @@ object AppIconPreferencesScreen : ScrollableSettingsScreen {
                     animatedConnectedContainerColor(
                       selected = selected,
                       pressed = pressed,
-                      containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                      containerColor = OndaliraSurface.insetColor(),
                     ),
                   shape = shape,
                 ) {

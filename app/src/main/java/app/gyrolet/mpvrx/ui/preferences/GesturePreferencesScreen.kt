@@ -57,6 +57,7 @@ import app.gyrolet.mpvrx.presentation.components.AppDialogTextButton as TextButt
 import app.gyrolet.mpvrx.presentation.components.AppTextField as OutlinedTextField
 import app.gyrolet.mpvrx.ui.preferences.components.AppListPreference as ListPreference
 import app.gyrolet.mpvrx.ui.preferences.components.AppSliderPreference as SliderPreference
+import app.gyrolet.mpvrx.ui.theme.OndaliraSurface
 
 @Serializable
 object GesturePreferencesScreen : ScrollableSettingsScreen {
@@ -773,7 +774,7 @@ private fun InputConfKeysInfoBlock(
       modifier
         .fillMaxWidth()
         .padding(horizontal = 16.dp, vertical = 12.dp)
-        .background(cs.surfaceContainerHigh, blockShape)
+        .background(OndaliraSurface.cardColor(elevated = true), blockShape)
         .border(0.8.dp, cs.outlineVariant.copy(alpha = 0.28f), blockShape)
         .padding(horizontal = 14.dp, vertical = 12.dp),
     verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -791,7 +792,7 @@ private fun InputConfKeysInfoBlock(
         Box(
           modifier =
             Modifier
-              .background(cs.surfaceContainerHighest, chipShape)
+              .background(OndaliraSurface.wellColor(), chipShape)
               .border(0.75.dp, cs.outlineVariant.copy(alpha = 0.3f), chipShape)
               .padding(horizontal = 8.dp, vertical = 4.dp),
         ) {

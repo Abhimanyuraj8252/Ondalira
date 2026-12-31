@@ -1,0 +1,363 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+package app.gyrolet.mpvrx.ui.preferences
+
+import kotlinx.serialization.Serializable
+
+/**
+ * Extension-point registry: the single source of truth for every stable ID a
+ * plugin can target. The in-app catalog page, the developer-mode inspector,
+ * the Plugin Studio point picker and the docs/PLUGIN_SYSTEM.md table all read/mirror
+ * this list; an ID exists here only when a real host surface renders or
+ * dispatches it (no catalog-only IDs).
+ *
+ * How a plugin uses an ID:
+ *  - UI_POINT: manifest `contributions: [{point, type, title, ...}]` renders
+ *    a dynamic UI element at that point (button/text/toggle/slider).
+ *  - ACTION_SLOT: manifest `actions: [{id, slot, title}]` renders a button
+ *    in that player sheet.
+ *  - EVENT: manifest action with the event id + `events.subscribe`; the host
+ *    dispatches `onEvent(ctx, event)` automatically.
+ *  - COMMAND: returned in the JS result `commands` array, broker-checked.
+ *  - CAPABILITY: permission-gated ctx snapshot / mediated surface.
+ */
+internal enum class ExtensionPointKind { UI_POINT, ACTION_SLOT, EVENT, COMMAND, CAPABILITY }
+
+internal data class ExtensionPoint(
+  val id: String,
+  val title: String,
+  val kind: ExtensionPointKind,
+  /** Where in the app this point lives. */
+  val location: String,
+  /** What a plugin can do here. */
+  val capability: String,
+  /** How to target it from a manifest / JS result. */
+  val usage: String,
+  val requiredPermissions: List<String> = emptyList(),
+)
+
+internal object ExtensionPointRegistry {
+  val points: List<ExtensionPoint> =
+    listOf(
+      // ── Dynamic UI contribution points (rendered by PluginContributionHost) ──
+      ExtensionPoint(
+        "home.top", "Home top", ExtensionPointKind.UI_POINT,
+        "Home / folder list, below the top bar",
+        "Render your own button, text, toggle or slider at the top of Home; colors are yours.",
+        "manifest contributions[] with point=\"home.top\"",
+        listOf("ui.action"),
+      ),
+      ExtensionPoint(
+        "settings.top", "Settings top", ExtensionPointKind.UI_POINT,
+        "Settings screen, below the Plugins banner",
+        "Render your own button, text, toggle or slider at the top of Settings.",
+        "manifest contributions[] with point=\"settings.top\"",
+        listOf("ui.action"),
+      ),
+      ExtensionPoint(
+        "profile.top", "Profile top", ExtensionPointKind.UI_POINT,
+        "Profile screen, top section",
+        "Render your own button, text, toggle or slider on the Profile screen.",
+        "manifest contributions[] with point=\"profile.top\"",
+        listOf("ui.action"),
+      ),
+      ExtensionPoint(
+        "tools.top", "Tools top", ExtensionPointKind.UI_POINT,
+        "Tools hub screen, top section",
+        "Render your own button, text, toggle or slider in the Tools hub.",
+        "manifest contributions[] with point=\"tools.top\"",
+        listOf("ui.action"),
+      ),
+      ExtensionPoint(
+        "plugins.top", "Plugins top", ExtensionPointKind.UI_POINT,
+        "Plugins screen, top section",
+        "Render your own button, text, toggle or slider on the Plugins screen.",
+        "manifest contributions[] with point=\"plugins.top\"",
+        listOf("ui.action"),
+      ),
+      ExtensionPoint(
+        "downloads.top", "Downloads top", ExtensionPointKind.UI_POINT,
+        "Downloads screen, top section",
+        "Render your own button, text, toggle or slider on the Downloads screen.",
+        "manifest contributions[] with point=\"downloads.top\"",
+        listOf("ui.action"),
+      ),
+      ExtensionPoint(
+        "playlists.top", "Playlists top", ExtensionPointKind.UI_POINT,
+        "Playlists screen, top section",
+        "Render your own button, text, toggle or slider on the Playlists screen.",
+        "manifest contributions[] with point=\"playlists.top\"",
+        listOf("ui.action"),
+      ),
+      ExtensionPoint(
+        "recents.top", "Recents top", ExtensionPointKind.UI_POINT,
+        "Recently played screen, top section",
+        "Render your own button, text, toggle or slider on Recently Played.",
+        "manifest contributions[] with point=\"recents.top\"",
+        listOf("ui.action"),
+      ),
+      // ── Player action slots ──
+      ExtensionPoint(
+        "player.more", "Player More sheet", ExtensionPointKind.ACTION_SLOT,
+        "Player → More sheet",
+        "Action button in the player's More sheet; tap runs your onAction with live playback ctx.",
+        "manifest actions[] with slot=\"player.more\" (also contributions point)",
+        listOf("player.read", "ui.action"),
+      ),
+      ExtensionPoint(
+        "player.chapters", "Player Chapters sheet", ExtensionPointKind.ACTION_SLOT,
+        "Player → Chapters sheet",
+        "Action button in Chapters; can write scene bookmarks (markers.write).",
+        "manifest actions[] with slot=\"player.chapters\" (also contributions point)",
+        listOf("player.read", "ui.action"),
+      ),
+      ExtensionPoint(
+        "player.panel", "Player panel", ExtensionPointKind.ACTION_SLOT,
+        "Player → More sheet panel surface",
+        "Action button whose result can publish a multi-line panel (ui.panel).",
+        "manifest actions[] with slot=\"player.panel\" + ui.panel permission",
+        listOf("player.read", "ui.action", "ui.panel"),
+      ),
+      // ── Playback events ──
+      ExtensionPoint(
+        "playback_started", "Playback started", ExtensionPointKind.EVENT,
+        "Player session",
+        "onEvent runs automatically when playback first starts for a loaded item.",
+        "manifest action id=\"playback_started\" + events.subscribe + onEvent entry",
+        listOf("events.subscribe"),
+      ),
+      ExtensionPoint(
+        "playback_paused", "Playback paused", ExtensionPointKind.EVENT,
+        "Player session",
+        "onEvent runs when the user pauses after playback started.",
+        "manifest action id=\"playback_paused\" + events.subscribe + onEvent entry",
+        listOf("events.subscribe"),
+      ),
+      ExtensionPoint(
+        "playback_resumed", "Playback resumed", ExtensionPointKind.EVENT,
+        "Player session",
+        "onEvent runs when playback resumes after a pause.",
+        "manifest action id=\"playback_resumed\" + events.subscribe + onEvent entry",
+        listOf("events.subscribe"),
+      ),
+      ExtensionPoint(
+        "playback_completed", "Playback completed", ExtensionPointKind.EVENT,
+        "Player session",
+        "onEvent runs on natural end of file (not on user stop/error).",
+        "manifest action id=\"playback_completed\" + events.subscribe + onEvent entry",
+        listOf("events.subscribe"),
+      ),
+      ExtensionPoint(
+        "chapter_changed", "Chapter changed", ExtensionPointKind.EVENT,
+        "Player session",
+        "onEvent runs when the mpv chapter index changes during playback/seek.",
+        "manifest action id=\"chapter_changed\" + events.subscribe + onEvent entry",
+        listOf("events.subscribe"),
+      ),
+      ExtensionPoint(
+        "track_changed", "Track changed", ExtensionPointKind.EVENT,
+        "Player session",
+        "onEvent runs when the selected audio/subtitle track changes.",
+        "manifest action id=\"track_changed\" + events.subscribe + onEvent entry",
+        listOf("events.subscribe"),
+      ),
+      // ── Host commands (JS result commands[]) ──
+      ExtensionPoint(
+        "command.play", "Play", ExtensionPointKind.COMMAND, "Player",
+        "Resume playback.", "commands: [{op:\"play\"}]", listOf("player.control"),
+      ),
+      ExtensionPoint(
+        "command.pause", "Pause", ExtensionPointKind.COMMAND, "Player",
+        "Pause playback.", "commands: [{op:\"pause\"}]", listOf("player.control"),
+      ),
+      ExtensionPoint(
+        "command.togglePause", "Toggle pause", ExtensionPointKind.COMMAND, "Player",
+        "Toggle play/pause.", "commands: [{op:\"togglePause\"}]", listOf("player.control"),
+      ),
+      ExtensionPoint(
+        "command.seekTo", "Seek to", ExtensionPointKind.COMMAND, "Player",
+        "Seek to positionMs.", "commands: [{op:\"seekTo\", positionMs}]", listOf("player.control"),
+      ),
+      ExtensionPoint(
+        "command.seekBy", "Seek by", ExtensionPointKind.COMMAND, "Player",
+        "Seek by offsetMs (forward/back).", "commands: [{op:\"seekBy\", offsetMs}]",
+        listOf("player.control"),
+      ),
+      ExtensionPoint(
+        "command.setSpeed", "Set speed", ExtensionPointKind.COMMAND, "Player",
+        "Set playback speed 0.1–8.0.", "commands: [{op:\"setSpeed\", speed}]",
+        listOf("player.control"),
+      ),
+      ExtensionPoint(
+        "command.queueAdd", "Queue add", ExtensionPointKind.COMMAND, "Player queue",
+        "Add a file/content/http(s) URI to the queue (next=true plays next).",
+        "commands: [{op:\"queueAdd\", uri, title, next}]", listOf("queue.write"),
+      ),
+      ExtensionPoint(
+        "command.queueRemove", "Queue remove", ExtensionPointKind.COMMAND, "Player queue",
+        "Remove queue item by index.", "commands: [{op:\"queueRemove\", index}]",
+        listOf("queue.write"),
+      ),
+      ExtensionPoint(
+        "command.queueMove", "Queue move", ExtensionPointKind.COMMAND, "Player queue",
+        "Move queue item fromIndex → toIndex.",
+        "commands: [{op:\"queueMove\", fromIndex, toIndex}]", listOf("queue.write"),
+      ),
+      ExtensionPoint(
+        "command.downloadEnqueue", "Download enqueue", ExtensionPointKind.COMMAND, "Downloads",
+        "Enqueue an http/https URL into the in-app download engine.",
+        "commands: [{op:\"downloadEnqueue\", url, title}]", listOf("downloads.enqueue"),
+      ),
+      ExtensionPoint(
+        "command.subtitleAdd", "Subtitle add", ExtensionPointKind.COMMAND, "Player subtitles",
+        "Add a subtitle from a file/content URI or inline content.",
+        "commands: [{op:\"subtitleAdd\", uri|content, fileName, title}]",
+        listOf("subtitles.write"),
+      ),
+      ExtensionPoint(
+        "command.subtitleSelect", "Subtitle select", ExtensionPointKind.COMMAND,
+        "Player subtitles",
+        "Select subtitle track by id (0 = off).",
+        "commands: [{op:\"subtitleSelect\", trackId}]", listOf("subtitles.write"),
+      ),
+      ExtensionPoint(
+        "command.filePick", "File pick", ExtensionPointKind.COMMAND, "System picker",
+        "Ask the user to pick a file (SAF); result arrives as ctx.pickedFile next run.",
+        "commands: [{op:\"filePick\", mimeType}]", listOf("files.pick"),
+      ),
+      ExtensionPoint(
+        "command.fileExport", "File export", ExtensionPointKind.COMMAND, "System picker",
+        "Export inline content or a library item to a user-chosen location.",
+        "commands: [{op:\"fileExport\", content|uri, fileName, mimeType}]",
+        listOf("files.export"),
+      ),
+      ExtensionPoint(
+        "command.libraryRename", "Library rename", ExtensionPointKind.COMMAND, "Library",
+        "Rename a library item after user confirmation.",
+        "commands: [{op:\"libraryRename\", uri, newName}]", listOf("library.edit"),
+      ),
+      ExtensionPoint(
+        "command.libraryDelete", "Library delete", ExtensionPointKind.COMMAND, "Library",
+        "Delete a library item after user confirmation.",
+        "commands: [{op:\"libraryDelete\", uri}]", listOf("library.edit"),
+      ),
+      ExtensionPoint(
+        "command.libraryMove", "Library move", ExtensionPointKind.COMMAND, "Library",
+        "Move a library item to a library folder after user confirmation.",
+        "commands: [{op:\"libraryMove\", uri, destinationPath}]", listOf("library.edit"),
+      ),
+      ExtensionPoint(
+        "command.themeSet", "Theme set", ExtensionPointKind.COMMAND, "App theme",
+        "Apply your accent/surface hex colors (contrast-safe, reverted on disable).",
+        "commands: [{op:\"themeSet\", accent, surface}]", listOf("ui.theme"),
+      ),
+      ExtensionPoint(
+        "command.themeClear", "Theme clear", ExtensionPointKind.COMMAND, "App theme",
+        "Remove your theme tokens.", "commands: [{op:\"themeClear\"}]", listOf("ui.theme"),
+      ),
+      ExtensionPoint(
+        "command.toolRun", "Tool run", ExtensionPointKind.COMMAND, "Tools hub",
+        "Open a whitelisted in-app tool after user confirmation.",
+        "commands: [{op:\"toolRun\", toolId}]", listOf("tools.run"),
+      ),
+      ExtensionPoint(
+        "command.network.request", "Network request", ExtensionPointKind.COMMAND, "Network",
+        "Host-executed https GET/POST to your manifest allowedDomains; result as ctx.networkResult next run.",
+        "commands: [{op:\"network.request\", url, method, headers, body}] + allowedDomains",
+        listOf("network.request"),
+      ),
+      // ── Capabilities / surfaces ──
+      ExtensionPoint(
+        "ctx.player", "Player snapshot", ExtensionPointKind.CAPABILITY, "JS ctx",
+        "Live player state snapshot in ctx.player.",
+        "declare player.control (or queue.write)", listOf("player.control"),
+      ),
+      ExtensionPoint(
+        "ctx.queue", "Queue snapshot", ExtensionPointKind.CAPABILITY, "JS ctx",
+        "Playback queue snapshot in ctx.queue.", "declare queue.write", listOf("queue.write"),
+      ),
+      ExtensionPoint(
+        "ctx.library", "Library snapshot", ExtensionPointKind.CAPABILITY, "JS ctx",
+        "Read-only media library snapshot in ctx.library.",
+        "declare library.read", listOf("library.read"),
+      ),
+      ExtensionPoint(
+        "ctx.subtitles", "Subtitles snapshot", ExtensionPointKind.CAPABILITY, "JS ctx",
+        "Subtitle tracks + active line in ctx.subtitles.",
+        "declare subtitles.read", listOf("subtitles.read"),
+      ),
+      ExtensionPoint(
+        "ctx.downloads", "Downloads snapshot", ExtensionPointKind.CAPABILITY, "JS ctx",
+        "Downloads snapshot in ctx.downloads (no URLs/headers).",
+        "declare downloads.read", listOf("downloads.read"),
+      ),
+      ExtensionPoint(
+        "ctx.storage", "Private storage", ExtensionPointKind.CAPABILITY, "JS ctx",
+        "Per-plugin key/value storage: read ctx.storage, write via result storage mutations.",
+        "declare storage.private", listOf("storage.private"),
+      ),
+      ExtensionPoint(
+        "ctx.settings", "Own settings", ExtensionPointKind.CAPABILITY, "JS ctx + Plugins UI",
+        "Declare settings in the manifest; host renders them and passes ctx.settings.",
+        "manifest settings[] + settings.own", listOf("settings.own"),
+      ),
+      ExtensionPoint(
+        "ctx.networkResult", "Network result", ExtensionPointKind.CAPABILITY, "JS ctx",
+        "Outcome of your last network.request (status, headers, body, truncated).",
+        "declare network.request + allowedDomains", listOf("network.request"),
+      ),
+      ExtensionPoint(
+        "ctx.pickedFile", "Picked file", ExtensionPointKind.CAPABILITY, "JS ctx",
+        "File the user picked for you (uri/name/mime/size).",
+        "declare files.pick", listOf("files.pick"),
+      ),
+      ExtensionPoint(
+        "result.bookmark", "Bookmark result", ExtensionPointKind.CAPABILITY, "Player",
+        "Return type=bookmark to save a scene bookmark at the current position.",
+        "return JSON.stringify({type:\"bookmark\", text})", listOf("markers.write"),
+      ),
+      ExtensionPoint(
+        "result.panel", "Panel result", ExtensionPointKind.CAPABILITY, "Player More sheet",
+        "Return panel lines rendered in the player panel surface.",
+        "return JSON.stringify({type:\"panel\", text, panelLines:[...]})", listOf("ui.panel"),
+      ),
+      ExtensionPoint(
+        "result.toast", "Toast result", ExtensionPointKind.CAPABILITY, "App",
+        "Return a short string or type=toast to show a message.",
+        "return \"text\" or JSON.stringify({type:\"toast\", text})", listOf("ui.action"),
+      ),
+    )
+
+  fun byId(id: String): ExtensionPoint? = points.firstOrNull { it.id == id }
+
+  /** Points a dynamic UI contribution may target. */
+  val uiPoints: List<ExtensionPoint> =
+    points.filter { it.kind == ExtensionPointKind.UI_POINT || it.kind == ExtensionPointKind.ACTION_SLOT }
+
+  fun isUiPoint(id: String): Boolean = uiPoints.any { it.id == id }
+}
+
+/**
+ * One dynamic UI element a bundle contributes to an extension point.
+ * Rendered by the host (PluginContributionHost) with the plugin's own
+ * colors; button/toggle/slider interactions run [actionId] through the same
+ * broker-checked BundleActions.execute path as player slot buttons.
+ */
+@Serializable
+data class PluginContribution(
+  /** Extension point ID from ExtensionPointRegistry.uiPoints. */
+  val point: String,
+  /** button | text | toggle | slider */
+  val type: String = "button",
+  val title: String,
+  val text: String = "",
+  /** Manifest action to run on tap/toggle/slider change (not for text). */
+  val actionId: String = "",
+  /** #RRGGBB or #AARRGGBB text/accent color; empty = theme default. */
+  val colorHex: String = "",
+  /** #RRGGBB or #AARRGGBB background color; empty = theme default. */
+  val backgroundHex: String = "",
+  /** Slider range / toggle+slider initial value. */
+  val minValue: Double = 0.0,
+  val maxValue: Double = 100.0,
+  val initialValue: Double = 0.0,
+)

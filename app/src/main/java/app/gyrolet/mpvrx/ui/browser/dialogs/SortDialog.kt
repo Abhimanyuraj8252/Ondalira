@@ -85,6 +85,7 @@ import app.gyrolet.mpvrx.ui.theme.AppShapeScale
 import app.gyrolet.mpvrx.ui.utils.rememberAppHaptics
 import kotlin.math.roundToInt
 import app.gyrolet.mpvrx.ui.components.AppSlider as Slider
+import app.gyrolet.mpvrx.ui.theme.OndaliraSurface
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -897,7 +898,7 @@ internal fun LibraryFilters() {
   val marked = master && scanMarkers && names.any(isNoMedia) && ignored.none(isNoMedia)
   val colors = MaterialTheme.colorScheme
   Column(Modifier.fillMaxWidth().padding(vertical = 8.dp).clip(MaterialTheme.shapes.large)
-    .background(colors.surfaceContainer)) {
+    .background(OndaliraSurface.cardColor())) {
     Row(Modifier.fillMaxWidth().clickable { prefs.filtersExpanded.set(!expanded) }.padding(14.dp),
       verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
       Icon(Icons.RoundedFilled.Tune, null, tint = colors.primary)

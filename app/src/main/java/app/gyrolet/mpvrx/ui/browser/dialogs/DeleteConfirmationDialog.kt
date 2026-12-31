@@ -36,6 +36,7 @@ import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.presentation.components.AppAlertDialog as AlertDialog
 import app.gyrolet.mpvrx.presentation.components.AppDialogTextButton as TextButton
+import app.gyrolet.mpvrx.ui.theme.OndaliraSurface
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -113,7 +114,7 @@ fun DeleteConfirmationDialog(
           Card(
             colors =
               CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                containerColor = OndaliraSurface.cardColor(elevated = true),
               ),
             shape = MaterialTheme.shapes.large,
             modifier = Modifier.fillMaxWidth(),

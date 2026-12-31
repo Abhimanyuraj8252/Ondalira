@@ -89,6 +89,10 @@ fun MoreSheet(
   anime4KEnabled: Boolean = true,
   showStatistics: Boolean = true,
   modifier: Modifier = Modifier,
+  // V2 plugin contributions for the player.more / player.panel slots
+  // (action buttons + panel/request surfaces), supplied by PlayerSheets.
+  // Renders nothing when no enabled bundle contributes to these slots.
+  pluginContent: @Composable () -> Unit = {},
 ) {
   val advancedPreferences = koinInject<AdvancedPreferences>()
   val statisticsPage by advancedPreferences.enabledStatisticsPage.collectAsState()
@@ -180,6 +184,7 @@ fun MoreSheet(
         onStatisticsPageSelected = { page ->
           PlaybackSession.setStatisticsPage(page)
         },
+        pluginContent = pluginContent,
       )
     } else {
     Column(
@@ -258,6 +263,7 @@ fun MoreSheet(
           }
         }
       }
+      pluginContent()
     }
     }
   }
@@ -308,6 +314,7 @@ private fun MoreOverlayBody(
   anime4KEnabled: Boolean,
   onAnime4KModeSelected: (Anime4KManager.Mode) -> Unit,
   onStatisticsPageSelected: (Int) -> Unit,
+  pluginContent: @Composable () -> Unit = {},
 ) {
   val statsLabels =
     (0..8).map { page ->
@@ -412,12 +419,19 @@ private fun MoreOverlayBody(
           onSelect = { index -> onAnime4KModeSelected(animeModes[index]) },
         )
       }
+      pluginContent()
     }
   }
 
   BoxWithConstraints(Modifier.fillMaxWidth()) {
     if (!showStatistics && !anime4KUiState.isAvailable) {
-      toolsColumn(scrollable = true)
+      Column(
+        modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+      ) {
+        toolsColumn(scrollable = false)
+        pluginContent()
+      }
     } else if (maxWidth >= 540.dp) {
       // Audio-sheet style: tools in their own column, options in a second column;
       // each column scrolls independently within the available height.

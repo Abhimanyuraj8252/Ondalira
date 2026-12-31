@@ -82,6 +82,7 @@ import app.gyrolet.mpvrx.ui.utils.popSafely
 import app.gyrolet.mpvrx.ui.utils.rememberAppHaptics
 import kotlinx.serialization.Serializable
 import org.koin.compose.koinInject
+import app.gyrolet.mpvrx.ui.theme.OndaliraSurface
 
 /** Which media shows the playback notification, and its buttons beside the playback controls per kind of media. */
 @Serializable
@@ -339,7 +340,7 @@ private fun SettingsCard(
   Surface(
     modifier = modifier,
     shape = rememberConnectedShape(index, count, ConnectedLayout.Vertical),
-    color = MaterialTheme.colorScheme.surfaceContainerLow,
+    color = OndaliraSurface.insetColor(),
     content = content,
   )
 }
@@ -390,13 +391,13 @@ private fun NotificationPreview(
       Modifier
         .fillMaxWidth()
         .alpha(if (hidden) HIDDEN_PREVIEW_ALPHA else 1f)
-        .background(colors.surfaceContainerHighest, RoundedCornerShape(20.dp))
+        .background(OndaliraSurface.wellColor(), RoundedCornerShape(20.dp))
         .padding(16.dp)
         .clearAndSetSemantics { },
     ) {
       Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Box(
-          Modifier.size(40.dp).background(colors.surfaceContainerHigh, RoundedCornerShape(8.dp)),
+          Modifier.size(40.dp).background(OndaliraSurface.cardColor(elevated = true), RoundedCornerShape(8.dp)),
           contentAlignment = Alignment.Center,
         ) {
           Icon(profile.icon, null, tint = colors.onSurfaceVariant, modifier = Modifier.size(20.dp))

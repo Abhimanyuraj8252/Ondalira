@@ -83,6 +83,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import app.gyrolet.mpvrx.presentation.components.AppAlertDialog as AlertDialog
 import app.gyrolet.mpvrx.presentation.components.AppDialogTextButton as TextButton
+import app.gyrolet.mpvrx.ui.theme.OndaliraSurface
 
 private val IDENTIFIABLE_TYPES = setOf("Movie", "Series", "BoxSet", "MusicAlbum", "Person")
 private val NO_YEAR_TYPES = setOf("BoxSet", "MusicAlbum", "Person")
@@ -246,7 +247,7 @@ fun JellyfinIdentifySheet(
 
   ResponsiveBottomSheet(
     onDismissRequest = { if (!isApplying) onDismiss() },
-    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+    containerColor = OndaliraSurface.insetColor(),
     contentColor = MaterialTheme.colorScheme.onSurface,
   ) {
     Column(

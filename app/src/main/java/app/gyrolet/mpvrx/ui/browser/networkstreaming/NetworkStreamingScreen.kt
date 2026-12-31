@@ -128,6 +128,7 @@ import kotlinx.serialization.Serializable
 import org.koin.compose.koinInject
 import app.gyrolet.mpvrx.presentation.components.AppTextField as OutlinedTextField
 import app.gyrolet.mpvrx.ui.utils.NavigationBackHandler as BackHandler
+import app.gyrolet.mpvrx.ui.theme.OndaliraSurface
 
 private const val VIEWED_TORRENT_FILES_PREFS = "torrent_viewed_files"
 
@@ -1440,7 +1441,7 @@ private fun RecentStreamRow(
     onClick = onPlay,
     modifier = Modifier.fillMaxWidth(),
     shape = MaterialTheme.shapes.large,
-    color = MaterialTheme.colorScheme.surfaceContainerLow,
+    color = OndaliraSurface.insetColor(),
   ) {
     Row(
       modifier = Modifier.fillMaxWidth().padding(start = 14.dp, end = 4.dp),

@@ -215,6 +215,7 @@ data class WallpaperEditorScreen(
         }
       }
     Scaffold(
+      containerColor = OndaliraControls.pageColor(),
       topBar = {
         TopAppBar(
           modifier = androidx.compose.ui.Modifier.ondaliraHeader(),

@@ -146,6 +146,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 import app.gyrolet.mpvrx.ui.components.AppToast as Toast
+import app.gyrolet.mpvrx.ui.theme.OndaliraSurface
 
 internal fun JellyfinItem.qualityFormatBadges(): List<PlaybackFormatBadge> =
   buildList {
@@ -421,7 +422,7 @@ private fun CarouselItemScope.JellyfinHeroSlide(
         .tvFocusHighlight(MaterialTheme.shapes.extraLarge, clipToShape = false)
         .onFocusChanged { if (isTelevision && it.hasFocus && !isCurrent) onReveal() }
         .tvFocusGroup()
-        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+        .background(OndaliraSurface.cardColor(elevated = true))
         .clickable(
           onClickLabel = stringResource(R.string.jellyfin_details),
           onClick = { if (isCurrent) onDetails() else onReveal() },
@@ -849,7 +850,7 @@ fun JellyfinSectionHeader(
           Modifier
             .size(42.dp)
             .clip(CircleShape)
-            .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+            .background(OndaliraSurface.wellColor()),
         contentAlignment = Alignment.Center,
       ) {
         if (!personAvatar.primaryImageTag.isNullOrBlank()) {
@@ -1293,7 +1294,7 @@ fun JellyfinResumeCard(
           .tvFocusMemory(listOf("JellyfinResumeCard", server.id, item.id))
           .tvFocusHighlight(artworkShape, focusedScale = 1.03f)
           .then(posterBorderModifier)
-          .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+          .background(OndaliraSurface.wellColor())
           .tvContextMenu(onLongClick)
           .combinedClickable(
             onClick = onClick,
@@ -1521,7 +1522,7 @@ fun JellyfinPosterCard(
           .fillMaxWidth()
           .aspectRatio(2f / 3f)
           .clip(posterShape)
-          .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+          .background(OndaliraSurface.wellColor())
           .then(selectionBorderModifier),
     ) {
       if (!posterImageTag.isNullOrBlank()) {
@@ -1738,7 +1739,7 @@ fun JellyfinMusicCard(
           .tvFocusMemory(listOf("JellyfinMusicCard", server.id, item.id))
           .tvFocusHighlight(artworkShape, focusedScale = 1.03f)
           .then(posterBorderModifier)
-          .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+          .background(OndaliraSurface.wellColor())
           .tvContextMenu(onLongClick)
           .combinedClickable(
             onClick = onClick,
@@ -1945,7 +1946,7 @@ private fun LibraryArtwork(
   icon: app.gyrolet.mpvrx.ui.icons.AppIcon,
   modifier: Modifier = Modifier,
 ) {
-  Box(modifier = modifier.background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
+  Box(modifier = modifier.background(OndaliraSurface.wellColor())) {
     if (url != null) {
       RemoteImage(
         url = url,
@@ -2210,7 +2211,7 @@ fun JellyfinEpisodeCard(
             .width(112.dp)
             .aspectRatio(16f / 9f)
             .clip(RoundedCornerShape(12.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+            .background(OndaliraSurface.wellColor()),
       ) {
         if (!imageTag.isNullOrBlank()) {
           RemoteImage(
@@ -2696,7 +2697,7 @@ fun JellyfinListItemCard(
           Modifier
             .size(width = 84.dp, height = 120.dp)
             .clip(RoundedCornerShape(JellyfinSpacing.inner(24.dp, listPadding)))
-            .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+            .background(OndaliraSurface.wellColor()),
       ) {
         if (!item.primaryImageTag.isNullOrBlank()) {
           RemoteImage(

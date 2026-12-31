@@ -34,6 +34,7 @@ import app.gyrolet.mpvrx.ui.utils.LocalBackStack
 import app.gyrolet.mpvrx.ui.utils.popSafely
 import kotlinx.serialization.Serializable
 import org.koin.compose.koinInject
+import app.gyrolet.mpvrx.ui.theme.OndaliraSurface
 
 @Serializable
 object DashboardCustomizationScreen : ScrollableSettingsScreen {
@@ -54,6 +55,7 @@ object DashboardCustomizationScreen : ScrollableSettingsScreen {
 
     Scaffold(
       containerColor = OndaliraControls.pageColor(),
+      contentWindowInsets = settingsContentWindowInsets(),
       topBar = {
         SettingsTopAppBar(
           title = "Personal Dashboard",
@@ -70,7 +72,7 @@ object DashboardCustomizationScreen : ScrollableSettingsScreen {
           item {
             Surface(
               shape = RoundedCornerShape(22.dp),
-              color = cs.surfaceContainer,
+              color = OndaliraSurface.cardColor(),
               border = BorderStroke(1.dp, cs.primary.copy(alpha = 0.42f)),
               modifier = Modifier.fillMaxWidth().padding(horizontal = SettingsLayout.horizontalMargin, vertical = 10.dp),
             ) {

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Offline SDK v1 for the Quick Scene JS contract."""
+"""Offline SDK: v1 Quick Scene contract + general V2 bundle validate/pack."""
 import unicodedata
 import argparse, hashlib, json, os, re, shutil, stat, subprocess, zipfile
 from pathlib import Path
@@ -83,11 +83,182 @@ def inspect_action(path):
         require(type(manifest.get('api')) is int and manifest==dict(api=1,id=data['id'],entry='action.json',sha256=hashlib.sha256(content).hexdigest()),'manifest mismatch')
         return data
 
+# ── General V2 bundles (--template bundle) ───────────────────────────────────
+# Mirrors the Android host rules (PluginPlatformV2.knownPermissions +
+# BundleActions.supported) so a bundle that validates here is executable
+# there, and one the host would badge "Import only" is rejected here with
+# the reason instead of failing silently on the phone.
+KNOWN_PERMISSIONS = {
+    'player.read','player.control','markers.write','queue.write','library.read',
+    'library.edit','files.pick','files.export','ui.panel','ui.action','ui.theme',
+    'subtitles.read','subtitles.write','downloads.read','downloads.enqueue',
+    'network.request','tools.run','events.subscribe','storage.private','settings.own'}
+BUNDLE_SLOTS = {'player.more','player.chapters','player.panel'}
+EVENT_ACTION_IDS = {'playback_started','playback_paused','playback_resumed',
+                    'playback_completed','chapter_changed','track_changed'}
+EXECUTABLE_RUNTIMES = {'js-module','recipe-json'}
+IMPORT_ONLY_RUNTIMES = {'lua-restricted','theme-json','wasm'}
+MANIFEST_FIELDS = {'schemaVersion','id','name','version','author','description',
+                   'hostApi','runtime','entry','permissions','allowedDomains',
+                   'actions','dependencies','settings','contributions'}
+BLOCKED_PAYLOAD_EXTS = {'.so','.dex','.apk','.jar','.sh'}
+
+def usable_domain(raw):
+    if not isinstance(raw,str): return None
+    v = raw.strip().lower()
+    if not v or len(v) > 253 or any(c.isspace() or ord(c) < 32 for c in v): return None
+    if any(t in v for t in ('://','/','@','#','?')): return None
+    wild = v.startswith('*.')
+    if wild: v = v[2:]
+    if '*' in v: return None
+    if v.startswith('[') and v.endswith(']'): v = v[1:-1]
+    if v.endswith('.'): v = v[:-1]
+    if not v or ':' in v: return None
+    labels = v.split('.')
+    if len(labels) < 2: return None
+    if not all(re.fullmatch(r'[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?', x) for x in labels):
+        return None
+    return ('*.' + v) if wild else v
+
+def validate_bundle_manifest(m):
+    require(isinstance(m,dict) and set(m) <= MANIFEST_FIELDS,'invalid manifest fields')
+    require(type(m.get('schemaVersion')) is int and m['schemaVersion'] == 1,'unsupported schemaVersion')
+    host = m.get('hostApi') or {}
+    require(isinstance(host,dict) and type(host.get('min')) is int and type(host.get('max')) is int
+            and host['min'] <= 1 <= host['max'],'hostApi range does not include 1')
+    require(isinstance(m.get('id'),str) and re.fullmatch(r'[a-z][a-z0-9._-]{2,79}',m['id']),'bad id')
+    require(isinstance(m.get('name'),str) and 0 < len(m['name'].strip()) <= 120,'bad name')
+    require(isinstance(m.get('version','1.0.0'),str) and re.fullmatch(r'\d+\.\d+\.\d+',m.get('version','1.0.0')),'bad version')
+    runtime = m.get('runtime','js-module')
+    require(runtime in EXECUTABLE_RUNTIMES | IMPORT_ONLY_RUNTIMES,
+            f'unsupported runtime {runtime!r} (executable: js-module, recipe-json; '
+            'import-only: lua-restricted, theme-json, wasm)')
+    entry = m.get('entry')
+    require(isinstance(entry,str) and entry and not entry.startswith(('/','\\'))
+            and '..' not in entry.split('/') and '\\' not in entry,'bad entry path')
+    perms = m.get('permissions') or []
+    require(isinstance(perms,list) and len(set(perms)) == len(perms)
+            and all(x in KNOWN_PERMISSIONS for x in perms),'unknown or duplicate permission')
+    actions = m.get('actions') or []
+    require(isinstance(actions,list),'actions must be a list')
+    if runtime in EXECUTABLE_RUNTIMES:
+        require(actions,'executable bundle needs at least one action')
+    ids = []
+    for a in actions:
+        require(isinstance(a,dict) and set(a) <= {'id','slot','title'},'invalid action fields')
+        require(isinstance(a.get('id'),str) and a['id'].strip(),'bad action id')
+        require(a.get('slot','player.more') in BUNDLE_SLOTS,'bad action slot')
+        require(isinstance(a.get('title'),str) and 0 < len(a['title']) <= 40,'bad action title')
+        ids.append(a['id'])
+    require(len(set(ids)) == len(ids),'duplicate action id')
+    domains = m.get('allowedDomains') or []
+    require(isinstance(domains,list) and all(isinstance(d,str) for d in domains),'bad allowedDomains')
+    if domains:
+        require('network.request' in perms,'allowedDomains needs network.request permission')
+    if 'network.request' in perms:
+        require(any(usable_domain(d) for d in domains),
+                'network.request needs a usable allowedDomains entry (exact host or *.example.com)')
+    if any(a.get('slot') == 'player.panel' for a in actions):
+        require('ui.panel' in perms,'player.panel action needs ui.panel permission')
+    if m.get('settings'):
+        require('settings.own' in perms,'declared settings need settings.own permission')
+    ui_points = {'home.top','settings.top','profile.top','tools.top','plugins.top',
+                 'downloads.top','playlists.top','recents.top',
+                 'player.more','player.chapters','player.panel'}
+    for c in m.get('contributions') or []:
+        require(isinstance(c,dict) and c.get('point') in ui_points,
+                'contribution point must be a real extension point ID')
+        require(c.get('type','button') in ('button','text','toggle','slider'),
+                'contribution type must be button/text/toggle/slider')
+        require(isinstance(c.get('title'),str) and 0 < len(c['title']) <= 60,
+                'contribution title required (max 60)')
+        for key in ('colorHex','backgroundHex'):
+            v = c.get(key) or ''
+            require(not v or re.fullmatch(r'#(?:[0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})', v),
+                    key + ' must be #RRGGBB')
+        if c.get('type','button') != 'text':
+            require(c.get('actionId') in ids,
+                    'interactive contribution needs actionId of a declared action')
+    if runtime in IMPORT_ONLY_RUNTIMES:
+        return False  # valid bundle, but the host will not execute it
+    required = {'player.read','ui.action'}
+    if runtime == 'recipe-json':
+        require(set(perms) == required | {'markers.write'},
+                'recipe-json permissions must be exactly player.read, ui.action, markers.write')
+    else:
+        require(required <= set(perms),'js-module needs player.read and ui.action permissions')
+    return True
+
+def safe_bundle_name(name):
+    return (bool(name) and not name.startswith(('/','\\')) and '\\' not in name
+            and '\0' not in name and '..' not in name.split('/')
+            and Path(name).suffix.lower() not in BLOCKED_PAYLOAD_EXTS)
+
+def read_bundle(path):
+    files = {}
+    if path.is_dir():
+        for f in sorted(path.rglob('*')):
+            if f.is_dir(): continue
+            require(not f.is_symlink(),'symlink in bundle: ' + str(f))
+            name = f.relative_to(path).as_posix()
+            if name.endswith(('.vqp','.sig')): continue
+            require(safe_bundle_name(name),'unsafe or blocked file in bundle: ' + name)
+            files[name] = f.read_bytes()
+    else:
+        with zipfile.ZipFile(path) as z:
+            for info in z.infolist():
+                if info.is_dir(): continue
+                require(stat.S_IFMT(info.external_attr >> 16) in (0, stat.S_IFREG),'non-regular entry')
+                require(not info.flag_bits & 1,'encrypted entry')
+                require(safe_bundle_name(info.filename),'unsafe or blocked entry: ' + info.filename)
+                require(info.filename not in files,'duplicate entry: ' + info.filename)
+                files[info.filename] = z.read(info)
+    require('manifest.json' in files,'manifest.json missing at bundle root')
+    m = json.loads(files['manifest.json'].decode(), object_pairs_hook=unique)
+    executable = validate_bundle_manifest(m)
+    require(m['entry'] in files,'entry file missing from bundle: ' + m['entry'])
+    require(files[m['entry']].strip() and b'\0' not in files[m['entry']],'invalid entry')
+    return m, files, executable
+
+def pack_bundle(path):
+    m, files, executable = read_bundle(path)
+    target = path/(m['id'] + '.vqp')
+    names = ['manifest.json'] + sorted(n for n in files if n != 'manifest.json')
+    with zipfile.ZipFile(target,'x') as z:
+        for name in names:
+            z.writestr(zipfile.ZipInfo(name), files[name])
+    return target, m, executable
+
+BUNDLE_TEMPLATE_MANIFEST = {
+    'schemaVersion':1,'id':'dev.example.my-plugin','name':'My Plugin','version':'1.0.0',
+    'author':'','description':'Example V2 bundle: More-sheet action + mediated network request.',
+    'hostApi':{'min':1,'max':1},'runtime':'js-module','entry':'index.mjs',
+    'permissions':['player.read','ui.action','storage.private','network.request'],
+    'allowedDomains':['api.example.com'],
+    'actions':[{'id':'fetch-info','slot':'player.more','title':'Fetch info'}]}
+BUNDLE_TEMPLATE_ENTRY = """// Ondalira js-module entry: one sync entry function; helpers in this file
+// are allowed, async/import are not. ctx is a plain snapshot object; return
+// a short string or JSON.stringify({type, text, commands}).
+function label(ctx) { return 'at ' + Math.floor((ctx.positionMs || 0) / 1000) + 's'; }
+export function onAction(ctx, action) {
+  if (action.id !== 'fetch-info') return 'Ignored';
+  if (ctx.networkResult) {
+    return ctx.networkResult.ok
+      ? 'HTTP ' + ctx.networkResult.status + ' ' + label(ctx)
+      : 'Network failed: ' + (ctx.networkResult.error || 'unknown');
+  }
+  // Host executes this https request to an allowedDomains host; the result
+  // arrives as ctx.networkResult on the next invocation.
+  return JSON.stringify({type:'toast', text:'Fetching…', commands:[
+    {op:'network.request', url:'https://api.example.com/info', method:'GET'}]});
+}
+"""
+
 def main():
     p=argparse.ArgumentParser()
     p.add_argument('command',choices=['init','validate','test','pack','inspect','sign','verify'])
     p.add_argument('path',nargs='?',type=Path,default=Path('.'))
-    p.add_argument('--template',choices=['js','action'],default='js')
+    p.add_argument('--template',choices=['js','action','bundle'],default='js')
     p.add_argument('--key',type=Path)
     p.add_argument('--id', default='my-scene')
     p.add_argument('--title', default='Mark this scene')
@@ -120,17 +291,38 @@ def main():
         print('OK',data['id'])
         return
     if a.command=='init':
-        shutil.copytree(Path(__file__).resolve().parent/'samples/quick-scene',a.path)
+        if a.template=='bundle':
+            a.path.mkdir(parents=True)
+            (a.path/'manifest.json').write_text(
+                json.dumps(BUNDLE_TEMPLATE_MANIFEST,indent=2)+'\n',encoding='utf-8')
+            (a.path/'index.mjs').write_text(BUNDLE_TEMPLATE_ENTRY,encoding='utf-8')
+        else:
+            shutil.copytree(Path(__file__).resolve().parent/'samples/quick-scene',a.path)
         return
-    m,files=read(a.path)
+    # Legacy Quick Scene first (its pack bytes are a pinned contract); any
+    # other V2 bundle falls through to the general bundle rules.
+    bundle_executable=None
+    try:
+        m,files=read(a.path)
+    except Exception:
+        if a.template=='js' and a.command=='test':
+            raise
+        m,files,bundle_executable=read_bundle(a.path)
+    if a.template=='bundle' and bundle_executable is None:
+        m,files,bundle_executable=read_bundle(a.path)
     if a.command=='test':
         require(a.path.is_dir(),'test a trusted local project only')
+        require((a.path/'test.mjs').is_file(),'no test.mjs in this project')
         subprocess.run(['node','test.mjs'],cwd=a.path,check=True)
     elif a.command=='pack':
-        target=a.path/(m['id']+'.vqp')
-        with zipfile.ZipFile(target,'x') as z:
-            for name in FILES:
-                z.writestr(zipfile.ZipInfo(name),files[name])
+        require(a.path.is_dir(),'pack a bundle directory')
+        if bundle_executable is None:
+            target=a.path/(m['id']+'.vqp')
+            with zipfile.ZipFile(target,'x') as z:
+                for name in FILES:
+                    z.writestr(zipfile.ZipInfo(name),files[name])
+        else:
+            target,m,bundle_executable=pack_bundle(a.path)
         print(target,hashlib.sha256(target.read_bytes()).hexdigest())
     elif a.command in ('sign','verify'):
         from cryptography.hazmat.primitives import serialization as ser
@@ -148,6 +340,9 @@ def main():
             key.verify(signature.read_bytes(),digest)
     elif a.command=='inspect':
         print(json.dumps(m,indent=2))
+    if bundle_executable is False:
+        print('NOTE import-only runtime: the Android host will badge this bundle '
+              '"Import only - will not run"')
     print('OK',m['id'])
 if __name__=='__main__':
     try: main()

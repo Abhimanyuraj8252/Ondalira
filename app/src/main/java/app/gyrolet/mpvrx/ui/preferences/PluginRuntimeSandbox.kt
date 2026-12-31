@@ -18,7 +18,7 @@ object PluginRuntimeSandbox {
   val compatibilityMatrix: List<RuntimeCompatEntry> =
     listOf(
       RuntimeCompatEntry("recipe-json", "Visual Recipe (JSON)", "Active", true, "Runs authorized chapter/bookmark recipes (1–4 actions) in Chapters."),
-      RuntimeCompatEntry("js-module", "JS Module (.mjs)", "Bounded (Sandbox)", true, "Isolated AndroidX JavaScriptSandbox supporting onPosition(positionMs) & onAction(ctx, action); 32 MiB heap, 750 ms budget, no network/FS bridge. No fixed script/package size cap."),
+      RuntimeCompatEntry("js-module", "JS Module (.mjs)", "Bounded (Sandbox)", true, "Isolated AndroidX JavaScriptSandbox supporting onPosition(positionMs) & onAction(ctx, action); 32 MiB heap, 750 ms budget, no ambient network/FS (network only via the mediated allowedDomains-gated network.request command). No fixed script/package size cap."),
       RuntimeCompatEntry("theme-json", "Theme Tokens (JSON)", "Import / Validate Only", true, "Schema-validated semantic colors & layout presets. Executes no code."),
       RuntimeCompatEntry("lua-restricted", "Lua Restricted SDK", "Import / Static-Check Only", false, "Static-checked on import; host mpv Lua runs only in the trusted Developer zone."),
       RuntimeCompatEntry("wasm", "WebAssembly (.wasm)", "Preview Contract Only", false, "Manifest validated only; no in-app WASM execution runtime."),

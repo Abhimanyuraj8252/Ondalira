@@ -12,7 +12,6 @@ import android.os.Build
 import android.os.Environment
 import android.os.PowerManager
 import android.os.StatFs
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -45,6 +44,7 @@ import app.gyrolet.mpvrx.ui.player.PlaybackSession
 import app.gyrolet.mpvrx.ui.utils.LocalBackStack
 import app.gyrolet.mpvrx.ui.utils.popSafely
 import kotlinx.serialization.Serializable
+import app.gyrolet.mpvrx.ui.theme.OndaliraSurface
 
 @Serializable
 object PlayerDiagnosticsScreen : ScrollableSettingsScreen {
@@ -136,8 +136,8 @@ object PlayerDiagnosticsScreen : ScrollableSettingsScreen {
       ) {
         Surface(
           shape = RoundedCornerShape(20.dp),
-          color = cs.surfaceContainer,
-          border = BorderStroke(0.85.dp, cs.outlineVariant.copy(alpha = 0.28f)),
+          color = OndaliraSurface.cardColor(),
+          border = OndaliraSurface.cardBorder(),
           modifier = Modifier.fillMaxWidth(),
         ) {
           Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {

@@ -3,7 +3,6 @@ package app.gyrolet.mpvrx.ui.preferences
 
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,6 +25,7 @@ import app.gyrolet.mpvrx.ui.components.IconSwitch
 import app.gyrolet.mpvrx.ui.icons.AppIcon
 import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
+import app.gyrolet.mpvrx.ui.theme.OndaliraSurface
 import app.gyrolet.mpvrx.ui.tv.TvReorderButtons
 import app.gyrolet.mpvrx.ui.tv.isTelevision
 import sh.calvin.reorderable.ReorderableColumn
@@ -99,7 +99,7 @@ internal fun ReorderableTabPreferences(
             Surface(
               shape = RoundedCornerShape(11.dp),
               color = if (tab.enabled) cs.primary.copy(alpha = 0.14f) else cs.surfaceContainerHigh,
-              border = BorderStroke(0.75.dp, cs.outlineVariant.copy(alpha = 0.25f)),
+              border = OndaliraSurface.cardBorder(),
               modifier = Modifier.size(36.dp),
             ) {
               Box(contentAlignment = Alignment.Center) {

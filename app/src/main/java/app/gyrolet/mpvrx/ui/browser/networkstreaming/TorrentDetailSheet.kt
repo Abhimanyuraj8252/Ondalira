@@ -69,6 +69,7 @@ import app.gyrolet.mpvrx.utils.clipboard.SafeClipboard
 import app.gyrolet.mpvrx.utils.media.MediaInfoParser
 import app.gyrolet.mpvrx.utils.media.MediaUtils
 import app.gyrolet.mpvrx.presentation.components.AppTextField as OutlinedTextField
+import app.gyrolet.mpvrx.ui.theme.OndaliraSurface
 
 /**
  * Cinematic Media Details Modal Bottom Sheet (Material 3 Expressive).
@@ -232,7 +233,7 @@ fun TorrentDetailSheet(
                   .aspectRatio(2f / 3f)
                   .shadow(10.dp, RoundedCornerShape(14.dp))
                   .clip(RoundedCornerShape(14.dp))
-                  .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                  .background(OndaliraSurface.cardColor(elevated = true)),
             ) {
               if (!posterUrl.isNullOrBlank()) {
                 RemoteImage(
@@ -297,7 +298,7 @@ fun TorrentDetailSheet(
           group.releaseYear?.takeIf(String::isNotBlank)?.let { year ->
             Surface(
               shape = RoundedCornerShape(8.dp),
-              color = MaterialTheme.colorScheme.surfaceContainerHigh,
+              color = OndaliraSurface.cardColor(elevated = true),
             ) {
               Text(
                 text = year,
@@ -312,7 +313,7 @@ fun TorrentDetailSheet(
           if (group.files.size > 1) {
             Surface(
               shape = RoundedCornerShape(8.dp),
-              color = MaterialTheme.colorScheme.surfaceContainerHigh,
+              color = OndaliraSurface.cardColor(elevated = true),
             ) {
               Text(
                 text = "${group.files.size} Episodes",
@@ -327,7 +328,7 @@ fun TorrentDetailSheet(
           if (group.totalSize > 0L) {
             Surface(
               shape = RoundedCornerShape(8.dp),
-              color = MaterialTheme.colorScheme.surfaceContainerHigh,
+              color = OndaliraSurface.cardColor(elevated = true),
             ) {
               Text(
                 text = formatTorrentBytes(group.totalSize),
@@ -343,7 +344,7 @@ fun TorrentDetailSheet(
           if (relativeTime.isNotBlank()) {
             Surface(
               shape = RoundedCornerShape(8.dp),
-              color = MaterialTheme.colorScheme.surfaceContainerHigh,
+              color = OndaliraSurface.cardColor(elevated = true),
             ) {
               Text(
                 text = "Updated $relativeTime",

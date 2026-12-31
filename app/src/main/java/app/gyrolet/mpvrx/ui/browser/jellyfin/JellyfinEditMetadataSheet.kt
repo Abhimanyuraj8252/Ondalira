@@ -94,6 +94,7 @@ import kotlinx.coroutines.launch
 import java.util.Locale
 import app.gyrolet.mpvrx.presentation.components.AppAlertDialog as AlertDialog
 import app.gyrolet.mpvrx.presentation.components.AppDialogTextButton as TextButton
+import app.gyrolet.mpvrx.ui.theme.OndaliraSurface
 
 private val PERSON_TYPES =
   listOf("Actor", "GuestStar", "Director", "Writer", "Producer", "Composer", "Creator")
@@ -340,7 +341,7 @@ fun JellyfinEditMetadataSheet(
 
   ResponsiveBottomSheet(
     onDismissRequest = handleClose,
-    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+    containerColor = OndaliraSurface.insetColor(),
     contentColor = MaterialTheme.colorScheme.onSurface,
   ) {
     Column(

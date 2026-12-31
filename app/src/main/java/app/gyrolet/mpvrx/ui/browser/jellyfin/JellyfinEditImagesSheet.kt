@@ -92,6 +92,7 @@ import kotlinx.coroutines.withContext
 import java.util.Locale
 import app.gyrolet.mpvrx.presentation.components.AppAlertDialog as AlertDialog
 import app.gyrolet.mpvrx.presentation.components.AppDialogTextButton as TextButton
+import app.gyrolet.mpvrx.ui.theme.OndaliraSurface
 
 private val IMAGE_TYPE_ORDER = listOf("Primary", "Backdrop", "Logo", "Thumb", "Banner", "Art", "Disc")
 private val MULTI_IMAGE_TYPES = setOf("Backdrop", "Screenshot")
@@ -409,7 +410,7 @@ fun JellyfinEditImagesSheet(
 
   ResponsiveBottomSheet(
     onDismissRequest = { if (!isBusy) onDismiss() },
-    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+    containerColor = OndaliraSurface.insetColor(),
     contentColor = MaterialTheme.colorScheme.onSurface,
   ) {
     Column(

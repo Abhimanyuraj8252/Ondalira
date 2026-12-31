@@ -138,9 +138,8 @@ internal class BundleEntryCache(private val maxEntries: Int = 8) {
   fun put(fingerprint: BundleFileFingerprint, entrySource: String) {
     entries[fingerprint] = entrySource
     while (entries.size > maxEntries) {
-      val eldest = entries.entries.iterator()
-      eldest.next()
-      eldest.remove()
+      // Access-order LinkedHashMap: the first key is the eldest entry.
+      entries.remove(entries.keys.first())
     }
   }
 
@@ -157,7 +156,8 @@ internal class BundleEntryCache(private val maxEntries: Int = 8) {
  * - `recipe-json`: declarative bookmark recipe
  * - `js-module`: isolated AndroidX JavaScriptSandbox supporting `onPosition(positionMs)`,
  *   generic `onAction(ctx, action)` with mediated KV storage, and optional `onEvent(ctx, event)` lifecycle hook
- *   (no ambient filesystem or network bridge). The entry file may contain
+ *   (no ambient filesystem/network; network only via the mediated,
+ *   allowedDomains-gated `network.request` host command). The entry file may contain
  *   helpers and multiple top-level functions/constants alongside the one
  *   entry function; imports and async functions are rejected with a clear
  *   error (see wrapJsEntry).
@@ -180,6 +180,37 @@ internal object BundleActions {
 
   internal fun clearEntryCacheForTests() = entryCache.clear()
 
+  /** Player UI slots a bundle action button can render in. */
+  const val SLOT_PLAYER_MORE = "player.more"
+  const val SLOT_PLAYER_CHAPTERS = "player.chapters"
+  const val SLOT_PLAYER_PANEL = "player.panel"
+
+  /**
+   * Manifest action ids that are event subscriptions, not buttons: the host
+   * dispatches them automatically (PluginPlaybackEventBridge) when the
+   * bundle also declares `events.subscribe`. They must never render as
+   * tappable player buttons. Keep in sync with PluginPlaybackEvent.actionId.
+   */
+  val EVENT_ACTION_IDS =
+    setOf(
+      "playback_started",
+      "playback_paused",
+      "playback_resumed",
+      "playback_completed",
+      "chapter_changed",
+      "track_changed",
+    )
+
+  /**
+   * Button actions for one player slot, in manifest order. Event
+   * subscriptions are excluded from every slot; an action renders only in
+   * the slot its manifest declares (`player.more` in the More sheet,
+   * `player.chapters` in the Chapters sheet, `player.panel` in the More
+   * sheet where its panel surface lives).
+   */
+  fun actionsForSlot(m: PluginManifestV2, slot: String): List<PluginActionSpec> =
+    m.actions.filter { it.slot == slot && it.id !in EVENT_ACTION_IDS }
+
   fun supported(m: PluginManifestV2): Boolean {
     if (m.actions.isEmpty()) return false
     if (m.actions.map { it.id }.distinct().size != m.actions.size) return false
@@ -200,6 +231,23 @@ internal object BundleActions {
     // need settings.own. Both are real host capabilities (increment 2).
     if (m.actions.any { it.slot == "player.panel" } && "ui.panel" !in perms) return false
     if (m.settings.isNotEmpty() && "settings.own" !in perms) return false
+    // Dynamic UI contributions: real extension point, known element type,
+    // valid colors, and interactive elements must name a declared action.
+    val hexColor = Regex("^#(?:[0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$")
+    val actionIds = m.actions.map { it.id }.toSet()
+    if (m.contributions.any { c ->
+        !ExtensionPointRegistry.isUiPoint(c.point) ||
+          c.type !in setOf("button", "text", "toggle", "slider") ||
+          c.title.isBlank() || c.title.length > 60 || c.text.length > 200 ||
+          (c.colorHex.isNotEmpty() && !hexColor.matches(c.colorHex)) ||
+          (c.backgroundHex.isNotEmpty() && !hexColor.matches(c.backgroundHex)) ||
+          (c.type != "text" && c.actionId !in actionIds) ||
+          (c.type == "slider" && !(c.minValue < c.maxValue)) ||
+          !c.minValue.isFinite() || !c.maxValue.isFinite() || !c.initialValue.isFinite()
+      }
+    ) {
+      return false
+    }
     val required = setOf("player.read", "ui.action")
     // Only permissions with a real host capability may be declared by an
     // executable bundle. network.request has a real mediated bridge
@@ -780,9 +828,11 @@ internal object BundleActions {
       if (generation == PluginBundleV2Store.generation) {
         val failures = claimed.failureCount + 1
         PluginInvocationBroker.recordFailure(id)
-        runCatching {
+        try {
           replace(claimed, claimed.copy(failureCount = failures, lastError = TimeScript.reason(e),
             enabled = claimed.enabled && failures < 3, grantScope = if (failures >= 3) "Deny" else claimed.grantScope))
+        } catch (_: Throwable) {
+          // Best-effort quarantine bookkeeping; the error result below stands.
         }
         PluginActivityLog.record(context, id, "failed", TimeScript.reason(e))
       }

@@ -145,6 +145,7 @@ import app.gyrolet.mpvrx.ui.utils.navigateTo
 import app.gyrolet.mpvrx.ui.utils.rememberTabNavigation
 import org.koin.compose.koinInject
 import app.gyrolet.mpvrx.ui.utils.NavigationBackHandler as BackHandler
+import app.gyrolet.mpvrx.ui.theme.OndaliraSurface
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -1413,7 +1414,7 @@ fun JellyfinContent(
       ) {
         Surface(
           shape = CircleShape,
-          color = MaterialTheme.colorScheme.surfaceContainerHigh,
+          color = OndaliraSurface.cardColor(elevated = true),
           tonalElevation = 6.dp,
           shadowElevation = 8.dp,
         ) {

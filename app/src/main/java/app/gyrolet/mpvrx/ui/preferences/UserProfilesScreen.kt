@@ -44,6 +44,7 @@ import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.utils.LocalBackStack
 import app.gyrolet.mpvrx.ui.utils.popSafely
 import kotlinx.serialization.Serializable
+import app.gyrolet.mpvrx.ui.theme.OndaliraSurface
 
 enum class AppUserProfile(
   val id: String,
@@ -296,7 +297,7 @@ object UserProfilesScreen : ScrollableSettingsScreen {
         // Active Profile Privacy Boundary Summary
         Surface(
           shape = RoundedCornerShape(22.dp),
-          color = cs.surfaceContainer,
+          color = OndaliraSurface.cardColor(),
           border = BorderStroke(0.9.dp, cs.primary.copy(alpha = 0.35f)),
           modifier = Modifier.fillMaxWidth(),
         ) {
@@ -325,8 +326,8 @@ object UserProfilesScreen : ScrollableSettingsScreen {
 
         Surface(
           shape = RoundedCornerShape(20.dp),
-          color = cs.surfaceContainer,
-          border = BorderStroke(0.85.dp, cs.outlineVariant.copy(alpha = 0.28f)),
+          color = OndaliraSurface.cardColor(),
+          border = OndaliraSurface.cardBorder(),
           modifier = Modifier.fillMaxWidth(),
         ) {
           Row(
@@ -353,8 +354,8 @@ object UserProfilesScreen : ScrollableSettingsScreen {
         // Kids Safe Folder Allow-List
         Surface(
           shape = RoundedCornerShape(20.dp),
-          color = cs.surfaceContainer,
-          border = BorderStroke(0.85.dp, cs.outlineVariant.copy(alpha = 0.28f)),
+          color = OndaliraSurface.cardColor(),
+          border = OndaliraSurface.cardBorder(),
           modifier = Modifier.fillMaxWidth(),
         ) {
           Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -364,7 +365,7 @@ object UserProfilesScreen : ScrollableSettingsScreen {
               horizontalArrangement = Arrangement.SpaceBetween,
             ) {
               Text("Kids Safe Allowed Folders", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-              Surface(shape = CircleShape, color = cs.surfaceContainerHigh) {
+              Surface(shape = CircleShape, color = OndaliraSurface.cardColor(elevated = true)) {
                 Text(
                   if (kidsFolders.isEmpty()) "None" else "${kidsFolders.size}",
                   style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
@@ -402,8 +403,8 @@ object UserProfilesScreen : ScrollableSettingsScreen {
             kidsFolders.sorted().forEach { rule ->
               Surface(
                 shape = RoundedCornerShape(14.dp),
-                color = cs.surfaceContainerHigh,
-                border = BorderStroke(0.75.dp, cs.outlineVariant.copy(alpha = 0.24f)),
+                color = OndaliraSurface.cardColor(elevated = true),
+                border = OndaliraSurface.cardBorder(),
                 modifier = Modifier.fillMaxWidth(),
               ) {
                 Row(

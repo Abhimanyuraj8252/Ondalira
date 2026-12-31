@@ -1502,6 +1502,9 @@ class PlayerActivity :
             )
             RemotePairingPrompt()
             YouTubeAuthenticationRecovery(onRetry = ::retryAfterYouTubeCookieImport)
+            // Developer Mode inspector in the player too (copy ID; create
+            // from the catalog/Studio in the main UI).
+            app.gyrolet.mpvrx.ui.preferences.DeveloperInspectorHost()
           }
         }
       }

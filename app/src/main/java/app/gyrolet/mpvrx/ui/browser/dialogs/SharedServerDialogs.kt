@@ -74,6 +74,7 @@ import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.presentation.components.AppSecureTextField
 import app.gyrolet.mpvrx.presentation.components.AppTextField as OutlinedTextField
+import app.gyrolet.mpvrx.ui.theme.OndaliraSurface
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -115,7 +116,7 @@ fun SharedAddServerDialog(
   ResponsiveBottomSheet(
     onDismissRequest = onDismiss,
     dismissEnabled = !isLoading,
-    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+    containerColor = OndaliraSurface.insetColor(),
     title = title,
     subtitle = subtitle,
     leadingContent = headerIcon,
@@ -443,7 +444,7 @@ fun <T> SharedManageServersDialog(
 
   ResponsiveBottomSheet(
     onDismissRequest = onDismiss,
-    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+    containerColor = OndaliraSurface.insetColor(),
     title = title,
     subtitle = "${servers.size} configured server${if (servers.size == 1) "" else "s"}",
     leadingIcon = Icons.RoundedFilled.BringYourOwnIp,
@@ -462,7 +463,7 @@ fun <T> SharedManageServersDialog(
           shape = RoundedCornerShape(16.dp),
           colors =
             CardDefaults.cardColors(
-              containerColor = MaterialTheme.colorScheme.surfaceContainer,
+              containerColor = OndaliraSurface.cardColor(),
             ),
           modifier = Modifier.fillMaxWidth(),
         ) {

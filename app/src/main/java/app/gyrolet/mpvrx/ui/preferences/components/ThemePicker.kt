@@ -52,6 +52,7 @@ import app.gyrolet.mpvrx.ui.player.controls.components.tvInitialFocus
 import app.gyrolet.mpvrx.ui.theme.AppTheme
 import app.gyrolet.mpvrx.ui.theme.CustomThemeDefinition
 import app.gyrolet.mpvrx.ui.theme.LocalSoftGlassActive
+import app.gyrolet.mpvrx.ui.theme.OndaliraSurface
 import app.gyrolet.mpvrx.ui.theme.resolveDisplayedColorScheme
 
 /**
@@ -206,7 +207,7 @@ private fun AddCustomThemeCard(onClick: () -> Unit) {
         Modifier
           .size(width = 90.dp, height = 140.dp)
           .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(12.dp))
-          .background(MaterialTheme.colorScheme.surfaceContainerLow, RoundedCornerShape(12.dp)),
+          .background(OndaliraSurface.insetColor(), RoundedCornerShape(12.dp)),
       contentAlignment = Alignment.Center,
     ) {
       Icon(

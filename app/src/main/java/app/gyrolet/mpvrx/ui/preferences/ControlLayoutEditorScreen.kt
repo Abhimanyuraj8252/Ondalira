@@ -78,6 +78,7 @@ import org.koin.compose.koinInject
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyGridState
 import app.gyrolet.mpvrx.ui.icons.Icon as AppSymbolIcon
+import app.gyrolet.mpvrx.ui.theme.OndaliraSurface
 
 @Serializable
 data class ControlLayoutEditorScreen(
@@ -344,7 +345,7 @@ data class ControlLayoutEditorScreen(
             item(key = "layout-preset", span = { GridItemSpan(maxLineSpan) }) {
               androidx.compose.material3.Surface(
                 shape = MaterialTheme.shapes.large,
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                color = OndaliraSurface.insetColor(),
               ) {
                 AppListPreference(
                   modifier = Modifier.settingsSearchTarget(seekbarTitle),
@@ -360,7 +361,7 @@ data class ControlLayoutEditorScreen(
             item(key = "playback-placement", span = { GridItemSpan(maxLineSpan) }) {
               androidx.compose.material3.Surface(
                 shape = MaterialTheme.shapes.large,
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                color = OndaliraSurface.insetColor(),
               ) {
                 AppListPreference(
                   modifier = Modifier.settingsSearchTarget(playbackTitle),
@@ -532,7 +533,7 @@ data class ControlLayoutEditorScreen(
                     .RoundedCornerShape(24.dp),
                 colors =
                   androidx.compose.material3.CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                    containerColor = OndaliraSurface.cardColor(),
                   ),
               ) {
                 FlowRow(
@@ -648,7 +649,7 @@ private fun IconsLegend() {
         .RoundedCornerShape(24.dp),
     colors =
       androidx.compose.material3.CardDefaults.cardColors(
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        containerColor = OndaliraSurface.insetColor(),
       ),
   ) {
     androidx.compose.foundation.layout.Column(

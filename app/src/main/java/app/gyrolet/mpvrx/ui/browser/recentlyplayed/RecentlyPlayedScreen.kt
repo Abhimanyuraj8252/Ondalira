@@ -914,6 +914,9 @@ private fun RecentItemsContent(
           horizontalArrangement = Arrangement.spacedBy(MediaSelectionGridGap),
           verticalArrangement = Arrangement.spacedBy(MediaSelectionGridGap),
         ) {
+          item(key = "plugin_contributions_recents_top") {
+            app.gyrolet.mpvrx.ui.preferences.PluginContributionHost("recents.top")
+          }
           items(
             count = recentItems.size,
             key = { index -> recentlyPlayedItemKey(recentItems[index]) },

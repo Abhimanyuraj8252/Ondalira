@@ -74,6 +74,7 @@ import app.gyrolet.mpvrx.utils.clipboard.SafeClipboard
 import kotlinx.serialization.Serializable
 import java.text.DateFormat
 import java.util.Date
+import app.gyrolet.mpvrx.ui.theme.OndaliraSurface
 
 @Serializable
 data class MpvHelpScreen(
@@ -352,7 +353,7 @@ data class MpvHelpScreen(
 @Composable
 private fun CategoryHeader(name: String) {
   Surface(
-    color = MaterialTheme.colorScheme.surfaceContainerLow,
+    color = OndaliraSurface.insetColor(),
     modifier = Modifier.fillMaxWidth(),
   ) {
     Text(

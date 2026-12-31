@@ -2011,6 +2011,9 @@ private fun ListContent(
           bottom = navigationBarHeight + 96.dp,
         ),
     ) {
+      item(key = "plugin_contributions_home_top", contentType = "plugin_contributions") {
+        app.gyrolet.mpvrx.ui.preferences.PluginContributionHost("home.top")
+      }
       if (!selectionManager.isInSelectionMode && folders.isNotEmpty()) {
         item(key = "home_library_hero", contentType = "library_hero") {
           HomeLibraryHeroCard(

@@ -77,6 +77,7 @@ import kotlinx.serialization.builtins.SetSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 import org.koin.compose.koinInject
+import app.gyrolet.mpvrx.ui.theme.OndaliraSurface
 
 internal object EncryptedBackupCrypto {
   private val MAGIC = byteArrayOf('O'.code.toByte(), 'N'.code.toByte(), 'D'.code.toByte(), 'B'.code.toByte(), 1)
@@ -622,6 +623,7 @@ object EncryptedBackupScreen : ScrollableSettingsScreen {
 
     Scaffold(
       containerColor = OndaliraControls.pageColor(),
+      contentWindowInsets = settingsContentWindowInsets(),
       topBar = {
         SettingsTopAppBar(
           title = androidx.compose.ui.res.stringResource(app.gyrolet.mpvrx.R.string.ond_title_encrypted_backup),
@@ -638,7 +640,7 @@ object EncryptedBackupScreen : ScrollableSettingsScreen {
           item {
             Surface(
               shape = RoundedCornerShape(22.dp),
-              color = cs.surfaceContainer,
+              color = OndaliraSurface.cardColor(),
               border = BorderStroke(0.9.dp, cs.primary.copy(alpha = 0.4f)),
               modifier = Modifier.fillMaxWidth().padding(horizontal = SettingsLayout.horizontalMargin, vertical = 10.dp),
             ) {
@@ -681,7 +683,7 @@ object EncryptedBackupScreen : ScrollableSettingsScreen {
               val s = preview.summary
               Surface(
                 shape = RoundedCornerShape(22.dp),
-                color = cs.surfaceContainerHigh,
+                color = OndaliraSurface.cardColor(elevated = true),
                 border = BorderStroke(1.dp, cs.primary.copy(alpha = 0.55f)),
                 modifier = Modifier.fillMaxWidth().padding(horizontal = SettingsLayout.horizontalMargin, vertical = 6.dp),
               ) {

@@ -63,6 +63,7 @@ import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.player.controls.components.tvContextMenu
 import app.gyrolet.mpvrx.ui.player.controls.components.tvFocusHighlight
 import app.gyrolet.mpvrx.ui.theme.AppShapeScale
+import app.gyrolet.mpvrx.ui.theme.OndaliraSurface
 import app.gyrolet.mpvrx.ui.theme.ondaliraRatingAmber
 import app.gyrolet.mpvrx.utils.storage.FileTypeUtils
 import kotlinx.coroutines.Dispatchers
@@ -299,7 +300,7 @@ fun M3UVideoCard(
                 .aspectRatio(if (video?.isAudio == true) 1f else 16f / 9f)
                 .onSizeChanged { thumbnailSize = it }
                 .clip(RoundedCornerShape(12.dp))
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                .background(OndaliraSurface.cardColor(elevated = true))
                 .mediaCardClickable(
                   onClick = onThumbClick,
                   onLongClick = onLongClick,
@@ -473,7 +474,7 @@ fun M3UVideoCard(
                   text = field,
                   modifier =
                     Modifier
-                      .background(MaterialTheme.colorScheme.surfaceContainerHigh, AppShapeScale.small)
+                      .background(OndaliraSurface.cardColor(elevated = true), AppShapeScale.small)
                       .padding(horizontal = 8.dp, vertical = 4.dp),
                   style = MaterialTheme.typography.labelSmall,
                   color = MaterialTheme.colorScheme.onSurface,

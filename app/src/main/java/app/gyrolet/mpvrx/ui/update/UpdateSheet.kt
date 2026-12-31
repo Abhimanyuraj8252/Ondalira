@@ -48,6 +48,7 @@ import app.gyrolet.mpvrx.domain.update.Release
 import app.gyrolet.mpvrx.presentation.components.ResponsiveBottomSheet
 import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
+import app.gyrolet.mpvrx.ui.theme.OndaliraSurface
 import app.gyrolet.mpvrx.ui.tv.tvScrollWhenFocusCannotMove
 import com.mikepenz.markdown.m3.Markdown
 import java.text.SimpleDateFormat
@@ -108,8 +109,8 @@ fun UpdateSheet(
           Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(14.dp),
-            color = colors.surfaceContainerLow,
-            border = BorderStroke(0.75.dp, colors.outlineVariant.copy(alpha = 0.35f)),
+            color = OndaliraSurface.insetColor(),
+            border = OndaliraSurface.cardBorder(),
           ) {
             Row(
               modifier = Modifier.padding(16.dp),
@@ -176,7 +177,7 @@ fun UpdateSheet(
           Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(18.dp),
-            color = colors.surfaceContainerLow,
+            color = OndaliraSurface.insetColor(),
             border =
               BorderStroke(
                 1.dp,
@@ -238,8 +239,8 @@ fun UpdateSheet(
           Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(16.dp),
-            color = colors.surfaceContainerLow,
-            border = BorderStroke(0.75.dp, colors.outlineVariant.copy(alpha = 0.35f)),
+            color = OndaliraSurface.insetColor(),
+            border = OndaliraSurface.cardBorder(),
           ) {
             Column(
               modifier = Modifier.padding(16.dp),
@@ -388,7 +389,7 @@ private fun MetaPill(
     modifier = modifier,
     shape = RoundedCornerShape(12.dp),
     color = colors.surfaceContainerHigh.copy(alpha = 0.72f),
-    border = BorderStroke(0.75.dp, colors.outlineVariant.copy(alpha = 0.3f)),
+    border = OndaliraSurface.cardBorder(),
   ) {
     Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
       Text(

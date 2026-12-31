@@ -214,11 +214,11 @@ private fun CastSeekBar(
     modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
     horizontalArrangement = Arrangement.SpaceBetween,
   ) {
-    Text(formatCastTime(displayPosition.toLong()), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+    Text(formatCastTime(displayPosition.toLong()), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
     Text(
       formatCastTime((duration - displayPosition).toLong().coerceAtLeast(0)),
       color = MaterialTheme.colorScheme.onSurfaceVariant,
-      fontSize = 12.sp,
+      style = MaterialTheme.typography.bodySmall,
     )
   }
 }
@@ -382,7 +382,7 @@ private fun CastVolumeSlider(
     Text(
       text = "${(volumeSliderValue * 100).toInt()}%",
       color = MaterialTheme.colorScheme.onSurfaceVariant,
-      fontSize = 12.sp,
+      style = MaterialTheme.typography.bodySmall,
       modifier = Modifier.width(36.dp),
     )
   }

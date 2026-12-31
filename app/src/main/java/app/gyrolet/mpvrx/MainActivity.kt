@@ -488,6 +488,10 @@ open class MainActivity : AppCompatActivity() {
       // Pending plugin requests (files.pick/export, library.edit, tools.run):
       // host confirmation surface; nothing executes without the user's tap.
       app.gyrolet.mpvrx.ui.preferences.PluginRequestSurface(includeNavigation = true)
+      // Developer Mode inspector: side tool + tap-to-identify extension points.
+      app.gyrolet.mpvrx.ui.preferences.DeveloperInspectorHost { pointId ->
+        typedBackstack.add(app.gyrolet.mpvrx.ui.preferences.PluginStudioScreen(pointId))
+      }
 
       LaunchedEffect(hasNavEntries) {
         if (!hasNavEntries) {

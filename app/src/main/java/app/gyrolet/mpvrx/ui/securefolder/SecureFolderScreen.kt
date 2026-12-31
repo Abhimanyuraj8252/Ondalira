@@ -68,6 +68,7 @@ import app.gyrolet.mpvrx.ui.browser.fab.FabPlacement
 import app.gyrolet.mpvrx.ui.browser.states.EmptyState
 import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
+import app.gyrolet.mpvrx.ui.theme.wallpaperAwareBackgroundColor
 import app.gyrolet.mpvrx.ui.utils.BottomOverlayAwareScreen
 import app.gyrolet.mpvrx.ui.utils.LocalBackStack
 import app.gyrolet.mpvrx.ui.utils.navigateTo
@@ -243,6 +244,7 @@ data object SecureFolderScreen : BottomOverlayAwareScreen {
 
     val bottomClearance = LocalNavigationBarHeight.current
     Scaffold(
+      containerColor = wallpaperAwareBackgroundColor(),
       contentWindowInsets = FabPlacement.scaffoldInsets(),
       topBar = {
         BrowserTopBar(

@@ -115,6 +115,7 @@ import java.io.IOException
 import java.text.DateFormat
 import java.util.Date
 import app.gyrolet.mpvrx.ui.components.AppToast as Toast
+import app.gyrolet.mpvrx.ui.theme.OndaliraSurface
 
 private data class SelectionInfoRequest(
   val videos: List<Video>,
@@ -588,7 +589,7 @@ private fun SelectionInfoPage(
                                 ConnectedLayout.Horizontal,
                                 tokens = AppConnectedControlShapeTokens,
                               ),
-                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                            color = OndaliraSurface.insetColor(),
                             contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                           ) {
                             Text(

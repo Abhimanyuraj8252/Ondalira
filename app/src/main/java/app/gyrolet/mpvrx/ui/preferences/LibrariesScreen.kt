@@ -49,6 +49,7 @@ import app.gyrolet.mpvrx.ui.utils.LocalBackStack
 import app.gyrolet.mpvrx.ui.utils.popSafely
 import kotlinx.serialization.Serializable
 import app.gyrolet.mpvrx.presentation.components.AppTextField as OutlinedTextField
+import app.gyrolet.mpvrx.ui.theme.OndaliraSurface
 
 @Serializable
 object LibrariesScreen : ScrollableSettingsScreen {
@@ -184,7 +185,7 @@ object LibrariesScreen : ScrollableSettingsScreen {
               },
               modifier = Modifier.fillMaxWidth(),
               shape = rememberConnectedShape(index, group.size, ConnectedLayout.Vertical),
-              color = MaterialTheme.colorScheme.surfaceContainerLow,
+              color = OndaliraSurface.insetColor(),
             ) {
               Column(
                 modifier = Modifier.padding(20.dp),

@@ -453,7 +453,7 @@ private fun DirectionPad(press: (String) -> Unit) {
       Modifier
         .size(248.dp)
         .clip(CircleShape)
-        .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+        .background(OndaliraSurface.cardColor(elevated = true)),
   ) {
     RemoteButton(
       Icons.RoundedFilled.KeyboardArrowUp,

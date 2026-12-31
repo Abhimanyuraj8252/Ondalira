@@ -145,7 +145,7 @@ internal fun PluginBanner(count: Int, enabled: Int, paused: Boolean, toggle: (Bo
 
 /**
  * Honest non-executable marker: shown when [BundleActions.supported] is false
- * (e.g. lua/wasm/theme-json runtime or a network.request permission), so an
+ * (e.g. lua/wasm/theme-json runtime, or network.request without usable allowedDomains), so an
  * import-only bundle is never presented as something that will run.
  */
 @Composable

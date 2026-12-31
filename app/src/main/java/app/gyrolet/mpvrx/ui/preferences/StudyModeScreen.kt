@@ -7,7 +7,6 @@ import android.content.Context
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -51,6 +50,7 @@ import app.gyrolet.mpvrx.ui.utils.popSafely
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import app.gyrolet.mpvrx.ui.theme.OndaliraSurface
 
 @Serializable
 data class StudyVocabEntry(
@@ -168,8 +168,8 @@ object StudyModeScreen : ScrollableSettingsScreen {
       ) {
         Surface(
           shape = RoundedCornerShape(20.dp),
-          color = cs.surfaceContainer,
-          border = BorderStroke(0.85.dp, cs.outlineVariant.copy(alpha = 0.28f)),
+          color = OndaliraSurface.cardColor(),
+          border = OndaliraSurface.cardBorder(),
           modifier = Modifier.fillMaxWidth(),
         ) {
           Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -273,8 +273,8 @@ object StudyModeScreen : ScrollableSettingsScreen {
 
         Surface(
           shape = RoundedCornerShape(20.dp),
-          color = cs.surfaceContainer,
-          border = BorderStroke(0.85.dp, cs.outlineVariant.copy(alpha = 0.28f)),
+          color = OndaliraSurface.cardColor(),
+          border = OndaliraSurface.cardBorder(),
           modifier = Modifier.fillMaxWidth(),
         ) {
           Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -330,8 +330,8 @@ object StudyModeScreen : ScrollableSettingsScreen {
             vocab.forEach { card ->
               Surface(
                 shape = RoundedCornerShape(14.dp),
-                color = cs.surfaceContainerHigh,
-                border = BorderStroke(0.75.dp, cs.outlineVariant.copy(alpha = 0.25f)),
+                color = OndaliraSurface.cardColor(elevated = true),
+                border = OndaliraSurface.cardBorder(),
                 modifier = Modifier.fillMaxWidth(),
               ) {
                 Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {

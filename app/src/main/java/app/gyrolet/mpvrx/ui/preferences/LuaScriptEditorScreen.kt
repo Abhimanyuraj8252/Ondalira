@@ -125,6 +125,7 @@ import kotlinx.serialization.Serializable
 import org.koin.compose.koinInject
 import java.io.File
 import app.gyrolet.mpvrx.ui.components.AppToast as Toast
+import app.gyrolet.mpvrx.ui.theme.OndaliraSurface
 
 @Serializable
 data class LuaScriptEditorScreen(
@@ -708,7 +709,7 @@ data class LuaScriptEditorScreen(
 
             // Script Identity & Language Control Strip
             Surface(
-              color = MaterialTheme.colorScheme.surfaceContainerLow,
+              color = OndaliraSurface.insetColor(),
               modifier = Modifier.fillMaxWidth(),
             ) {
               Row(
@@ -880,7 +881,7 @@ data class LuaScriptEditorScreen(
               shape = CircleShape,
               color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.94f),
               contentColor = MaterialTheme.colorScheme.onSurface,
-              border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
+              border = OndaliraSurface.cardBorder(),
               shadowElevation = 4.dp,
             ) {
               Row(
@@ -931,7 +932,7 @@ data class LuaScriptEditorScreen(
                   shape = CircleShape,
                   colors =
                     IconButtonDefaults.iconButtonColors(
-                      containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                      containerColor = OndaliraSurface.wellColor(),
                       contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                     ),
                 ) {

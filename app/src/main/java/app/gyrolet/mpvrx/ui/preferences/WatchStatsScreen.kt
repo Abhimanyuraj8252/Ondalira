@@ -80,6 +80,7 @@ import java.time.format.TextStyle
 import java.util.Locale
 import app.gyrolet.mpvrx.presentation.components.AppAlertDialog as AlertDialog
 import app.gyrolet.mpvrx.presentation.components.AppDialogTextButton as TextButton
+import app.gyrolet.mpvrx.ui.theme.OndaliraSurface
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -262,9 +263,9 @@ private fun WatchTimeBentoCard(stats: WatchStatsSnapshot) {
 
         Surface(
           shape = CircleShape,
-          color = cs.surfaceContainerHigh,
+          color = OndaliraSurface.cardColor(elevated = true),
           contentColor = cs.onSurface,
-          border = BorderStroke(0.75.dp, cs.outlineVariant.copy(alpha = 0.25f)),
+          border = OndaliraSurface.cardBorder(),
         ) {
           Text(
             text = stringResource(R.string.watch_stats_sessions, stats.sessions),
@@ -312,7 +313,7 @@ private fun StatSummaryChip(
     modifier = modifier,
     shape = RoundedCornerShape(14.dp),
     color = cs.surfaceContainerHigh.copy(alpha = 0.72f),
-    border = BorderStroke(0.75.dp, cs.outlineVariant.copy(alpha = 0.18f)),
+    border = OndaliraSurface.cardBorder(),
   ) {
     Column(
       modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
@@ -389,7 +390,7 @@ private fun WatchSplitBentoCard(stats: WatchStatsSnapshot) {
         }
         Surface(
           shape = CircleShape,
-          color = cs.surfaceContainerHigh,
+          color = OndaliraSurface.cardColor(elevated = true),
         ) {
           Text(
             text = formatHumanDuration(total),
@@ -408,7 +409,7 @@ private fun WatchSplitBentoCard(stats: WatchStatsSnapshot) {
             .fillMaxWidth()
             .height(12.dp)
             .clip(CircleShape)
-            .background(cs.surfaceContainerHighest),
+            .background(OndaliraSurface.wellColor()),
         horizontalArrangement = Arrangement.spacedBy(if (animVideo > 0.01f && animAudio > 0.01f) 3.dp else 0.dp),
       ) {
         if (animVideo > 0.005f) {
@@ -477,7 +478,7 @@ private fun MediaShareRow(
   Surface(
     shape = RoundedCornerShape(16.dp),
     color = cs.surfaceContainerHigh.copy(alpha = 0.65f),
-    border = BorderStroke(0.75.dp, cs.outlineVariant.copy(alpha = 0.18f)),
+    border = OndaliraSurface.cardBorder(),
     modifier = Modifier.fillMaxWidth(),
   ) {
     Row(
@@ -956,7 +957,7 @@ private fun WatchMediaArtwork(media: WatchMediaStats) {
       Modifier
         .size(width = if (isAudio) 48.dp else 68.dp, height = 48.dp)
         .clip(RoundedCornerShape(12.dp))
-        .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+        .background(OndaliraSurface.wellColor()),
     contentAlignment = Alignment.Center,
   ) {
     when {

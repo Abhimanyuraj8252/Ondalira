@@ -66,6 +66,7 @@ import org.koin.compose.koinInject
 import app.gyrolet.mpvrx.preferences.DownloadPreferences
 import java.io.File
 import kotlin.math.roundToInt
+import app.gyrolet.mpvrx.ui.theme.OndaliraSurface
 
 private data class StorageSnapshot(
   val totalBytes: Long = 0L,
@@ -148,6 +149,7 @@ object SmartOfflinePlannerScreen : ScrollableSettingsScreen {
 
     Scaffold(
       containerColor = OndaliraControls.pageColor(),
+      contentWindowInsets = settingsContentWindowInsets(),
       topBar = {
         SettingsTopAppBar(
           title = "Offline Planner & Cleanup",
@@ -164,7 +166,7 @@ object SmartOfflinePlannerScreen : ScrollableSettingsScreen {
           item {
             Surface(
               shape = RoundedCornerShape(22.dp),
-              color = cs.surfaceContainer,
+              color = OndaliraSurface.cardColor(),
               border = BorderStroke(1.dp, (if (overBudget) cs.error else cs.primary).copy(alpha = 0.45f)),
               modifier = Modifier.fillMaxWidth().padding(horizontal = SettingsLayout.horizontalMargin, vertical = 10.dp),
             ) {

@@ -149,6 +149,7 @@ import app.gyrolet.mpvrx.presentation.components.AppDialogTextButton as TextButt
 import app.gyrolet.mpvrx.presentation.components.AppDropdownMenu as DropdownMenu
 import app.gyrolet.mpvrx.presentation.components.AppDropdownMenuItem as DropdownMenuItem
 import app.gyrolet.mpvrx.presentation.components.AppTextField as OutlinedTextField
+import app.gyrolet.mpvrx.ui.theme.OndaliraSurface
 
 private enum class ScanFilterDialog { VideoDuration, FileSize }
 
@@ -1057,7 +1058,7 @@ private fun WhitelistedFolderItem(
   Card(
     modifier = Modifier.fillMaxWidth(),
     shape = shape,
-    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+    colors = CardDefaults.cardColors(containerColor = OndaliraSurface.insetColor()),
   ) {
     Row(
       modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 12.dp),
@@ -1137,7 +1138,7 @@ private fun PlayStoreHiddenFolderCard(
 ) {
   Card(
     modifier = Modifier.fillMaxWidth(),
-    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+    colors = CardDefaults.cardColors(containerColor = OndaliraSurface.insetColor()),
     shape = shape,
   ) {
     Column(
@@ -1218,7 +1219,7 @@ private fun PlayStoreLockedFoldersSection(
         onClick = { expanded = !expanded },
         modifier = Modifier.fillMaxWidth(),
         shape = rememberConnectedShape(visible.size, rowCount, ConnectedLayout.Vertical),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        colors = CardDefaults.cardColors(containerColor = OndaliraSurface.insetColor()),
       ) {
         Text(
           text =
@@ -1236,7 +1237,7 @@ private fun PlayStoreLockedFoldersSection(
     Card(
       modifier = Modifier.fillMaxWidth(),
       shape = rememberConnectedShape(rowCount - 1, rowCount, ConnectedLayout.Vertical),
-      colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+      colors = CardDefaults.cardColors(containerColor = OndaliraSurface.insetColor()),
     ) {
       Row(
         modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
@@ -1291,7 +1292,7 @@ private fun PlayStoreLockedFolderRow(
   Card(
     modifier = Modifier.fillMaxWidth(),
     shape = shape,
-    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+    colors = CardDefaults.cardColors(containerColor = OndaliraSurface.insetColor()),
   ) {
     Row(
       modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
@@ -1347,7 +1348,7 @@ private fun PlayStoreGrantedFolderRow(
   Card(
     modifier = Modifier.fillMaxWidth(),
     shape = shape,
-    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+    colors = CardDefaults.cardColors(containerColor = OndaliraSurface.cardColor(elevated = true)),
   ) {
     Row(
       modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
@@ -1456,7 +1457,7 @@ private fun CompactHiddenScanOption(
   Card(
     modifier = Modifier.fillMaxWidth(),
     shape = shape,
-    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+    colors = CardDefaults.cardColors(containerColor = OndaliraSurface.insetColor()),
   ) {
     Row(
       modifier =
@@ -1532,7 +1533,7 @@ private fun HiddenScanSettingsCard(
     Card(
       modifier = Modifier.fillMaxWidth(),
       shape = shape,
-      colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+      colors = CardDefaults.cardColors(containerColor = OndaliraSurface.insetColor()),
     ) {
       Column(modifier = Modifier.fillMaxWidth().padding(SettingsLayout.rowHorizontalPadding)) {
         Row(
@@ -1596,7 +1597,7 @@ private fun HiddenScanSettingsCard(
     Card(
       modifier = Modifier.fillMaxWidth(),
       shape = rememberConnectedShape(offset + 2, groupSize, ConnectedLayout.Vertical),
-      colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+      colors = CardDefaults.cardColors(containerColor = OndaliraSurface.insetColor()),
     ) {
       LazyRow(
         state = markerListState,
@@ -1624,7 +1625,7 @@ private fun HiddenScanSettingsCard(
             },
             colors =
               InputChipDefaults.inputChipColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                containerColor = OndaliraSurface.cardColor(elevated = true),
                 selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.45f),
               ),
           )

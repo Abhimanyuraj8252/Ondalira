@@ -51,6 +51,7 @@ import app.gyrolet.mpvrx.ui.preferences.ScrollableSettingsScreen
 import app.gyrolet.mpvrx.ui.preferences.components.SwitchPreference
 import app.gyrolet.mpvrx.ui.preferences.settingsContentPadding
 import app.gyrolet.mpvrx.ui.preferences.settingsSearchTarget
+import app.gyrolet.mpvrx.ui.theme.wallpaperAwareBackgroundColor
 import app.gyrolet.mpvrx.ui.tv.tvContentFocus
 import app.gyrolet.mpvrx.ui.utils.LocalBackStack
 import app.gyrolet.mpvrx.ui.utils.popSafely
@@ -115,6 +116,7 @@ data object SecureFolderSettingsScreen : ScrollableSettingsScreen {
       )
 
     Scaffold(
+      containerColor = wallpaperAwareBackgroundColor(),
       topBar = {
         BrowserTopBar(
           title = stringResource(R.string.secure_folder_settings_title),

@@ -62,6 +62,7 @@ import kotlinx.serialization.Serializable
 import java.net.Inet4Address
 import java.net.NetworkInterface
 import java.security.SecureRandom
+import app.gyrolet.mpvrx.ui.theme.OndaliraSurface
 
 internal data class SharedFileEntry(
   val id: String,
@@ -433,6 +434,7 @@ object LocalSharingScreen : ScrollableSettingsScreen {
 
     Scaffold(
       containerColor = OndaliraControls.pageColor(),
+      contentWindowInsets = settingsContentWindowInsets(),
       topBar = {
         SettingsTopAppBar(
           title = androidx.compose.ui.res.stringResource(app.gyrolet.mpvrx.R.string.ond_title_local_sharing),
@@ -449,7 +451,7 @@ object LocalSharingScreen : ScrollableSettingsScreen {
           item {
             Surface(
               shape = RoundedCornerShape(22.dp),
-              color = cs.surfaceContainer,
+              color = OndaliraSurface.cardColor(),
               border = BorderStroke(1.dp, (if (running) cs.primary else cs.outlineVariant).copy(alpha = 0.5f)),
               modifier = Modifier.fillMaxWidth().padding(horizontal = SettingsLayout.horizontalMargin, vertical = 10.dp),
             ) {

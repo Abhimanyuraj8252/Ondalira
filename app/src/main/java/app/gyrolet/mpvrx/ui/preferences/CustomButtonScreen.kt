@@ -111,6 +111,7 @@ import sh.calvin.reorderable.rememberReorderableLazyListState
 import java.util.UUID
 import app.gyrolet.mpvrx.presentation.components.AppTextField as OutlinedTextField
 import app.gyrolet.mpvrx.ui.components.AppToast as Toast
+import app.gyrolet.mpvrx.ui.theme.OndaliraSurface
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Data models
@@ -396,7 +397,7 @@ object CustomButtonScreen : ScrollableSettingsScreen {
             shape = MaterialTheme.shapes.extraLargeIncreased,
             colors =
               CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                containerColor = OndaliraSurface.insetColor(),
               ),
           ) {
             Column(

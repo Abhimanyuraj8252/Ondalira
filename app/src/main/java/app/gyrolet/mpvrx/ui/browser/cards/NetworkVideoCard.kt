@@ -59,6 +59,7 @@ import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.player.controls.components.tvContextMenu
 import app.gyrolet.mpvrx.ui.player.controls.components.tvFocusHighlight
 import app.gyrolet.mpvrx.ui.theme.AppShapeScale
+import app.gyrolet.mpvrx.ui.theme.OndaliraSurface
 import app.gyrolet.mpvrx.ui.tv.tvFocusMemory
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -194,7 +195,7 @@ fun NetworkVideoCard(
                 .fillMaxWidth()
                 .aspectRatio(16f / 10f)
                 .clip(AppShapeScale.medium)
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                .background(OndaliraSurface.cardColor(elevated = true)),
             contentAlignment = Alignment.Center,
           ) {
             val thumbnailBitmap = remember(thumbnail) { thumbnail?.asImageBitmap() }
@@ -289,7 +290,7 @@ fun NetworkVideoCard(
                 .width(thumbSizeDp)
                 .aspectRatio(16f / 9f)
                 .clip(AppShapeScale.medium)
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                .background(OndaliraSurface.cardColor(elevated = true))
                 .mediaCardClickable(
                   onClick = onClick,
                   onLongClick = onLongClick,

@@ -69,6 +69,7 @@ import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.player.controls.components.tvFocusHighlight
 import app.gyrolet.mpvrx.presentation.components.AppSecureTextField
 import app.gyrolet.mpvrx.presentation.components.AppTextField as OutlinedTextField
+import app.gyrolet.mpvrx.ui.theme.OndaliraSurface
 
 enum class SeerrAuthType {
   JELLYFIN,
@@ -124,7 +125,7 @@ fun SeerrConnectionDialog(
 
   ResponsiveBottomSheet(
     onDismissRequest = onDismiss,
-    containerColor = MaterialTheme.colorScheme.surfaceContainer,
+    containerColor = OndaliraSurface.cardColor(),
   ) {
     Column(
       modifier =
@@ -207,7 +208,7 @@ fun SeerrConnectionDialog(
       if (isConnected && currentUser != null) {
         Card(
           shape = RoundedCornerShape(16.dp),
-          colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHighest),
+          colors = CardDefaults.cardColors(containerColor = OndaliraSurface.wellColor()),
           modifier = Modifier.fillMaxWidth(),
         ) {
           Row(

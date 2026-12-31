@@ -72,6 +72,7 @@ import app.gyrolet.mpvrx.ui.player.controls.components.tvContextMenu
 import app.gyrolet.mpvrx.ui.player.controls.components.tvFocusHighlight
 import app.gyrolet.mpvrx.ui.theme.AppShapeScale
 import app.gyrolet.mpvrx.ui.theme.ConnectedLayout
+import app.gyrolet.mpvrx.ui.theme.OndaliraSurface
 import app.gyrolet.mpvrx.ui.theme.onWallpaper
 import app.gyrolet.mpvrx.ui.theme.rememberConnectedShape
 import app.gyrolet.mpvrx.ui.tv.tvFocusMemory
@@ -772,7 +773,7 @@ private fun FolderPreviewMosaic(
                 .weight(1f)
                 .fillMaxHeight()
                 .clip(rememberConnectedShape(index, visible.size, ConnectedLayout.Grid, columns))
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                .background(OndaliraSurface.cardColor(elevated = true)),
             contentAlignment = Alignment.Center,
           ) {
             if (bitmap != null) {

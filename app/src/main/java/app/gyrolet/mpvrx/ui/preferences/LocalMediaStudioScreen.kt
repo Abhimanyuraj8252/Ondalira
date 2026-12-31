@@ -58,6 +58,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
+import app.gyrolet.mpvrx.ui.theme.OndaliraSurface
 
 @Serializable
 object LocalMediaStudioScreen : ScrollableSettingsScreen {
@@ -248,8 +249,8 @@ object LocalMediaStudioScreen : ScrollableSettingsScreen {
         if (statusText.isNotBlank()) {
           Surface(
             shape = RoundedCornerShape(14.dp),
-            color = cs.surfaceContainerHigh,
-            border = BorderStroke(0.8.dp, cs.outlineVariant.copy(alpha = 0.28f)),
+            color = OndaliraSurface.cardColor(elevated = true),
+            border = OndaliraSurface.cardBorder(),
             modifier = Modifier.fillMaxWidth(),
           ) {
             Text(statusText, modifier = Modifier.padding(12.dp), style = MaterialTheme.typography.bodySmall)
@@ -492,8 +493,8 @@ private fun StudioCard(
   val cs = MaterialTheme.colorScheme
   Surface(
     shape = RoundedCornerShape(20.dp),
-    color = cs.surfaceContainer,
-    border = BorderStroke(0.85.dp, cs.outlineVariant.copy(alpha = 0.28f)),
+    color = OndaliraSurface.cardColor(),
+    border = OndaliraSurface.cardBorder(),
     modifier = Modifier.fillMaxWidth(),
   ) {
     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {

@@ -76,6 +76,7 @@ import app.gyrolet.mpvrx.ui.player.controls.resolvePlaybackControlsGeometry
 import app.gyrolet.mpvrx.ui.preferences.ControlRegion
 import app.gyrolet.mpvrx.ui.theme.spacing
 import org.koin.compose.koinInject
+import app.gyrolet.mpvrx.ui.theme.OndaliraSurface
 
 /** A scaled sample scene: editing never invokes native playback, Cast, PiP, or script actions. */
 @Composable
@@ -123,7 +124,7 @@ internal fun PlayerLayoutPreview(
     } else {
       if (isTablet) (sceneWidth / (16f / 9f)) else shortSide
     }
-  Surface(modifier, shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerLow) {
+  Surface(modifier, shape = MaterialTheme.shapes.extraLarge, color = OndaliraSurface.insetColor()) {
     Column(Modifier.fillMaxSize().padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
       Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {

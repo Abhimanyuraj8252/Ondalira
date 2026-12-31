@@ -50,6 +50,7 @@ import app.gyrolet.mpvrx.utils.logging.Log
 import kotlinx.coroutines.launch
 import kotlinx.serialization.SerializationException
 import java.io.IOException
+import app.gyrolet.mpvrx.ui.theme.OndaliraSurface
 
 private const val TAG = "SongMetadataAutofillSheet"
 
@@ -222,7 +223,7 @@ internal fun SongMetadataAutofillSheet(
             updated.year.takeUnless { it == song.year }?.let { R.string.audio_info_date to it.toString() },
           )
         Text(stringResource(R.string.music_metadata_preview), style = MaterialTheme.typography.titleSmall)
-        Surface(shape = AppShapeScale.medium, color = MaterialTheme.colorScheme.surfaceContainer) {
+        Surface(shape = AppShapeScale.medium, color = OndaliraSurface.cardColor()) {
           Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             additions.forEach { (label, value) ->
               Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {

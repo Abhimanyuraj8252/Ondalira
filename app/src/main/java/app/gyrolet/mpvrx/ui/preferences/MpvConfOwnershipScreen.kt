@@ -67,6 +67,7 @@ import app.gyrolet.mpvrx.ui.utils.LocalBackStack
 import app.gyrolet.mpvrx.ui.utils.popSafely
 import kotlinx.serialization.Serializable
 import org.koin.compose.koinInject
+import app.gyrolet.mpvrx.ui.theme.OndaliraSurface
 
 /**
  * Dedicated page for choosing which mpv options are owned by the user's mpv.conf
@@ -148,7 +149,7 @@ private fun OwnershipSummaryCard(
   onResetAll: () -> Unit,
 ) {
   Card(
-    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+    colors = CardDefaults.cardColors(containerColor = OndaliraSurface.insetColor()),
     shape = MaterialTheme.shapes.extraLargeIncreased,
   ) {
     Row(

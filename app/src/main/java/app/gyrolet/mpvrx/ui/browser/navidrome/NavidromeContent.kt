@@ -82,6 +82,7 @@ import app.gyrolet.mpvrx.ui.utils.navigateTo
 import app.gyrolet.mpvrx.ui.utils.rememberTabNavigation
 import org.koin.compose.koinInject
 import app.gyrolet.mpvrx.ui.utils.NavigationBackHandler as BackHandler
+import app.gyrolet.mpvrx.ui.theme.OndaliraSurface
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -343,7 +344,7 @@ fun NavidromeContent(
               onClick = { viewModel.playSong(context, song) },
               modifier = Modifier.padding(horizontal = 16.dp),
               shape = rememberConnectedShape(index, result.songs.size, ConnectedLayout.Vertical),
-              containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+              containerColor = OndaliraSurface.cardColor(elevated = true),
             )
           }
         }
@@ -366,7 +367,7 @@ fun NavidromeContent(
               onClick = { viewModel.openAlbumDetail(album) },
               modifier = Modifier.padding(horizontal = 16.dp),
               shape = rememberConnectedShape(index, result.albums.size, ConnectedLayout.Vertical),
-              containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+              containerColor = OndaliraSurface.cardColor(elevated = true),
             )
           }
         }
@@ -389,7 +390,7 @@ fun NavidromeContent(
               onClick = { viewModel.openArtistDetail(artist) },
               modifier = Modifier.padding(horizontal = 16.dp),
               shape = rememberConnectedShape(index, result.artists.size, ConnectedLayout.Vertical),
-              containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+              containerColor = OndaliraSurface.cardColor(elevated = true),
             )
           }
         }

@@ -741,15 +741,17 @@ class LyricsRepository(
           val timing = found.timing()
           Log.d(TAG, "${provider.label}: $timing")
           val currentWinner = winner
-          if (currentWinner == null ||
-            LyricsLengthFit.isBetterCandidate(found, timing, currentWinner.second, winnerTiming, query.durationMs)
-          ) {
-            winner = provider to found
-            winnerTiming = timing
-          }
-          val raceWinner = winner
-          if (raceWinner != null &&
-            winnerTiming == LyricsTiming.WORD &&
+          val raceWinner =
+            if (currentWinner == null ||
+              LyricsLengthFit.isBetterCandidate(found, timing, currentWinner.second, winnerTiming, query.durationMs)
+            ) {
+              winnerTiming = timing
+              provider to found
+            } else {
+              currentWinner
+            }
+          winner = raceWinner
+          if (winnerTiming == LyricsTiming.WORD &&
             LyricsLengthFit.isCloseEnoughToStopRace(raceWinner.second, query.durationMs)
           ) {
             break

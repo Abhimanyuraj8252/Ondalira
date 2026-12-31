@@ -86,6 +86,7 @@ import io.github.rosemoe.sora.widget.subscribeAlways
 import kotlinx.coroutines.delay
 import org.eclipse.tm4e.core.registry.IThemeSource
 import app.gyrolet.mpvrx.presentation.components.AppTextField as OutlinedTextField
+import app.gyrolet.mpvrx.ui.theme.OndaliraSurface
 
 @Composable
 fun MpvScriptEditor(
@@ -228,7 +229,7 @@ fun MpvScriptEditor(
     )
     HorizontalDivider(color = colors.outlineVariant.copy(alpha = 0.55f))
     Surface(
-      color = colors.surfaceContainerLow,
+      color = OndaliraSurface.insetColor(),
       tonalElevation = 1.dp,
     ) {
       Column(modifier = Modifier.fillMaxWidth()) {

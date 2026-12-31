@@ -180,6 +180,7 @@ import app.gyrolet.mpvrx.presentation.components.AppAlertDialog as AlertDialog
 import app.gyrolet.mpvrx.presentation.components.AppDialogTextButton as TextButton
 import app.gyrolet.mpvrx.presentation.components.AppTextField as OutlinedTextField
 import app.gyrolet.mpvrx.ui.components.AppToast as Toast
+import app.gyrolet.mpvrx.ui.theme.OndaliraSurface
 
 private const val SHELF_LIMIT = 15
 private const val AVATAR_FILE_PREFIX = "profile_avatar_"
@@ -452,6 +453,12 @@ object ProfileScreen : Screen {
             )
           }
 
+          item(key = "plugin_contributions_profile_top") {
+            app.gyrolet.mpvrx.ui.preferences.PluginContributionHost(
+              "profile.top",
+              Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+            )
+          }
           visibleSections.forEach { section ->
             when (section) {
               ProfileSection.RECENTS -> {
@@ -844,7 +851,7 @@ internal fun ProfileOverviewCard(
             ProfileAvatar(
               size = if (isTablet) 76.dp else 62.dp,
               tint = colors.primary,
-              containerColor = colors.surfaceContainerHigh,
+              containerColor = OndaliraSurface.cardColor(elevated = true),
               contentDescription = null,
             )
           }
@@ -868,8 +875,8 @@ internal fun ProfileOverviewCard(
           Surface(
             onClick = onEditProfile,
             shape = CircleShape,
-            color = colors.surfaceContainerHigh,
-            border = BorderStroke(0.9.dp, colors.outlineVariant.copy(alpha = 0.6f)),
+            color = OndaliraSurface.cardColor(elevated = true),
+            border = OndaliraSurface.cardBorder(),
             contentColor = colors.onSurface,
           ) {
             Row(
@@ -991,7 +998,7 @@ internal fun ProfileOverviewCard(
                 icon = shortcut.icon,
                 label = shortcut.label,
                 count = shortcut.count,
-                containerColor = colors.surfaceContainer,
+                containerColor = OndaliraSurface.cardColor(),
                 contentColor = shortcut.accent,
                 onClick = shortcut.onClick,
                 shape = RoundedCornerShape(18.dp),
@@ -1063,7 +1070,6 @@ private fun ProfileShortcutTile(
   shape: Shape,
   modifier: Modifier = Modifier,
 ) {
-  val cs = MaterialTheme.colorScheme
   val glass = app.gyrolet.mpvrx.ui.theme.LocalSoftGlassActive.current
   val tileShape = RoundedCornerShape(18.dp)
   Surface(
@@ -1159,7 +1165,7 @@ private fun SectionHeader(
       if (count != null && count > 0) {
         Surface(
           shape = CircleShape,
-          color = MaterialTheme.colorScheme.surfaceContainerHigh,
+          color = OndaliraSurface.cardColor(elevated = true),
         ) {
           Text(
             text = count.toString(),
@@ -1199,8 +1205,8 @@ private fun ShelfEmptyCard(
   val isTablet = configuration.smallestScreenWidthDp >= 600
   Surface(
     shape = AppShapeScale.large,
-    color = MaterialTheme.colorScheme.surfaceContainerLow,
-    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f)),
+    color = OndaliraSurface.insetColor(),
+    border = OndaliraSurface.cardBorder(),
     modifier = Modifier.fillMaxWidth().padding(horizontal = if (isTablet) 24.dp else 16.dp),
   ) {
     Row(
@@ -1210,7 +1216,7 @@ private fun ShelfEmptyCard(
     ) {
       Surface(
         shape = CircleShape,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        color = OndaliraSurface.cardColor(elevated = true),
         modifier = Modifier.size(40.dp),
       ) {
         Box(contentAlignment = Alignment.Center) {
@@ -1267,7 +1273,7 @@ private fun ShelfCard(
           .fillMaxWidth()
           .aspectRatio(aspectRatio)
           .clip(cardShape)
-          .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+          .background(OndaliraSurface.wellColor()),
       contentAlignment = Alignment.Center,
       content = frame,
     )
@@ -1340,7 +1346,7 @@ private fun RecentVideoCard(
       )
     } else {
       Box(
-        modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainerHigh),
+        modifier = Modifier.fillMaxSize().background(OndaliraSurface.cardColor(elevated = true)),
         contentAlignment = Alignment.Center,
       ) {
         Icon(
@@ -1449,7 +1455,7 @@ private fun RecentVideoActionsSheet(
 ) {
   ResponsiveBottomSheet(
     onDismissRequest = onDismiss,
-    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+    containerColor = OndaliraSurface.insetColor(),
     title = video.displayName,
     leadingIcon = Icons.RoundedFilled.History,
   ) {

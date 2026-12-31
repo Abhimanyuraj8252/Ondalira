@@ -45,6 +45,7 @@ import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.player.PlaybackSession
 import app.gyrolet.mpvrx.ui.theme.AppConnectedShapeTokens
 import app.gyrolet.mpvrx.ui.theme.ConnectedLayout
+import app.gyrolet.mpvrx.ui.theme.OndaliraSurface
 import app.gyrolet.mpvrx.ui.theme.rememberConnectedShape
 import org.koin.compose.koinInject
 
@@ -71,7 +72,7 @@ fun NavidromeDetailSheet(
   ResponsiveBottomSheet(
     onDismissRequest = onDismiss,
     animateEntrance = false,
-    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+    containerColor = OndaliraSurface.insetColor(),
   ) {
     LazyColumn(
       modifier = Modifier.fillMaxWidth(),
@@ -165,7 +166,7 @@ fun NavidromeDetailSheet(
             onClick = { viewModel.playSong(context, song) },
             modifier = Modifier.padding(horizontal = 16.dp),
             shape = rememberConnectedShape(index, album.songs.size, ConnectedLayout.Vertical),
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            containerColor = OndaliraSurface.cardColor(elevated = true),
           )
         }
       } else if (playlist != null) {
@@ -242,7 +243,7 @@ fun NavidromeDetailSheet(
             onClick = { viewModel.playSong(context, song) },
             modifier = Modifier.padding(horizontal = 16.dp),
             shape = rememberConnectedShape(index, playlist.songs.size, ConnectedLayout.Vertical),
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            containerColor = OndaliraSurface.cardColor(elevated = true),
           )
         }
       } else if (artist != null) {

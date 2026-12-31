@@ -52,6 +52,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 import app.gyrolet.mpvrx.ui.components.AppToast as Toast
+import app.gyrolet.mpvrx.ui.theme.OndaliraSurface
 
 private val SUPPORTED_SCRIPT_EXTENSIONS = setOf("lua", "js")
 
@@ -294,7 +295,7 @@ fun LuaScriptsEmptyState(
     modifier = modifier.fillMaxWidth(),
     shape = MaterialTheme.shapes.extraLarge,
     color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.9f),
-    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)),
+    border = OndaliraSurface.cardBorder(),
     tonalElevation = 0.dp,
   ) {
     Column(
@@ -452,7 +453,7 @@ fun LuaSelectionFootnote(modifier: Modifier = Modifier) {
   Surface(
     modifier = modifier.fillMaxWidth(),
     shape = MaterialTheme.shapes.extraLargeIncreased,
-    color = MaterialTheme.colorScheme.surfaceContainerLow,
+    color = OndaliraSurface.insetColor(),
   ) {
     Text(
       text =

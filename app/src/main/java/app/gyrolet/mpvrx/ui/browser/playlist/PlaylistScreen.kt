@@ -641,6 +641,9 @@ object PlaylistScreen : BottomOverlayAwareScreen {
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp),
           ) {
+            item(key = "plugin_contributions_playlists_top") {
+              app.gyrolet.mpvrx.ui.preferences.PluginContributionHost("playlists.top")
+            }
             items(count = playlistsWithCount.size, key = { playlistsWithCount[it].playlist.id }) { index ->
               val playlistWithCount = playlistsWithCount[index]
               val neighbors =

@@ -134,3 +134,54 @@ assert {'player.read', 'ui.action'} <= set(ts['permissions'])
 assert 'network.request' not in ts['permissions'] and not ts.get('allowedDomains')
 assert 'does not execute' in ts.get('description', ''), 'manifest must not overclaim execution'
 print('PASS typescript-panel manifest declares actions and states source-only status')
+
+# General V2 bundles: CLI validate/pack mirrors the Android host rules
+# (slots, network allowedDomains, event actions, import-only runtimes).
+with TemporaryDirectory() as folder:
+    proj = Path(folder)/'plug'
+    cli = [sys.executable, str(root/'vqp')]
+    subprocess.run(cli+['init', str(proj), '--template','bundle'], check=True)
+    subprocess.run(cli+['validate', str(proj), '--template','bundle'], check=True)
+    subprocess.run(cli+['pack', str(proj), '--template','bundle'], check=True)
+    archive = proj/'dev.example.my-plugin.vqp'
+    m2, files2, executable = sdk['read_bundle'](archive)
+    assert executable and m2['allowedDomains'] == ['api.example.com']
+    assert set(files2) == {'manifest.json','index.mjs'}
+    out = subprocess.check_output(cli+['inspect', str(archive)], text=True)
+    assert 'network.request' in out
+    # Network without usable domains, bad slot, unknown permission: rejected.
+    base = json.loads((proj/'manifest.json').read_text(encoding='utf-8'))
+    for change in [dict(allowedDomains=[]), dict(allowedDomains=['*']),
+                   dict(actions=[{'id':'x','slot':'player.top','title':'X'}]),
+                   dict(permissions=base['permissions']+['root.access']),
+                   dict(actions=[])]:
+        bad = dict(base); bad.update(change)
+        try:
+            sdk['validate_bundle_manifest'](bad)
+        except ValueError:
+            continue
+        raise AssertionError(change)
+    # Event-subscription bundle (onEvent entry) validates as executable.
+    ev = dict(base, permissions=['player.read','ui.action','events.subscribe'],
+              allowedDomains=[],
+              actions=[{'id':'playback_started','slot':'player.more','title':'On start'}])
+    assert sdk['validate_bundle_manifest'](ev) is True
+    # Import-only runtimes validate as non-executable, never as runnable.
+    lua = dict(base, runtime='lua-restricted', entry='x.lua', actions=[],
+               permissions=['player.read'], allowedDomains=[])
+    assert sdk['validate_bundle_manifest'](lua) is False
+print('PASS general V2 bundle validate/pack mirrors host rules')
+
+# Extension-point catalog: docs/PLUGIN_SYSTEM.md lists every registry ID;
+# README only links to it (no giant table in README).
+import re
+registry = (root.parent/'app/src/main/java/app/gyrolet/mpvrx/ui/preferences/ExtensionPoints.kt').read_text(encoding='utf-8')
+ids = re.findall(r'ExtensionPoint\(\s*"([^"]+)",', registry)
+assert len(ids) >= 40 and len(ids) == len(set(ids)), ids
+docs_page = (root.parent/'docs/PLUGIN_SYSTEM.md').read_text(encoding='utf-8')
+missing = [i for i in ids if f'`{i}`' not in docs_page]
+assert not missing, f'docs/PLUGIN_SYSTEM.md missing IDs: {missing}'
+readme = (root.parent/'README.md').read_text(encoding='utf-8')
+assert 'docs/PLUGIN_SYSTEM.md' in readme
+assert '| `home.top` |' not in readme, 'full ID table must not live in README'
+print(f'PASS extension-point catalog docs cover all {len(ids)} registry IDs')

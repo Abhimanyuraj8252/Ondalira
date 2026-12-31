@@ -18,7 +18,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
 /**
- * ui.panel surface rendered inside the player chapters drawer. Shows the last
+ * ui.panel surface rendered in the player More sheet (and Chapters drawer).
+ * Shows the last
  * broker-approved panel published by a plugin action; empty when none.
  */
 @Composable

@@ -27,6 +27,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -721,6 +722,24 @@ object PluginsScreen : ScrollableSettingsScreen {
           }
         }
 
+        // Extension platform entries: Studio (no-code/low-code/code),
+        // full extension-point catalog, and the developer guide page.
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+          Button(
+            onClick = { stack.navigateTo(PluginStudioScreen()) },
+            modifier = Modifier.weight(1f),
+          ) { Text("Plugin Studio", maxLines = 1) }
+          FilledTonalButton(
+            onClick = { stack.navigateTo(ExtensionCatalogScreen) },
+            modifier = Modifier.weight(1f),
+          ) { Text("All Extension IDs", maxLines = 1) }
+          FilledTonalButton(
+            onClick = { stack.navigateTo(ExtensionInfoScreen) },
+            modifier = Modifier.weight(1f),
+          ) { Text("Dev Guide", maxLines = 1) }
+        }
+        PluginContributionHost("plugins.top")
+
         // Primary Import Bar — visible across Installed and Import tabs
         if (activeTab == 0 || activeTab == 1) {
           Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
@@ -868,7 +887,7 @@ object PluginsScreen : ScrollableSettingsScreen {
               Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("• API 1 JavaScript Sandbox: Supported (AndroidX JavaScriptSandbox, 32 MiB heap, 750 ms deadline)", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
                 Text("• Signed Action Catalogs: Supported (RSA-3072 SHA256withRSA, pinned SHA-256 fingerprint, anti-downgrade)", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
-                Text("• V2 Chapters: bookmark recipes and sandboxed onPosition modules. Archive validation (zip-slip, bomb, collision, binary payload rejection)", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+                Text("• V2 Bundles: bookmark recipes and sandboxed js-module actions/events (player.more/player.panel in the More sheet, player.chapters in Chapters; mediated network.request gated by manifest allowedDomains). Archive validation (zip-slip, bomb, collision, binary payload rejection)", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
                 Text("• Legacy mpv Lua / JS: Supported (outside sandbox — explicit user enable required)", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
                 Text("• TypeScript / Lua-SDK / WASM / AIDL Companion: Starter SDK contracts only under sdk/samples/ — import/contract only, not executed in-app (legacy mpv Lua above is the separate Developer trust zone)", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
               }
@@ -1270,7 +1289,7 @@ private fun PluginGuideDialog(onDismiss: () -> Unit) {
           title = "2. Languages & Runtimes You Can Use",
           items =
             listOf(
-              "JavaScript (js-module) — Runs inside AndroidX JavaScriptSandbox; entry must be the sync host format: export function onAction(ctx, action) { ... } returning a short string or JSON.stringify({type, text, commands})",
+              "JavaScript (js-module) — Runs inside AndroidX JavaScriptSandbox; sync entry export function onAction(ctx, action) { ... } (helpers in the same file allowed; no async/import) returning a short string or JSON.stringify({type, text, commands})",
               "TypeScript — Source-only reference (sdk/samples/typescript-panel/); compile externally and port the entry to the sync onAction(ctx, action) host format — the sample's async fake-host API does not execute in Ondalira",
               "Lua — Import/contract only in V2 bundles: lua-restricted does not execute in Ondalira (static safety scan only). Full legacy mpv Lua scripts run only under Developer, a separate trust zone",
               "JSON — Declarative manifests, bookmark presets and recipe-json actions execute; theme-json is schema validation only and executes no code",
@@ -1282,7 +1301,8 @@ private fun PluginGuideDialog(onDismiss: () -> Unit) {
           title = "3. What You Can Build & Connect Across the App",
           items =
             listOf(
-              "Player → Chapters / Notes: Custom timestamp loggers, scene bookmarks, intro/outro markers",
+              "Player slots: player.more / player.panel actions in the More sheet, player.chapters actions in Chapters — timestamp loggers, scene bookmarks, intro/outro markers",
+              "Events & Network: events.subscribe + onEvent(ctx, event) for playback_started/paused/resumed/completed, chapter_changed, track_changed; network.request runs host-side only to manifest allowedDomains (https), result arrives as ctx.networkResult next run",
               "Playback & Automation: Speed/track helpers, subtitle formatters, chapter navigation tools",
               "UI & Discovery: Smart collections, pinned player actions, player panels (ui.panel) and theme tokens via the js-module ui.theme command — theme-json bundles themselves are validation-only",
               "Trusted Scripts: Full mpv.conf, input.conf & libmpv Lua/JS hooks under Developer tab",
@@ -1297,7 +1317,7 @@ private fun PluginGuideDialog(onDismiss: () -> Unit) {
               "Step 2 (Validate & Pack): Run `python3 sdk/vqp validate` and `python3 sdk/vqp pack` to produce `.vqp`",
               "Step 3 (Import on Phone): Tap `Import Plugin` (local file) or `From URL` (raw.githubusercontent.com)",
               "Step 4 (Review & Test): Inspect SHA-256, permissions & full source — installs DISABLED by default",
-              "Step 5 (Activate): Choose `Allow once`, `While enabled`, or enable inside Player → Chapters",
+              "Step 5 (Activate): Choose `Allow once` or `While enabled`, then use the action in its declared player slot (More or Chapters sheet)",
             ),
         )
         GuideSectionCard(

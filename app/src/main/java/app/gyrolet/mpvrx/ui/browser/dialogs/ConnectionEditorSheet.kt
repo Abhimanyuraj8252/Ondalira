@@ -66,6 +66,7 @@ import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.presentation.components.AppSecureTextField
 import app.gyrolet.mpvrx.presentation.components.AppTextField as OutlinedTextField
+import app.gyrolet.mpvrx.ui.theme.OndaliraSurface
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -172,7 +173,7 @@ internal fun ConnectionEditorSheet(
     modifier = modifier,
     title = title,
     leadingIcon = Icons.RoundedFilled.BringYourOwnIp,
-    containerColor = MaterialTheme.colorScheme.surfaceContainer,
+    containerColor = OndaliraSurface.cardColor(),
   ) {
     Column(
       modifier =

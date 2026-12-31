@@ -2,7 +2,6 @@
 package app.gyrolet.mpvrx.ui.preferences
 
 import app.gyrolet.mpvrx.ui.theme.OndaliraControls
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -61,6 +60,7 @@ import app.gyrolet.mpvrx.ui.securefolder.SecureFolderSettingsScreen
 import app.gyrolet.mpvrx.ui.utils.LocalBackStack
 import app.gyrolet.mpvrx.ui.utils.navigateTo
 import kotlinx.serialization.Serializable
+import app.gyrolet.mpvrx.ui.theme.OndaliraSurface
 
 internal data class HubToolItem(
   val id: String,
@@ -365,7 +365,7 @@ object ToolsHubScreen : Screen {
                   } else {
                     cs.surfaceContainerHigh.copy(alpha = 0.9f)
                   },
-                border = BorderStroke(0.9.dp, cs.outlineVariant.copy(alpha = 0.45f)),
+                border = OndaliraSurface.cardBorder(),
               ) {
                 Box(modifier = Modifier.size(36.dp), contentAlignment = Alignment.Center) {
                   Icon(
@@ -381,7 +381,7 @@ object ToolsHubScreen : Screen {
               Surface(
                 shape = RoundedCornerShape(12.dp),
                 color = cs.surfaceContainerHigh.copy(alpha = 0.9f),
-                border = BorderStroke(0.9.dp, cs.outlineVariant.copy(alpha = 0.45f)),
+                border = OndaliraSurface.cardBorder(),
               ) {
                 Box(modifier = Modifier.size(36.dp), contentAlignment = Alignment.Center) {
                   Icon(
@@ -409,6 +409,9 @@ object ToolsHubScreen : Screen {
             iconTint = cs.primary,
             modifier = Modifier.padding(horizontal = 0.dp),
           )
+        }
+        item {
+          PluginContributionHost("tools.top")
         }
         item {
           AppTextField(
@@ -480,8 +483,8 @@ object ToolsHubScreen : Screen {
             )
             Surface(
               shape = CircleShape,
-              color = cs.surfaceContainerHigh,
-              border = BorderStroke(0.8.dp, cs.outlineVariant.copy(alpha = 0.28f)),
+              color = OndaliraSurface.cardColor(elevated = true),
+              border = OndaliraSurface.cardBorder(),
               modifier = Modifier.clip(CircleShape).clickable { showSortDialog = true },
             ) {
               Row(
@@ -507,8 +510,8 @@ object ToolsHubScreen : Screen {
           item {
             Surface(
               shape = RoundedCornerShape(20.dp),
-              color = cs.surfaceContainer,
-              border = BorderStroke(0.9.dp, cs.outlineVariant.copy(alpha = 0.4f)),
+              color = OndaliraSurface.cardColor(),
+              border = OndaliraSurface.cardBorder(),
               modifier = Modifier.fillMaxWidth(),
             ) {
               Text(

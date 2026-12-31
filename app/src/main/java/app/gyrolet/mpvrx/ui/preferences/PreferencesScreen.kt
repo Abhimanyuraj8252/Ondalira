@@ -320,6 +320,53 @@ object PreferencesScreen : ScrollableSettingsScreen {
             }
           }
         }
+        item(key = "ondalira-plugin-contributions") {
+          app.gyrolet.mpvrx.ui.preferences.PluginContributionHost(
+            "settings.top",
+            Modifier.padding(horizontal = SettingsLayout.horizontalMargin, vertical = 4.dp),
+          )
+        }
+        item(key = "ondalira-developer-mode") {
+          val devContext = androidx.compose.ui.platform.LocalContext.current
+          var devMode by remember {
+            mutableStateOf(app.gyrolet.mpvrx.ui.preferences.DeveloperMode.isEnabled(devContext))
+          }
+          Surface(
+            modifier =
+              Modifier
+                .fillMaxWidth()
+                .padding(horizontal = SettingsLayout.horizontalMargin, vertical = 4.dp),
+            shape = RoundedCornerShape(16.dp),
+            color = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardColor(
+              glass = app.gyrolet.mpvrx.ui.theme.LocalSoftGlassActive.current,
+            ),
+          ) {
+            Row(
+              modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+              verticalAlignment = Alignment.CenterVertically,
+            ) {
+              Column(Modifier.weight(1f)) {
+                Text(
+                  "Developer Mode",
+                  style = MaterialTheme.typography.titleSmall,
+                  fontWeight = FontWeight.SemiBold,
+                )
+                Text(
+                  "Side inspector tool: tap any highlighted element to get its extension-point ID, copy it, or create a plugin there.",
+                  style = MaterialTheme.typography.labelSmall,
+                  color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+              }
+              androidx.compose.material3.Switch(
+                checked = devMode,
+                onCheckedChange = { next ->
+                  devMode = next
+                  app.gyrolet.mpvrx.ui.preferences.DeveloperMode.setEnabled(devContext, next)
+                },
+              )
+            }
+          }
+        }
         itemsIndexed(sections, key = { _, section -> section.title }) { index, section ->
           SettingsSectionBlock(
             section = section,

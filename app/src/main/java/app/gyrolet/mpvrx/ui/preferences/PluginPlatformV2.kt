@@ -61,6 +61,8 @@ data class PluginManifestV2(
   val dependencies: List<PluginDependency> = emptyList(),
   /** Plugin-owned settings; requires the settings.own permission. */
   val settings: List<PluginSettingSpec> = emptyList(),
+  /** Dynamic UI elements rendered at extension points (ExtensionPointRegistry). */
+  val contributions: List<PluginContribution> = emptyList(),
 )
 
 @Serializable

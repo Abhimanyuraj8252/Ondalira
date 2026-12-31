@@ -87,6 +87,7 @@ import app.gyrolet.mpvrx.ui.player.controls.components.tvFocusHighlight
 import app.gyrolet.mpvrx.ui.theme.AppShapeScale
 import app.gyrolet.mpvrx.ui.tv.tvFocusMemory
 import org.koin.compose.koinInject
+import app.gyrolet.mpvrx.ui.theme.OndaliraSurface
 
 /**
  * Deterministic themed gradient + emblem for tracks/albums without artwork, so tiles never
@@ -231,7 +232,7 @@ fun SharedMusicTrackListItem(
           Modifier
             .size(itemArtSize)
             .clip(if (isCircular) CircleShape else AppShapeScale.medium)
-            .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+            .background(OndaliraSurface.wellColor()),
         contentAlignment = Alignment.Center,
       ) {
         when {
@@ -408,7 +409,7 @@ fun SharedMusicGridCard(
             .fillMaxWidth()
             .aspectRatio(1f)
             .clip(if (isCircular) CircleShape else AppShapeScale.medium)
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+            .background(OndaliraSurface.cardColor(elevated = true)),
         contentAlignment = Alignment.Center,
       ) {
         when {
@@ -617,7 +618,7 @@ fun <T> SharedCompactTrackGridSection(
               Modifier
                 .size(56.dp)
                 .clip(MaterialTheme.shapes.small)
-                .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+                .background(OndaliraSurface.wellColor()),
             contentAlignment = Alignment.Center,
           ) {
             if (!artworkUrl.isNullOrBlank()) {

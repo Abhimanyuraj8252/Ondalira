@@ -79,6 +79,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.koin.compose.koinInject
 import kotlin.math.roundToInt
+import app.gyrolet.mpvrx.ui.theme.OndaliraSurface
 
 @Immutable
 data class VideoCardUiConfig(
@@ -488,7 +489,7 @@ fun VideoCard(
                 .fillMaxWidth()
                 .aspectRatio(aspect)
                 .clip(AppShapeScale.medium)
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                .background(OndaliraSurface.cardColor(elevated = true))
                 .mediaCardClickable(
                   onClick = onThumbClick,
                   onLongClick = onLongClick,
@@ -815,7 +816,7 @@ fun VideoCard(
                 .width(thumbWidthDp)
                 .aspectRatio(aspect)
                 .clip(AppShapeScale.medium)
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                .background(OndaliraSurface.cardColor(elevated = true))
                 .mediaCardClickable(
                   onClick = onThumbClick,
                   onLongClick = onLongClick,
@@ -1139,7 +1140,7 @@ private fun CodecSupportIndicator(
       modifier
         .cardOverlay(
           shape = AppShapeScale.small,
-          containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+          containerColor = OndaliraSurface.cardColor(elevated = true),
         ).padding(horizontal = if (compact) 6.dp else 8.dp, vertical = if (compact) 3.dp else 4.dp),
     style = MaterialTheme.typography.labelSmall,
     fontWeight = FontWeight.Bold,

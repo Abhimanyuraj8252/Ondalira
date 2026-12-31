@@ -143,6 +143,7 @@ import org.koin.compose.koinInject
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.sign
+import app.gyrolet.mpvrx.ui.theme.OndaliraSurface
 
 @Composable
 fun MiniPlayer(modifier: Modifier = Modifier) {
@@ -678,7 +679,7 @@ private fun MiniPlayerContent(
             .onGloballyPositioned { coords ->
               inAppSheet?.miniArtworkBounds = coords.boundsInRoot()
             }.clip(CircleShape)
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+            .background(OndaliraSurface.cardColor(elevated = true)),
         contentAlignment = Alignment.Center,
       ) {
         val artworkImageBitmap = remember(coverArt) { coverArt?.asImageBitmap() }

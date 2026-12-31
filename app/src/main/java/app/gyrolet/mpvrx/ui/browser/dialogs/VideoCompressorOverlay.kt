@@ -125,6 +125,7 @@ import app.gyrolet.mpvrx.presentation.components.AppTextField as OutlinedTextFie
 import app.gyrolet.mpvrx.ui.components.AppSlider as Slider
 import app.gyrolet.mpvrx.ui.components.AppToast as Toast
 import app.gyrolet.mpvrx.ui.utils.NavigationBackHandler as BackHandler
+import app.gyrolet.mpvrx.ui.theme.OndaliraSurface
 
 private enum class CompressorScreenState {
   CONFIG,
@@ -487,7 +488,7 @@ private fun CompressorConfigSurface(
         Row(modifier = Modifier.fillMaxSize()) {
           NavigationRail(
             modifier = Modifier.padding(top = 12.dp),
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            containerColor = OndaliraSurface.insetColor(),
           ) {
             Spacer(modifier = Modifier.weight(1f))
             tabs.forEachIndexed { index, label ->
@@ -618,7 +619,7 @@ private fun CompressorDestinationCard(
 ) {
   ElevatedCard(
     modifier = Modifier.fillMaxWidth(),
-    colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+    colors = CardDefaults.elevatedCardColors(containerColor = OndaliraSurface.insetColor()),
     shape = AppShapeScale.extraLarge,
   ) {
     Column(
@@ -735,7 +736,7 @@ private fun CompressorBottomBar(
 private fun CompressorInfoCard(state: VideoCompressorUiState) {
   ElevatedCard(
     modifier = Modifier.fillMaxWidth(),
-    colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+    colors = CardDefaults.elevatedCardColors(containerColor = OndaliraSurface.insetColor()),
     shape = AppShapeScale.extraLarge,
   ) {
     Row(
@@ -1315,7 +1316,7 @@ private fun CompressorProgressSurface(
           Modifier
             .fillMaxWidth()
             .aspectRatio(16f / 9f)
-            .background(MaterialTheme.colorScheme.surfaceContainer, AppShapeScale.extraLarge),
+            .background(OndaliraSurface.cardColor(), AppShapeScale.extraLarge),
       ) {
         thumbnail?.let {
           Image(
@@ -1329,7 +1330,7 @@ private fun CompressorProgressSurface(
 
       ElevatedCard(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        colors = CardDefaults.elevatedCardColors(containerColor = OndaliraSurface.insetColor()),
         shape = AppShapeScale.extraLarge,
       ) {
         Column(
@@ -1511,7 +1512,7 @@ private fun CompressorResultSurface(
 
         ElevatedCard(
           modifier = Modifier.fillMaxWidth(),
-          colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+          colors = CardDefaults.elevatedCardColors(containerColor = OndaliraSurface.insetColor()),
         ) {
           Column(
             modifier = Modifier.padding(16.dp),
@@ -1636,7 +1637,7 @@ private fun CompressorIssueSurface(
     ) {
       ElevatedCard(
         modifier = Modifier.fillMaxWidth().widthIn(max = 720.dp),
-        colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        colors = CardDefaults.elevatedCardColors(containerColor = OndaliraSurface.insetColor()),
         shape = AppShapeScale.extraLarge,
       ) {
         Column(

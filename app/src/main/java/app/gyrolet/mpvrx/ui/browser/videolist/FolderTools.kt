@@ -24,6 +24,7 @@ import app.gyrolet.mpvrx.domain.media.model.Video
 import app.gyrolet.mpvrx.utils.media.MediaInfoParser
 import java.io.File
 import kotlinx.coroutines.*
+import app.gyrolet.mpvrx.ui.theme.OndaliraSurface
 
 @Composable
 internal fun FolderTools(
@@ -261,7 +262,7 @@ private fun FolderMenu(value: String, choices: List<String>, modifier: Modifier,
 
 @Composable
 internal fun ReviewItem(video: Video, play: () -> Unit, label: String, progress: Float? = null, act: () -> Unit) {
-  Surface(onClick = play, shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+  Surface(onClick = play, shape = MaterialTheme.shapes.medium, color = OndaliraSurface.cardColor(elevated = true)) {
     Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
       verticalAlignment = Alignment.CenterVertically) {
       Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {

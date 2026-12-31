@@ -52,6 +52,7 @@ import app.gyrolet.mpvrx.ui.browser.selection.rememberSelectionManager
 import app.gyrolet.mpvrx.ui.browser.states.EmptyState
 import app.gyrolet.mpvrx.ui.browser.videolist.VideoListViewModel
 import app.gyrolet.mpvrx.ui.icons.Icons
+import app.gyrolet.mpvrx.ui.theme.wallpaperAwareBackgroundColor
 import app.gyrolet.mpvrx.ui.utils.BottomOverlayAwareScreen
 import app.gyrolet.mpvrx.ui.utils.LocalBackStack
 import app.gyrolet.mpvrx.ui.utils.popSafely
@@ -186,6 +187,7 @@ data object SecureFolderAddFilesScreen : BottomOverlayAwareScreen {
     val contentPadding = PaddingValues(bottom = if (selectedCount > 0) 0.dp else LocalNavigationBarHeight.current)
 
     Scaffold(
+      containerColor = wallpaperAwareBackgroundColor(),
       topBar = {
         if (folder == null) {
           BrowserTopBar(

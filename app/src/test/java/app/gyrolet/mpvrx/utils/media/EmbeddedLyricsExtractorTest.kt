@@ -91,8 +91,9 @@ class EmbeddedLyricsExtractorTest {
     val best = EmbeddedLyricsExtractor.bestLyricsFromTexts(texts)
     assertNotNull(best)
     assertTrue(best!!.timing() >= LyricsTiming.LINE)
-    assertEquals(listOf(1_000, 5_000, 9_000), best.synced!!.map { it.time })
-    assertEquals("first synced line", best.synced!!.first().line)
+    val synced = requireNotNull(best.synced)
+    assertEquals(listOf(1_000, 5_000, 9_000), synced.map { it.time })
+    assertEquals("first synced line", synced.first().line)
   }
 
   @Test
@@ -115,8 +116,9 @@ class EmbeddedLyricsExtractorTest {
         EmbeddedLyricsExtractor.extractLyricsTextsFromId3Tag(3, 0, tag),
       )
     assertNotNull(best)
-    assertEquals(2, best!!.synced!!.size)
-    assertEquals("Hello brave world", best.synced!!.first().line)
+    val synced = requireNotNull(best!!.synced)
+    assertEquals(2, synced.size)
+    assertEquals("Hello brave world", synced.first().line)
     assertTrue(best.timing() >= LyricsTiming.PARTIAL_WORD)
   }
 

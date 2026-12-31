@@ -160,7 +160,7 @@ fun JellyfinDetailSheet(
 
     ResponsiveBottomSheet(
       onDismissRequest = onDismiss,
-      containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+      containerColor = OndaliraSurface.insetColor(),
       contentColor = MaterialTheme.colorScheme.onSurface,
     ) {
       Column(
@@ -306,7 +306,7 @@ fun JellyfinDetailSheet(
 
   ResponsiveBottomSheet(
     onDismissRequest = onDismiss,
-    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+    containerColor = OndaliraSurface.insetColor(),
     contentColor = MaterialTheme.colorScheme.onSurface,
     showDragHandle = true,
     overlayDragHandle = true,
@@ -488,7 +488,7 @@ fun JellyfinDetailSheet(
           item.communityRating?.let { rating ->
             Surface(
               shape = RoundedCornerShape(6.dp),
-              color = MaterialTheme.colorScheme.surfaceContainerHigh,
+              color = OndaliraSurface.cardColor(elevated = true),
             ) {
               Row(
                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
@@ -514,7 +514,7 @@ fun JellyfinDetailSheet(
           item.criticRating?.let { critic ->
             Surface(
               shape = RoundedCornerShape(6.dp),
-              color = MaterialTheme.colorScheme.surfaceContainerHigh,
+              color = OndaliraSurface.cardColor(elevated = true),
             ) {
               Row(
                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
@@ -538,7 +538,7 @@ fun JellyfinDetailSheet(
           item.officialRating?.let { official ->
             Surface(
               shape = RoundedCornerShape(6.dp),
-              color = MaterialTheme.colorScheme.surfaceContainerHigh,
+              color = OndaliraSurface.cardColor(elevated = true),
             ) {
               Text(
                 text = official,
@@ -553,7 +553,7 @@ fun JellyfinDetailSheet(
           item.productionYear?.let { year ->
             Surface(
               shape = RoundedCornerShape(6.dp),
-              color = MaterialTheme.colorScheme.surfaceContainerHigh,
+              color = OndaliraSurface.cardColor(elevated = true),
             ) {
               Text(
                 text = year.toString(),
@@ -569,7 +569,7 @@ fun JellyfinDetailSheet(
           if (durStr.isNotBlank()) {
             Surface(
               shape = RoundedCornerShape(6.dp),
-              color = MaterialTheme.colorScheme.surfaceContainerHigh,
+              color = OndaliraSurface.cardColor(elevated = true),
             ) {
               Text(
                 text = durStr,
@@ -625,7 +625,7 @@ fun JellyfinDetailSheet(
             item.genres.forEach { genre ->
               Surface(
                 shape = RoundedCornerShape(8.dp),
-                color = MaterialTheme.colorScheme.surfaceContainer,
+                color = OndaliraSurface.cardColor(),
               ) {
                 Text(
                   text = genre,
@@ -1080,7 +1080,7 @@ fun JellyfinDetailSheet(
                 if (!isEpisodesLoading && episodes.isNotEmpty()) {
                   Surface(
                     shape = CircleShape,
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    color = OndaliraSurface.cardColor(elevated = true),
                   ) {
                     Text(
                       text =
@@ -1101,7 +1101,7 @@ fun JellyfinDetailSheet(
               if (sortedSeasons.size == 1 && selectedSeason != null) {
                 Surface(
                   shape = CircleShape,
-                  color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                  color = OndaliraSurface.cardColor(elevated = true),
                 ) {
                   Text(
                     text = selectedSeason.name,
@@ -1324,7 +1324,7 @@ fun JellyfinDetailSheet(
                         Modifier
                           .size(80.dp)
                           .clip(CircleShape)
-                          .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+                          .background(OndaliraSurface.wellColor()),
                       contentAlignment = Alignment.Center,
                     ) {
                       Text(
@@ -1548,7 +1548,7 @@ private fun GhostEpisodeRows(count: Int = 4) {
     repeat(count) {
       Surface(
         shape = RoundedCornerShape(14.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        color = OndaliraSurface.insetColor(),
         modifier = Modifier.fillMaxWidth(),
       ) {
         Row(

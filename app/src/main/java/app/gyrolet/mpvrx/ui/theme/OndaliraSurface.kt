@@ -82,6 +82,24 @@ object OndaliraSurface {
     return BorderStroke(0.85.dp, cs.outlineVariant.copy(alpha = 0.65f))
   }
 
+  /** Inset well inside a card: solid surfaceContainerLow, translucent in glass. */
+  @Composable
+  @ReadOnlyComposable
+  fun insetColor(glass: Boolean = LocalSoftGlassActive.current): Color {
+    val cs = MaterialTheme.colorScheme
+    if (!glass) return cs.surfaceContainerLow
+    return if (cs.background.luminance() >= 0.5f) Color(0x66FFFFFF) else Color(0x4D0E2231)
+  }
+
+  /** Stronger well/track fill: solid surfaceContainerHighest, translucent in glass. */
+  @Composable
+  @ReadOnlyComposable
+  fun wellColor(glass: Boolean = LocalSoftGlassActive.current): Color {
+    val cs = MaterialTheme.colorScheme
+    if (!glass) return cs.surfaceContainerHighest
+    return if (cs.background.luminance() >= 0.5f) Color(0x99FFFFFF) else Color(0x661C2E3A)
+  }
+
   @Composable
   @ReadOnlyComposable
   fun pillColor(

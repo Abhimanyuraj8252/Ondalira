@@ -59,6 +59,7 @@ import app.gyrolet.mpvrx.ui.browser.states.LoadingState
 import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.theme.LocalSoftGlassActive
+import app.gyrolet.mpvrx.ui.theme.OndaliraSurface
 import app.gyrolet.mpvrx.utils.media.MediaInfoParser
 
 private const val VIEWED_TORRENT_FILES_PREFS = "torrent_viewed_files"
@@ -530,7 +531,7 @@ private fun TorrentFileRow(
       Surface(
         modifier = Modifier.size(42.dp),
         shape = RoundedCornerShape(10.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHighest,
+        color = OndaliraSurface.wellColor(),
       ) {
         Column(
           horizontalAlignment = Alignment.CenterHorizontally,

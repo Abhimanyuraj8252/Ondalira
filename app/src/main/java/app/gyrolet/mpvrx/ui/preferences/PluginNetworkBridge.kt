@@ -427,8 +427,8 @@ internal object PluginNetworkBridge {
     runCatching {
       val decision = PluginPermissionBroker.check(bundle, PluginNetworkPolicy.PERMISSION)
       if (decision is PluginPermissionBroker.Decision.Denied) error(decision.reason)
-      PluginNetworkPolicy.validateRequest(request, bundle.manifest.allowedDomains).getOrThrow()
-      Unit
+      PluginNetworkPolicy.validateRequest(request, bundle.manifest.allowedDomains)
+        .exceptionOrNull()?.let { throw it }
     }
 
   /** Broker-gated execution for an installed bundle (domains from its manifest). */
@@ -611,19 +611,13 @@ internal object OkHttpPluginNetworkTransport : PluginNetworkTransport {
       else -> builder.get()
     }
     val response = client.newCall(builder.build()).execute()
-    val body = response.body
-    if (body == null) {
-      val status = response.code
-      val headers = response.headers.names().associateWith { response.headers.values(it) }
-      response.close()
-      return PluginNetworkRawResponse(status, headers, java.io.ByteArrayInputStream(ByteArray(0)))
-    }
+    // OkHttp's Response.body is non-null; an empty body still yields a stream.
     // Closing the returned stream closes the response body; the bridge
     // always closes it (budgeted read, redirect hop, or denial).
     return PluginNetworkRawResponse(
       status = response.code,
       headers = response.headers.names().associateWith { response.headers.values(it) },
-      body = body.byteStream(),
+      body = response.body.byteStream(),
     )
   }
 }

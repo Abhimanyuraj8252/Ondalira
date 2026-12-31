@@ -36,6 +36,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import app.gyrolet.mpvrx.R
 import app.gyrolet.mpvrx.ui.preferences.BundleActions
+import app.gyrolet.mpvrx.ui.preferences.extensionPoint
+import androidx.compose.ui.Modifier
 import app.gyrolet.mpvrx.ui.preferences.PluginBundleV2Store
 import app.gyrolet.mpvrx.domain.download.AppDownloadManager
 import app.gyrolet.mpvrx.domain.download.DownloadLocations
@@ -670,6 +672,24 @@ private fun PlayerSheetContent(
         equalizerEnabled = "af" !in configOwnedOptions,
         anime4KEnabled = MpvConfigControlledFeatures.ANIME4K.none(configOwnedOptions::contains),
         showStatistics = statisticsAvailable,
+        pluginContent = {
+          // player.more / player.panel slot actions render in the More
+          // sheet (not Chapters), with the ui.panel surface and pending
+          // plugin requests beside them.
+          var pluginSaving by remember { mutableStateOf(false) }
+          androidx.compose.foundation.layout.Column(
+            Modifier.extensionPoint(BundleActions.SLOT_PLAYER_MORE),
+          ) {
+            PluginBundleActionButtons(
+              viewModel = viewModel,
+              slots = setOf(BundleActions.SLOT_PLAYER_MORE, BundleActions.SLOT_PLAYER_PANEL),
+              enabled = !pluginSaving,
+              onRunningChange = { pluginSaving = it },
+            )
+            app.gyrolet.mpvrx.ui.preferences.PluginPanelSurface()
+            app.gyrolet.mpvrx.ui.preferences.PluginRequestSurface(includeNavigation = false)
+          }
+        },
       )
     }
 
@@ -1066,6 +1086,70 @@ private fun rememberQualityDownloadAction(
   }
 }
 
+/**
+ * Tappable V2 bundle action buttons for the given player [slots] only
+ * (BundleActions.actionsForSlot: event subscriptions never render as
+ * buttons, and an action appears only in its declared slot — player.more /
+ * player.panel in the More sheet, player.chapters in the Chapters sheet).
+ * Execution is the same broker-checked BundleActions.execute flow in both.
+ */
+@Composable
+private fun PluginBundleActionButtons(
+  viewModel: app.gyrolet.mpvrx.ui.player.PlayerViewModel,
+  slots: Set<String>,
+  enabled: Boolean,
+  onRunningChange: (Boolean) -> Unit,
+) {
+  val context = LocalContext.current
+  val scope = rememberCoroutineScope()
+  val mediaId by viewModel.bookmarkMediaId.composeCollectAsState()
+  val bundleActions =
+    remember(context, PluginBundleV2Store.generation) { BundleActions.available(context) }
+  bundleActions.forEach { bundle ->
+    slots.flatMap { slot -> BundleActions.actionsForSlot(bundle.manifest, slot) }
+      .forEach { actionSpec ->
+        androidx.compose.material3.TextButton(enabled = enabled, onClick = {
+          onRunningChange(true)
+          val invocationId = java.util.UUID.randomUUID().toString()
+          val snapshotSession =
+            app.gyrolet.mpvrx.ui.player.PlaybackSession.state.value.generation.toString()
+          scope.launch {
+            try {
+              check(viewModel.preparePlaybackBookmark())
+              val draft = checkNotNull(viewModel.bookmarkDraft.value)
+              check(draft.mediaId == mediaId && draft.mediaId == viewModel.bookmarkMediaId.value)
+              val currentSession =
+                app.gyrolet.mpvrx.ui.player.PlaybackSession.state.value.generation.toString()
+              val currentItem =
+                app.gyrolet.mpvrx.ui.player.PlaybackSession.state.value.currentItem
+              val (writes, text) = BundleActions.execute(
+                context = context,
+                bundle = bundle,
+                position = draft.positionMs,
+                invocationId = invocationId,
+                actionId = actionSpec.id,
+                snapshotSessionId = snapshotSession,
+                activeSessionId = currentSession,
+                durationMs = (currentItem?.durationSeconds ?: 0).toLong() * 1000L,
+                mediaTitle = currentItem?.title.orEmpty(),
+              )
+              check(draft.mediaId == viewModel.bookmarkMediaId.value)
+              if (writes) viewModel.savePlaybackBookmark(draft, text)
+              Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+              throw e
+            } catch (_: Exception) {
+              Toast.makeText(context, "Action unavailable. Check Plugins.", Toast.LENGTH_SHORT)
+                .show()
+            } finally {
+              onRunningChange(false)
+            }
+          }
+        }) { androidx.compose.material3.Text(actionSpec.title) }
+      }
+  }
+}
+
 @Composable
 private fun ChaptersSheetWithBookmarks(
   viewModel: app.gyrolet.mpvrx.ui.player.PlayerViewModel,
@@ -1115,44 +1199,14 @@ private fun ChaptersSheetWithBookmarks(
               }
             }) { androidx.compose.material3.Text(if (replay == null) "Replay current line" else "Stop replay") }
           }
-          bundleActions.forEach { bundle ->
-            bundle.manifest.actions.forEach { actionSpec ->
-              androidx.compose.material3.TextButton(enabled = !saving, onClick = {
-                saving = true
-                val invocationId = java.util.UUID.randomUUID().toString()
-                val snapshotSession = app.gyrolet.mpvrx.ui.player.PlaybackSession.state.value.generation.toString()
-                scope.launch {
-                  try {
-                    check(viewModel.preparePlaybackBookmark())
-                    val draft = checkNotNull(viewModel.bookmarkDraft.value)
-                    check(draft.mediaId == mediaId && draft.mediaId == viewModel.bookmarkMediaId.value)
-                    val currentSession = app.gyrolet.mpvrx.ui.player.PlaybackSession.state.value.generation.toString()
-                    val currentItem = app.gyrolet.mpvrx.ui.player.PlaybackSession.state.value.currentItem
-                    val (writes, text) = BundleActions.execute(
-                      context = context,
-                      bundle = bundle,
-                      position = draft.positionMs,
-                      invocationId = invocationId,
-                      actionId = actionSpec.id,
-                      snapshotSessionId = snapshotSession,
-                      activeSessionId = currentSession,
-                      durationMs = (currentItem?.durationSeconds ?: 0).toLong() * 1000L,
-                      mediaTitle = currentItem?.title.orEmpty(),
-                    )
-                    check(draft.mediaId == viewModel.bookmarkMediaId.value)
-                    if (writes) viewModel.savePlaybackBookmark(draft, text)
-                    Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
-                  } catch (e: kotlinx.coroutines.CancellationException) {
-                    throw e
-                  } catch (_: Exception) {
-                    Toast.makeText(context, "Action unavailable. Check Plugins.", Toast.LENGTH_SHORT).show()
-                  } finally {
-                    saving = false
-                  }
-                }
-              }) { androidx.compose.material3.Text(actionSpec.title) }
-            }
-          }
+          // Only player.chapters-slot actions render here; player.more /
+          // player.panel actions live in the More sheet.
+          PluginBundleActionButtons(
+            viewModel = viewModel,
+            slots = setOf(BundleActions.SLOT_PLAYER_CHAPTERS),
+            enabled = !saving,
+            onRunningChange = { saving = it },
+          )
           // ui.panel surface: last broker-approved plugin panel, if any.
           app.gyrolet.mpvrx.ui.preferences.PluginPanelSurface()
           // Pending plugin requests confirmable from the player (tool

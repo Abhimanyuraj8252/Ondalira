@@ -124,6 +124,7 @@ import app.gyrolet.mpvrx.presentation.components.AppAlertDialog as AlertDialog
 import app.gyrolet.mpvrx.presentation.components.AppDialogTextButton as TextButton
 import app.gyrolet.mpvrx.presentation.components.AppTextField as OutlinedTextField
 import app.gyrolet.mpvrx.ui.components.AppToast as Toast
+import app.gyrolet.mpvrx.ui.theme.OndaliraSurface
 
 @Serializable
 object DownloadsScreen : BottomOverlayAwareScreen {
@@ -320,7 +321,7 @@ object DownloadsScreen : BottomOverlayAwareScreen {
           onInvertSelection = { selectionManager.invertSelection() },
           onDeselectAll = { selectionManager.clear() },
           forceHeadlineSmall = true,
-          colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+          colors = TopAppBarDefaults.topAppBarColors(containerColor = OndaliraSurface.insetColor()),
         )
       },
     ) { padding ->
@@ -330,6 +331,9 @@ object DownloadsScreen : BottomOverlayAwareScreen {
           PaddingValues(start = 16.dp, top = 12.dp, end = 16.dp, bottom = LocalNavigationBarHeight.current + 12.dp),
         verticalArrangement = Arrangement.spacedBy(AppConnectedShapeTokens.spacing),
       ) {
+        item(key = "plugin_contributions_downloads_top") {
+          app.gyrolet.mpvrx.ui.preferences.PluginContributionHost("downloads.top")
+        }
         if (selectionManager.isInSelectionMode) {
           val targets = selectionManager.getSelectedItems().mapNotNull { item ->
             val file = when (item) {
@@ -881,7 +885,7 @@ private fun DownloadTools(location: String, onVideo: () -> Unit, onAdd: () -> Un
       }
     }
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
-      Surface(onClick = onPlan, modifier = Modifier.weight(1f).fillMaxHeight(), color = colors.surfaceContainer, shape = RoundedCornerShape(14.dp)) {
+      Surface(onClick = onPlan, modifier = Modifier.weight(1f).fillMaxHeight(), color = OndaliraSurface.cardColor(), shape = RoundedCornerShape(14.dp)) {
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
           Icon(Icons.RoundedFilled.Tune, null, Modifier.size(22.dp), tint = colors.primary)
           Text("Storage plan", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
@@ -908,7 +912,7 @@ private fun DownloadLocationCard(
 ) {
   Card(
     shape = RoundedCornerShape(AppConnectedShapeTokens.outerCorner),
-    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+    colors = CardDefaults.cardColors(containerColor = OndaliraSurface.cardColor()),
   ) {
     Row(
       modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
@@ -1060,7 +1064,7 @@ private fun DownloadThumbnail(
         .width(88.dp)
         .aspectRatio(16f / 9f)
         .clip(RoundedCornerShape(16.dp))
-        .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+        .background(OndaliraSurface.wellColor()),
     contentAlignment = Alignment.Center,
   ) {
     Icon(

@@ -241,7 +241,7 @@ fun SeerrDetailSheet(
 
   ResponsiveBottomSheet(
     onDismissRequest = onDismiss,
-    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+    containerColor = OndaliraSurface.insetColor(),
     showDragHandle = false,
   ) {
     Column(
@@ -446,7 +446,7 @@ fun SeerrDetailSheet(
           genres.forEach { genre ->
             Surface(
               shape = RoundedCornerShape(8.dp),
-              color = MaterialTheme.colorScheme.surfaceContainerHigh,
+              color = OndaliraSurface.cardColor(elevated = true),
               modifier = Modifier.padding(vertical = 2.dp),
             ) {
               Text(

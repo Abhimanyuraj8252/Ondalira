@@ -106,6 +106,7 @@ import com.composables.icons.materialsymbols.roundedfilled.Water_drop
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import org.koin.compose.koinInject
+import app.gyrolet.mpvrx.ui.theme.OndaliraSurface
 
 private val GeometricBackgrounds =
   listOf(
@@ -198,7 +199,7 @@ object BackgroundAnimationPreferencesScreen : ScrollableSettingsScreen {
               ) {
                 Surface(
                   shape = rememberConnectedShape(0, 2, ConnectedLayout.Vertical),
-                  color = MaterialTheme.colorScheme.surfaceContainerLow,
+                  color = OndaliraSurface.insetColor(),
                 ) {
                   Box(Modifier.fillMaxWidth().height(192.dp)) {
                     AnimatedBackground(type = active.type, parallax = parallax, paused = !previewVisible)
@@ -214,7 +215,7 @@ object BackgroundAnimationPreferencesScreen : ScrollableSettingsScreen {
                 }
                 Surface(
                   shape = rememberConnectedShape(1, 2, ConnectedLayout.Vertical),
-                  color = MaterialTheme.colorScheme.surfaceContainerLow,
+                  color = OndaliraSurface.insetColor(),
                 ) {
                   Column(
                     Modifier.fillMaxWidth().padding(

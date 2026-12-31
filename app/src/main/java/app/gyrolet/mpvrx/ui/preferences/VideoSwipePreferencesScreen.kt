@@ -81,6 +81,7 @@ import kotlinx.serialization.Serializable
 import org.koin.compose.koinInject
 import kotlin.math.roundToInt
 import app.gyrolet.mpvrx.ui.components.AppSlider as Slider
+import app.gyrolet.mpvrx.ui.theme.OndaliraSurface
 
 @Serializable
 object VideoSwipePreferencesScreen : ScrollableSettingsScreen {
@@ -132,7 +133,7 @@ object VideoSwipePreferencesScreen : ScrollableSettingsScreen {
         item(key = "separate-audio") {
           Surface(
             shape = RoundedCornerShape(20.dp),
-            color = MaterialTheme.colorScheme.surfaceContainer,
+            color = OndaliraSurface.cardColor(),
             border = androidx.compose.foundation.BorderStroke(0.85.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.22f)),
           ) {
             Column {
@@ -199,7 +200,7 @@ object VideoSwipePreferencesScreen : ScrollableSettingsScreen {
         item(key = "right-swipe") {
           Surface(
             shape = RoundedCornerShape(20.dp),
-            color = MaterialTheme.colorScheme.surfaceContainer,
+            color = OndaliraSurface.cardColor(),
             border = androidx.compose.foundation.BorderStroke(0.85.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.22f)),
           ) {
             SwipeDirectionPreference(
@@ -216,7 +217,7 @@ object VideoSwipePreferencesScreen : ScrollableSettingsScreen {
         item(key = "left-swipe") {
           Surface(
             shape = RoundedCornerShape(20.dp),
-            color = MaterialTheme.colorScheme.surfaceContainer,
+            color = OndaliraSurface.cardColor(),
             border = androidx.compose.foundation.BorderStroke(0.85.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.22f)),
           ) {
             SwipeDirectionPreference(
@@ -400,7 +401,7 @@ private fun SwipeActionPreview(
       modifier =
         Modifier
           .fillMaxWidth()
-          .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+          .background(OndaliraSurface.cardColor(elevated = true))
           .drawBehind {
             val zoneWidth = size.width * zonePercent / 100f
             drawRect(
@@ -438,13 +439,13 @@ private fun SwipeActionPreview(
           Modifier
             .fillMaxSize()
             .graphicsLayer { translationX = offset }
-            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+            .background(OndaliraSurface.insetColor())
             .padding(16.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
       ) {
         Box(
-          Modifier.size(48.dp).background(MaterialTheme.colorScheme.surfaceContainerHighest, RoundedCornerShape(6.dp)),
+          Modifier.size(48.dp).background(OndaliraSurface.wellColor(), RoundedCornerShape(6.dp)),
           contentAlignment = Alignment.Center,
         ) {
           Icon(

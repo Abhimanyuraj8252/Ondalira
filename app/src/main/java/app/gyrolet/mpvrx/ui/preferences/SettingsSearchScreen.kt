@@ -72,6 +72,7 @@ import app.gyrolet.mpvrx.ui.utils.LocalBackStack
 import app.gyrolet.mpvrx.ui.utils.navigateTo
 import app.gyrolet.mpvrx.ui.utils.popSafely
 import kotlinx.serialization.Serializable
+import app.gyrolet.mpvrx.ui.theme.OndaliraSurface
 
 @Serializable
 object SettingsSearchScreen : ScrollableSettingsScreen {
@@ -225,7 +226,7 @@ object SettingsSearchScreen : ScrollableSettingsScreen {
                     Surface(
                       onClick = { searchQuery = historyQuery },
                       shape = androidx.compose.foundation.shape.CircleShape,
-                      color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                      color = OndaliraSurface.cardColor(elevated = true),
                     ) {
                       Row(
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
@@ -290,7 +291,7 @@ object SettingsSearchScreen : ScrollableSettingsScreen {
                   Surface(
                     onClick = { searchQuery = suggestion },
                     shape = androidx.compose.foundation.shape.CircleShape,
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    color = OndaliraSurface.cardColor(elevated = true),
                   ) {
                     Text(
                       text = suggestion,
@@ -404,7 +405,7 @@ private fun SearchResultItem(
         .clip(MaterialTheme.shapes.largeIncreased)
         .clickable(onClick = onClick),
     shape = MaterialTheme.shapes.largeIncreased,
-    color = MaterialTheme.colorScheme.surfaceContainerLow,
+    color = OndaliraSurface.insetColor(),
     tonalElevation = 1.dp,
   ) {
     Row(

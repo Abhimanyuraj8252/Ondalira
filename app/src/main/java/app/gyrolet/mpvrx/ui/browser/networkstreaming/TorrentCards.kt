@@ -65,6 +65,7 @@ import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.player.controls.components.tvContextMenu
 import app.gyrolet.mpvrx.ui.player.controls.components.tvFocusHighlight
+import app.gyrolet.mpvrx.ui.theme.OndaliraSurface
 import app.gyrolet.mpvrx.ui.utils.LocalNavigationPageActive
 import app.gyrolet.mpvrx.utils.media.MediaInfoParser
 import app.gyrolet.mpvrx.utils.media.MediaUtils
@@ -122,7 +123,7 @@ fun TorrentHeroBanner(
             .clip(RoundedCornerShape(24.dp))
             .clickable { onDetails(group) },
         shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHighest),
+        colors = CardDefaults.cardColors(containerColor = OndaliraSurface.wellColor()),
       ) {
         Box(modifier = Modifier.fillMaxSize()) {
           // Backdrop Artwork Image
@@ -474,7 +475,7 @@ fun TorrentResumeCard(
           onLongClick = onLongClick,
         ),
     shape = RoundedCornerShape(18.dp),
-    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+    colors = CardDefaults.cardColors(containerColor = OndaliraSurface.cardColor(elevated = true)),
   ) {
     Box(modifier = Modifier.fillMaxSize()) {
       if (!backdropUrl.isNullOrBlank()) {
@@ -489,7 +490,7 @@ fun TorrentResumeCard(
           modifier =
             Modifier
               .fillMaxSize()
-              .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+              .background(OndaliraSurface.wellColor()),
           contentAlignment = Alignment.Center,
         ) {
           Icon(
@@ -643,7 +644,7 @@ fun TorrentPosterCard(
             .aspectRatio(2f / 3f)
             .shadow(6.dp, RoundedCornerShape(16.dp))
             .clip(RoundedCornerShape(16.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+            .background(OndaliraSurface.cardColor(elevated = true)),
       ) {
         if (!posterUrl.isNullOrBlank()) {
           RemoteImage(

@@ -62,6 +62,7 @@ import app.gyrolet.mpvrx.ui.player.controls.components.rememberTvInitialFocusReq
 import app.gyrolet.mpvrx.ui.player.controls.components.tvFocusGroup
 import app.gyrolet.mpvrx.ui.player.controls.components.tvFocusHighlight
 import app.gyrolet.mpvrx.ui.player.controls.components.tvInitialFocus
+import app.gyrolet.mpvrx.ui.theme.OndaliraSurface
 import app.gyrolet.mpvrx.ui.tv.tvScrollWhenFocusCannotMove
 
 private enum class PersonMediaFilter(
@@ -117,7 +118,7 @@ fun JellyfinPersonSheet(
 
       Surface(
         shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer,
+        color = OndaliraSurface.cardColor(),
         modifier = Modifier.fillMaxWidth(),
       ) {
         Box(
@@ -206,7 +207,7 @@ fun JellyfinPersonSheet(
 
                 Surface(
                   shape = RoundedCornerShape(8.dp),
-                  color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                  color = OndaliraSurface.cardColor(elevated = true),
                 ) {
                   Text(
                     text = stats,
@@ -227,7 +228,7 @@ fun JellyfinPersonSheet(
         var isBioExpanded by remember { mutableStateOf(false) }
         Surface(
           shape = RoundedCornerShape(16.dp),
-          color = MaterialTheme.colorScheme.surfaceContainerLow,
+          color = OndaliraSurface.insetColor(),
           modifier = Modifier.fillMaxWidth(),
         ) {
           Column(
@@ -346,7 +347,7 @@ fun JellyfinPersonSheet(
         } else if (filteredMedia.isEmpty()) {
           Surface(
             shape = RoundedCornerShape(16.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            color = OndaliraSurface.insetColor(),
             modifier = Modifier.fillMaxWidth(),
           ) {
             Column(

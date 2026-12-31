@@ -48,6 +48,7 @@ import org.koin.compose.koinInject
 import app.gyrolet.mpvrx.presentation.components.AppComboBoxAnchor as ExposedDropdownMenuBox
 import app.gyrolet.mpvrx.presentation.components.AppSecureTextField
 import app.gyrolet.mpvrx.presentation.components.AppTextField as OutlinedTextField
+import app.gyrolet.mpvrx.ui.theme.OndaliraSurface
 
 /**
  * Syncplay controls rendered directly inside the Network > Syncplay tab.
@@ -77,7 +78,7 @@ fun SyncplayPanel(syncplayManager: SyncplayManager = koinInject()) {
       Card(
         shape = AppShapeScale.large,
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+        colors = CardDefaults.cardColors(containerColor = OndaliraSurface.cardColor()),
       ) {
         Column(
           modifier = Modifier.fillMaxWidth().padding(20.dp),
@@ -119,7 +120,7 @@ fun SyncplayPanel(syncplayManager: SyncplayManager = koinInject()) {
         Card(
           shape = AppShapeScale.large,
           modifier = Modifier.fillMaxWidth(),
-          colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+          colors = CardDefaults.cardColors(containerColor = OndaliraSurface.cardColor()),
         ) {
           Column(modifier = Modifier.fillMaxWidth().padding(20.dp)) {
             Text(
@@ -139,7 +140,7 @@ fun SyncplayPanel(syncplayManager: SyncplayManager = koinInject()) {
         Card(
           shape = AppShapeScale.large,
           modifier = Modifier.fillMaxWidth(),
-          colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+          colors = CardDefaults.cardColors(containerColor = OndaliraSurface.insetColor()),
         ) {
           Text(
             text = user,

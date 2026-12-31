@@ -61,6 +61,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import org.koin.compose.koinInject
+import app.gyrolet.mpvrx.ui.theme.OndaliraSurface
 
 internal data class AnalyzedLink(
   val original: String,
@@ -164,6 +165,7 @@ object MediaLinkAnalyzerScreen : ScrollableSettingsScreen {
 
     Scaffold(
       containerColor = OndaliraControls.pageColor(),
+      contentWindowInsets = settingsContentWindowInsets(),
       topBar = {
         SettingsTopAppBar(
           title = androidx.compose.ui.res.stringResource(app.gyrolet.mpvrx.R.string.ond_title_link_analyzer),
@@ -180,7 +182,7 @@ object MediaLinkAnalyzerScreen : ScrollableSettingsScreen {
         item {
           Surface(
             shape = RoundedCornerShape(22.dp),
-            color = cs.surfaceContainer,
+            color = OndaliraSurface.cardColor(),
             border = BorderStroke(1.dp, cs.primary.copy(alpha = 0.42f)),
             modifier = Modifier.fillMaxWidth().padding(horizontal = SettingsLayout.horizontalMargin, vertical = 10.dp),
           ) {
@@ -240,7 +242,7 @@ object MediaLinkAnalyzerScreen : ScrollableSettingsScreen {
             val duplicate = link.cleaned in existingDownloadUrls
             Surface(
               shape = RoundedCornerShape(18.dp),
-              color = cs.surfaceContainer,
+              color = OndaliraSurface.cardColor(),
               border = BorderStroke(0.95.dp, (if (link.valid) cs.primary else cs.error).copy(alpha = 0.4f)),
               modifier = Modifier.fillMaxWidth().padding(horizontal = SettingsLayout.horizontalMargin),
             ) {

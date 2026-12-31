@@ -73,6 +73,7 @@ import app.gyrolet.mpvrx.ui.utils.popSafely
 import app.gyrolet.mpvrx.utils.clipboard.SafeClipboard
 import kotlinx.serialization.Serializable
 import java.util.Locale
+import app.gyrolet.mpvrx.ui.theme.OndaliraSurface
 
 @Serializable
 object AboutScreen : ScrollableSettingsScreen {
@@ -106,7 +107,7 @@ object AboutScreen : ScrollableSettingsScreen {
             val policy = remember { context.resources.openRawResource(R.raw.trademark).bufferedReader().use { it.readText() } }
             val sections = remember(policy) { policy.trim().split(Regex("(?m)^#{1,2} ")).filter { it.isNotBlank() } }
             sections.forEachIndexed { index, section ->
-              Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer) {
+              Surface(shape = MaterialTheme.shapes.large, color = OndaliraSurface.cardColor()) {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                   Text(
                     section.substringBefore('\n').trim(),
@@ -126,7 +127,7 @@ object AboutScreen : ScrollableSettingsScreen {
             }
           } else {
             val info = remember { collectDeviceInfo(includeFongMiFfmpegSuffix = !BuildConfig.IS_PLAY_STORE_BUILD) }
-            Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer) {
+            Surface(shape = MaterialTheme.shapes.large, color = OndaliraSurface.cardColor()) {
               Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 info.lines().filter { it.isNotBlank() }.forEach { line ->
                   Text(line.substringBefore(':'), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
@@ -169,7 +170,7 @@ object AboutScreen : ScrollableSettingsScreen {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
           Surface(
             shape = RoundedCornerShape(20.dp),
-            color = cs.surfaceContainerLow,
+            color = OndaliraSurface.insetColor(),
             border =
               BorderStroke(
                 1.dp,
@@ -823,8 +824,8 @@ private fun AboutLink(label: String, detail: String, action: () -> Unit) {
   Surface(
     onClick = action,
     shape = RoundedCornerShape(14.dp),
-    color = cs.surfaceContainerLow,
-      border = BorderStroke(0.75.dp, cs.outlineVariant.copy(alpha = 0.34f)),
+    color = OndaliraSurface.insetColor(),
+      border = OndaliraSurface.cardBorder(),
     ) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
       Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
