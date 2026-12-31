@@ -65,6 +65,22 @@ data class PluginManifestV2(
   val contributions: List<PluginContribution> = emptyList(),
 )
 
+/**
+ * The previous installed version of a bundle, kept on update so the user can
+ * roll back. Its package bytes live next to the current ones as
+ * `package.prev.vqp`; [sha256] is re-verified before any rollback.
+ */
+@Serializable
+data class PreviousBundleV2(
+  val manifest: PluginManifestV2,
+  val sha256: String,
+  val sizeBytes: Long,
+  val files: List<String>,
+  val entryPreview: String,
+  val sourceLabel: String = "Local unsigned package",
+  val installedAtMs: Long = 0L,
+)
+
 @Serializable
 data class InstalledBundleV2(
   val manifest: PluginManifestV2,
@@ -78,6 +94,14 @@ data class InstalledBundleV2(
   val failureCount: Int = 0,
   val lastError: String? = null,
   val installedAtMs: Long = System.currentTimeMillis(),
+  /** Version replaced by the last update, available for rollback. */
+  val previous: PreviousBundleV2? = null,
+  /**
+   * Permissions/domains an update added that the user has not consented to
+   * yet. Non-empty means the bundle was left disabled + denied on update;
+   * granting a scope in Plugins is the consent and clears this list.
+   */
+  val pendingConsent: List<String> = emptyList(),
 )
 
 @Serializable
@@ -399,6 +423,10 @@ object PluginPlatformV2 {
       bundles.forEach {
         appendLine("- ${it.manifest.id} v${it.manifest.version} [${it.manifest.runtime}] · enabled=${it.enabled} · scope=${it.grantScope} · failures=${it.failureCount} · sha256=${it.sha256.take(12)}")
         if (it.lastError != null) appendLine("  lastError: ${it.lastError}")
+        if (it.previous != null) appendLine("  previous: v${it.previous.manifest.version} (rollback available)")
+        if (it.pendingConsent.isNotEmpty()) {
+          appendLine("  pendingConsent: ${it.pendingConsent.joinToString()}")
+        }
       }
       appendLine()
       appendLine("Recent Activity (${logs.take(25).size}):")
@@ -430,12 +458,47 @@ object PluginBundleV2Store {
     revision.intValue++
   }
 
+  private fun bundleDir(context: Context, pluginId: String): File {
+    val safeFolder = pluginId.replace(Regex("""[^a-zA-Z0-9._-]"""), "_")
+    return File(File(context.filesDir, "ondalira_plugins_v2"), safeFolder)
+  }
+
+  /**
+   * Copies the current package aside as `package.prev.vqp` before an update
+   * overwrites it, streamed so large packages never enter memory. Returns
+   * false when there is no readable current package to preserve; the update
+   * then records no previous version instead of promising a rollback it
+   * cannot perform.
+   */
+  private fun preserveCurrentPackage(dir: File): Boolean =
+    runCatching {
+      val current = File(dir, "package.vqp")
+      if (!current.isFile || current.length() == 0L) return@runCatching false
+      val tmp = File(dir, "package.prev.vqp.tmp")
+      try {
+        FileInputStream(current).use { input ->
+          tmp.outputStream().use { output -> input.copyTo(output, 64 * 1024) }
+        }
+        val target = File(dir, "package.prev.vqp")
+        if (!tmp.renameTo(target)) {
+          tmp.copyTo(target, overwrite = true)
+          tmp.delete()
+        }
+        true
+      } catch (e: Exception) {
+        tmp.delete()
+        throw e
+      }
+    }.getOrDefault(false)
+
   fun install(context: Context, bundle: InstalledBundleV2, archiveBytes: ByteArray): List<InstalledBundleV2> {
-    val safeFolder = bundle.manifest.id.replace(Regex("""[^a-zA-Z0-9._-]"""), "_")
-    val dir = File(File(context.filesDir, "ondalira_plugins_v2"), safeFolder)
+    val existing = all(context).firstOrNull { it.manifest.id == bundle.manifest.id }
+    val plan = PluginUpdatePolicy.plan(existing, bundle)
+    val dir = bundleDir(context, bundle.manifest.id)
     dir.mkdirs()
+    val preserved = plan.preservePrevious && preserveCurrentPackage(dir)
     File(dir, "package.vqp").writeBytes(archiveBytes)
-    return finishInstall(context, bundle)
+    return finishInstall(context, bundle, existing, plan, preserved)
   }
 
   /**
@@ -451,9 +514,11 @@ object PluginBundleV2Store {
       require(PluginPlatformV2.sha256Hex(stagedFile) == bundle.sha256) {
         "Staged package changed since review; import it again."
       }
-      val safeFolder = bundle.manifest.id.replace(Regex("""[^a-zA-Z0-9._-]"""), "_")
-      val dir = File(File(context.filesDir, "ondalira_plugins_v2"), safeFolder)
+      val existing = all(context).firstOrNull { it.manifest.id == bundle.manifest.id }
+      val plan = PluginUpdatePolicy.plan(existing, bundle)
+      val dir = bundleDir(context, bundle.manifest.id)
       dir.mkdirs()
+      val preserved = plan.preservePrevious && preserveCurrentPackage(dir)
       val tmp = File(dir, "package.vqp.tmp")
       try {
         FileInputStream(stagedFile).use { input ->
@@ -468,23 +533,143 @@ object PluginBundleV2Store {
         tmp.delete()
         throw e
       }
-      finishInstall(context, bundle)
+      finishInstall(context, bundle, existing, plan, preserved)
     }
 
-  private fun finishInstall(context: Context, bundle: InstalledBundleV2): List<InstalledBundleV2> {
-    val next = listOf(bundle.copy(enabled = false, grantScope = "Deny")) + all(context).filterNot { it.manifest.id == bundle.manifest.id }
+  /**
+   * Records an install/update per [PluginUpdatePolicy]: fresh installs land
+   * disabled + denied, updates that ask for nothing new keep the consent
+   * already given, and updates adding permissions/domains (or downgrading)
+   * land disabled + denied with the new items as pending consent. The
+   * replaced version is kept as [InstalledBundleV2.previous] for rollback
+   * whenever its package was preserved.
+   */
+  private fun finishInstall(
+    context: Context,
+    bundle: InstalledBundleV2,
+    existing: InstalledBundleV2?,
+    plan: PluginInstallPlan,
+    preserved: Boolean,
+  ): List<InstalledBundleV2> {
+    val record =
+      bundle.copy(
+        enabled = plan.enabled,
+        grantScope = plan.grantScope,
+        failureCount = if (plan.resetFailures) 0 else existing?.failureCount ?: 0,
+        lastError = if (plan.resetFailures) null else existing?.lastError,
+        installedAtMs = if (plan.samePackage && existing != null) existing.installedAtMs else bundle.installedAtMs,
+        previous =
+          when {
+            plan.samePackage -> existing?.previous
+            preserved && existing != null -> existing.snapshot()
+            else -> null
+          },
+        pendingConsent = plan.pendingConsent,
+      )
+    val next = listOf(record) + all(context).filterNot { it.manifest.id == bundle.manifest.id }
     saveAll(context, next)
-    PluginActivityLog.record(context, bundle.manifest.id, "installed", "v${bundle.manifest.version} (${bundle.manifest.runtime}, ${bundle.sizeBytes} B)")
+    if (existing == null || (plan.resetFailures && !plan.samePackage)) {
+      // New code (or a fresh install after uninstall) starts with a clean
+      // watchdog record; a stale quarantine must not brick it.
+      PluginInvocationBroker.clearQuarantine(bundle.manifest.id)
+    }
+    val action =
+      when {
+        existing == null -> "installed"
+        plan.samePackage -> "reinstalled"
+        plan.pendingConsent.isNotEmpty() -> "updated_consent_required"
+        else -> "updated"
+      }
+    val detail =
+      if (existing == null) {
+        "v${bundle.manifest.version} (${bundle.manifest.runtime}, ${bundle.sizeBytes} B)"
+      } else {
+        "v${existing.manifest.version} → v${bundle.manifest.version}" +
+          if (plan.pendingConsent.isNotEmpty()) {
+            "; new consent needed: ${plan.pendingConsent.joinToString()}"
+          } else {
+            ""
+          }
+      }
+    PluginActivityLog.record(context, bundle.manifest.id, action, detail)
     return next
   }
 
+  /**
+   * Rolls back to the version kept by the last update. The previous package
+   * is integrity-checked against its recorded SHA-256 before anything
+   * moves, the two package files swap (so rolling back again redoes the
+   * update), and the restored record lands disabled + denied for explicit
+   * re-activation. Refuses with a clear reason when no previous version or
+   * package is available.
+   */
+  fun rollback(context: Context, pluginId: String): Result<List<InstalledBundleV2>> =
+    runCatching {
+      val catalog = all(context)
+      val current = catalog.firstOrNull { it.manifest.id == pluginId }
+        ?: error("Plugin not installed: $pluginId")
+      val previous = current.previous
+        ?: error("No previous version is kept for $pluginId; rollback is unavailable.")
+      val dir = bundleDir(context, pluginId)
+      val currentFile = File(dir, "package.vqp")
+      val previousFile = File(dir, "package.prev.vqp")
+      require(previousFile.isFile) {
+        "Previous package file for $pluginId is missing; rollback is unavailable."
+      }
+      require(PluginPlatformV2.sha256Hex(previousFile) == previous.sha256) {
+        "Previous package for $pluginId failed its integrity check; rollback refused."
+      }
+      val swap = File(dir, "package.swap.tmp")
+      swap.delete()
+      val hadCurrent = currentFile.isFile
+      if (hadCurrent) {
+        check(currentFile.renameTo(swap)) { "Could not set the current package aside." }
+      }
+      if (!previousFile.renameTo(currentFile)) {
+        if (hadCurrent) swap.renameTo(currentFile)
+        error("Could not restore the previous package.")
+      }
+      if (hadCurrent && !swap.renameTo(previousFile)) {
+        swap.copyTo(previousFile, overwrite = true)
+        swap.delete()
+      }
+      val restored = previous.toBundle(previous = current.snapshot())
+      val next = catalog.map { if (it.manifest.id == pluginId) restored else it }
+      saveAll(context, next)
+      PluginInvocationBroker.clearQuarantine(pluginId)
+      PluginActivityLog.record(
+        context,
+        pluginId,
+        "rolled_back",
+        "v${current.manifest.version} → v${previous.manifest.version} (disabled, permissions denied)",
+      )
+      next
+    }
+
+  /**
+   * User recovery from watchdog quarantine: clears the failure streak and
+   * the persisted broker quarantine. The bundle stays disabled + denied
+   * until the user explicitly re-activates it.
+   */
+  fun resetQuarantine(context: Context, pluginId: String): Result<List<InstalledBundleV2>> =
+    runCatching {
+      val catalog = all(context)
+      require(catalog.any { it.manifest.id == pluginId }) { "Plugin not installed: $pluginId" }
+      val next =
+        catalog.map { if (it.manifest.id == pluginId) PluginWatchdog.reset(it) else it }
+      saveAll(context, next)
+      PluginInvocationBroker.clearQuarantine(pluginId)
+      PluginActivityLog.record(context, pluginId, "quarantine_reset", "Failure record cleared by user")
+      next
+    }
+
   fun uninstall(context: Context, pluginId: String, deleteData: Boolean): List<InstalledBundleV2> {
     if (deleteData) {
-      val safeFolder = pluginId.replace(Regex("""[^a-zA-Z0-9._-]"""), "_")
-      File(File(context.filesDir, "ondalira_plugins_v2"), safeFolder).deleteRecursively()
+      bundleDir(context, pluginId).deleteRecursively()
     }
     val next = all(context).filterNot { it.manifest.id == pluginId }
     saveAll(context, next)
+    PluginInvocationBroker.clearQuarantine(pluginId)
     PluginActivityLog.record(context, pluginId, "uninstalled", if (deleteData) "Removed package & private data" else "Removed package (kept data)")
     return next
   }
@@ -501,6 +686,11 @@ object PluginBundleV2Store {
       PluginActivityLog.record(context, pluginId, if (enabled) "enabled" else "disabled", "Registry state change")
     }
 
+  /**
+   * Destructive emergency disable of every V2 bundle (enabled state is not
+   * remembered). Safe Mode ([PluginSafeMode]) is the non-destructive path
+   * the UI uses; this remains for a hard reset of bundle state.
+   */
   fun pauseAll(context: Context): List<InstalledBundleV2> {
     val next = all(context).map { it.copy(enabled = false) }
     saveAll(context, next)

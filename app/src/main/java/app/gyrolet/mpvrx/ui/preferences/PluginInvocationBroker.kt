@@ -38,7 +38,7 @@ private data class PersistedBrokerState(
  * - Automatic quarantine after 3 consecutive failures (persisted across restarts)
  */
 object PluginInvocationBroker {
-  const val QUARANTINE_FAILURE_THRESHOLD = 3
+  const val QUARANTINE_FAILURE_THRESHOLD = PluginWatchdog.QUARANTINE_THRESHOLD
   private const val MAX_PERSISTED_INVOCATION_IDS = 512
   private const val PREFS_NAME = "ondalira_plugin_broker"
   private const val KEY_STATE = "broker_state_v1"

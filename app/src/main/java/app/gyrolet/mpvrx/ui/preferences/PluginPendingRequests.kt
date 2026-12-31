@@ -221,9 +221,11 @@ internal object PluginThemeStore {
   /**
    * Tokens that may actually be applied right now: the owning bundle must
    * still be installed, declare ui.theme, be enabled and hold a granting
-   * scope. This is what makes disable/revoke/uninstall revert the theme.
+   * scope, and Safe Mode must be off. This is what makes
+   * disable/revoke/uninstall/Safe Mode revert to the stock theme.
    */
   fun activeTokens(context: Context): PluginThemeTokens? {
+    if (PluginSafeMode.isActive(context)) return null
     ensureLoaded(context)
     val tokens = _tokens.value ?: return null
     val bundle =

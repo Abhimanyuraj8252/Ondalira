@@ -161,7 +161,7 @@ internal object PluginEventGate {
     if (!bundle.enabled) return false
     if (bundle.grantScope !in PluginPermissionBroker.grantingScopes) return false
     if (bundle.grantScope == "Allow once") return false
-    if (bundle.failureCount >= 3) return false
+    if (PluginWatchdog.isQuarantined(bundle)) return false
     if (bundle.manifest.actions.none { it.id == event.actionId }) return false
     return PluginPermissionBroker.isAllowed(bundle, "events.subscribe")
   }

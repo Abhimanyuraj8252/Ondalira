@@ -1,4 +1,4 @@
-# Ondalira Plugin System — complete guide & extension-point catalog
+# Ondalira Plugin System — complete developer guide & extension-point catalog
 
 ## Vision: VS Code-level extensibility for a media player
 
@@ -12,110 +12,613 @@ full control over your element's type, text and colors. Build it three
 ways: **no-code** in the Plugin Studio (live preview, conditions, colors),
 **low-code** by editing the generated JavaScript, or **code** from scratch
 with the desktop SDK. Developer Mode's tap-to-identify inspector shows the
-extension-point ID of any element in the app, so you always know exactly
-where your feature will land. Power is real but brokered: every capability
-is a declared permission the user grants, the JS sandbox has no ambient
-filesystem/network, and a broken plugin is quarantined instead of crashing
-the player.
+extension-point ID of any tagged element in the app, so you always know
+exactly where your feature will land. Power is real but brokered: every
+capability is a declared permission the user grants, the JS sandbox has no
+ambient filesystem/network, and a broken plugin is quarantined instead of
+crashing the player.
 
-Ondalira plugins are V2 bundles (`.vqp`): a `manifest.json` plus an entry
-module. `js-module` (sandboxed JavaScript) and `recipe-json` execute;
-`lua-restricted`, `theme-json` and `wasm` are import/validation only and are
-badged **"Import only — will not run"** in the app. Legacy mpv Lua/JS scripts
-run only in the separate Developer trust zone.
+This guide describes what the app **actually executes today**. Where a
+format is import/validation-only, it says so plainly (see
+[Limitations](#limitations--read-before-you-build)).
+
+## The model in one page
+
+A plugin is a **V2 bundle** (`.vqp`, a ZIP): a root `manifest.json` plus an
+entry module, and optionally extra asset files. The manifest declares who
+you are, which runtime you use, which permissions you need, and where you
+appear. The host renders your UI, dispatches events to you, and applies the
+commands you return — your code never gets raw Android/mpv internals.
+
+Every stable ID you can target lives in one registry in code
+(`ExtensionPointRegistry`,
+`app/src/main/java/app/gyrolet/mpvrx/ui/preferences/ExtensionPoints.kt`).
+The in-app catalog (Settings → Plugins → All Extension IDs), the Developer
+Mode inspector, the Plugin Studio point picker and the
+[catalog tables below](#extension-point-catalog-complete) all mirror that
+registry. An ID exists only when a real host surface renders or dispatches
+it — there are no catalog-only IDs.
+
+There are five kinds of ID:
+
+| Kind | Count | How you use it |
+| --- | --- | --- |
+| `UI_POINT` | 8 | Manifest `contributions[]` renders your button/text/toggle/slider/card/list/dialog at that screen location, in your colors. |
+| `ACTION_SLOT` | 3 | Manifest `actions[]` renders a button in a player sheet; also accepts `contributions[]`. |
+| `EVENT` | 6 | Manifest action whose `id` is the event name + `events.subscribe`; the host calls your `onEvent(ctx, event)` automatically. Event actions never render as buttons. |
+| `COMMAND` | 21 | Returned in your JS result `commands[]` array; the host validates, broker-checks and applies each one. |
+| `CAPABILITY` | 12 | Permission-gated `ctx` snapshots/results, or a result `type` you return (`toast` / `bookmark` / `panel`). |
+
+## Runtimes: what executes, what does not
+
+| Runtime | Executes? | Notes |
+| --- | --- | --- |
+| `js-module` | **Yes** | Isolated AndroidX JavaScriptSandbox. Entry exports one sync function: `onAction(ctx, action)`, `onPosition(positionMs)` or `onEvent(ctx, event)`. Helpers/constants in the same file are fine; `async` and `import` are rejected (single-file entry). 32 MiB isolate heap, 750 ms evaluation budget, 1 MiB return budget, no ambient filesystem/network/DOM. |
+| `recipe-json` | **Yes** | Declarative chapter/bookmark recipe (1–4 actions) rendered in Chapters. Permissions must be exactly `player.read` + `ui.action` + `markers.write`. |
+| `lua-restricted` | **No — import/static-check only** | Badged **"Import only — will not run"** in the app. Host mpv Lua runs only in the separate trusted Developer zone (legacy scripts, below). |
+| `theme-json` | **No — import/validation only** | Schema-validated theme tokens; executes no code. For live theme colors from a running plugin, use the `command.themeSet` command with `ui.theme`. |
+| `wasm` | **No — import/validation only** | Manifest validated only; there is **no in-app WASM execution runtime** today. |
+| `aidl-companion` | **Contract only** | External signed companion-APK contract; not accepted as a bundle `runtime`, and DEX/JAR is never loaded into the player. |
+
+Executable bundles (`js-module`, `recipe-json`) must declare at least one
+action, and `player.read` + `ui.action` are required to run. A bundle that
+fails these rules imports but is not offered/executed.
+
+Legacy formats keep working in their own lanes: API 1 JSON actions, Quick
+Scene bundles, bookmark presets, and legacy mpv `.lua`/`.js`/`.mjs` scripts
+in the trusted Developer zone. They are documented in
+[`../sdk/README.md`](../sdk/README.md); this guide covers the V2 platform.
 
 ## Build a plugin
 
-1. **No-code / low-code / code (in app):** Settings → Plugins → **Plugin
-   Studio**. Pick an extension point, element type (button, text, toggle,
-   slider), your colors, a function (toast, bookmark, play/pause, seek,
-   speed, panel, theme, network fetch) and an optional condition. The Studio
-   generates a real bundle and installs it disabled; review its permissions
-   in Plugins and enable it.
-2. **Developer Mode inspector:** turn on **Developer Mode** in Settings. A
-   side tool appears; tap it, then tap any highlighted element anywhere in
-   the app to get its extension-point ID — copy it, or create a plugin right
-   there in the Studio.
-3. **Desktop SDK:** `sdk/vqp` validates/packs Quick Scene and general V2
-   bundles (`--template bundle`) against the same rules the app enforces.
-   See [`../sdk/README.md`](../sdk/README.md).
+### 1. No-code (Plugin Studio, on the phone)
 
-## Manifest essentials
+Settings → Plugins → **Plugin Studio**:
 
-- `actions[]`: `{id, slot, title}` — button in a player slot
-  (`player.more`, `player.chapters`, `player.panel`), or an event
-  subscription when `id` is an event name (below).
-- `contributions[]`: `{point, type, title, text, actionId, colorHex,
-  backgroundHex}` — your dynamic UI element at any UI point, rendered with
-  your colors. Toggle/slider values reach your JS via `ctx.storage`
-  (key `ui_<point>_<actionId>`, needs `storage.private`).
-- `permissions[]`: deny-by-default; declare only what you use. All 20 are
-  enforced with real host capabilities.
-- `allowedDomains[]`: required for `network.request` (https only, exact
-  host or `*.example.com`; result arrives as `ctx.networkResult`).
-- Entry: one sync `export function onAction(ctx, action)`,
-  `onPosition(positionMs)`, or `onEvent(ctx, event)`. Helpers in the same
-  file are allowed; `async`/`import` are not. Return a short string or
-  `JSON.stringify({type, text, commands, storageSet, panelLines})`.
+1. Pick **No-code** mode.
+2. Give the plugin a name and an ID (`dev.you.my-plugin` style: lowercase
+   letters/digits/dots).
+3. Choose **where it appears**: a UI element at any UI point / player slot
+   (or tap **Browse all IDs** for the full catalog), or **On event** and
+   pick a playback event instead.
+4. Pick the element type — **button, text, toggle, slider, card, list or dialog** — its title,
+   optional text, and your text/background colors (`#RRGGBB`).
+5. Pick **what it does**: Show message, Save bookmark, Play / pause,
+   Seek +10s, Seek −10s, Cycle speed, Show panel, Apply my colors as
+   theme, or Fetch URL (network).
+6. Optionally add a **condition**: Always, Position after/before (seconds),
+   Title contains, or Only when toggle/slider value is on/high.
+7. Check the **live preview**, then **Build & install plugin**. The Studio
+   generates a real manifest + `js-module` entry, packs a `.vqp` and
+   installs it through the same path as imported bundles — **disabled,
+   grant scope Deny**. Nothing runs until you review and enable it.
+
+### 2. Low-code (edit the generated JavaScript)
+
+Same Studio, **Low-code** mode: start from the no-code choices, then edit
+the generated entry source directly (the Studio shows a generated-code
+preview). You keep the manifest, contributions and permissions the
+generator derived, and take over the logic. The entry must stay one sync
+`export function onAction(ctx, action)` (or `onEvent`) — see
+[Entry points](#entry-points-ctx-and-results).
+
+### 3. Code (from scratch, desktop SDK or by hand)
+
+**Code** mode in the Studio writes the entry from scratch on-device. On a
+desktop, the zero-dependency CLI in `sdk/` validates and packs general V2
+bundles against the same rules the app enforces:
+
+```sh
+sdk/vqp init my-plugin --template bundle     # scaffold manifest + entry
+sdk/vqp validate my-plugin                   # same checks as the host
+sdk/vqp pack my-plugin --template bundle     # writes the .vqp
+sdk/vqp inspect my-plugin/<id>.vqp
+```
+
+(Windows: `py sdk/vqp …`.) Working samples live in `sdk/samples/` —
+`samples/quick-scene/` is a complete executable `js-module` bundle in the
+exact host format. Full CLI contract: [`../sdk/README.md`](../sdk/README.md).
+
+By hand, a bundle is just a ZIP (`.vqp` or `.zip`) with `manifest.json` at
+the root, the entry file named in the manifest, and any asset files.
+Executable binary payloads (`.so`, `.dex`, `.apk`, `.jar`, `.exe`, `.sh`)
+are rejected, as are unsafe/duplicate/case-colliding paths. There is **no
+fixed package or script size cap**; the only size guard is an adaptive
+decompression-abuse budget (unpacked size may not exceed
+max(64 MiB, 100× compressed size)).
+
+### Install, review, enable
+
+Settings → Plugins (Installed / Discover / Developer / Recovery tabs):
+
+- **Import** a `.vqp`/`.zip` file, a JSON action, or a legacy script; or
+  import from a clean HTTPS `raw.githubusercontent.com` URL
+  (`.vqp`/`.json`/`.lua`/`.js`/`.mjs`, no query/fragment/redirects).
+- Every import is inspected first (manifest validated, entry
+  sandbox-scanned; nothing executes during inspection) and shown for
+  review. It installs **disabled** with grant scope **Deny**.
+- Review the declared permissions, then **enable** it and choose a grant
+  scope: **Allow once** (runs once, then back to disabled/Deny),
+  **While enabled**, or **Always**. Deny never authorizes execution.
+- A plugin whose dependency is missing, disabled or below its declared
+  `minVersion` is not offered or run. Enabling is refused when the catalog
+  is inconsistent (duplicate IDs, bad versions, dependency cycles, …).
+- **Disable** removes its UI contributions and stops its events/commands;
+  a theme it applied reverts immediately. **Uninstall** removes the
+  package, optionally with its private data.
+- **Safe Mode** (Recovery tab) disables all V2 bundles at once,
+  independent of any plugin UI.
+- A plugin that throws repeatedly is quarantined: after 3 failures it is
+  disabled and its grant reset to Deny, with the last error shown on its
+  card. Permission denies are clear error results, never crashes, and do
+  not count as failures.
+
+## Manifest format
+
+`manifest.json` at the bundle root. Unknown keys are ignored; everything
+below is validated on import.
+
+| Field | Type | Required | Rules |
+| --- | --- | --- | --- |
+| `schemaVersion` | int | no (default `1`) | Must be `1`. |
+| `id` | string | **yes** | `^[a-z][a-z0-9._-]{2,79}$` — namespaced, e.g. `dev.you.my-plugin`. Unique per installed catalog. |
+| `name` | string | **yes** | 1–120 characters. |
+| `version` | string | no (default `1.0.0`) | Semantic `major.minor.patch` (suffix allowed). |
+| `author` | string | no | Free text. |
+| `description` | string | no | Free text. |
+| `hostApi` | `{min, max}` | no (default `1..1`) | Range must include the host API level (currently **1**), or import is refused. |
+| `runtime` | string | no (default `js-module`) | One of `js-module`, `recipe-json`, `lua-restricted`, `theme-json`, `wasm` (see runtimes table — only the first two execute). |
+| `entry` | string | **yes** | Safe relative path of the entry file inside the bundle; must exist in the archive. |
+| `permissions` | string[] | no | Only the [20 known permissions](#permissions-20-all-enforced); unknown names refuse import. Declare only what you use. |
+| `allowedDomains` | string[] | for network | Required (and must be usable) when `network.request` is declared; declaring domains without the permission also makes the bundle non-executable. Exact host or `*.example.com`. |
+| `actions` | object[] | for execution | `{id, slot, title}`. `slot` ∈ `player.more`, `player.chapters`, `player.panel`; `title` non-blank, ≤ 40 chars; IDs unique in the bundle. An action whose `id` is an event name is an event subscription, not a button. |
+| `dependencies` | object[] | no | `[{id, minVersion}]` — other plugins that must be installed (and enabled) first. No self-dependency, no duplicates, `minVersion` semver or blank. |
+| `settings` | object[] | no | `[{key, title, type, defaultValue}]`, `type` ∈ `boolean`/`string`/`number`, key `^[A-Za-z0-9_.-]{1,64}$`, unique keys. Requires the `settings.own` permission. The host renders these in Plugins UI and passes values as `ctx.settings`. |
+| `contributions` | object[] | no | Dynamic UI elements; see below. |
+
+### `contributions[]` — your UI element at an extension point
+
+```json
+{
+  "point": "home.top",
+  "type": "button",
+  "title": "My button",
+  "text": "Optional supporting text",
+  "actionId": "my-action",
+  "colorHex": "#22D3EE",
+  "backgroundHex": "#101828",
+  "minValue": 0,
+  "maxValue": 100,
+  "initialValue": 0
+}
+```
+
+- `point` must be a `UI_POINT` or `ACTION_SLOT` ID from the catalog.
+- `type` ∈ `button`, `text`, `toggle`, `slider`. Interactive types must
+  name a declared manifest action in `actionId`; tapping/toggling/sliding
+  runs that action through the same broker-checked path as player buttons.
+- `title` non-blank, ≤ 60 chars; `text` ≤ 200 chars.
+- `colorHex` / `backgroundHex`: `#RRGGBB` or `#AARRGGBB`; empty = theme
+  default. Your colors are used as-is.
+- Sliders need `minValue < maxValue` (finite numbers).
+- Toggle/slider values are written to your private storage before the run
+  under key `ui_<point>_<actionId>` (needs `storage.private`), so your JS
+  reads the current value from `ctx.storage`.
+
+A bundle with an invalid contribution (unknown point, bad color, dangling
+`actionId`, …) imports but is not executable.
+
+### Example manifest
+
+```json
+{
+  "schemaVersion": 1,
+  "id": "dev.you.skip-intro",
+  "name": "Skip Intro",
+  "version": "1.0.0",
+  "author": "You",
+  "description": "One-tap +85s skip from Home and the player.",
+  "hostApi": { "min": 1, "max": 1 },
+  "runtime": "js-module",
+  "entry": "main.mjs",
+  "permissions": ["player.read", "ui.action", "player.control", "storage.private"],
+  "actions": [
+    { "id": "skip", "slot": "player.more", "title": "Skip intro" }
+  ],
+  "contributions": [
+    {
+      "point": "home.top",
+      "type": "button",
+      "title": "Skip intro",
+      "actionId": "skip",
+      "colorHex": "#22D3EE"
+    }
+  ]
+}
+```
+
+## Entry points, `ctx` and results
+
+The `js-module` entry is a single file exporting **one** sync function.
+Helpers and top-level constants in the same file are allowed; `async`
+functions and `import` statements are rejected with a clear error. There
+is no async host API (no `ctx.player.snapshot()`, no `fetch`, no DOM) —
+reads are snapshots in `ctx`, writes are commands in your return value.
+
+```js
+export function onAction(ctx, action) {
+  // ctx: {positionMs, durationMs, title, profile, storage, ...snapshots}
+  // action: {id, slot, title}
+  return JSON.stringify({
+    type: "toast",
+    text: "Skipping intro",
+    commands: [{ op: "seekBy", offsetMs: 85000 }]
+  });
+}
+```
+
+- `onAction(ctx, action)` — a button/contribution tap.
+- `onPosition(positionMs)` — legacy position formatter; return a short
+  string. (Prefer `onAction` for anything new.)
+- `onEvent(ctx, event)` — a subscribed playback event fired; `event` is
+  the event ID. Needs `events.subscribe`.
+
+### `ctx` fields
+
+Always present: `positionMs`, `durationMs`, `title` (≤ 80 chars),
+`profile`, `storage` (your private key/value map; empty without
+`storage.private`).
+
+Permission-gated snapshots — present only when the permission is declared
+**and** granted, otherwise `null` (never fake data):
+
+| Field | Permission | Shape |
+| --- | --- | --- |
+| `ctx.player` | `player.control` (or `queue.write`) | `{paused, speed, queueIndex, queueSize}` |
+| `ctx.queue` | `queue.write` | `[{index, title, uri, durationSeconds, current}]` (≤ 500 items) |
+| `ctx.library` | `library.read` | `{totalCount, truncated, items: [{title, uri, durationMs, sizeBytes, mimeType, isAudio}]}` (≤ 500 items) |
+| `ctx.subtitles` | `subtitles.read` | `{currentText, tracks: [{id, title, language, codec, selected, external}]}` |
+| `ctx.downloads` | `downloads.read` | `{totalCount, truncated, items: [{title, fileName, status, progress, totalBytes, source, isAudio}]}` (≤ 200 items, no URLs/headers) |
+| `ctx.settings` | `settings.own` | Map of your declared settings' current values. |
+| `ctx.pickedFile` | `files.pick` | Last user-picked file `{uri, name, mime, size}` or `null`. |
+| `ctx.networkResult` | `network.request` | Outcome of your last network request (below) or `null`. |
+
+Snapshots are built by the host at invocation time; they are not live
+objects and do not update during your run.
+
+### Return value
+
+Return either a short plain string (shown as a toast/label), or
+`JSON.stringify({...})` — a raw returned object is **not** parsed:
+
+```json
+{
+  "type": "toast | bookmark | panel | text | label",
+  "text": "Short message (required, ≤ 80 chars, no control characters)",
+  "commands": [ { "op": "seekBy", "offsetMs": 10000 } ],
+  "storageSet": { "key": "value" },
+  "storageRemove": ["oldKey"],
+  "settingsSet": { "mySetting": "true" },
+  "panelLines": ["Line 1", "Line 2"]
+}
+```
+
+- `type: "bookmark"` saves a scene bookmark at the current position;
+  requires `markers.write`.
+- `type: "panel"` publishes `panelLines` (≤ 50) to the player panel
+  surface; requires `ui.panel`.
+- `commands` — at most 64 per invocation, at most one `network.request`;
+  each op is broker-checked against its permission (catalog below).
+  Unknown ops are refused.
+- `storageSet`/`storageRemove` — private KV mutations (keys
+  `^[A-Za-z0-9_.-]{1,64}$`); requires `storage.private`. No artificial
+  storage quota; a genuinely full disk refuses the write with a clear
+  error.
+- `settingsSet` — only manifest-declared setting keys; requires
+  `settings.own`.
+- Whole return value ≤ 1 MiB; evaluation budget 750 ms, heap 32 MiB.
+
+Async capabilities don't block your run: `filePick`, `fileExport`,
+`libraryRename`/`libraryDelete`/`libraryMove` and `toolRun` enqueue a host
+request the **user confirms** (SAF picker / confirmation surface) before
+anything happens. Results (picked file, network outcome) arrive in `ctx`
+on your **next** invocation.
+
+### Network
+
+Return `{op: "network.request", url, method, headers, body}` and the host
+executes it: **https only, port 443**, host must match your manifest
+`allowedDomains` (exact host or `*.example.com` subdomains),
+private/loopback targets always refused, redirects re-validated per hop
+(max 5), 10 s total budget, request body ≤ 256 KiB, response streamed up
+to 2 MiB with a `truncated` flag, no app cookies, hop-by-hop headers
+refused. The outcome arrives as
+`ctx.networkResult = {ok, status, headers, body, truncated, url, finalUrl, method, redirectCount, error}`
+on the next run. The manifest `allowedDomains` plus the user's grant are
+the consent — there is no per-request prompt.
+
+## Permissions (20, all enforced)
+
+Deny-by-default. A capability runs only when **all three** hold: the
+manifest declares the permission, the bundle is enabled, and the user's
+grant scope authorizes execution (Allow once / While enabled / Always).
+All 20 known permissions have a real host capability; there are no
+declarative-only permissions. A deny is a clear error result, never a
+crash.
+
+| Permission | What it unlocks |
+| --- | --- |
+| `player.read` | Playback position/duration/title context in `ctx`. Required to run. |
+| `ui.action` | Contribute/run action buttons and UI elements. Required to run. |
+| `player.control` | `play`, `pause`, `togglePause`, `seekTo`, `seekBy`, `setSpeed` commands; `ctx.player` snapshot. |
+| `markers.write` | Save a scene bookmark via `type: "bookmark"` result. |
+| `queue.write` | `queueAdd` / `queueRemove` / `queueMove` commands; `ctx.queue` (+ `ctx.player`) snapshot. |
+| `library.read` | Read-only library snapshot in `ctx.library`. |
+| `library.edit` | `libraryRename` / `libraryDelete` / `libraryMove` — library items only, after explicit user confirmation. |
+| `files.pick` | `filePick` command → host SAF picker; result in `ctx.pickedFile` next run. |
+| `files.export` | `fileExport` command → host SAF create-document picker; writes your text or copies a library item to the user-chosen location. No arbitrary path writes. |
+| `ui.panel` | `type: "panel"` results and `player.panel` slot actions. |
+| `ui.theme` | `themeSet` / `themeClear` accent+surface tokens (contrast-safe), applied only while enabled+granted; disabling reverts. |
+| `subtitles.read` | Subtitle tracks + active line in `ctx.subtitles`. |
+| `subtitles.write` | `subtitleAdd` (file/content URI or inline content) / `subtitleSelect` (trackId, 0 = off). |
+| `downloads.read` | Downloads snapshot in `ctx.downloads` (no URLs/headers). |
+| `downloads.enqueue` | `downloadEnqueue` into the in-app download engine (http/https URL validated). |
+| `network.request` | Mediated https bridge to manifest `allowedDomains`; result in `ctx.networkResult`. Declaring it without usable domains is a deny. |
+| `tools.run` | `toolRun` — open a whitelisted in-app tool after user confirmation. |
+| `events.subscribe` | `onEvent` entry point for subscribed playback events. |
+| `storage.private` | Read `ctx.storage`, apply `storageSet`/`storageRemove`, receive toggle/slider values. |
+| `settings.own` | Manifest-declared settings: host storage + Plugins UI + `ctx.settings` + `settingsSet`. |
 
 ## Extension-point catalog (complete)
 
-This is the same list as the in-app catalog (Settings → Plugins → All
-Extension IDs), generated from the single source of truth in code
-(`ExtensionPointRegistry`). UI points render your element; player slots
-render action buttons; events dispatch `onEvent` automatically; commands
-are returned in the JS result `commands` array; capabilities are
-permission-gated `ctx` snapshots/results.
+50 stable IDs, generated from `ExtensionPointRegistry` in code — the same
+list as the in-app catalog (Settings → Plugins → All Extension IDs, with
+search, kind filters, Copy ID, and **Create plugin here** for UI points).
+IDs are stable semantic names: they never depend on array index,
+translated label, screen coordinate or view identity.
 
-| ID | Kind | Where | What |
-| --- | --- | --- | --- |
-| `home.top` | UI_POINT | Home / folder list, below the top bar | Home top |
-| `settings.top` | UI_POINT | Settings screen, below the Plugins banner | Settings top |
-| `profile.top` | UI_POINT | Profile screen, top section | Profile top |
-| `tools.top` | UI_POINT | Tools hub screen, top section | Tools top |
-| `plugins.top` | UI_POINT | Plugins screen, top section | Plugins top |
-| `downloads.top` | UI_POINT | Downloads screen, top section | Downloads top |
-| `playlists.top` | UI_POINT | Playlists screen, top section | Playlists top |
-| `recents.top` | UI_POINT | Recently played screen, top section | Recents top |
-| `player.more` | ACTION_SLOT | Player → More sheet | Player More sheet |
-| `player.chapters` | ACTION_SLOT | Player → Chapters sheet | Player Chapters sheet |
-| `player.panel` | ACTION_SLOT | Player → More sheet panel surface | Player panel |
-| `playback_started` | EVENT | Player session | Playback started |
-| `playback_paused` | EVENT | Player session | Playback paused |
-| `playback_resumed` | EVENT | Player session | Playback resumed |
-| `playback_completed` | EVENT | Player session | Playback completed |
-| `chapter_changed` | EVENT | Player session | Chapter changed |
-| `track_changed` | EVENT | Player session | Track changed |
-| `command.play` | COMMAND | Player | Play |
-| `command.pause` | COMMAND | Player | Pause |
-| `command.togglePause` | COMMAND | Player | Toggle pause |
-| `command.seekTo` | COMMAND | Player | Seek to |
-| `command.seekBy` | COMMAND | Player | Seek by |
-| `command.setSpeed` | COMMAND | Player | Set speed |
-| `command.queueAdd` | COMMAND | Player queue | Queue add |
-| `command.queueRemove` | COMMAND | Player queue | Queue remove |
-| `command.queueMove` | COMMAND | Player queue | Queue move |
-| `command.downloadEnqueue` | COMMAND | Downloads | Download enqueue |
-| `command.subtitleAdd` | COMMAND | Player subtitles | Subtitle add |
-| `command.subtitleSelect` | COMMAND | Player subtitles | Subtitle select |
-| `command.filePick` | COMMAND | System picker | File pick |
-| `command.fileExport` | COMMAND | System picker | File export |
-| `command.libraryRename` | COMMAND | Library | Library rename |
-| `command.libraryDelete` | COMMAND | Library | Library delete |
-| `command.libraryMove` | COMMAND | Library | Library move |
-| `command.themeSet` | COMMAND | App theme | Theme set |
-| `command.themeClear` | COMMAND | App theme | Theme clear |
-| `command.toolRun` | COMMAND | Tools hub | Tool run |
-| `command.network.request` | COMMAND | Network | Network request |
-| `ctx.player` | CAPABILITY | JS ctx | Player snapshot |
-| `ctx.queue` | CAPABILITY | JS ctx | Queue snapshot |
-| `ctx.library` | CAPABILITY | JS ctx | Library snapshot |
-| `ctx.subtitles` | CAPABILITY | JS ctx | Subtitles snapshot |
-| `ctx.downloads` | CAPABILITY | JS ctx | Downloads snapshot |
-| `ctx.storage` | CAPABILITY | JS ctx | Private storage |
-| `ctx.settings` | CAPABILITY | JS ctx + Plugins UI | Own settings |
-| `ctx.networkResult` | CAPABILITY | JS ctx | Network result |
-| `ctx.pickedFile` | CAPABILITY | JS ctx | Picked file |
-| `result.bookmark` | CAPABILITY | Player | Bookmark result |
-| `result.panel` | CAPABILITY | Player More sheet | Panel result |
-| `result.toast` | CAPABILITY | App | Toast result |
+
+### UI points — your element renders here (8)
+
+| ID | Where it applies | What it can do | How to target it | Permissions |
+| --- | --- | --- | --- | --- |
+| `home.top` | Home / folder list, below the top bar | **Home top.** Render your own button, text, toggle, slider, card, list or dialog at the top of Home; colors are yours. | `manifest contributions[] with point="home.top"` | `ui.action` |
+| `settings.top` | Settings screen, below the Plugins banner | **Settings top.** Render your own button, text, toggle, slider, card, list or dialog at the top of Settings. | `manifest contributions[] with point="settings.top"` | `ui.action` |
+| `profile.top` | Profile screen, top section | **Profile top.** Render your own button, text, toggle, slider, card, list or dialog on the Profile screen. | `manifest contributions[] with point="profile.top"` | `ui.action` |
+| `tools.top` | Tools hub screen, top section | **Tools top.** Render your own button, text, toggle, slider, card, list or dialog in the Tools hub. | `manifest contributions[] with point="tools.top"` | `ui.action` |
+| `plugins.top` | Plugins screen, top section | **Plugins top.** Render your own button, text, toggle, slider, card, list or dialog on the Plugins screen. | `manifest contributions[] with point="plugins.top"` | `ui.action` |
+| `downloads.top` | Downloads screen, top section | **Downloads top.** Render your own button, text, toggle, slider, card, list or dialog on the Downloads screen. | `manifest contributions[] with point="downloads.top"` | `ui.action` |
+| `playlists.top` | Playlists screen, top section | **Playlists top.** Render your own button, text, toggle, slider, card, list or dialog on the Playlists screen. | `manifest contributions[] with point="playlists.top"` | `ui.action` |
+| `recents.top` | Recently played screen, top section | **Recents top.** Render your own button, text, toggle, slider, card, list or dialog on Recently Played. | `manifest contributions[] with point="recents.top"` | `ui.action` |
+
+### Player action slots (3)
+
+| ID | Where it applies | What it can do | How to target it | Permissions |
+| --- | --- | --- | --- | --- |
+| `player.more` | Player → More sheet | **Player More sheet.** Action button in the player's More sheet; tap runs your onAction with live playback ctx. | `manifest actions[] with slot="player.more" (also contributions point)` | `player.read`, `ui.action` |
+| `player.chapters` | Player → Chapters sheet | **Player Chapters sheet.** Action button in Chapters; can write scene bookmarks (markers.write). | `manifest actions[] with slot="player.chapters" (also contributions point)` | `player.read`, `ui.action` |
+| `player.panel` | Player → More sheet panel surface | **Player panel.** Action button whose result can publish a multi-line panel (ui.panel). | `manifest actions[] with slot="player.panel" + ui.panel permission` | `player.read`, `ui.action`, `ui.panel` |
+
+### Playback events — `onEvent` runs automatically (6)
+
+| ID | Where it applies | What it can do | How to target it | Permissions |
+| --- | --- | --- | --- | --- |
+| `playback_started` | Player session | **Playback started.** onEvent runs automatically when playback first starts for a loaded item. | `manifest action id="playback_started" + events.subscribe + onEvent entry` | `events.subscribe` |
+| `playback_paused` | Player session | **Playback paused.** onEvent runs when the user pauses after playback started. | `manifest action id="playback_paused" + events.subscribe + onEvent entry` | `events.subscribe` |
+| `playback_resumed` | Player session | **Playback resumed.** onEvent runs when playback resumes after a pause. | `manifest action id="playback_resumed" + events.subscribe + onEvent entry` | `events.subscribe` |
+| `playback_completed` | Player session | **Playback completed.** onEvent runs on natural end of file (not on user stop/error). | `manifest action id="playback_completed" + events.subscribe + onEvent entry` | `events.subscribe` |
+| `chapter_changed` | Player session | **Chapter changed.** onEvent runs when the mpv chapter index changes during playback/seek. | `manifest action id="chapter_changed" + events.subscribe + onEvent entry` | `events.subscribe` |
+| `track_changed` | Player session | **Track changed.** onEvent runs when the selected audio/subtitle track changes. | `manifest action id="track_changed" + events.subscribe + onEvent entry` | `events.subscribe` |
+
+### Host commands — return in the JS result `commands[]` (21)
+
+| ID | Where it applies | What it can do | How to target it | Permissions |
+| --- | --- | --- | --- | --- |
+| `command.play` | Player | **Play.** Resume playback. | `commands: [{op:"play"}]` | `player.control` |
+| `command.pause` | Player | **Pause.** Pause playback. | `commands: [{op:"pause"}]` | `player.control` |
+| `command.togglePause` | Player | **Toggle pause.** Toggle play/pause. | `commands: [{op:"togglePause"}]` | `player.control` |
+| `command.seekTo` | Player | **Seek to.** Seek to positionMs. | `commands: [{op:"seekTo", positionMs}]` | `player.control` |
+| `command.seekBy` | Player | **Seek by.** Seek by offsetMs (forward/back). | `commands: [{op:"seekBy", offsetMs}]` | `player.control` |
+| `command.setSpeed` | Player | **Set speed.** Set playback speed 0.1–8.0. | `commands: [{op:"setSpeed", speed}]` | `player.control` |
+| `command.queueAdd` | Player queue | **Queue add.** Add a file/content/http(s) URI to the queue (next=true plays next). | `commands: [{op:"queueAdd", uri, title, next}]` | `queue.write` |
+| `command.queueRemove` | Player queue | **Queue remove.** Remove queue item by index. | `commands: [{op:"queueRemove", index}]` | `queue.write` |
+| `command.queueMove` | Player queue | **Queue move.** Move queue item fromIndex → toIndex. | `commands: [{op:"queueMove", fromIndex, toIndex}]` | `queue.write` |
+| `command.downloadEnqueue` | Downloads | **Download enqueue.** Enqueue an http/https URL into the in-app download engine. | `commands: [{op:"downloadEnqueue", url, title}]` | `downloads.enqueue` |
+| `command.subtitleAdd` | Player subtitles | **Subtitle add.** Add a subtitle from a file/content URI or inline content. | `commands: [{op:"subtitleAdd", uri\|content, fileName, title}]` | `subtitles.write` |
+| `command.subtitleSelect` | Player subtitles | **Subtitle select.** Select subtitle track by id (0 = off). | `commands: [{op:"subtitleSelect", trackId}]` | `subtitles.write` |
+| `command.filePick` | System picker | **File pick.** Ask the user to pick a file (SAF); result arrives as ctx.pickedFile next run. | `commands: [{op:"filePick", mimeType}]` | `files.pick` |
+| `command.fileExport` | System picker | **File export.** Export inline content or a library item to a user-chosen location. | `commands: [{op:"fileExport", content\|uri, fileName, mimeType}]` | `files.export` |
+| `command.libraryRename` | Library | **Library rename.** Rename a library item after user confirmation. | `commands: [{op:"libraryRename", uri, newName}]` | `library.edit` |
+| `command.libraryDelete` | Library | **Library delete.** Delete a library item after user confirmation. | `commands: [{op:"libraryDelete", uri}]` | `library.edit` |
+| `command.libraryMove` | Library | **Library move.** Move a library item to a library folder after user confirmation. | `commands: [{op:"libraryMove", uri, destinationPath}]` | `library.edit` |
+| `command.themeSet` | App theme | **Theme set.** Apply your accent/surface hex colors (contrast-safe, reverted on disable). | `commands: [{op:"themeSet", accent, surface}]` | `ui.theme` |
+| `command.themeClear` | App theme | **Theme clear.** Remove your theme tokens. | `commands: [{op:"themeClear"}]` | `ui.theme` |
+| `command.toolRun` | Tools hub | **Tool run.** Open a whitelisted in-app tool after user confirmation. | `commands: [{op:"toolRun", toolId}]` | `tools.run` |
+| `command.network.request` | Network | **Network request.** Host-executed https GET/POST to your manifest allowedDomains; result as ctx.networkResult next run. | `commands: [{op:"network.request", url, method, headers, body}] + allowedDomains` | `network.request` |
+
+### Capabilities — `ctx` snapshots & result types (12)
+
+| ID | Where it applies | What it can do | How to target it | Permissions |
+| --- | --- | --- | --- | --- |
+| `ctx.player` | JS ctx | **Player snapshot.** Live player state snapshot in ctx.player. | `declare player.control (or queue.write)` | `player.control` |
+| `ctx.queue` | JS ctx | **Queue snapshot.** Playback queue snapshot in ctx.queue. | `declare queue.write` | `queue.write` |
+| `ctx.library` | JS ctx | **Library snapshot.** Read-only media library snapshot in ctx.library. | `declare library.read` | `library.read` |
+| `ctx.subtitles` | JS ctx | **Subtitles snapshot.** Subtitle tracks + active line in ctx.subtitles. | `declare subtitles.read` | `subtitles.read` |
+| `ctx.downloads` | JS ctx | **Downloads snapshot.** Downloads snapshot in ctx.downloads (no URLs/headers). | `declare downloads.read` | `downloads.read` |
+| `ctx.storage` | JS ctx | **Private storage.** Per-plugin key/value storage: read ctx.storage, write via result storage mutations. | `declare storage.private` | `storage.private` |
+| `ctx.settings` | JS ctx + Plugins UI | **Own settings.** Declare settings in the manifest; host renders them and passes ctx.settings. | `manifest settings[] + settings.own` | `settings.own` |
+| `ctx.networkResult` | JS ctx | **Network result.** Outcome of your last network.request (status, headers, body, truncated). | `declare network.request + allowedDomains` | `network.request` |
+| `ctx.pickedFile` | JS ctx | **Picked file.** File the user picked for you (uri/name/mime/size). | `declare files.pick` | `files.pick` |
+| `result.bookmark` | Player | **Bookmark result.** Return type=bookmark to save a scene bookmark at the current position. | `return JSON.stringify({type:"bookmark", text})` | `markers.write` |
+| `result.panel` | Player More sheet | **Panel result.** Return panel lines rendered in the player panel surface. | `return JSON.stringify({type:"panel", text, panelLines:[...]})` | `ui.panel` |
+| `result.toast` | App | **Toast result.** Return a short string or type=toast to show a message. | `return "text" or JSON.stringify({type:"toast", text})` | `ui.action` |
+
+## Developer Mode inspector
+
+Find the ID of a place in the app by tapping it:
+
+1. Turn on **Developer Mode** (Settings → Developer Mode, or Settings →
+   Plugins → Developer tab / Plugin Developer Guide page). A floating
+   inspector tool (code icon) appears at the side of the screen.
+2. Tap the tool to **arm** inspect mode. Every tagged element on the
+   current screen is highlighted and labelled with its ID.
+3. Tap a highlighted element. The tap is captured by the inspector — it
+   does **not** activate whatever is underneath, so inspecting never
+   triggers playback or controls by accident. The smallest tagged element
+   under your tap is identified.
+4. The dialog shows the ID, where it lives, what a plugin can do there and
+   its required permissions. **Copy ID** to paste into your manifest, or
+   **Create plugin here** to open the Plugin Studio prefilled with that
+   point (UI points / player slots).
+5. Tap the tool again to disarm; turn Developer Mode off to remove the
+   tool entirely.
+
+Notes: only tagged surfaces can be identified — every dynamic-UI
+contribution host and the key app surfaces are tagged; tapping elsewhere
+says "No extension point here" (check the catalog for the full list).
+Protected system/permission surfaces are not inspectable. With Developer
+Mode off, no overlay is shown.
+
+## Catalog export (JSON)
+
+The catalog screen (Settings → Plugins → All Extension IDs) has
+**Export catalog JSON** (share sheet) and **Copy catalog JSON** buttons.
+The export is generated from the registry at tap time — never a
+hand-maintained copy — so tools and docs can consume exactly the IDs the
+app dispatches:
+
+```json
+{
+  "schema": "ondalira-extension-catalog",
+  "schemaVersion": 1,
+  "hostApi": 1,
+  "count": 50,
+  "points": [
+    {
+      "id": "home.top",
+      "title": "Home top",
+      "kind": "UI_POINT",
+      "location": "Home / folder list, below the top bar",
+      "capability": "Render your own button, text, toggle, slider, card, list or dialog at the top of Home; colors are yours.",
+      "usage": "manifest contributions[] with point=\"home.top\"",
+      "requiredPermissions": ["ui.action"]
+    }
+  ]
+}
+```
+
+`kind` is one of `UI_POINT`, `ACTION_SLOT`, `EVENT`, `COMMAND`,
+`CAPABILITY`. Treat `id` + `kind` as the stable contract; titles,
+locations and capability text may be reworded between releases.
+
+## Security & trust zones
+
+- **Sandboxed V2 plugins** (`js-module`, `recipe-json`): no ambient
+  filesystem, network, DOM or Android APIs. Every read is a host-built
+  snapshot; every write is a mediated, broker-checked command. Static
+  scan on import rejects host-escape patterns (`eval`, `new Function`,
+  Node `require` of `fs`/`net`/…, `process.env`, Java reflection, …).
+- **Import-only formats** (`lua-restricted`, `theme-json`, `wasm`):
+  validated/static-checked and badged "Import only — will not run". They
+  never execute.
+- **Legacy trusted zone**: mpv `.lua`/`.js` scripts and `mpv.conf` /
+  `input.conf` run with mpv's own scripting scope, separate from V2
+  permissions. Only install legacy scripts you trust.
+- Archives are inspected streamed: zip-slip, symlink-style and
+  case-colliding paths, executable payloads and decompression abuse are
+  rejected; inspection never executes code. Installs are atomic — a
+  failed copy leaves the previous version intact.
+- Destructive/external actions (library edit/delete/move, file export,
+  tool navigation, file picking) always go through a user confirmation
+  surface. Network consent is the manifest `allowedDomains` + grant.
+- Signatures (desktop SDK, Ed25519) verify integrity/origin, not safety.
+  A signed catalog identifies a key, not a real-world publisher.
+- Safe Mode disables all V2 bundles independent of plugin UI; repeated
+  failures quarantine a plugin automatically (3 failures → disabled,
+  grant reset).
+
+## Limitations — read before you build
+
+Honest boundaries of the current platform (host API 1):
+
+- **Only `js-module` and `recipe-json` execute.** `lua-restricted`,
+  `theme-json` and `wasm` are import/validation only — there is no
+  in-app Lua or WASM runtime for V2 bundles, and no DEX/JAR/native-code
+  loading. TypeScript must be compiled to a single sync JS entry before
+  packaging (`sdk/samples/typescript-panel/` is a source-only reference;
+  its async fake-host API does not run as-is).
+- **Synchronous, single-file JS.** No `async`/`await`, no `import`, no
+  timers/promises host API. One fresh sandbox per invocation: 750 ms
+  evaluation budget, 32 MiB heap, 1 MiB return budget, result `text`
+  ≤ 80 characters. Long work belongs in host commands (downloads, network
+  bridge), not in your entry function.
+- **Snapshots, not live APIs.** `ctx` is built at invocation time; there
+  are no callbacks, streams or subscriptions beyond the 6 playback
+  events, and async results (network, picked file) arrive on the next
+  invocation. Snapshot sizes are bounded (library/queue ≤ 500 items,
+  downloads ≤ 200, with `totalCount`/`truncated` reported).
+- **UI surface is contributions, not replacement.** You can render
+  button/text/toggle/slider/card/list/dialog elements (your text and hex colors) at the
+  8 UI points and 3 player slots, plus panel lines and theme tokens. You
+  cannot replace whole screens, add routes/tabs/pages, inject custom
+  icons/fonts/layouts, or move/reorder built-in controls. The video
+  surface itself is not extensible.
+- **Commands are the write API.** At most 64 commands per invocation, one
+  `network.request` among them. Speed is limited to 0.1–8.0; queue URIs
+  to `file`/`content`/`http`/`https`; subtitle files to the player's
+  supported extensions. Anything not in the command catalog cannot be
+  done from a plugin.
+- **Network is narrow by design.** Https:443 only, manifest
+  `allowedDomains` only, no cookies, no private/local targets, 10 s /
+  2 MiB budgets. No websockets, no raw sockets, no background polling —
+  plugins run on tap or on subscribed playback events, not on a schedule.
+- **No ambient access.** No arbitrary filesystem paths, credentials,
+  shell, root, Android permissions, or other plugins' data. Files move
+  only through user-driven SAF pickers; library edits only on library
+  items, only after user confirmation.
+- **Compatibility is versioned, not promised forever.** Manifest
+  `schemaVersion` must be 1 and `hostApi` range must include 1. IDs are
+  stable, but capability text and snapshot shapes may gain fields;
+  code defensively (`ctx.player?.paused`).
+- **Quarantine is real.** Three thrown failures disable the plugin and
+  reset its grant. Return clear toasts instead of throwing for expected
+  conditions; permission denies don't count as failures.
+
+## Publishing & sharing
+
+- Share the `.vqp` file directly, or host it on GitHub and share the
+  `raw.githubusercontent.com` URL for in-app URL import.
+- For a discoverable catalog, sign a catalog of action packages with the
+  desktop SDK (`sdk/catalog.py`, Ed25519) and share the catalog URL +
+  public-key fingerprint — see
+  [`../sdk/README.md`](../sdk/README.md) ("Signed action catalogs").
+- Bump `version` (semver) for updates; users review and re-enable.
+  Declare the minimum permissions you need — every extra permission is
+  visible at review time and is a reason to say no.
+- Test on a low-end device: your 750 ms budget includes snapshot
+  building, and contributions render on screens users scroll.
+
+## Troubleshooting
+
+| Symptom | Likely cause |
+| --- | --- |
+| Bundle imports but never appears/runs | Runtime is import-only (`lua-restricted`/`theme-json`/`wasm`), or `supported()` rules failed: no actions, missing `player.read`/`ui.action`, bad contribution, `network.request` without usable `allowedDomains`, panel slot without `ui.panel`, settings without `settings.own`. |
+| "Permission denied: … did not declare …" | Add the permission to the manifest; declaration alone is not enough — the user must also enable + grant. |
+| Plugin disabled itself | Quarantine after 3 failures; check the error on its card, fix, re-enable. |
+| Event never fires | Action `id` must be the exact event name, `events.subscribe` declared+granted, entry must export `onEvent`, plugin enabled with a granting scope, dependency satisfied. |
+| `ctx.library` / `ctx.player` is `null` | Snapshot permission not declared or not granted. |
+| Network result never arrives | Result lands in `ctx.networkResult` on the **next** invocation; also check `allowedDomains` covers the final (post-redirect) host. |
+| Contribution doesn't render | Point must be a `UI_POINT`/`ACTION_SLOT` ID; plugin enabled+granted; interactive elements need a declared `actionId`. |
+| Inspector finds nothing | That surface isn't tagged; use the catalog (All Extension IDs) instead. |
+
+## See also
+
+- [`../sdk/README.md`](../sdk/README.md) — desktop CLI, legacy formats,
+  signed catalogs, samples.
+- In-app: Settings → Plugins → **Plugin Developer Guide**,
+  **All Extension IDs** (catalog + JSON export), **Plugin Studio**.
+- Source of truth: `ExtensionPoints.kt` (registry),
+  `PluginPlatformV2.kt` (manifest/import), `PluginKernel.kt` (permission
+  broker), `BundleActions.kt` (execution), `PluginHostCapabilities.kt`
+  (commands/snapshots), `DeveloperInspector.kt` (inspector) — all under
+  `app/src/main/java/app/gyrolet/mpvrx/ui/preferences/`.

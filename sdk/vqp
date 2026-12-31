@@ -165,20 +165,51 @@ def validate_bundle_manifest(m):
     ui_points = {'home.top','settings.top','profile.top','tools.top','plugins.top',
                  'downloads.top','playlists.top','recents.top',
                  'player.more','player.chapters','player.panel'}
-    for c in m.get('contributions') or []:
+    contrib_types = ('button','text','toggle','slider','card','list','dialog')
+    interactive = ('button','toggle','slider','list','dialog')
+    visibility = ('always','playing','paused','hasMedia','noMedia')
+    def check_contrib(c, depth):
         require(isinstance(c,dict) and c.get('point') in ui_points,
                 'contribution point must be a real extension point ID')
-        require(c.get('type','button') in ('button','text','toggle','slider'),
-                'contribution type must be button/text/toggle/slider')
+        require(depth <= 3, 'contribution nesting too deep (max 3)')
+        require(c.get('type','button') in contrib_types,
+                'contribution type must be button/text/toggle/slider/card/list/dialog')
         require(isinstance(c.get('title'),str) and 0 < len(c['title']) <= 60,
                 'contribution title required (max 60)')
+        require(len(c.get('text') or '') <= 500, 'contribution text max 500')
         for key in ('colorHex','backgroundHex'):
             v = c.get(key) or ''
             require(not v or re.fullmatch(r'#(?:[0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})', v),
                     key + ' must be #RRGGBB')
-        if c.get('type','button') != 'text':
+        if c.get('type','button') in interactive:
             require(c.get('actionId') in ids,
                     'interactive contribution needs actionId of a declared action')
+        if c.get('actionId'):
+            require(c.get('actionId') in ids, 'actionId must name a declared action')
+        require(c.get('visibility','always') in visibility, 'bad visibility rule')
+        require(len(c.get('confirmLabel') or '') <= 24, 'confirmLabel max 24')
+        items = c.get('items') or []
+        require(isinstance(items,list) and len(items) <= 50 and
+                all(isinstance(i,str) and i.strip() and len(i) <= 120 for i in items),
+                'bad contribution items (max 50, each 1-120 chars)')
+        if c.get('type') == 'list':
+            require(bool(items), 'list contribution needs items')
+        children = c.get('children') or []
+        require(isinstance(children,list) and len(children) <= 12,
+                'contribution children max 12')
+        for child in children:
+            require(isinstance(child,dict) and child.get('type') != 'dialog'
+                    and child.get('point') == c.get('point'),
+                    'children must share parent point and cannot be dialog')
+            check_contrib(child, depth + 1)
+    explicit_ids = []
+    for c in m.get('contributions') or []:
+        check_contrib(c, 1)
+        if isinstance(c,dict) and c.get('id'):
+            require(re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9._-]{0,63}', c['id']),
+                    'bad contribution id')
+            explicit_ids.append(c['id'])
+    require(len(set(explicit_ids)) == len(explicit_ids), 'duplicate contribution id')
     if runtime in IMPORT_ONLY_RUNTIMES:
         return False  # valid bundle, but the host will not execute it
     required = {'player.read','ui.action'}

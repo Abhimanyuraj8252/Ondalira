@@ -231,23 +231,43 @@ internal object BundleActions {
     // need settings.own. Both are real host capabilities (increment 2).
     if (m.actions.any { it.slot == "player.panel" } && "ui.panel" !in perms) return false
     if (m.settings.isNotEmpty() && "settings.own" !in perms) return false
-    // Dynamic UI contributions: real extension point, known element type,
-    // valid colors, and interactive elements must name a declared action.
+    // Dynamic UI contributions: real extension point, known declarative
+    // component type (button/text/toggle/slider/card/list/dialog), valid
+    // colors, interactive elements must name a declared action, nested
+    // card children bounded (depth/count) so a manifest cannot declare an
+    // unbounded layout tree, and explicit contribution ids unique per plugin
+    // (user placement overrides key on them).
     val hexColor = Regex("^#(?:[0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$")
+    val contributionId = Regex("^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
     val actionIds = m.actions.map { it.id }.toSet()
-    if (m.contributions.any { c ->
-        !ExtensionPointRegistry.isUiPoint(c.point) ||
-          c.type !in setOf("button", "text", "toggle", "slider") ||
-          c.title.isBlank() || c.title.length > 60 || c.text.length > 200 ||
-          (c.colorHex.isNotEmpty() && !hexColor.matches(c.colorHex)) ||
-          (c.backgroundHex.isNotEmpty() && !hexColor.matches(c.backgroundHex)) ||
-          (c.type != "text" && c.actionId !in actionIds) ||
-          (c.type == "slider" && !(c.minValue < c.maxValue)) ||
-          !c.minValue.isFinite() || !c.maxValue.isFinite() || !c.initialValue.isFinite()
+    fun contributionValid(c: PluginContribution, depth: Int): Boolean {
+      if (depth > PluginContributionTypes.MAX_DEPTH) return false
+      if (!ExtensionPointRegistry.isUiPoint(c.point)) return false
+      if (c.type !in PluginContributionTypes.ALL) return false
+      if (c.title.isBlank() || c.title.length > 60 || c.text.length > 500) return false
+      if (c.colorHex.isNotEmpty() && !hexColor.matches(c.colorHex)) return false
+      if (c.backgroundHex.isNotEmpty() && !hexColor.matches(c.backgroundHex)) return false
+      if (c.type in PluginContributionTypes.INTERACTIVE && c.actionId !in actionIds) return false
+      if (c.actionId.isNotEmpty() && c.actionId !in actionIds) return false
+      if (c.type == "slider" && !(c.minValue < c.maxValue)) return false
+      if (!c.minValue.isFinite() || !c.maxValue.isFinite() || !c.initialValue.isFinite()) {
+        return false
       }
-    ) {
-      return false
+      if (c.id.isNotEmpty() && !contributionId.matches(c.id)) return false
+      if (c.visibility !in PluginContributionTypes.VISIBILITY) return false
+      if (c.confirmLabel.length > 24) return false
+      if (c.items.size > PluginContributionTypes.MAX_ITEMS) return false
+      if (c.items.any { it.isBlank() || it.length > 120 }) return false
+      if (c.type == "list" && c.items.isEmpty()) return false
+      if (c.children.size > PluginContributionTypes.MAX_CHILDREN) return false
+      // Children render inside their parent at the parent's point; a dialog
+      // inside a card/dialog would trap focus, so it stays top-level only.
+      if (c.children.any { it.type == "dialog" || it.point != c.point }) return false
+      return c.children.all { contributionValid(it, depth + 1) }
     }
+    if (m.contributions.any { !contributionValid(it, 1) }) return false
+    val explicitIds = m.contributions.map { it.id }.filter { it.isNotEmpty() }
+    if (explicitIds.distinct().size != explicitIds.size) return false
     val required = setOf("player.read", "ui.action")
     // Only permissions with a real host capability may be declared by an
     // executable bundle. network.request has a real mediated bridge
@@ -622,7 +642,7 @@ internal object BundleActions {
     val catalog = PluginBundleV2Store.all(context)
     return catalog.filter {
       it.enabled && it.grantScope in PluginPermissionBroker.grantingScopes &&
-        it.failureCount < 3 && !PluginInvocationBroker.isQuarantined(it.manifest.id) &&
+        !PluginWatchdog.isQuarantined(it) && !PluginInvocationBroker.isQuarantined(it.manifest.id) &&
         supported(it.manifest) && PluginRegistry.dependenciesSatisfied(it, catalog)
     }
   }
@@ -811,7 +831,7 @@ internal object BundleActions {
           else -> false to TimeScript.run(context, decoded.playerAction, position)
         }
       check(generation == PluginBundleV2Store.generation && !QuickScene.prefs(context).getBoolean("paused", false))
-      if (claimed.failureCount != 0) replace(claimed, claimed.copy(failureCount = 0, lastError = null))
+      if (claimed.failureCount != 0) replace(claimed, PluginWatchdog.onSuccess(claimed))
       PluginInvocationBroker.recordSuccess(id)
       PluginActivityLog.record(context, id, "chapter", "Action completed (${decoded.spec.id})")
       return result
@@ -826,11 +846,10 @@ internal object BundleActions {
       // Error isolation: record/quarantine the failure, then hand the player
       // a clear error result instead of propagating the plugin's exception.
       if (generation == PluginBundleV2Store.generation) {
-        val failures = claimed.failureCount + 1
         PluginInvocationBroker.recordFailure(id)
         try {
-          replace(claimed, claimed.copy(failureCount = failures, lastError = TimeScript.reason(e),
-            enabled = claimed.enabled && failures < 3, grantScope = if (failures >= 3) "Deny" else claimed.grantScope))
+          // Watchdog: repeated failures auto-disable + deny (quarantine).
+          replace(claimed, PluginWatchdog.onFailure(claimed, TimeScript.reason(e)))
         } catch (_: Throwable) {
           // Best-effort quarantine bookkeeping; the error result below stands.
         }

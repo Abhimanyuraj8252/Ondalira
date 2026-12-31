@@ -12,7 +12,7 @@ import kotlinx.serialization.Serializable
  *
  * How a plugin uses an ID:
  *  - UI_POINT: manifest `contributions: [{point, type, title, ...}]` renders
- *    a dynamic UI element at that point (button/text/toggle/slider).
+ *    a dynamic UI element at that point (button/text/toggle/slider/card/list/dialog).
  *  - ACTION_SLOT: manifest `actions: [{id, slot, title}]` renders a button
  *    in that player sheet.
  *  - EVENT: manifest action with the event id + `events.subscribe`; the host
@@ -42,56 +42,56 @@ internal object ExtensionPointRegistry {
       ExtensionPoint(
         "home.top", "Home top", ExtensionPointKind.UI_POINT,
         "Home / folder list, below the top bar",
-        "Render your own button, text, toggle or slider at the top of Home; colors are yours.",
+        "Render your own button, text, toggle, slider, card, list or dialog at the top of Home; colors are yours.",
         "manifest contributions[] with point=\"home.top\"",
         listOf("ui.action"),
       ),
       ExtensionPoint(
         "settings.top", "Settings top", ExtensionPointKind.UI_POINT,
         "Settings screen, below the Plugins banner",
-        "Render your own button, text, toggle or slider at the top of Settings.",
+        "Render your own button, text, toggle, slider, card, list or dialog at the top of Settings.",
         "manifest contributions[] with point=\"settings.top\"",
         listOf("ui.action"),
       ),
       ExtensionPoint(
         "profile.top", "Profile top", ExtensionPointKind.UI_POINT,
         "Profile screen, top section",
-        "Render your own button, text, toggle or slider on the Profile screen.",
+        "Render your own button, text, toggle, slider, card, list or dialog on the Profile screen.",
         "manifest contributions[] with point=\"profile.top\"",
         listOf("ui.action"),
       ),
       ExtensionPoint(
         "tools.top", "Tools top", ExtensionPointKind.UI_POINT,
         "Tools hub screen, top section",
-        "Render your own button, text, toggle or slider in the Tools hub.",
+        "Render your own button, text, toggle, slider, card, list or dialog in the Tools hub.",
         "manifest contributions[] with point=\"tools.top\"",
         listOf("ui.action"),
       ),
       ExtensionPoint(
         "plugins.top", "Plugins top", ExtensionPointKind.UI_POINT,
         "Plugins screen, top section",
-        "Render your own button, text, toggle or slider on the Plugins screen.",
+        "Render your own button, text, toggle, slider, card, list or dialog on the Plugins screen.",
         "manifest contributions[] with point=\"plugins.top\"",
         listOf("ui.action"),
       ),
       ExtensionPoint(
         "downloads.top", "Downloads top", ExtensionPointKind.UI_POINT,
         "Downloads screen, top section",
-        "Render your own button, text, toggle or slider on the Downloads screen.",
+        "Render your own button, text, toggle, slider, card, list or dialog on the Downloads screen.",
         "manifest contributions[] with point=\"downloads.top\"",
         listOf("ui.action"),
       ),
       ExtensionPoint(
         "playlists.top", "Playlists top", ExtensionPointKind.UI_POINT,
         "Playlists screen, top section",
-        "Render your own button, text, toggle or slider on the Playlists screen.",
+        "Render your own button, text, toggle, slider, card, list or dialog on the Playlists screen.",
         "manifest contributions[] with point=\"playlists.top\"",
         listOf("ui.action"),
       ),
       ExtensionPoint(
         "recents.top", "Recents top", ExtensionPointKind.UI_POINT,
         "Recently played screen, top section",
-        "Render your own button, text, toggle or slider on Recently Played.",
+        "Render your own button, text, toggle, slider, card, list or dialog on Recently Played.",
         "manifest contributions[] with point=\"recents.top\"",
         listOf("ui.action"),
       ),
@@ -342,15 +342,36 @@ internal object ExtensionPointRegistry {
  * colors; button/toggle/slider interactions run [actionId] through the same
  * broker-checked BundleActions.execute path as player slot buttons.
  */
+/**
+ * Declarative component types the host renders natively (Compose) from a
+ * manifest contribution. No plugin code runs during rendering; interactions
+ * dispatch [PluginContribution.actionId] through the broker-checked
+ * BundleActions.execute path.
+ */
+internal object PluginContributionTypes {
+  val ALL = setOf("button", "text", "toggle", "slider", "card", "list", "dialog")
+  /** Types that must name a declared manifest action. */
+  val INTERACTIVE = setOf("button", "toggle", "slider", "list", "dialog")
+  /** Visibility rules evaluated host-side against live playback state. */
+  val VISIBILITY = setOf("always", "playing", "paused", "hasMedia", "noMedia")
+  const val MAX_DEPTH = 3
+  const val MAX_CHILDREN = 12
+  const val MAX_ITEMS = 50
+}
+
 @Serializable
 data class PluginContribution(
   /** Extension point ID from ExtensionPointRegistry.uiPoints. */
   val point: String,
-  /** button | text | toggle | slider */
+  /** button | text | toggle | slider | card | list | dialog */
   val type: String = "button",
   val title: String,
   val text: String = "",
-  /** Manifest action to run on tap/toggle/slider change (not for text). */
+  /**
+   * Manifest action to run on tap/toggle/slider/list-row/dialog-confirm.
+   * Required for interactive types; optional for text/card (card shows an
+   * action button only when set).
+   */
   val actionId: String = "",
   /** #RRGGBB or #AARRGGBB text/accent color; empty = theme default. */
   val colorHex: String = "",
@@ -360,4 +381,18 @@ data class PluginContribution(
   val minValue: Double = 0.0,
   val maxValue: Double = 100.0,
   val initialValue: Double = 0.0,
+  /**
+   * Stable per-plugin ID used for user placement/pinning/reorder overrides.
+   * Empty = host derives one from actionId+type+title (older manifests).
+   */
+  val id: String = "",
+  /** Rows for list, bullet lines for card/dialog. Tapping a list row runs
+   * [actionId] with the row text stored as the ui value. */
+  val items: List<String> = emptyList(),
+  /** Nested components rendered inside a card (bounded depth/count). */
+  val children: List<PluginContribution> = emptyList(),
+  /** always | playing | paused | hasMedia | noMedia */
+  val visibility: String = "always",
+  /** Confirm-button label for dialog; empty = "OK". */
+  val confirmLabel: String = "",
 )

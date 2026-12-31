@@ -2,6 +2,8 @@
 package app.gyrolet.mpvrx.ui.preferences
 
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -18,9 +20,11 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -34,6 +38,8 @@ import app.gyrolet.mpvrx.ui.utils.navigateTo
 import java.io.ByteArrayOutputStream
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -41,13 +47,17 @@ import kotlinx.serialization.json.Json
 /**
  * Plugin Studio: no-code / low-code / code creation of real V2 bundles.
  *
- * No-code: pick an extension point, an element type (button/text/toggle/
- * slider), colors, a function (toast/bookmark/play-pause/seek/speed/panel/
- * theme/network) and an optional condition — the generator writes a real
- * manifest + js-module entry, packs a .vqp and installs it through the same
- * PluginBundleV2Store path as imported bundles (disabled, Deny grant; the
- * user enables it explicitly). Low-code edits the generated JS; code mode
- * writes the entry from scratch. Everything generated passes
+ * No-code: pick an extension point, a declarative element type
+ * (button/text/toggle/slider/card/list/dialog), colors, visibility rule and
+ * a trigger/condition/action workflow of one or more steps — the generator
+ * writes a real manifest + js-module entry. Low-code edits the generated JS
+ * and the manifest JSON directly (parsed + host-validated before packing).
+ * Code mode writes the entry from scratch with templates, diagnostics
+ * (Validate), a real sandbox dry-run test (commands/storage are reported,
+ * never applied), undo/redo and draft save/restore. Build packs a .vqp and
+ * installs it through the same PluginBundleV2Store path as imported bundles
+ * (disabled, Deny grant; the user enables it explicitly), or exports the
+ * .vqp to a user-chosen file. Everything generated passes
  * BundleActions.supported() by construction (asserted in tests).
  */
 internal enum class StudioFunction(val label: String) {
@@ -70,6 +80,16 @@ internal enum class StudioCondition(val label: String) {
   TOGGLE_ON("Only when toggle/slider value is on/high"),
 }
 
+/** One trigger/condition/action workflow step. */
+@Serializable
+internal data class StudioStep(
+  val function: StudioFunction = StudioFunction.TOAST,
+  val message: String = "",
+  val networkUrl: String = "",
+  val condition: StudioCondition = StudioCondition.NONE,
+  val conditionValue: String = "",
+)
+
 internal data class StudioSpec(
   val pluginId: String,
   val name: String,
@@ -88,11 +108,81 @@ internal data class StudioSpec(
   val eventId: String = "",
   /** Low-code/code override of the generated entry; empty = generated. */
   val customSource: String = "",
+  /** Rows for list / bullet lines for card & dialog. */
+  val items: List<String> = emptyList(),
+  /** always | playing | paused | hasMedia | noMedia */
+  val visibility: String = "always",
+  val confirmLabel: String = "",
+  /** Multi-step workflow; empty = the single function/condition above. */
+  val steps: List<StudioStep> = emptyList(),
+  /** Low-code manifest JSON override; empty = generated manifest. */
+  val customManifestJson: String = "",
+)
+
+/** Persisted Studio draft (all three modes), restored on next open. */
+@Serializable
+internal data class StudioDraft(
+  val mode: String = "No-code",
+  val name: String = "My Plugin",
+  val pluginId: String = "dev.you.my-plugin",
+  val point: String = "home.top",
+  val elementType: String = "button",
+  val title: String = "My Button",
+  val text: String = "",
+  val colorHex: String = "",
+  val backgroundHex: String = "",
+  val functionLabel: String = StudioFunction.TOAST.label,
+  val message: String = "",
+  val networkUrl: String = "",
+  val conditionLabel: String = StudioCondition.NONE.label,
+  val conditionValue: String = "",
+  val eventId: String = "",
+  val customSource: String = "",
+  val itemsText: String = "",
+  val visibility: String = "always",
+  val confirmLabel: String = "",
+  val steps: List<StudioStep> = emptyList(),
+  val manifestJson: String = "",
 )
 
 internal object PluginStudioGenerator {
   private val json = Json { encodeDefaults = true; prettyPrint = true }
+  private val lenientJson = Json { ignoreUnknownKeys = true; encodeDefaults = true }
   private val idRegex = Regex("""^[a-z][a-z0-9._-]{2,79}$""")
+  const val MAX_STEPS = 8
+
+  /** Workflow steps actually generated: [StudioSpec.steps] or the single step. */
+  fun effectiveSteps(spec: StudioSpec): List<StudioStep> =
+    spec.steps.ifEmpty {
+      listOf(
+        StudioStep(
+          function = spec.function,
+          message = spec.message,
+          networkUrl = spec.networkUrl,
+          condition = spec.condition,
+          conditionValue = spec.conditionValue,
+        ),
+      )
+    }
+
+  private fun stepProblem(step: StudioStep, index: Int): String? {
+    val where = if (index >= 0) "Step ${index + 1}: " else ""
+    if (step.function == StudioFunction.NETWORK) {
+      val host = networkHost(step.networkUrl)
+        ?: return "${where}Network URL must be https://host/..."
+      if (PluginNetworkPolicy.usableAllowedDomains(listOf(host)).isEmpty()) {
+        return "${where}Network host is not usable: $host"
+      }
+    }
+    if (step.condition == StudioCondition.POSITION_AFTER ||
+      step.condition == StudioCondition.POSITION_BEFORE
+    ) {
+      if (step.conditionValue.toLongOrNull() == null) {
+        return "${where}Condition needs seconds (number)"
+      }
+    }
+    return null
+  }
 
   fun validate(spec: StudioSpec): String? {
     if (!idRegex.matches(spec.pluginId)) {
@@ -106,8 +196,17 @@ internal object PluginStudioGenerator {
     if (spec.eventId.isNotEmpty() && spec.eventId !in BundleActions.EVENT_ACTION_IDS) {
       return "Unknown event: ${spec.eventId}"
     }
-    if (spec.elementType !in setOf("button", "text", "toggle", "slider")) {
+    if (spec.elementType !in PluginContributionTypes.ALL) {
       return "Unknown element type"
+    }
+    if (spec.elementType == "list" && spec.items.none { it.isNotBlank() }) {
+      return "A list element needs at least one item (one per line)"
+    }
+    if (spec.items.size > PluginContributionTypes.MAX_ITEMS) {
+      return "Too many items (max ${PluginContributionTypes.MAX_ITEMS})"
+    }
+    if (spec.visibility !in PluginContributionTypes.VISIBILITY) {
+      return "Unknown visibility rule: ${spec.visibility}"
     }
     val hex = Regex("^#(?:[0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$")
     if (spec.colorHex.isNotBlank() && !hex.matches(spec.colorHex.trim())) {
@@ -116,16 +215,19 @@ internal object PluginStudioGenerator {
     if (spec.backgroundHex.isNotBlank() && !hex.matches(spec.backgroundHex.trim())) {
       return "Background color must be #RRGGBB"
     }
-    if (spec.function == StudioFunction.NETWORK) {
-      val host = networkHost(spec.networkUrl) ?: return "Network URL must be https://host/..."
-      if (PluginNetworkPolicy.usableAllowedDomains(listOf(host)).isEmpty()) {
-        return "Network host is not usable: $host"
+    if (spec.steps.size > MAX_STEPS) return "Too many workflow steps (max $MAX_STEPS)"
+    effectiveSteps(spec).forEachIndexed { index, step ->
+      stepProblem(step, if (spec.steps.isEmpty()) -1 else index)?.let { return it }
+    }
+    if (spec.customManifestJson.isNotBlank()) {
+      parseManifestJson(spec.customManifestJson).exceptionOrNull()?.let {
+        return "Manifest JSON: ${it.message}"
       }
     }
-    if (spec.condition == StudioCondition.POSITION_AFTER ||
-      spec.condition == StudioCondition.POSITION_BEFORE
-    ) {
-      if (spec.conditionValue.toLongOrNull() == null) return "Condition needs seconds (number)"
+    if (spec.customSource.isNotBlank()) {
+      runCatching { BundleActions.wrapJsEntry(spec.customSource) }
+        .exceptionOrNull()
+        ?.let { return "Code: ${it.message}" }
     }
     return null
   }
@@ -139,27 +241,29 @@ internal object PluginStudioGenerator {
 
   fun permissions(spec: StudioSpec): List<String> {
     val perms = linkedSetOf("player.read", "ui.action")
-    when (spec.function) {
-      StudioFunction.BOOKMARK -> perms += "markers.write"
-      StudioFunction.PLAY_PAUSE, StudioFunction.SEEK_FORWARD,
-      StudioFunction.SEEK_BACK, StudioFunction.SPEED_CYCLE -> perms += "player.control"
-      StudioFunction.PANEL -> perms += "ui.panel"
-      StudioFunction.THEME -> perms += "ui.theme"
-      StudioFunction.NETWORK -> perms += "network.request"
-      StudioFunction.TOAST -> Unit
+    for (step in effectiveSteps(spec)) {
+      when (step.function) {
+        StudioFunction.BOOKMARK -> perms += "markers.write"
+        StudioFunction.PLAY_PAUSE, StudioFunction.SEEK_FORWARD,
+        StudioFunction.SEEK_BACK, StudioFunction.SPEED_CYCLE -> perms += "player.control"
+        StudioFunction.PANEL -> perms += "ui.panel"
+        StudioFunction.THEME -> perms += "ui.theme"
+        StudioFunction.NETWORK -> perms += "network.request"
+        StudioFunction.TOAST -> Unit
+      }
+      if (step.condition == StudioCondition.TOGGLE_ON ||
+        step.function == StudioFunction.SPEED_CYCLE
+      ) {
+        perms += "storage.private"
+      }
     }
-    if (spec.elementType in setOf("toggle", "slider") ||
-      spec.condition == StudioCondition.TOGGLE_ON ||
-      spec.function == StudioFunction.SPEED_CYCLE
-    ) {
-      perms += "storage.private"
-    }
+    if (spec.elementType in setOf("toggle", "slider", "list")) perms += "storage.private"
     if (spec.eventId.isNotEmpty()) perms += "events.subscribe"
     if (spec.point == "player.panel") perms += "ui.panel"
     return perms.toList()
   }
 
-  fun manifest(spec: StudioSpec): PluginManifestV2 {
+  private fun generatedManifest(spec: StudioSpec): PluginManifestV2 {
     val isEvent = spec.eventId.isNotEmpty()
     val slot =
       when {
@@ -176,11 +280,10 @@ internal object PluginStudioGenerator {
       entry = "index.mjs",
       permissions = permissions(spec),
       allowedDomains =
-        if (spec.function == StudioFunction.NETWORK) {
-          listOfNotNull(networkHost(spec.networkUrl))
-        } else {
-          emptyList()
-        },
+        effectiveSteps(spec)
+          .filter { it.function == StudioFunction.NETWORK }
+          .mapNotNull { networkHost(it.networkUrl) }
+          .distinct(),
       actions =
         listOf(
           PluginActionSpec(
@@ -198,82 +301,263 @@ internal object PluginStudioGenerator {
               point = spec.point,
               type = spec.elementType,
               title = spec.title.take(60),
-              text = spec.text.take(200),
+              text = spec.text.take(500),
               actionId = if (spec.elementType == "text") "" else "studio-action",
               colorHex = spec.colorHex.trim(),
               backgroundHex = spec.backgroundHex.trim(),
               minValue = 0.0,
               maxValue = 100.0,
               initialValue = if (spec.elementType == "slider") 50.0 else 0.0,
+              id = "studio-element",
+              items = spec.items.map { it.trim() }.filter { it.isNotEmpty() }
+                .map { it.take(120) },
+              visibility = spec.visibility,
+              confirmLabel = spec.confirmLabel.trim().take(24),
             ),
           )
         },
     )
   }
 
+  /**
+   * Low-code manifest JSON: parsed and checked against the same host rules
+   * an imported bundle faces. Studio packs only js-module/index.mjs, so a
+   * manifest naming another runtime/entry is refused here, not at install.
+   */
+  fun parseManifestJson(text: String): Result<PluginManifestV2> =
+    runCatching {
+      val manifest = lenientJson.decodeFromString(PluginManifestV2.serializer(), text)
+      require(manifest.runtime == "js-module") {
+        "Studio packs js-module only (manifest runtime is '${manifest.runtime}')"
+      }
+      require(manifest.entry == "index.mjs") {
+        "Studio entry file is index.mjs (manifest entry is '${manifest.entry}')"
+      }
+      require(BundleActions.supported(manifest)) {
+        "Manifest is not executable by the host (check actions, permissions, " +
+          "contributions and allowedDomains)"
+      }
+      manifest
+    }
+
+  fun manifest(spec: StudioSpec): PluginManifestV2 =
+    if (spec.customManifestJson.isBlank()) {
+      generatedManifest(spec)
+    } else {
+      parseManifestJson(spec.customManifestJson).getOrThrow()
+    }
+
+  fun manifestJson(spec: StudioSpec): String =
+    json.encodeToString(PluginManifestV2.serializer(), generatedManifest(spec))
+
   private fun jsString(value: String): String =
     Json.encodeToString(value)
 
-  fun source(spec: StudioSpec): String {
-    if (spec.customSource.isNotBlank()) return spec.customSource
-    val message = spec.message.ifBlank { spec.title }
-    val conditionJs =
-      when (spec.condition) {
-        StudioCondition.NONE -> ""
-        StudioCondition.POSITION_AFTER ->
-          "if ((ctx.positionMs || 0) < ${(spec.conditionValue.toLongOrNull() ?: 0L) * 1000L}) return 'Not yet';\n  "
-        StudioCondition.POSITION_BEFORE ->
-          "if ((ctx.positionMs || 0) > ${(spec.conditionValue.toLongOrNull() ?: 0L) * 1000L}) return 'Too late';\n  "
-        StudioCondition.TITLE_CONTAINS ->
-          "if (!String(ctx.title || '').toLowerCase().includes(${jsString(spec.conditionValue.lowercase())})) return 'Title does not match';\n  "
-        StudioCondition.TOGGLE_ON ->
-          "var uiValue = (ctx.storage || {})[${jsString("ui_${spec.point}_studio-action")}];\n" +
-            "  if (!(uiValue === 'true' || Number(uiValue) >= 50)) return 'Turn it on first';\n  "
+  private fun conditionExpression(spec: StudioSpec, step: StudioStep): String =
+    when (step.condition) {
+      StudioCondition.NONE -> "true"
+      StudioCondition.POSITION_AFTER ->
+        "(ctx.positionMs || 0) >= ${(step.conditionValue.toLongOrNull() ?: 0L) * 1000L}"
+      StudioCondition.POSITION_BEFORE ->
+        "(ctx.positionMs || 0) <= ${(step.conditionValue.toLongOrNull() ?: 0L) * 1000L}"
+      StudioCondition.TITLE_CONTAINS ->
+        "String(ctx.title || '').toLowerCase().includes(${jsString(step.conditionValue.lowercase())})"
+      StudioCondition.TOGGLE_ON -> {
+        val key = "ui_${spec.point}_studio-action"
+        "((ctx.storage || {})[${jsString(key)}] === 'true' || " +
+          "Number((ctx.storage || {})[${jsString(key)}]) >= 50)"
       }
-    val body =
-      when (spec.function) {
-        StudioFunction.TOAST -> "return ${jsString(message)};"
-        StudioFunction.BOOKMARK ->
-          "return JSON.stringify({type:'bookmark', text:${jsString(message)}});"
-        StudioFunction.PLAY_PAUSE ->
-          "return JSON.stringify({type:'toast', text:'Play/Pause', commands:[{op:'togglePause'}]});"
-        StudioFunction.SEEK_FORWARD ->
-          "return JSON.stringify({type:'toast', text:'+10s', commands:[{op:'seekBy', offsetMs:10000}]});"
-        StudioFunction.SEEK_BACK ->
-          "return JSON.stringify({type:'toast', text:'-10s', commands:[{op:'seekBy', offsetMs:-10000}]});"
-        StudioFunction.SPEED_CYCLE ->
-          "var speeds=[1,1.25,1.5,2]; var cur=Number((ctx.storage||{}).speedIndex||0); " +
-            "var next=(cur+1)%speeds.length; " +
-            "return JSON.stringify({type:'toast', text:'Speed '+speeds[next]+'x', " +
-            "storageSet:{speedIndex:String(next)}, commands:[{op:'setSpeed', speed:speeds[next]}]});"
-        StudioFunction.PANEL ->
-          "return JSON.stringify({type:'panel', text:${jsString(spec.title)}, " +
-            "panelLines:[${jsString(message)}, 'Position: '+Math.floor((ctx.positionMs||0)/1000)+'s', " +
-            "'Title: '+String(ctx.title||'—')]});"
-        StudioFunction.THEME -> {
-          val accent = spec.colorHex.trim().ifBlank { "#FF6B35" }
-          val surface = spec.backgroundHex.trim()
-          if (surface.isBlank()) {
-            "return JSON.stringify({type:'toast', text:'Theme applied', commands:[{op:'themeSet', accent:${jsString(accent)}}]});"
-          } else {
-            "return JSON.stringify({type:'toast', text:'Theme applied', commands:[{op:'themeSet', accent:${jsString(accent)}, surface:${jsString(surface)}}]});"
-          }
+    }
+
+  private fun stepBody(spec: StudioSpec, step: StudioStep, index: Int): String {
+    val message = step.message.ifBlank { spec.title }
+    return when (step.function) {
+      StudioFunction.TOAST -> "__texts.push(${jsString(message)});"
+      StudioFunction.BOOKMARK -> "__bookmark = ${jsString(message)};"
+      StudioFunction.PLAY_PAUSE ->
+        "__commands.push({op:'togglePause'}); __texts.push('Play/Pause');"
+      StudioFunction.SEEK_FORWARD ->
+        "__commands.push({op:'seekBy', offsetMs:10000}); __texts.push('+10s');"
+      StudioFunction.SEEK_BACK ->
+        "__commands.push({op:'seekBy', offsetMs:-10000}); __texts.push('-10s');"
+      StudioFunction.SPEED_CYCLE ->
+        "var __speeds$index=[1,1.25,1.5,2]; " +
+          "var __cur$index=Number((ctx.storage||{}).speedIndex||0); " +
+          "var __next$index=(__cur$index+1)%__speeds$index.length; " +
+          "__storage.speedIndex=String(__next$index); " +
+          "__commands.push({op:'setSpeed', speed:__speeds$index[__next$index]}); " +
+          "__texts.push('Speed '+__speeds$index[__next$index]+'x');"
+      StudioFunction.PANEL ->
+        "__panel.push(${jsString(message)}, " +
+          "'Position: '+Math.floor((ctx.positionMs||0)/1000)+'s', " +
+          "'Title: '+String(ctx.title||'—')); __texts.push(${jsString(spec.title)});"
+      StudioFunction.THEME -> {
+        val accent = spec.colorHex.trim().ifBlank { "#FF6B35" }
+        val surface = spec.backgroundHex.trim()
+        if (surface.isBlank()) {
+          "__commands.push({op:'themeSet', accent:${jsString(accent)}}); " +
+            "__texts.push('Theme applied');"
+        } else {
+          "__commands.push({op:'themeSet', accent:${jsString(accent)}, " +
+            "surface:${jsString(surface)}}); __texts.push('Theme applied');"
         }
-        StudioFunction.NETWORK ->
-          "if (ctx.networkResult) { return ctx.networkResult.ok ? " +
-            "'HTTP '+ctx.networkResult.status+' · '+String(ctx.networkResult.body||'').slice(0,40) : " +
-            "'Network failed: '+(ctx.networkResult.error||'unknown'); }\n  " +
-            "return JSON.stringify({type:'toast', text:'Fetching…', commands:[{op:'network.request', " +
-            "url:${jsString(spec.networkUrl.trim())}, method:'GET'}]});"
       }
-    return if (spec.eventId.isNotEmpty()) {
-      "// Created in Ondalira Plugin Studio (event plugin)\n" +
-        "export function onEvent(ctx, event) {\n  $conditionJs$body\n}\n"
-    } else {
-      "// Created in Ondalira Plugin Studio\n" +
-        "export function onAction(ctx, action) {\n  $conditionJs$body\n}\n"
+      StudioFunction.NETWORK ->
+        "if (ctx.networkResult) { __texts.push(ctx.networkResult.ok ? " +
+          "'HTTP '+ctx.networkResult.status+' · '+String(ctx.networkResult.body||'').slice(0,40) : " +
+          "'Network failed: '+(ctx.networkResult.error||'unknown')); } else { " +
+          "__commands.push({op:'network.request', url:${jsString(step.networkUrl.trim())}, " +
+          "method:'GET'}); __texts.push('Fetching…'); }"
     }
   }
+
+  fun source(spec: StudioSpec): String {
+    if (spec.customSource.isNotBlank()) return spec.customSource
+    val steps = effectiveSteps(spec)
+    val body = buildString {
+      append("  var __commands=[]; var __texts=[]; var __panel=[];\n")
+      append("  var __storage={}; var __bookmark=null; var __ran=0;\n")
+      steps.forEachIndexed { index, step ->
+        append("  // Step ${index + 1}: ${step.function.label}\n")
+        append("  if (${conditionExpression(spec, step)}) { __ran++;\n")
+        append("    ${stepBody(spec, step, index)}\n  }\n")
+      }
+      append("  if (__ran === 0) return 'Condition not met';\n")
+      append(
+        "  var __type = __bookmark !== null ? 'bookmark' : " +
+          "(__panel.length ? 'panel' : 'toast');\n",
+      )
+      append(
+        "  var __text = __bookmark !== null ? __bookmark : " +
+          "(__texts.length ? __texts.join(' · ') : 'Done');\n",
+      )
+      append(
+        "  return JSON.stringify({type:__type, text:String(__text).slice(0,80), " +
+          "commands:__commands, storageSet:__storage, panelLines:__panel});\n",
+      )
+    }
+    return if (spec.eventId.isNotEmpty()) {
+      "// Created in Ondalira Plugin Studio (event plugin)\n" +
+        "export function onEvent(ctx, event) {\n$body}\n"
+    } else {
+      "// Created in Ondalira Plugin Studio\n" +
+        "export function onAction(ctx, action) {\n$body}\n"
+    }
+  }
+
+  /**
+   * Code-mode diagnostics: entry-shape errors from the real host wrapper
+   * plus bracket balance outside strings/comments. Empty = no problems
+   * found (the sandbox test run is the execution check).
+   */
+  fun diagnostics(source: String): List<String> {
+    val problems = mutableListOf<String>()
+    if (source.isBlank()) return listOf("Code is empty")
+    runCatching { BundleActions.wrapJsEntry(source) }
+      .exceptionOrNull()
+      ?.let { problems += it.message ?: "Invalid entry" }
+    bracketProblem(source)?.let { problems += it }
+    return problems
+  }
+
+  internal fun bracketProblem(source: String): String? {
+    val stack = ArrayDeque<Pair<Char, Int>>()
+    var line = 1
+    var i = 0
+    var quote: Char? = null
+    var lineComment = false
+    var blockComment = false
+    val matching = mapOf(')' to '(', ']' to '[', '}' to '{')
+    while (i < source.length) {
+      val c = source[i]
+      val next = source.getOrNull(i + 1)
+      if (c == '\n') {
+        line++
+        lineComment = false
+        i++
+        continue
+      }
+      when {
+        lineComment -> i++
+        blockComment -> {
+          if (c == '*' && next == '/') {
+            blockComment = false
+            i += 2
+          } else {
+            i++
+          }
+        }
+        quote != null -> {
+          when {
+            c == '\\' -> i += 2
+            c == quote -> {
+              quote = null
+              i++
+            }
+            else -> i++
+          }
+        }
+        c == '/' && next == '/' -> {
+          lineComment = true
+          i += 2
+        }
+        c == '/' && next == '*' -> {
+          blockComment = true
+          i += 2
+        }
+        c == '\'' || c == '"' || c == '`' -> {
+          quote = c
+          i++
+        }
+        c == '(' || c == '[' || c == '{' -> {
+          stack.addLast(c to line)
+          i++
+        }
+        c in matching -> {
+          val open = stack.removeLastOrNull()
+            ?: return "Unmatched '$c' on line $line"
+          if (open.first != matching[c]) {
+            return "'$c' on line $line closes '${open.first}' from line ${open.second}"
+          }
+          i++
+        }
+        else -> i++
+      }
+    }
+    if (quote != null) return "Unterminated string starting with $quote"
+    if (blockComment) return "Unterminated block comment"
+    stack.lastOrNull()?.let { return "Unclosed '${it.first}' from line ${it.second}" }
+    return null
+  }
+
+  /** Code-mode starter templates; each is a valid host entry as-is. */
+  val templates: Map<String, String> =
+    linkedMapOf(
+      "Toast + seek" to
+        "// Skip ahead and say so\nexport function onAction(ctx, action) {\n" +
+          "  return JSON.stringify({type:'toast', text:'+45s',\n" +
+          "    commands:[{op:'seekBy', offsetMs:45000}]});\n}\n",
+      "Remember a counter" to
+        "// Needs storage.private in the manifest\nexport function onAction(ctx, action) {\n" +
+          "  var count = Number((ctx.storage || {}).count || 0) + 1;\n" +
+          "  return JSON.stringify({type:'toast', text:'Tapped ' + count + ' times',\n" +
+          "    storageSet:{count:String(count)}});\n}\n",
+      "Panel with position" to
+        "// Needs ui.panel in the manifest\nexport function onAction(ctx, action) {\n" +
+          "  return JSON.stringify({type:'panel', text:'Now playing', panelLines:[\n" +
+          "    'Title: ' + String(ctx.title || '—'),\n" +
+          "    'Position: ' + Math.floor((ctx.positionMs || 0) / 1000) + 's']});\n}\n",
+      "On playback completed" to
+        "// Event plugin: manifest action id playback_completed + events.subscribe\n" +
+          "export function onEvent(ctx, event) {\n" +
+          "  return 'Finished: ' + String(ctx.title || 'media');\n}\n",
+    )
+
+  fun encodeDraft(draft: StudioDraft): String =
+    lenientJson.encodeToString(StudioDraft.serializer(), draft)
+
+  fun decodeDraft(text: String): StudioDraft? =
+    runCatching { lenientJson.decodeFromString(StudioDraft.serializer(), text) }.getOrNull()
 
   /** Packed .vqp bytes (manifest.json + index.mjs, stored entries). */
   fun pack(spec: StudioSpec): ByteArray {
@@ -312,6 +596,7 @@ internal data class PluginStudioScreen(val initialPoint: String = "") :
   override fun Content() {
     val context = LocalContext.current
     val stack = LocalBackStack.current
+    val scope = rememberCoroutineScope()
     var mode by rememberSaveable { mutableStateOf("No-code") }
     var name by rememberSaveable { mutableStateOf("My Plugin") }
     var pluginId by rememberSaveable { mutableStateOf("dev.you.my-plugin") }
@@ -330,7 +615,66 @@ internal data class PluginStudioScreen(val initialPoint: String = "") :
     var conditionValue by rememberSaveable { mutableStateOf("") }
     var eventId by rememberSaveable { mutableStateOf("") }
     var customSource by rememberSaveable { mutableStateOf("") }
+    var itemsText by rememberSaveable { mutableStateOf("") }
+    var visibility by rememberSaveable { mutableStateOf("always") }
+    var confirmLabel by rememberSaveable { mutableStateOf("") }
+    var manifestJson by rememberSaveable { mutableStateOf("") }
+    var steps by remember { mutableStateOf<List<StudioStep>>(emptyList()) }
     var status by remember { mutableStateOf("") }
+    var testPositionSec by rememberSaveable { mutableStateOf("65") }
+    var testTitle by rememberSaveable { mutableStateOf("Sample Movie") }
+    var testing by remember { mutableStateOf(false) }
+    var pendingExport by remember { mutableStateOf<ByteArray?>(null) }
+    // Code-editor undo/redo snapshots (debounced while typing).
+    var undoStack by remember { mutableStateOf<List<String>>(emptyList()) }
+    var redoStack by remember { mutableStateOf<List<String>>(emptyList()) }
+    var suppressHistory by remember { mutableStateOf(false) }
+    LaunchedEffect(customSource) {
+      if (suppressHistory) {
+        suppressHistory = false
+        return@LaunchedEffect
+      }
+      delay(900)
+      if (customSource.isNotBlank() && undoStack.lastOrNull() != customSource) {
+        undoStack = (undoStack + customSource).takeLast(50)
+        redoStack = emptyList()
+      }
+    }
+
+    fun draft() =
+      StudioDraft(
+        mode = mode, name = name, pluginId = pluginId, point = point,
+        elementType = elementType, title = title, text = text,
+        colorHex = colorHex, backgroundHex = backgroundHex,
+        functionLabel = functionLabel, message = message, networkUrl = networkUrl,
+        conditionLabel = conditionLabel, conditionValue = conditionValue,
+        eventId = eventId, customSource = customSource, itemsText = itemsText,
+        visibility = visibility, confirmLabel = confirmLabel, steps = steps,
+        manifestJson = manifestJson,
+      )
+
+    fun applyDraft(d: StudioDraft) {
+      mode = d.mode; name = d.name; pluginId = d.pluginId; point = d.point
+      elementType = d.elementType; title = d.title; text = d.text
+      colorHex = d.colorHex; backgroundHex = d.backgroundHex
+      functionLabel = d.functionLabel; message = d.message; networkUrl = d.networkUrl
+      conditionLabel = d.conditionLabel; conditionValue = d.conditionValue
+      eventId = d.eventId; customSource = d.customSource; itemsText = d.itemsText
+      visibility = d.visibility; confirmLabel = d.confirmLabel; steps = d.steps
+      manifestJson = d.manifestJson
+    }
+
+    // Restore a saved draft once when the Studio opens.
+    LaunchedEffect(Unit) {
+      val raw =
+        context.getSharedPreferences("ondalira_plugin_studio", android.content.Context.MODE_PRIVATE)
+          .getString("draft_v1", null)
+      val restored = raw?.let { PluginStudioGenerator.decodeDraft(it) }
+      if (restored != null) {
+        applyDraft(restored)
+        status = "Draft restored. Clear it below to start fresh."
+      }
+    }
 
     fun spec() =
       StudioSpec(
@@ -349,7 +693,115 @@ internal data class PluginStudioScreen(val initialPoint: String = "") :
         conditionValue = conditionValue.trim(),
         eventId = eventId,
         customSource = if (mode == "No-code") "" else customSource,
+        items = itemsText.lines().map { it.trim() }.filter { it.isNotEmpty() },
+        visibility = visibility,
+        confirmLabel = confirmLabel.trim(),
+        steps = steps,
+        customManifestJson = if (mode == "Low-code") manifestJson else "",
       )
+
+    val exportLauncher =
+      rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/octet-stream"),
+      ) { uri ->
+        val bytes = pendingExport
+        pendingExport = null
+        if (uri != null && bytes != null) {
+          runCatching {
+            context.contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
+              ?: error("Could not open the chosen file")
+          }.onSuccess { status = "Exported .vqp (${bytes.size} bytes). Import it from Plugins." }
+            .onFailure { status = "Export failed: ${it.message}" }
+        }
+      }
+
+    fun validateNow() {
+      val current = spec()
+      val problems = mutableListOf<String>()
+      PluginStudioGenerator.validate(current)?.let { problems += it }
+      if (mode != "No-code") {
+        problems += PluginStudioGenerator.diagnostics(customSource)
+      }
+      if (problems.isEmpty()) {
+        runCatching {
+          val bytes = PluginStudioGenerator.pack(current)
+          val inspected = PluginPlatformV2.inspectBundleArchive(bytes).getOrThrow()
+          require(inspected.manifest == PluginStudioGenerator.manifest(current)) {
+            "Generated manifest did not round-trip"
+          }
+          require(BundleActions.supported(inspected.manifest)) {
+            "Generated bundle is not executable by the host"
+          }
+          BundleActions.wrapJsEntry(PluginStudioGenerator.source(current))
+          bytes.size
+        }.onSuccess { size ->
+          status =
+            "Valid: manifest + code pass host checks, packed .vqp is $size bytes. " +
+              "Permissions: ${PluginStudioGenerator.manifest(current).permissions.joinToString(", ")}"
+        }.onFailure { problems += it.message ?: "Validation failed" }
+      }
+      if (problems.isNotEmpty()) {
+        status = "Problems:\n" + problems.distinct().joinToString("\n") { "• $it" }
+      }
+    }
+
+    fun testRun() {
+      val current = spec()
+      PluginStudioGenerator.validate(current)?.let {
+        status = it
+        return
+      }
+      testing = true
+      status = "Running sandbox test (dry run — commands and storage are reported, not applied)…"
+      scope.launch {
+        try {
+          val entry = BundleActions.wrapJsEntry(PluginStudioGenerator.source(current))
+          val ctx =
+            ActionScriptContext(
+              positionMs = (testPositionSec.toLongOrNull() ?: 0L).coerceAtLeast(0L) * 1000L,
+              durationMs = 3_600_000L,
+              title = testTitle,
+              storage = mapOf("ui_${current.point}_studio-action" to "true"),
+            )
+          val parsed =
+            if (entry.kind == BundleActions.JsEntryKind.ON_EVENT) {
+              TimeScript.runEvent(
+                context, entry.body, ctx,
+                current.eventId.ifBlank { "playback_started" },
+              )
+            } else {
+              TimeScript.runActionFull(
+                context, entry.body, ctx,
+                ActionScriptSpec("studio-action", "player.more", current.title),
+                canWriteBookmark = "markers.write" in
+                  PluginStudioGenerator.manifest(current).permissions,
+              )
+            }
+          status =
+            "Test result: ${parsed.text}" +
+              (if (parsed.writesBookmark) "\nBookmark would be saved." else "") +
+              (if (parsed.commands.isNotEmpty()) {
+                "\nCommands (not executed): " +
+                  parsed.commands.joinToString(", ") { it.op }
+              } else {
+                ""
+              }) +
+              (if (parsed.storageSet.isNotEmpty()) {
+                "\nStorage writes (not applied): " +
+                  parsed.storageSet.entries.joinToString(", ") { "${it.key}=${it.value}" }
+              } else {
+                ""
+              }) +
+              (parsed.panelLines?.let { "\nPanel:\n" + it.joinToString("\n") } ?: "")
+        } catch (e: kotlinx.coroutines.CancellationException) {
+          throw e
+        } catch (e: Exception) {
+          status = "Test run failed: ${TimeScript.reason(e)} (${e.message ?: "error"})"
+        } finally {
+          testing = false
+        }
+      }
+    }
 
     Column(
       Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
@@ -357,8 +809,9 @@ internal data class PluginStudioScreen(val initialPoint: String = "") :
     ) {
       Text("Plugin Studio", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
       Text(
-        "Build a real plugin without code, tweak the generated code, or write it yourself. " +
-          "It installs disabled — you review and enable it in Plugins.",
+        "Build a real plugin without code, tweak the generated code/manifest, or write it " +
+          "yourself. It installs disabled — you review and enable it in Plugins. After " +
+          "installing, pin/move/reorder/hide its element from Plugin UI placement there.",
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
       )
@@ -369,6 +822,11 @@ internal data class PluginStudioScreen(val initialPoint: String = "") :
             onClick = {
               if (option != "No-code" && customSource.isBlank()) {
                 customSource = PluginStudioGenerator.source(spec().copy(customSource = ""))
+              }
+              if (option == "Low-code" && manifestJson.isBlank()) {
+                manifestJson =
+                  runCatching { PluginStudioGenerator.manifestJson(spec()) }
+                    .getOrDefault("")
               }
               mode = option
             },
@@ -402,9 +860,17 @@ internal data class PluginStudioScreen(val initialPoint: String = "") :
           )
         }
         Text("Element type", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+        PluginContributionTypes.ALL.sorted().chunked(4).forEach { rowTypes ->
+          Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            rowTypes.forEach { type ->
+              FilterChip(selected = elementType == type, onClick = { elementType = type }, label = { Text(type) })
+            }
+          }
+        }
+        Text("Visibility", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-          listOf("button", "text", "toggle", "slider").forEach { type ->
-            FilterChip(selected = elementType == type, onClick = { elementType = type }, label = { Text(type) })
+          PluginContributionTypes.VISIBILITY.sorted().forEach { rule ->
+            FilterChip(selected = visibility == rule, onClick = { visibility = rule }, label = { Text(rule) })
           }
         }
       } else {
@@ -413,7 +879,32 @@ internal data class PluginStudioScreen(val initialPoint: String = "") :
         }
       }
       OutlinedTextField(title, { title = it }, label = { Text("Element title") }, modifier = Modifier.fillMaxWidth())
-      OutlinedTextField(text, { text = it }, label = { Text("Element text (optional)") }, modifier = Modifier.fillMaxWidth())
+      OutlinedTextField(
+        text, { text = it }, label = { Text("Element text (optional)") },
+        modifier = Modifier.fillMaxWidth(),
+      )
+      if (elementType in setOf("list", "card", "dialog")) {
+        OutlinedTextField(
+          itemsText, { itemsText = it },
+          label = {
+            Text(
+              if (elementType == "list") {
+                "List items (one per line; tap runs the action with that item)"
+              } else {
+                "Lines (one per line)"
+              },
+            )
+          },
+          modifier = Modifier.fillMaxWidth(), minLines = 3, maxLines = 8,
+        )
+      }
+      if (elementType in setOf("dialog", "card")) {
+        OutlinedTextField(
+          confirmLabel, { confirmLabel = it },
+          label = { Text("Confirm / action button label (optional)") },
+          modifier = Modifier.fillMaxWidth(),
+        )
+      }
       Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedTextField(
           colorHex, { colorHex = it }, label = { Text("Text color #RRGGBB") },
@@ -424,45 +915,183 @@ internal data class PluginStudioScreen(val initialPoint: String = "") :
           modifier = Modifier.weight(1f),
         )
       }
-      Text("What should it do?", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-      StudioFunction.entries.forEach { fn ->
-        FilterChip(
-          selected = functionLabel == fn.label,
-          onClick = { functionLabel = fn.label },
-          label = { Text(fn.label) },
-        )
-      }
-      OutlinedTextField(
-        message, { message = it }, label = { Text("Message / bookmark label") },
-        modifier = Modifier.fillMaxWidth(),
+
+      // Trigger/condition/action workflow: one step by default, add steps
+      // to chain actions (each step's condition gates only that step).
+      Text(
+        "What should it do? (workflow)",
+        style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold,
       )
-      if (functionLabel == StudioFunction.NETWORK.label) {
+      if (steps.isEmpty()) {
+        StudioFunction.entries.forEach { fn ->
+          FilterChip(
+            selected = functionLabel == fn.label,
+            onClick = { functionLabel = fn.label },
+            label = { Text(fn.label) },
+          )
+        }
         OutlinedTextField(
-          networkUrl, { networkUrl = it }, label = { Text("https URL to fetch") },
+          message, { message = it }, label = { Text("Message / bookmark label") },
           modifier = Modifier.fillMaxWidth(),
         )
-      }
-      Text("Condition", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-      StudioCondition.entries.forEach { condition ->
-        FilterChip(
-          selected = conditionLabel == condition.label,
-          onClick = { conditionLabel = condition.label },
-          label = { Text(condition.label) },
-        )
-      }
-      if (conditionLabel != StudioCondition.NONE.label &&
-        conditionLabel != StudioCondition.TOGGLE_ON.label
-      ) {
-        OutlinedTextField(
-          conditionValue, { conditionValue = it }, label = { Text("Condition value") },
+        if (functionLabel == StudioFunction.NETWORK.label) {
+          OutlinedTextField(
+            networkUrl, { networkUrl = it }, label = { Text("https URL to fetch") },
+            modifier = Modifier.fillMaxWidth(),
+          )
+        }
+        Text("Condition", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+        StudioCondition.entries.forEach { condition ->
+          FilterChip(
+            selected = conditionLabel == condition.label,
+            onClick = { conditionLabel = condition.label },
+            label = { Text(condition.label) },
+          )
+        }
+        if (conditionLabel != StudioCondition.NONE.label &&
+          conditionLabel != StudioCondition.TOGGLE_ON.label
+        ) {
+          OutlinedTextField(
+            conditionValue, { conditionValue = it }, label = { Text("Condition value") },
+            modifier = Modifier.fillMaxWidth(),
+          )
+        }
+        OutlinedButton(
+          onClick = {
+            val first =
+              StudioStep(
+                function = StudioFunction.entries.first { it.label == functionLabel },
+                message = message, networkUrl = networkUrl,
+                condition = StudioCondition.entries.first { it.label == conditionLabel },
+                conditionValue = conditionValue,
+              )
+            steps = listOf(first, StudioStep())
+          },
           modifier = Modifier.fillMaxWidth(),
-        )
+        ) { Text("Add workflow steps (chain actions)") }
+      } else {
+        steps.forEachIndexed { index, step ->
+          Surface(
+            shape = MaterialTheme.shapes.large,
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            modifier = Modifier.fillMaxWidth(),
+          ) {
+            Column(
+              Modifier.padding(12.dp),
+              verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+              Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+              ) {
+                Text(
+                  "Step ${index + 1}",
+                  style = MaterialTheme.typography.titleSmall,
+                  fontWeight = FontWeight.SemiBold,
+                )
+                OutlinedButton(
+                  onClick = {
+                    steps = steps.filterIndexed { i, _ -> i != index }
+                      .takeIf { it.size > 1 } ?: emptyList()
+                  },
+                ) { Text("Remove") }
+              }
+              StudioFunction.entries.forEach { fn ->
+                FilterChip(
+                  selected = step.function == fn,
+                  onClick = {
+                    steps = steps.mapIndexed { i, s ->
+                      if (i == index) s.copy(function = fn) else s
+                    }
+                  },
+                  label = { Text(fn.label) },
+                )
+              }
+              OutlinedTextField(
+                step.message,
+                { value ->
+                  steps = steps.mapIndexed { i, s ->
+                    if (i == index) s.copy(message = value) else s
+                  }
+                },
+                label = { Text("Message / bookmark label") },
+                modifier = Modifier.fillMaxWidth(),
+              )
+              if (step.function == StudioFunction.NETWORK) {
+                OutlinedTextField(
+                  step.networkUrl,
+                  { value ->
+                    steps = steps.mapIndexed { i, s ->
+                      if (i == index) s.copy(networkUrl = value) else s
+                    }
+                  },
+                  label = { Text("https URL to fetch") },
+                  modifier = Modifier.fillMaxWidth(),
+                )
+              }
+              StudioCondition.entries.forEach { condition ->
+                FilterChip(
+                  selected = step.condition == condition,
+                  onClick = {
+                    steps = steps.mapIndexed { i, s ->
+                      if (i == index) s.copy(condition = condition) else s
+                    }
+                  },
+                  label = { Text(condition.label) },
+                )
+              }
+              if (step.condition != StudioCondition.NONE &&
+                step.condition != StudioCondition.TOGGLE_ON
+              ) {
+                OutlinedTextField(
+                  step.conditionValue,
+                  { value ->
+                    steps = steps.mapIndexed { i, s ->
+                      if (i == index) s.copy(conditionValue = value) else s
+                    }
+                  },
+                  label = { Text("Condition value") },
+                  modifier = Modifier.fillMaxWidth(),
+                )
+              }
+            }
+          }
+        }
+        if (steps.size < PluginStudioGenerator.MAX_STEPS) {
+          OutlinedButton(
+            onClick = { steps = steps + StudioStep() },
+            modifier = Modifier.fillMaxWidth(),
+          ) { Text("Add step ${steps.size + 1}") }
+        }
+        OutlinedButton(
+          onClick = { steps = emptyList() },
+          modifier = Modifier.fillMaxWidth(),
+        ) { Text("Back to single action") }
       }
-      // Live preview: exactly how the element will render at its point,
-      // with the chosen colors (updates as you type).
+
+      // Live preview: the real host renderer, preview-only interactions.
       if (eventId.isEmpty()) {
         Text("Live preview · $point", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
         StudioElementPreview(spec())
+      }
+      if (mode == "Low-code") {
+        Text(
+          "Manifest JSON (low-code) — parsed and host-validated before packing",
+          style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold,
+        )
+        OutlinedTextField(
+          manifestJson, { manifestJson = it },
+          modifier = Modifier.fillMaxWidth(), minLines = 8, maxLines = 18,
+        )
+        OutlinedButton(
+          onClick = {
+            manifestJson =
+              runCatching {
+                PluginStudioGenerator.manifestJson(spec().copy(customManifestJson = ""))
+              }.getOrElse { status = "Could not generate manifest: ${it.message}"; manifestJson }
+          },
+          modifier = Modifier.fillMaxWidth(),
+        ) { Text("Regenerate manifest from form") }
       }
       if (mode != "No-code") {
         Text(
@@ -470,11 +1099,52 @@ internal data class PluginStudioScreen(val initialPoint: String = "") :
           style = MaterialTheme.typography.titleSmall,
           fontWeight = FontWeight.SemiBold,
         )
+        Text("Templates (replace editor)", style = MaterialTheme.typography.labelLarge)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+          PluginStudioGenerator.templates.keys.forEach { templateName ->
+            FilterChip(
+              selected = false,
+              onClick = {
+                customSource = PluginStudioGenerator.templates.getValue(templateName)
+                status = "Template '$templateName' loaded. Validate or test-run it below."
+              },
+              label = { Text(templateName) },
+            )
+          }
+        }
         OutlinedTextField(
           customSource, { customSource = it },
           modifier = Modifier.fillMaxWidth(),
           minLines = 6, maxLines = 16,
         )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+          OutlinedButton(
+            onClick = {
+              val previous = undoStack.dropLast(1).lastOrNull()
+              if (previous != null) {
+                redoStack = redoStack + customSource
+                undoStack = undoStack.dropLast(1)
+                suppressHistory = true
+                customSource = previous
+              }
+            },
+            enabled = undoStack.size > 1,
+            modifier = Modifier.weight(1f),
+          ) { Text("Undo") }
+          OutlinedButton(
+            onClick = {
+              val next = redoStack.lastOrNull()
+              if (next != null) {
+                redoStack = redoStack.dropLast(1)
+                undoStack = undoStack + next
+                suppressHistory = true
+                customSource = next
+              }
+            },
+            enabled = redoStack.isNotEmpty(),
+            modifier = Modifier.weight(1f),
+          ) { Text("Redo") }
+        }
       } else {
         Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
           Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -488,6 +1158,64 @@ internal data class PluginStudioScreen(val initialPoint: String = "") :
             }
           }
         }
+      }
+
+      // Validate + real sandbox dry-run test with fixture ctx.
+      Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedTextField(
+          testPositionSec, { testPositionSec = it },
+          label = { Text("Test position (sec)") }, modifier = Modifier.weight(1f),
+        )
+        OutlinedTextField(
+          testTitle, { testTitle = it },
+          label = { Text("Test media title") }, modifier = Modifier.weight(1f),
+        )
+      }
+      Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedButton(onClick = { validateNow() }, modifier = Modifier.weight(1f)) {
+          Text("Validate")
+        }
+        OutlinedButton(
+          onClick = { testRun() }, enabled = !testing, modifier = Modifier.weight(1f),
+        ) { Text(if (testing) "Testing…" else "Test run (dry)") }
+      }
+      Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedButton(
+          onClick = {
+            context.getSharedPreferences(
+              "ondalira_plugin_studio", android.content.Context.MODE_PRIVATE,
+            ).edit().putString("draft_v1", PluginStudioGenerator.encodeDraft(draft())).apply()
+            status = "Draft saved. It will be restored next time you open Plugin Studio."
+          },
+          modifier = Modifier.weight(1f),
+        ) { Text("Save draft") }
+        OutlinedButton(
+          onClick = {
+            context.getSharedPreferences(
+              "ondalira_plugin_studio", android.content.Context.MODE_PRIVATE,
+            ).edit().remove("draft_v1").apply()
+            applyDraft(StudioDraft())
+            status = "Draft cleared."
+          },
+          modifier = Modifier.weight(1f),
+        ) { Text("Clear draft") }
+        OutlinedButton(
+          onClick = {
+            val current = spec()
+            val problem = PluginStudioGenerator.validate(current)
+            if (problem != null) {
+              status = problem
+            } else {
+              runCatching { PluginStudioGenerator.pack(current) }
+                .onSuccess { bytes ->
+                  pendingExport = bytes
+                  exportLauncher.launch("${current.pluginId}.vqp")
+                }
+                .onFailure { status = "Could not pack: ${it.message}" }
+            }
+          },
+          modifier = Modifier.weight(1f),
+        ) { Text("Export .vqp") }
       }
       if (status.isNotBlank()) {
         Text(status, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodyMedium)
@@ -513,16 +1241,34 @@ internal data class PluginStudioScreen(val initialPoint: String = "") :
               // Language check: the entry must parse as a valid host entry
               // (one sync onAction/onPosition/onEvent, no async/import).
               BundleActions.wrapJsEntry(PluginStudioGenerator.source(current))
-              PluginBundleV2Store.install(
-                context,
-                PluginStudioGenerator.installedRecord(current, bytes),
-                bytes,
-              )
-            }.onSuccess {
+              val record = PluginStudioGenerator.installedRecord(current, bytes)
+              val existing =
+                PluginBundleV2Store.all(context).firstOrNull { it.manifest.id == record.manifest.id }
+              val plan = PluginUpdatePolicy.plan(existing, record)
+              PluginBundleV2Store.install(context, record, bytes)
+              plan
+            }.onSuccess { plan ->
               status =
-                "Installed '${current.name}' disabled. Open Plugins to review permissions and enable it — " +
-                  "then it appears at ${if (current.eventId.isEmpty()) current.point else current.eventId}."
-              Toast.makeText(context, "Plugin installed (disabled)", Toast.LENGTH_LONG).show()
+                when {
+                  !plan.isUpdate ->
+                    "Installed '${current.name}' disabled. Open Plugins to review permissions and enable it — " +
+                      "then it appears at ${if (current.eventId.isEmpty()) current.point else current.eventId}."
+                  plan.samePackage ->
+                    "'${current.name}' is already installed with identical code; nothing changed."
+                  plan.pendingConsent.isNotEmpty() ->
+                    "Updated '${current.name}', but it now asks for ${plan.pendingConsent.joinToString()}. " +
+                      "It stays disabled until you consent in Plugins."
+                  plan.enabled ->
+                    "Updated '${current.name}'; no new permissions, so it stays enabled. " +
+                      "The previous version is kept for rollback in Plugins."
+                  else ->
+                    "Updated '${current.name}'; no new permissions, previous version kept for rollback in Plugins."
+                }
+              Toast.makeText(
+                context,
+                if (plan.isUpdate) "Plugin updated" else "Plugin installed (disabled)",
+                Toast.LENGTH_LONG,
+              ).show()
             }.onFailure { status = "Could not install: ${it.message}" }
           }
         },
@@ -536,38 +1282,36 @@ internal data class PluginStudioScreen(val initialPoint: String = "") :
   }
 }
 
-/** Live preview of the Studio element with the user's own colors. */
+/**
+ * Live preview through the real host renderer ([PluginContributionElement])
+ * with preview-only interactions, so card/list/dialog/toggle/slider look
+ * exactly as they will at the chosen point.
+ */
 @Composable
 private fun StudioElementPreview(spec: StudioSpec) {
-  val accent =
-    spec.colorHex.trim().removePrefix("#").toLongOrNull(16)?.let {
-      androidx.compose.ui.graphics.Color(if (spec.colorHex.trim().length == 7) 0xFF000000 or it else it)
-    }
-  val background =
-    spec.backgroundHex.trim().removePrefix("#").toLongOrNull(16)?.let {
-      androidx.compose.ui.graphics.Color(if (spec.backgroundHex.trim().length == 7) 0xFF000000 or it else it)
-    }
-  Surface(
-    shape = MaterialTheme.shapes.large,
-    color = background ?: MaterialTheme.colorScheme.surfaceContainerHigh,
-    modifier = Modifier.fillMaxWidth(),
-  ) {
-    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-      Text(
-        spec.title.ifBlank { "Element title" },
-        style = MaterialTheme.typography.titleSmall,
-        fontWeight = FontWeight.SemiBold,
-        color = accent ?: MaterialTheme.colorScheme.onSurface,
-      )
-      if (spec.text.isNotBlank()) {
-        Text(spec.text, style = MaterialTheme.typography.bodyMedium, color = accent ?: MaterialTheme.colorScheme.onSurfaceVariant)
-      }
-      Text(
-        "${spec.elementType} · ${spec.function.label}" +
-          if (spec.condition != StudioCondition.NONE) " · ${spec.condition.label}" else "",
-        style = MaterialTheme.typography.labelSmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-      )
-    }
+  val manifest =
+    runCatching { PluginStudioGenerator.manifest(spec.copy(customManifestJson = "")) }
+      .getOrNull()
+  val contribution = manifest?.contributions?.firstOrNull()
+  if (manifest == null || contribution == null) {
+    Text(
+      "Preview unavailable until the form is valid.",
+      style = MaterialTheme.typography.bodySmall,
+      color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    return
   }
+  PluginContributionElement(
+    bundle =
+      InstalledBundleV2(
+        manifest = manifest,
+        sha256 = "",
+        sizeBytes = 0L,
+        files = listOf("manifest.json", "index.mjs"),
+        entryPreview = "",
+        sourceLabel = "Plugin Studio preview",
+      ),
+    c = contribution,
+    previewOnly = true,
+  )
 }

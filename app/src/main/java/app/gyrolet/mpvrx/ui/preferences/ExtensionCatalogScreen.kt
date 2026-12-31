@@ -4,6 +4,7 @@ package app.gyrolet.mpvrx.ui.preferences
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -37,6 +38,12 @@ import app.gyrolet.mpvrx.presentation.components.AppTextField as OutlinedTextFie
 import app.gyrolet.mpvrx.ui.utils.LocalBackStack
 import app.gyrolet.mpvrx.ui.utils.navigateTo
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.add
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 
 /**
  * Extension-point catalog: every stable ID a plugin can target, from
@@ -76,6 +83,29 @@ internal object ExtensionCatalogScreen : ScrollableSettingsScreen {
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
       )
+      Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedButton(
+          onClick = {
+            val send =
+              Intent(Intent.ACTION_SEND).apply {
+                type = "application/json"
+                putExtra(Intent.EXTRA_SUBJECT, "Ondalira extension-point catalog")
+                putExtra(Intent.EXTRA_TEXT, extensionCatalogJson())
+              }
+            context.startActivity(Intent.createChooser(send, "Export catalog JSON"))
+          },
+        ) { Text("Export catalog JSON") }
+        OutlinedButton(
+          onClick = {
+            val clipboard =
+              context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            clipboard.setPrimaryClip(
+              ClipData.newPlainText("extension-catalog", extensionCatalogJson()),
+            )
+            Toast.makeText(context, "Catalog JSON copied", Toast.LENGTH_SHORT).show()
+          },
+        ) { Text("Copy catalog JSON") }
+      }
       OutlinedTextField(
         query, { query = it },
         label = { Text("Search IDs…") },
@@ -267,9 +297,12 @@ internal object ExtensionInfoScreen : ScrollableSettingsScreen {
       )
       InfoSection(
         "Dynamic UI",
-        "Manifest contributions render your button/text/toggle/slider at any UI point " +
-          "(home.top, settings.top, profile.top, tools.top, plugins.top, player slots) " +
-          "with your colors. Toggle/slider values reach your JS via ctx.storage.",
+        "Manifest contributions render your button/text/toggle/slider/card/list/dialog " +
+          "at any UI point (home.top, settings.top, profile.top, tools.top, plugins.top, " +
+          "player slots) with your colors, nested card children, items and a visibility " +
+          "rule (always/playing/paused/hasMedia/noMedia). Toggle/slider/list values reach " +
+          "your JS via ctx.storage. Users can pin, move, reorder or hide your element " +
+          "from Plugin UI placement on the Plugins screen; reset restores your layout.",
       )
       InfoSection(
         "Desktop SDK",
@@ -292,4 +325,44 @@ private fun InfoSection(title: String, body: String) {
       Text(body, style = MaterialTheme.typography.bodyMedium)
     }
   }
+}
+
+/**
+ * Machine-readable export of the whole extension-point catalog, generated
+ * from [ExtensionPointRegistry] (never a hand-maintained copy), so external
+ * tools and docs can consume the same IDs the app actually dispatches.
+ * Format: docs/PLUGIN_SYSTEM.md, "Catalog export (JSON)".
+ */
+private val CatalogJson = Json { prettyPrint = true }
+
+fun extensionCatalogJson(): String {
+  val root =
+    buildJsonObject {
+      put("schema", "ondalira-extension-catalog")
+      put("schemaVersion", 1)
+      put("hostApi", PluginPlatformV2.SUPPORTED_HOST_API)
+      put("count", ExtensionPointRegistry.points.size)
+      put(
+        "points",
+        buildJsonArray {
+          ExtensionPointRegistry.points.forEach { point ->
+            add(
+              buildJsonObject {
+                put("id", point.id)
+                put("title", point.title)
+                put("kind", point.kind.name)
+                put("location", point.location)
+                put("capability", point.capability)
+                put("usage", point.usage)
+                put(
+                  "requiredPermissions",
+                  buildJsonArray { point.requiredPermissions.forEach { add(it) } },
+                )
+              },
+            )
+          }
+        },
+      )
+    }
+  return CatalogJson.encodeToString(JsonObject.serializer(), root)
 }

@@ -337,6 +337,61 @@ object PluginsScreen : ScrollableSettingsScreen {
         }
       }
 
+    // Plugin backup (list + settings): export to / restore from a
+    // user-chosen JSON file. Restore never enables or grants anything.
+    val backupExport =
+      rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) {
+          scope.launch {
+            val result =
+              withContext(Dispatchers.IO) {
+                runCatching {
+                  val payload = PluginBackupStore.export(context)
+                  checkNotNull(context.contentResolver.openOutputStream(uri, "wt")).use {
+                    it.write(payload.encodeToByteArray())
+                  }
+                }
+              }
+            result.onSuccess {
+              failed = false
+              statusMessage = "Plugin backup exported (plugin list + settings; packages are re-imported by checksum)."
+              PluginActivityLog.record(context, "host", "backup_exported", "Plugin list + settings")
+              logsVersion++
+            }.onFailure { err ->
+              failed = true
+              statusMessage = "Backup export failed: ${err.message ?: "could not write file"}"
+            }
+          }
+        }
+      }
+
+    val backupImport =
+      rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+          scope.launch {
+            val result =
+              withContext(Dispatchers.IO) {
+                runCatching {
+                  val text =
+                    checkNotNull(context.contentResolver.openInputStream(uri)).use {
+                      it.readBytes().decodeToString(throwOnInvalidSequence = true)
+                    }
+                  PluginBackupStore.restore(context, text).getOrThrow()
+                }
+              }
+            result.onSuccess { report ->
+              bundles = PluginBundleV2Store.all(context)
+              logsVersion++
+              failed = false
+              statusMessage = report.describe()
+            }.onFailure { err ->
+              failed = true
+              statusMessage = "Backup restore failed: ${err.message ?: "invalid backup file"}"
+            }
+          }
+        }
+      }
+
     // ── Review Dialog: Remote Plugin URL Import ────────────────────────────
     if (urlDialogOpen) {
       AlertDialog(
@@ -443,6 +498,9 @@ object PluginsScreen : ScrollableSettingsScreen {
     // ── Review Dialog: V2 Multi-File .vqp Bundle (Section 14.4) ────────────
     pendingBundle?.let { candidate ->
       val m = candidate.bundle.manifest
+      val existingBundle = bundles.firstOrNull { it.manifest.id == m.id }
+      val installPlan = PluginUpdatePolicy.plan(existingBundle, candidate.bundle)
+      val consentDiff = installPlan.diff
       AlertDialog(
         onDismissRequest = {
           candidate.stagedFile.delete()
@@ -473,6 +531,46 @@ object PluginsScreen : ScrollableSettingsScreen {
             if (m.allowedDomains.isNotEmpty()) {
               Text("Allowed Domains: ${m.allowedDomains.joinToString()}", style = MaterialTheme.typography.bodySmall)
             }
+            if (existingBundle != null && consentDiff != null) {
+              Text(
+                when {
+                  installPlan.samePackage ->
+                    "Already installed: v${existingBundle.manifest.version} (identical package). " +
+                      "Reinstalling changes nothing."
+                  consentDiff.isDowngrade ->
+                    "Downgrade: v${consentDiff.fromVersion} → v${consentDiff.toVersion}. " +
+                      "It will install disabled; the current version is kept for rollback."
+                  else ->
+                    "Update: v${consentDiff.fromVersion} → v${consentDiff.toVersion}. " +
+                      "The current version is kept — you can roll back from the plugin details."
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = if (consentDiff.isDowngrade) cs.error else cs.primary,
+              )
+              if (consentDiff.addedPermissions.isNotEmpty()) {
+                Text(
+                  "NEW permissions in this update: ${consentDiff.addedPermissions.joinToString()}. " +
+                    "They are not granted automatically — the plugin stays disabled until you allow it again.",
+                  style = MaterialTheme.typography.bodySmall,
+                  color = cs.error,
+                )
+              }
+              if (consentDiff.addedDomains.isNotEmpty()) {
+                Text(
+                  "NEW network domains in this update: ${consentDiff.addedDomains.joinToString()}. " +
+                    "Consent is required again before the plugin can run.",
+                  style = MaterialTheme.typography.bodySmall,
+                  color = cs.error,
+                )
+              }
+              if (consentDiff.removedPermissions.isNotEmpty()) {
+                Text(
+                  "Permissions removed by this update: ${consentDiff.removedPermissions.joinToString()}",
+                  style = MaterialTheme.typography.bodySmall,
+                  color = cs.onSurfaceVariant,
+                )
+              }
+            }
             Text("Entry Preview (${m.entry}):", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
             Surface(shape = RoundedCornerShape(12.dp), color = cs.surfaceContainerHigh, modifier = Modifier.fillMaxWidth()) {
               SelectionContainer {
@@ -485,7 +583,18 @@ object PluginsScreen : ScrollableSettingsScreen {
                 )
               }
             }
-            Text("Installs DISABLED with permissions set to Deny.", style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
+            Text(
+              when {
+                existingBundle == null -> "Installs DISABLED with permissions set to Deny."
+                installPlan.samePackage -> "Identical package: enabled state and permissions stay as they are."
+                installPlan.pendingConsent.isNotEmpty() ->
+                  "Updates DISABLED with permissions set to Deny until you consent to the new items above."
+                installPlan.enabled -> "No new permissions: it stays enabled with your existing grant."
+                else -> "No new permissions: your existing grant state is kept."
+              },
+              style = MaterialTheme.typography.labelSmall,
+              color = cs.onSurfaceVariant,
+            )
           }
         },
         confirmButton = {
@@ -502,14 +611,36 @@ object PluginsScreen : ScrollableSettingsScreen {
                 pendingBundle = null
                 activeTab = 0
                 failed = false
-                statusMessage = "Installed bundle '${m.name}' (disabled, permissions denied)."
+                statusMessage =
+                  when {
+                    existingBundle == null ->
+                      "Installed bundle '${m.name}' (disabled, permissions denied)."
+                    installPlan.samePackage ->
+                      "'${m.name}' is already installed at v${m.version}; nothing changed."
+                    installPlan.pendingConsent.isNotEmpty() ->
+                      "Updated '${m.name}' to v${m.version} (disabled). New consent needed: " +
+                        "${installPlan.pendingConsent.joinToString()}. Allow it in the plugin details to activate."
+                    installPlan.enabled ->
+                      "Updated '${m.name}' to v${m.version}; still enabled, previous version kept for rollback."
+                    else ->
+                      "Updated '${m.name}' to v${m.version}; previous version kept for rollback."
+                  }
               }.onFailure { err ->
                 failed = true
                 statusMessage = "Install failed: ${err.message ?: "could not copy package"}"
                 pendingBundle = null
               }
             }
-          }) { Text("Install Disabled") }
+          }) {
+            Text(
+              when {
+                existingBundle == null -> "Install Disabled"
+                installPlan.samePackage -> "Reinstall"
+                installPlan.pendingConsent.isNotEmpty() -> "Update (consent needed)"
+                else -> "Update"
+              },
+            )
+          }
         },
         dismissButton = {
           TextButton(onClick = {
@@ -739,6 +870,8 @@ object PluginsScreen : ScrollableSettingsScreen {
           ) { Text("Dev Guide", maxLines = 1) }
         }
         PluginContributionHost("plugins.top")
+        // User placement: pin/move/reorder/hide plugin UI elements (reversible).
+        PluginUiPlacementManager()
 
         // Primary Import Bar — visible across Installed and Import tabs
         if (activeTab == 0 || activeTab == 1) {
@@ -810,10 +943,10 @@ object PluginsScreen : ScrollableSettingsScreen {
               searchChanged = { query = it },
               paused = paused,
               toggle = {
+                // Safe Mode: non-destructive — exiting restores the exact
+                // enabled/grant state from before (see PluginSafeMode).
                 paused = it
-                if (it) ActionStore.clearTemporary()
-                QuickScene.prefs(context).edit().putBoolean("paused", it).apply()
-                PluginActivityLog.record(context, "host", if (it) "paused_all" else "resumed_all", "Global kill switch")
+                PluginSafeMode.set(context, it)
                 logsVersion++
               },
               builtinState = state,
@@ -834,7 +967,8 @@ object PluginsScreen : ScrollableSettingsScreen {
               filteredBundles.forEach { b ->
                 val statusLabel =
                   when {
-                    b.lastError != null && b.failureCount >= 3 -> "Quarantined"
+                    b.lastError != null && PluginWatchdog.isQuarantined(b) -> "Quarantined"
+                    b.pendingConsent.isNotEmpty() -> "Consent needed"
                     paused -> "Paused"
                     b.enabled -> "Active · ${b.grantScope}"
                     else -> "Disabled"
@@ -897,7 +1031,7 @@ object PluginsScreen : ScrollableSettingsScreen {
           // ── TAB 3: RECOVERY & ACTIVITY LOGS ────────────────────────────
           else -> {
             val quarantinedApi1 = remember(ActionStore.generation) { ActionStore.all(context).filter { it.failure != null } }
-            val quarantinedV2 = bundles.filter { it.failureCount >= 3 || it.lastError != null }
+            val quarantinedV2 = bundles.filter { PluginWatchdog.isQuarantined(it) || it.lastError != null }
 
             Surface(
               shape = RoundedCornerShape(20.dp),
@@ -908,22 +1042,33 @@ object PluginsScreen : ScrollableSettingsScreen {
               Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Safe Mode & Emergency Controls", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 Text(
-                  "Pause every extension, revoke temporary single-use grants, and disable all V2 bundles without deleting installed packages.",
+                  if (paused) {
+                    "Safe Mode is ON: every plugin is paused and the stock UI is restored. " +
+                      "Nothing was deleted or un-granted — exit Safe Mode to resume exactly as before."
+                  } else {
+                    "Pause every extension and restore the stock UI without deleting packages or " +
+                      "changing enabled/grant state. Temporary single-use grants are revoked."
+                  },
                   style = MaterialTheme.typography.bodySmall,
-                  color = cs.onSurfaceVariant,
+                  color = if (paused) cs.error else cs.onSurfaceVariant,
                 )
                 Button(
                   onClick = {
-                    paused = true
-                    ActionStore.clearTemporary()
-                    QuickScene.prefs(context).edit().putBoolean("paused", true).apply()
-                    bundles = PluginBundleV2Store.pauseAll(context)
+                    val next = !paused
+                    paused = next
+                    PluginSafeMode.set(context, next)
+                    bundles = PluginBundleV2Store.all(context)
                     logsVersion++
-                    statusMessage = "Safe Mode engaged: all plugins paused and temporary grants revoked."
+                    statusMessage =
+                      if (next) {
+                        "Safe Mode engaged: all plugins paused, stock UI restored, temporary grants revoked."
+                      } else {
+                        "Safe Mode off: plugins resumed with their previous enabled/grant state."
+                      }
                   },
                   shape = RoundedCornerShape(50),
                   modifier = Modifier.fillMaxWidth(),
-                ) { Text("Disable All Plugins (Safe Mode)") }
+                ) { Text(if (paused) "Exit Safe Mode" else "Disable All Plugins (Safe Mode)") }
                 OutlinedButton(
                   onClick = {
                     val report =
@@ -967,14 +1112,57 @@ object PluginsScreen : ScrollableSettingsScreen {
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                       Column(modifier = Modifier.weight(1f)) {
                         Text(b.manifest.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-                        Text(b.lastError ?: "Exceeded failure threshold", style = MaterialTheme.typography.bodySmall, color = cs.error)
+                        Text(
+                          "${b.lastError ?: "Exceeded failure threshold"} (${b.failureCount} failure(s))",
+                          style = MaterialTheme.typography.bodySmall,
+                          color = cs.error,
+                        )
                       }
+                      TextButton(onClick = {
+                        PluginBundleV2Store.resetQuarantine(context, b.manifest.id)
+                          .onSuccess { next ->
+                            bundles = next
+                            failed = false
+                            statusMessage =
+                              "'${b.manifest.name}' quarantine reset. It stays disabled — " +
+                                "allow it again to re-activate."
+                          }
+                          .onFailure { err ->
+                            failed = true
+                            statusMessage = err.message ?: "Could not reset '${b.manifest.name}'."
+                          }
+                        logsVersion++
+                      }) { Text("Reset") }
                       TextButton(onClick = {
                         bundles = PluginBundleV2Store.uninstall(context, b.manifest.id, deleteData = true)
                         logsVersion++
                       }) { Text("Remove") }
                     }
                   }
+                }
+              }
+            }
+
+            PluginGroup("Plugin Backup & Restore") {
+              Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                  "Back up the plugin list and each plugin's settings to a JSON file. Packages themselves " +
+                    "are identified by checksum and re-imported separately. Restoring applies settings and " +
+                    "reinstalls API 1 actions disabled — it never enables a plugin or grants a permission.",
+                  style = MaterialTheme.typography.bodySmall,
+                  color = cs.onSurfaceVariant,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                  Button(
+                    onClick = { backupExport.launch("ondalira-plugins-backup.json") },
+                    shape = RoundedCornerShape(50),
+                    modifier = Modifier.weight(1f),
+                  ) { Text("Export Backup") }
+                  OutlinedButton(
+                    onClick = { backupImport.launch(arrayOf("application/json", "*/*")) },
+                    shape = RoundedCornerShape(50),
+                    modifier = Modifier.weight(1f),
+                  ) { Text("Restore Backup") }
                 }
               }
             }
@@ -1019,6 +1207,91 @@ object PluginsScreen : ScrollableSettingsScreen {
               if (executable) "Player → Chapters · " + b.manifest.actions.joinToString(" · ") { it.title }
               else "Inspection only · This runtime or permission set cannot run in Chapters.",
             )
+            if (b.pendingConsent.isNotEmpty()) {
+              Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = cs.errorContainer.copy(alpha = 0.35f),
+                border = BorderStroke(0.8.dp, cs.error.copy(alpha = 0.45f)),
+                modifier = Modifier.fillMaxWidth(),
+              ) {
+                Text(
+                  "An update added items you have not consented to yet: ${b.pendingConsent.joinToString()}. " +
+                    "The plugin stays disabled until you choose a grant below.",
+                  style = MaterialTheme.typography.bodySmall,
+                  color = cs.error,
+                  modifier = Modifier.padding(12.dp),
+                )
+              }
+            }
+            if (PluginWatchdog.isQuarantined(b)) {
+              Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = cs.errorContainer.copy(alpha = 0.35f),
+                border = BorderStroke(0.8.dp, cs.error.copy(alpha = 0.45f)),
+                modifier = Modifier.fillMaxWidth(),
+              ) {
+                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                  Text(
+                    "Quarantined after ${b.failureCount} consecutive failures" +
+                      (b.lastError?.let { ": $it" } ?: ".") +
+                      " Reset the failure record, then allow it again to re-activate.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = cs.error,
+                  )
+                  TextButton(onClick = {
+                    PluginBundleV2Store.resetQuarantine(context, b.manifest.id)
+                      .onSuccess { next ->
+                        bundles = next
+                        selectedBundle = next.firstOrNull { it.manifest.id == b.manifest.id }
+                        failed = false
+                        statusMessage = "'${b.manifest.name}' quarantine reset; allow it again to re-activate."
+                      }
+                      .onFailure { err ->
+                        failed = true
+                        statusMessage = err.message ?: "Could not reset '${b.manifest.name}'."
+                      }
+                    logsVersion++
+                  }) { Text("Reset Quarantine") }
+                }
+              }
+            }
+            b.previous?.let { previous ->
+              PluginGroup("Previous Version") {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                  Text(
+                    "v${previous.manifest.version} is kept from the last update. Rolling back restores it " +
+                      "disabled with permissions denied; the current v${b.manifest.version} is kept in its " +
+                      "place, so you can roll forward again the same way.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = cs.onSurfaceVariant,
+                  )
+                  OutlinedButton(
+                    onClick = {
+                      scope.launch {
+                        val result =
+                          withContext(Dispatchers.IO) {
+                            PluginBundleV2Store.rollback(context, b.manifest.id)
+                          }
+                        result.onSuccess { next ->
+                          bundles = next
+                          selectedBundle = next.firstOrNull { it.manifest.id == b.manifest.id }
+                          logsVersion++
+                          failed = false
+                          statusMessage =
+                            "Rolled back '${b.manifest.name}' to v${previous.manifest.version} " +
+                              "(disabled, permissions denied). Allow it to re-activate."
+                        }.onFailure { err ->
+                          failed = true
+                          statusMessage = err.message ?: "Rollback failed for '${b.manifest.name}'."
+                        }
+                      }
+                    },
+                    shape = RoundedCornerShape(50),
+                    modifier = Modifier.fillMaxWidth(),
+                  ) { Text("Roll Back to v${previous.manifest.version}") }
+                }
+              }
+            }
             PluginGroup("Permission Grant Scope") {
               Row(
                 modifier = Modifier.horizontalScroll(rememberScrollState()).padding(12.dp),
@@ -1028,7 +1301,7 @@ object PluginsScreen : ScrollableSettingsScreen {
                   FilterChip(
                     colors = pluginChipColors(),
                     shape = AppShapeScale.medium,
-                    enabled = scopeOpt == "Deny" || (executable && b.failureCount < 3),
+                    enabled = scopeOpt == "Deny" || (executable && !PluginWatchdog.isQuarantined(b)),
                     selected = b.grantScope == scopeOpt,
                     onClick = {
                       // Grant scope is saved first, then enable/disable goes
@@ -1037,7 +1310,16 @@ object PluginsScreen : ScrollableSettingsScreen {
                       // catalog entry is inconsistent or a dependency is
                       // missing/disabled/below its minimum version.
                       val granted = bundles.map {
-                        if (it.manifest.id == b.manifest.id) it.copy(grantScope = scopeOpt) else it
+                        if (it.manifest.id == b.manifest.id) {
+                          // Choosing a granting scope is the explicit consent
+                          // for anything an update added (pendingConsent).
+                          it.copy(
+                            grantScope = scopeOpt,
+                            pendingConsent = if (scopeOpt == "Deny") it.pendingConsent else emptyList(),
+                          )
+                        } else {
+                          it
+                        }
                       }
                       PluginBundleV2Store.saveAll(context, granted)
                       PluginBundleV2Store.setEnabled(context, b.manifest.id, scopeOpt != "Deny")
