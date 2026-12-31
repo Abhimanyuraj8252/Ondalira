@@ -1,0 +1,105 @@
+# DRAFT - do not commit as-is without reading PLAN.md.
+# Intended final location: .github/workflows/mpvrx-cleanup.yml
+# Purpose: snapshot push cannot delete/rename 1000+ files, so this workflow
+# runs the checked-in cleanup script on GitHub and commits the result back.
+#
+# Trigger design (no workflow_dispatch - the GitHub connector cannot dispatch):
+# ONE normal push to main adding BOTH files below starts it automatically:
+#   scripts/mpvrx-cleanup.py          (copy of draft cleanup.py)
+#   .github/workflows/mpvrx-cleanup.yml (this file)
+# The paths filter means it only runs when the script is added/changed.
+#
+# Loop guards (any one alone stops a re-run):
+#   1. paths filter: only pushes touching the script/workflow trigger it.
+#   2. job if: bot actor and the [mpvrx-cleanup-done] marker are excluded.
+#   3. commit messages carry [skip ci].
+#   4. the script deletes itself in the cleanup commit, and the guard step
+#      exits cleanly if the script is absent.
+#
+# Self-delete caveat: GITHUB_TOKEN can never push changes under
+# .github/workflows/ (no `workflows` permission exists for it), so deleting
+# this workflow file from inside the job may be rejected by GitHub. That is
+# why workflow self-deletion is a SEPARATE continue-on-error commit AFTER the
+# cleanup commit has safely landed. If it is rejected, the leftover workflow
+# is inert (script gone, guards above) and can be deleted in one follow-up
+# commit via the connector/UI.
+name: MPVRX cleanup (one-shot)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "scripts/mpvrx-cleanup.py"
+      - ".github/workflows/mpvrx-cleanup.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: mpvrx-cleanup
+  cancel-in-progress: false
+
+jobs:
+  cleanup:
+    if: >-
+      github.actor != 'github-actions[bot]' &&
+      !contains(github.event.head_commit.message, '[mpvrx-cleanup-done]')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Guard - script must be present
+        id: guard
+        run: |
+          if [ -f scripts/mpvrx-cleanup.py ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "scripts/mpvrx-cleanup.py absent - cleanup already done, no-op."
+          fi
+
+      - name: Run cleanup script
+        if: steps.guard.outputs.present == 'true'
+        run: |
+          set -euo pipefail
+          python3 scripts/mpvrx-cleanup.py --apply \
+            --new-package io.github.abhimanyuraj8252.ondalira \
+            | tee cleanup-report.txt
+          {
+            echo '## MPVRX cleanup report'
+            echo '```'
+            tail -n 80 cleanup-report.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          rm cleanup-report.txt
+
+      - name: Commit cleanup + delete script, push back
+        if: steps.guard.outputs.present == 'true'
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git rm -q scripts/mpvrx-cleanup.py
+          git add -A
+          if git diff --cached --quiet; then
+            echo "No changes - cleanup already applied (idempotent no-op)."
+            exit 0
+          fi
+          git commit -m "chore: remove MPVRX branding (package rename to io.github.abhimanyuraj8252.ondalira) [mpvrx-cleanup-done] [skip ci]"
+          git push origin HEAD:main
+
+      # Separate commit + continue-on-error: a GITHUB_TOKEN push touching
+      # .github/workflows/ may be rejected (see header). The cleanup above
+      # must not be held hostage by that. If this fails, delete this file in
+      # one follow-up commit; until then it is inert (script is gone).
+      - name: Self-delete workflow (best effort)
+        if: steps.guard.outputs.present == 'true'
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          git rm -q .github/workflows/mpvrx-cleanup.yml
+          git commit -m "chore: remove one-shot MPVRX cleanup workflow [mpvrx-cleanup-done] [skip ci]"
+          git push origin HEAD:main
