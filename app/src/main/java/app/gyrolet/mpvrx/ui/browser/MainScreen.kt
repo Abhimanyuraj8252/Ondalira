@@ -1190,8 +1190,8 @@ internal fun ExpressivePillNavigationBar(
     label = "navigation_glow",
   )
   val compactIcons = androidx.compose.ui.platform.LocalConfiguration.current.smallestScreenWidthDp >= 600
-  val iconSize = if (compactIcons) 22.dp else 22.dp
-  val labelStyle = MaterialTheme.typography.labelSmall.copy(fontSize = androidx.compose.ui.unit.TextUnit(10.5f, androidx.compose.ui.unit.TextUnitType.Sp), lineHeight = androidx.compose.ui.unit.TextUnit(13f, androidx.compose.ui.unit.TextUnitType.Sp))
+  val iconSize = if (compactIcons) 24.dp else 24.dp
+  val labelStyle = MaterialTheme.typography.labelSmall.copy(fontSize = androidx.compose.ui.unit.TextUnit(11.5f, androidx.compose.ui.unit.TextUnitType.Sp), lineHeight = androidx.compose.ui.unit.TextUnit(14f, androidx.compose.ui.unit.TextUnitType.Sp))
   val activeLabelStyle = labelStyle.copy(fontWeight = FontWeight.SemiBold)
   val labelLineCount = if (density.fontScale > 1.15f) 2 else 1
   val labelHeight = with(density) { labelStyle.lineHeight.toDp() } * labelLineCount

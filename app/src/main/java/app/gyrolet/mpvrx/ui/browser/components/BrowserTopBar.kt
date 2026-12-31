@@ -132,7 +132,7 @@ private fun TopBarActionChip(
   Box(
     modifier =
       Modifier
-        .size(38.dp)
+        .size(42.dp)
         .clip(chipShape)
         .background(chipFill, chipShape)
         .border(0.85.dp, chipBorderColor, chipShape),
@@ -141,7 +141,7 @@ private fun TopBarActionChip(
     Icon(
       icon,
       contentDescription = contentDescription,
-      modifier = Modifier.size(19.dp),
+      modifier = Modifier.size(21.dp),
       tint = tint,
     )
   }

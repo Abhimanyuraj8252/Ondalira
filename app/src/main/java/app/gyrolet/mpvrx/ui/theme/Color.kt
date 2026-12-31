@@ -14,8 +14,8 @@ import androidx.compose.ui.graphics.Color
 val controlColor = Color(0xFFFFFFFF)
 
 // Ondalira approved palette tokens — clean Material-inspired neutral slates & restrained accents.
-val ondaliraTealLight = Color(0xFF1565C0)
-val ondaliraTealDark = Color(0xFF64A7F8)
+val ondaliraTealLight = Color(0xFF1565C0) // reference blue (light)
+val ondaliraTealDark = Color(0xFF4FD3E8) // reference cyan (dark)
 val ondaliraCoralLight = Color(0xFFE26A52)
 val ondaliraCoralDark = Color(0xFFF08A72)
 val ondaliraBlueLight = ondaliraTealLight
@@ -23,19 +23,19 @@ val ondaliraBlueDark = ondaliraTealDark
 val ondaliraMintDark = Color(0xFF8CD9A0)
 
 // Neutral opaque canvas surfaces (Normal mode — zero blur/glass).
-val ondaliraLightCanvas = Color(0xFFF4F7FB)
-val ondaliraLightSurface = Color(0xFFFFFFFF)
-val ondaliraLightSurfaceHigh = Color(0xFFEAF0F6)
-val ondaliraLightSurfaceHighest = Color(0xFFDCE7F0)
-val ondaliraLightOutline = Color(0xFFD1DEE8)
-val ondaliraLightInk = Color(0xFF102536)
-val ondaliraLightInkMuted = Color(0xFF5B6F7F)
+val ondaliraLightCanvas = Color(0xFFF6EFE3) // warm cream canvas
+val ondaliraLightSurface = Color(0xFFFFFCF6)
+val ondaliraLightSurfaceHigh = Color(0xFFF1E6D4)
+val ondaliraLightSurfaceHighest = Color(0xFFE7D8BE)
+val ondaliraLightOutline = Color(0xFFE0D0B8)
+val ondaliraLightInk = Color(0xFF1C2833)
+val ondaliraLightInkMuted = Color(0xFF71665A)
 
-val ondaliraDarkCanvas = Color(0xFF0B1726)
-val ondaliraDarkSurface = Color(0xFF122338)
-val ondaliraDarkSurfaceHigh = Color(0xFF1A3048)
-val ondaliraDarkSurfaceHighest = Color(0xFF213E57)
-val ondaliraDarkOutline = Color(0xFF2D4B63)
+val ondaliraDarkCanvas = Color(0xFF07141D) // deep navy-teal canvas
+val ondaliraDarkSurface = Color(0xFF0E2231)
+val ondaliraDarkSurfaceHigh = Color(0xFF16303F)
+val ondaliraDarkSurfaceHighest = Color(0xFF1F3F52)
+val ondaliraDarkOutline = Color(0xFF2B4B5E)
 val ondaliraDarkInk = Color(0xFFF2F7FB)
 val ondaliraDarkInkMuted = Color(0xFFA5B7C5)
 
@@ -74,7 +74,7 @@ val surfaceContainerHighestPureBlack = Color(0xFF1C252C)
 
 // Semantic soft glass tints (used ONLY when Soft Optical Liquid Glass is active).
 val ondaliraSoftGlassLightFill = Color(0xC4FFFFFF)
-val ondaliraSoftGlassDarkFill = Color(0xA8182F43)
+val ondaliraSoftGlassDarkFill = Color(0xA8122E40)
 val ondaliraSoftGlassGrayFill = Color(0xA82D3A45)
 val ondaliraSoftGlassLightRim = Color(0xD9FFFFFF)
 val ondaliraSoftGlassDarkRim = Color(0x45FFFFFF)

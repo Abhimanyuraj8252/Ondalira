@@ -2069,7 +2069,7 @@ private fun ListContent(
                 Text(
                   androidx.compose.ui.res
                     .stringResource(app.gyrolet.mpvrx.R.string.ui_pinned),
-                  style = MaterialTheme.typography.labelSmall,
+                  style = MaterialTheme.typography.labelLarge,
                   modifier =
                     Modifier
                       .background(
@@ -2454,9 +2454,9 @@ private fun HomeLibraryHeroCard(
             }
             if (sizeText.isNotBlank()) append(" \u2022 $sizeText")
           },
-        style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
-        fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
-        color = cs.onSurfaceVariant,
+        style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
+        fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+        color = cs.onSurface,
         maxLines = 1,
         overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
         modifier = Modifier.weight(1f),
@@ -2485,7 +2485,7 @@ private fun HomeLibraryHeroCard(
       ) {
         HomeQuickPill(
           icon = Icons.RoundedFilled.VideoLibrary,
-          label = "Inbox",
+          label = "Watch Inbox",
           modifier = Modifier.weight(1f),
           onClick = { backstack.navigateTo(app.gyrolet.mpvrx.ui.preferences.WatchInboxScreen) },
         )
@@ -2500,12 +2500,6 @@ private fun HomeLibraryHeroCard(
           label = "Plugins",
           modifier = Modifier.weight(1f),
           onClick = { backstack.navigateTo(app.gyrolet.mpvrx.ui.preferences.PluginsScreen) },
-        )
-        HomeQuickPill(
-          icon = Icons.RoundedFilled.GridView,
-          label = "Tools",
-          modifier = Modifier.weight(1f),
-          onClick = { backstack.navigateTo(app.gyrolet.mpvrx.ui.preferences.ToolsHubScreen) },
         )
       }
 
@@ -2618,11 +2612,11 @@ private fun HomeQuickPill(
     modifier = modifier.heightIn(min = 48.dp).clickable(onClick = onClick),
   ) {
     Row(
-      modifier = Modifier.padding(horizontal = 6.dp, vertical = 7.dp),
+      modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
       verticalAlignment = Alignment.CenterVertically,
       horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
     ) {
-      Icon(icon, contentDescription = null, modifier = Modifier.size(14.dp), tint = cs.primary)
+      Icon(icon, contentDescription = null, modifier = Modifier.size(17.dp), tint = cs.primary)
       Text(
         text = label,
         style = MaterialTheme.typography.labelSmall,

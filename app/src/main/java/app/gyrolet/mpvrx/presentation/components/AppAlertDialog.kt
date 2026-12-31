@@ -74,7 +74,7 @@ fun AppAlertDialog(
   val sectionPadding = if (compactHeight) 10.dp else 16.dp
   val bodyScrollState = rememberScrollState()
   val hasHeader = title != null || icon != null
-  val unifiedShape = RoundedCornerShape(24.dp)
+  val unifiedShape = RoundedCornerShape(28.dp)
   val popupBlur = if (glass) rememberPopupBlur(containerColor, unifiedShape) else null
   val surfaceColor = popupBlur?.surfaceColor ?: OndaliraSurface.dialogColor(glass)
   BasicAlertDialog(onDismissRequest = onDismissRequest, modifier = modifier, properties = properties) {

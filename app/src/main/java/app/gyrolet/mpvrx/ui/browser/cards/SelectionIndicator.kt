@@ -90,9 +90,9 @@ internal fun rememberMediaSelectionShape(
   grid: Boolean,
   neighbors: MediaSelectionNeighbors = MediaSelectionNeighbors(),
 ): Shape {
-  val outer = if (grid) 16.dp else 12.dp
+  val outer = if (grid) 24.dp else 20.dp
   val inner = 5.dp
-  val regular = if (grid) 14.dp else 10.dp
+  val regular = if (grid) 22.dp else 18.dp
   val spec = AppMotion.spatial(AppMotion.Spatial.SnappyDp, snap())
   val scope = rememberCoroutineScope()
   val topStart by animateDpWhenChanged(

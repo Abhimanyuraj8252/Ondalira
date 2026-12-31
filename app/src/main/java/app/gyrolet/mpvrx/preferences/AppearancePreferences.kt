@@ -89,8 +89,10 @@ class AppearancePreferences(
   val amoledMode = preferenceStore.getBoolean("amoled_mode", false)
   val enableBounceAnimation = preferenceStore.getBoolean("enable_bounce_animation", false)
 
-  // Opt-in: glass records the screen behind it every frame and moves player video to a TextureView.
-  val liquidGlassEnabled = preferenceStore.getBoolean("liquid_glass_enabled", false)
+  // Soft Optical Liquid Glass is the approved default look (Auto mode adapts cost to the
+  // device; list rows use cheap alpha/rim tokens, real backdrop blur stays on floating bars).
+  // Only an explicitly stored choice overrides this default, so turning it off still sticks.
+  val liquidGlassEnabled = preferenceStore.getBoolean("liquid_glass_enabled", true)
   val liquidGlassMode = preferenceStore.getEnum("liquid_glass_mode", LiquidGlassMode.Auto)
   val liquidGlassInHdr = preferenceStore.getBoolean("liquid_glass_in_hdr", false)
   val liquidGlassInVideoPlayer = preferenceStore.getBoolean("liquid_glass_in_video_player", true)
@@ -123,7 +125,7 @@ class AppearancePreferences(
   val useSystemFont = preferenceStore.getBoolean("use_system_font", false)
   val googleFontFamily = preferenceStore.getString("google_font_family", "")
   val googleFontRevision = preferenceStore.getInt("google_font_revision", 0)
-  val appUiScale = preferenceStore.getFloat("app_ui_scale", 0.95f)
+  val appUiScale = preferenceStore.getFloat("app_ui_scale", 1f)
   val unlimitedNameLines = preferenceStore.getBoolean("unlimited_name_lines", false)
   val forceDarkPlayerButtonsBackground = preferenceStore.getBoolean("force_dark_player_buttons_background", false)
   val showMediaFormatBadges = preferenceStore.getBoolean("show_media_format_badges", true)
@@ -147,7 +149,7 @@ class AppearancePreferences(
   // Absolute background level: 0.55 keeps each button's designed tint, 1 is opaque, 0 is clear.
   // A new key, because "player_buttons_opacity" stored a multiplier whose 100% kept buttons translucent.
   val playerButtonsBackgroundOpacity = preferenceStore.getFloat("player_buttons_background_opacity", 0.55f)
-  val showPluginsShortcut = preferenceStore.getBoolean("ondalira_plugins_shortcut", false)
+  val showPluginsShortcut = preferenceStore.getBoolean("ondalira_plugins_shortcut", true)
   val showMusicTab = preferenceStore.getBoolean("show_music_tab", true)
   val showToolsTab = preferenceStore.getBoolean("show_tools_tab", true)
   val showProfileTab = preferenceStore.getBoolean("show_profile_tab", true)
@@ -161,8 +163,8 @@ class AppearancePreferences(
       },
     )
   val profileHiddenSections = preferenceStore.getStringSet("profile_hidden_sections")
-  val showNetworkTab = preferenceStore.getBoolean("show_network_tab", false)
-  val showJellyfinTab = preferenceStore.getBoolean("show_jellyfin_tab", false)
+  val showNetworkTab = preferenceStore.getBoolean("show_network_tab", true)
+  val showJellyfinTab = preferenceStore.getBoolean("show_jellyfin_tab", true)
 
   /**
    * Persistent visual order of bottom navigation tabs. The first tab in the order is the

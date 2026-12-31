@@ -65,10 +65,11 @@ fun NetworkConnectionCard(
 
   Surface(
     modifier = modifier.fillMaxWidth(),
-    shape = MaterialTheme.shapes.large,
-    color = MaterialTheme.colorScheme.surfaceContainerLow,
+    shape = MaterialTheme.shapes.extraLarge,
+    color = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardColor(),
+    border = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardBorder(),
   ) {
-    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
       Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
