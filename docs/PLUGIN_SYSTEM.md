@@ -1,9 +1,9 @@
 # Ondalira Plugin System — complete developer guide & extension-point catalog
 
-## Vision: VS Code-level extensibility for a media player
+## Vision: a true extension platform for a media player
 
-Like VS Code extensions turn an editor into anything, Ondalira extensions
-turn the player into anything the community imagines: reshape the UI at
+Ondalira extensions turn the player into anything the community
+imagines: reshape the UI at
 stable extension points across the app (Home, Settings, Profile, Tools,
 Downloads, Playlists, Recents, Plugins, player sheets), add new functions,
 features and tools, react to playback events, call host commands, fetch

@@ -46,7 +46,7 @@ Everything runs on-device and offline-first. Your library, history, and statisti
 
 > **This is what makes Ondalira different from every other player.**
 >
-> Ondalira ships a **versioned, sandboxed plugin system** (`.vqp` packages) that brings VS Code-style extensibility to a media player. Plugins render their own UI inside the app, react to playback events, and drive the player through host commands — **without forking the app, and without ever getting ambient access to your files, network, or credentials.**
+> Ondalira ships a **versioned, sandboxed plugin system** (`.vqp` packages) that turns a media player into a true extension platform. Plugins render their own UI inside the app, react to playback events, and drive the player through host commands — **without forking the app, and without ever getting ambient access to your files, network, or credentials.**
 
 ### 🧩 What a plugin can do
 
