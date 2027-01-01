@@ -142,6 +142,29 @@ val domainModule =
       app.gyrolet.mpvrx.repository.lyrics
         .LyricsRepository(androidContext(), get(), get())
     }
+    single {
+      app.gyrolet.mpvrx.data.lyrics
+        .LrclibClient(get())
+    }
+    single {
+      app.gyrolet.mpvrx.repository.lyrics
+        .LyricsRoomCache(androidContext())
+    }
+    single {
+      // Phase A Auto Sync (1 Jan): envelope + cross-correlation estimator,
+      // no model and no APK growth. One engine instance backs both L3
+      // hooks (offset measurement and plain-text smart alignment).
+      app.gyrolet.mpvrx.repository.lyrics
+        .LyricsAutoSyncEngine(androidContext())
+    }
+    single {
+      val autoSync = get<app.gyrolet.mpvrx.repository.lyrics.LyricsAutoSyncEngine>()
+      app.gyrolet.mpvrx.repository.lyrics.LyricsSyncManager(
+        cache = get<app.gyrolet.mpvrx.repository.lyrics.LyricsRoomCache>(),
+        autoFixOffset = autoSync,
+        smartAlign = autoSync,
+      )
+    }
     single { TorrentStreamingEngine(androidContext()) }
     single {
       app.gyrolet.mpvrx.repository

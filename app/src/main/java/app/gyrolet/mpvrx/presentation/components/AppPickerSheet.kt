@@ -25,12 +25,10 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.gyrolet.mpvrx.ui.theme.AppMotion
@@ -62,6 +60,12 @@ fun AppPickerSheet(
   usePlayerSheet: Boolean = false,
   fixedHeight: Boolean = false,
   embeddedTvPicker: Boolean = false,
+  /**
+   * Opaque sheet surface with no backdrop blur. For dense control sheets (sort/view)
+   * where borders of the page behind would otherwise cut through the controls as
+   * stray lines while scrolling.
+   */
+  opaqueContainer: Boolean = false,
   contentTopPadding: Dp = MaterialTheme.spacing.smaller,
   content: @Composable () -> Unit,
 ) {
@@ -78,12 +82,10 @@ fun AppPickerSheet(
       ) {
         PlayerSheetHeader(title = title, titleContent = titleContent, subtitle = subtitle, actions = headerActions)
         if (warning != null) {
-          Text(
+          AppNotice(
             text = warning,
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.error,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+            error = true,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
           )
         }
 
@@ -142,7 +144,13 @@ fun AppPickerSheet(
   ResponsiveBottomSheet(
     onDismissRequest = onDismissRequest,
     animateEntrance = !reducedMotion,
-    containerColor = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.dialogColor(),
+    containerColor =
+      if (opaqueContainer) {
+        MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 1f)
+      } else {
+        app.gyrolet.mpvrx.ui.theme.OndaliraSurface.dialogColor()
+      },
+    popupBlurEnabled = !opaqueContainer,
     modifier = modifier,
   ) {
     sheetContent()

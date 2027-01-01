@@ -24,7 +24,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -63,9 +62,7 @@ import app.gyrolet.mpvrx.ui.player.controls.components.sheets.playerSheetSelecti
 import app.gyrolet.mpvrx.ui.theme.AppShapeScale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
-import app.gyrolet.mpvrx.presentation.components.AppAlertDialog as AlertDialog
 import app.gyrolet.mpvrx.presentation.components.AppDialogTextButton as TextButton
-import app.gyrolet.mpvrx.presentation.components.AppTextField as OutlinedTextField
 import app.gyrolet.mpvrx.ui.components.AppToast as Toast
 
 @Composable
@@ -125,18 +122,27 @@ fun AddToPlaylistDialog(
   if (!isOpen) return
 
   if (showCreateDialog) {
-    CreatePlaylistDialog(
+    app.gyrolet.mpvrx.ui.browser.playlist.PlaylistNameDialog(
+      title =
+        androidx.compose.ui.res
+          .stringResource(app.gyrolet.mpvrx.R.string.ui_create_new_playlist),
+      initialName = "",
+      confirmLabel =
+        androidx.compose.ui.res
+          .stringResource(app.gyrolet.mpvrx.R.string.ui_create),
+      existingNames = playlistOptions.map { it.name },
       onDismiss = { showCreateDialog = false },
       onConfirm = { name ->
-        if (submittingId != null || compatibleCandidates.isEmpty()) return@CreatePlaylistDialog
+        if (submittingId != null || compatibleCandidates.isEmpty()) return@PlaylistNameDialog
         submittingId = "new"
         scope.launch {
           try {
-            viewModel.createAndAdd(name, compatibleCandidates, isJellyfin = isJellyfin).getOrThrow()
+            val added =
+              viewModel.createAndAdd(name, compatibleCandidates, isJellyfin = isJellyfin).getOrThrow()
             val message =
               resources.getString(
                 if (isAudio) R.string.playlist_add_songs_success else R.string.playlist_add_videos_success,
-                compatibleCandidates.size,
+                added,
               )
             Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
             showCreateDialog = false
@@ -247,12 +253,17 @@ fun AddToPlaylistDialog(
                   submittingId = option.id
                   scope.launch {
                     try {
-                      viewModel.addToPlaylist(option, compatibleCandidates, isJellyfin = isJellyfin).getOrThrow()
+                      val added =
+                        viewModel.addToPlaylist(option, compatibleCandidates, isJellyfin = isJellyfin).getOrThrow()
                       val message =
-                        resources.getString(
-                          if (isAudio) R.string.playlist_add_songs_success else R.string.playlist_add_videos_success,
-                          compatibleCandidates.size,
-                        )
+                        if (added == 0) {
+                          resources.getString(R.string.playlist_all_already_added)
+                        } else {
+                          resources.getString(
+                            if (isAudio) R.string.playlist_add_songs_success else R.string.playlist_add_videos_success,
+                            added,
+                          )
+                        }
                       Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
                       onItemsAdded()
                       onSuccess()
@@ -417,72 +428,4 @@ private fun EmptyPlaylistsMessage(
       )
     }
   }
-}
-
-@Composable
-private fun CreatePlaylistDialog(
-  onDismiss: () -> Unit,
-  onConfirm: (String) -> Unit,
-) {
-  var playlistName by remember { mutableStateOf("") }
-
-  AlertDialog(
-    onDismissRequest = onDismiss,
-    title = {
-      Text(
-        text =
-          androidx.compose.ui.res
-            .stringResource(app.gyrolet.mpvrx.R.string.ui_create_new_playlist),
-        style = MaterialTheme.typography.headlineSmall,
-        fontWeight = FontWeight.Bold,
-      )
-    },
-    text = {
-      OutlinedTextField(
-        value = playlistName,
-        onValueChange = { playlistName = it },
-        label = {
-          Text(
-            androidx.compose.ui.res
-              .stringResource(app.gyrolet.mpvrx.R.string.ui_playlist_name),
-          )
-        },
-        singleLine = true,
-        modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.medium,
-      )
-    },
-    confirmButton = {
-      Button(
-        onClick = {
-          if (playlistName.isNotBlank()) {
-            onConfirm(playlistName.trim())
-          }
-        },
-        enabled = playlistName.isNotBlank(),
-        shape = MaterialTheme.shapes.extraLarge,
-      ) {
-        Text(
-          androidx.compose.ui.res
-            .stringResource(app.gyrolet.mpvrx.R.string.ui_create),
-          fontWeight = FontWeight.Bold,
-        )
-      }
-    },
-    dismissButton = {
-      TextButton(
-        onClick = onDismiss,
-        shape = MaterialTheme.shapes.extraLarge,
-      ) {
-        Text(
-          androidx.compose.ui.res
-            .stringResource(app.gyrolet.mpvrx.R.string.generic_cancel),
-          fontWeight = FontWeight.Medium,
-        )
-      }
-    },
-    containerColor = MaterialTheme.colorScheme.surface,
-    tonalElevation = 6.dp,
-    shape = MaterialTheme.shapes.extraLarge,
-  )
 }

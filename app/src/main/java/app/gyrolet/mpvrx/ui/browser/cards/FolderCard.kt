@@ -73,6 +73,7 @@ import app.gyrolet.mpvrx.ui.player.controls.components.tvFocusHighlight
 import app.gyrolet.mpvrx.ui.theme.AppShapeScale
 import app.gyrolet.mpvrx.ui.theme.ConnectedLayout
 import app.gyrolet.mpvrx.ui.theme.OndaliraSurface
+import app.gyrolet.mpvrx.ui.theme.OndaliraText
 import app.gyrolet.mpvrx.ui.theme.onWallpaper
 import app.gyrolet.mpvrx.ui.theme.rememberConnectedShape
 import app.gyrolet.mpvrx.ui.tv.tvFocusMemory
@@ -149,6 +150,22 @@ fun rememberFolderCardUiConfig(viewPreferences: BrowserPageViewPreferences? = nu
   }
 }
 
+/**
+ * Whether a folder grid preview may use a media item of the given type: an audio-only folder
+ * previews song artwork only, a video-only folder ([FolderCardUiConfig.includeAudio] off) previews
+ * video frames only, and the mixed browser previews either.
+ */
+internal fun folderPreviewIncludesMedia(
+  isAudioOnly: Boolean,
+  includeAudio: Boolean,
+  mediaIsAudio: Boolean,
+): Boolean =
+  when {
+    isAudioOnly -> mediaIsAudio
+    includeAudio -> true
+    else -> !mediaIsAudio
+  }
+
 @Composable
 fun FolderCard(
   folder: VideoFolder,
@@ -176,7 +193,7 @@ fun FolderCard(
   viewPreferences: BrowserPageViewPreferences? = null,
   uiConfig: FolderCardUiConfig? = null,
   allowThumbnailGeneration: Boolean = true,
-  listThumbnailSize: Dp = 72.dp,
+  listThumbnailSize: Dp = 52.dp,
   selectionNeighbors: MediaSelectionNeighbors = MediaSelectionNeighbors(),
 ) {
   val resolvedUiConfig = uiConfig ?: rememberFolderCardUiConfig(viewPreferences)
@@ -196,12 +213,16 @@ fun FolderCard(
   val thumbnailRepository = koinInject<ThumbnailRepository>()
   val thumbnailCacheRevision by thumbnailRepository.cacheRevision.collectAsState()
   var thumbnailSize by remember { mutableStateOf(IntSize.Zero) }
-  var folderThumbnail by remember(folder.bucketId, thumbnailGenerator, thumbnailCacheRevision) {
-    mutableStateOf<android.graphics.Bitmap?>(null)
-  }
-  var folderPreviewFrames by remember(folder.bucketId, thumbnailGenerator, thumbnailCacheRevision) {
-    mutableStateOf<List<android.graphics.Bitmap?>>(emptyList())
-  }
+  // Keyed on the media-type mode too, so switching between an audio and a video list never
+  // reuses the other type's preview frames for the same folder.
+  var folderThumbnail by
+    remember(folder.bucketId, thumbnailGenerator, thumbnailCacheRevision, isAudioOnly, includeAudio) {
+      mutableStateOf<android.graphics.Bitmap?>(null)
+    }
+  var folderPreviewFrames by
+    remember(folder.bucketId, thumbnailGenerator, thumbnailCacheRevision, isAudioOnly, includeAudio) {
+      mutableStateOf<List<android.graphics.Bitmap?>>(emptyList())
+    }
   // The available tile width, rather than device class alone, determines whether
   // four video previews remain readable at the current grid column count.
   val showPreviewCollage = with(LocalDensity.current) { thumbnailSize.width >= 148.dp.roundToPx() }
@@ -219,6 +240,8 @@ fun FolderCard(
     thumbnailSize.width > 0,
     showPreviewCollage,
     allowThumbnailGeneration,
+    isAudioOnly,
+    includeAudio,
   ) {
     if (folder.path.isNotBlank() &&
       isGridMode &&
@@ -233,13 +256,24 @@ fun FolderCard(
         if (!allowThumbnailGeneration && !thumbnailRepository.hasLocalCachedThumbnails()) {
           return@withContext
         }
+        // Fetch and filter by this card's media-type mode, not the browser preference alone:
+        // an audio folder must not preview a video frame, nor a video-only folder song artwork.
         val videos =
-          if (ZipArchiveMedia.isBrowserPath(folder.bucketId)) {
-            ZipArchiveMedia.allMedia(context, folder.bucketId, includeAudio).getOrDefault(emptyList())
-          } else {
-            app.gyrolet.mpvrx.repository.MediaFileRepository
-              .getVideosInFolder(context, folder.bucketId, deferFileMetadata = true)
-          }
+          (
+            if (ZipArchiveMedia.isBrowserPath(folder.bucketId)) {
+              ZipArchiveMedia
+                .allMedia(context, folder.bucketId, includeAudio || isAudioOnly)
+                .getOrDefault(emptyList())
+            } else {
+              app.gyrolet.mpvrx.repository.MediaFileRepository
+                .getVideosInFolder(
+                  context,
+                  folder.bucketId,
+                  includeAudioOverride = includeAudio || isAudioOnly,
+                  deferFileMetadata = true,
+                )
+            }
+          ).filter { folderPreviewIncludesMedia(isAudioOnly, includeAudio, it.isAudio) }
         if (videos.isNotEmpty()) {
           // On narrow cells keep one full cover instead of an unreadable 4-tile preview.
           val preview = videos.take(if (showPreviewCollage) 4 else 1)
@@ -368,46 +402,44 @@ fun FolderCard(
       }
 
       if (isGridMode) {
-        val horizontalAlignment = if (centerGridTitles) Alignment.CenterHorizontally else Alignment.Start
-
-        // GRID LAYOUT - Vertical arrangement
+        // GRID LAYOUT — File Browser board: colorful folder emblem top-start, overflow
+        // affordance top-end, bold name and one muted metadata line ("142 items • 3.28 GB").
+        // With folder thumbnails enabled the cover takes the emblem's place as a wide frame.
+        val folderImageBitmap = remember(folderThumbnail) { folderThumbnail?.asImageBitmap() }
+        val resolvedThumbnail = thumbnail ?: folderImageBitmap.takeIf { showFolderThumbnails }
+        val showMosaic =
+          thumbnail == null &&
+            showFolderThumbnails &&
+            folderPreviewFrames.size > 1 &&
+            folderPreviewFrames.any { it != null }
+        val showCover = showFolderThumbnails || thumbnail != null
+        val previewReveal =
+          rememberThumbnailReveal(
+            showMosaic || resolvedThumbnail != null,
+            folder.bucketId,
+            thumbnailGenerator,
+            thumbnailCacheRevision,
+          )
         Column(
           modifier =
             Modifier
               .fillMaxWidth()
-              .padding(horizontal = 10.dp, vertical = 10.dp)
+              .padding(horizontal = 14.dp, vertical = 10.dp)
               .onSizeChanged { size -> onGridContentHeightChanged?.invoke(size.height) },
-          horizontalAlignment = horizontalAlignment,
+          verticalArrangement = Arrangement.spacedBy(3.dp),
         ) {
-          val aspect = if (showFolderThumbnails || thumbnail != null) 1.5f else 2.15f
-
           Box(
             modifier =
               Modifier
                 .fillMaxWidth()
-                .aspectRatio(aspect)
+                .then(if (showCover) Modifier.aspectRatio(1.7f) else Modifier.height(46.dp))
                 .onSizeChanged { thumbnailSize = it }
                 .tvFocusHighlight(AppShapeScale.medium, focusedScale = 1.03f)
                 .mediaCardClickable(
                   onClick = onThumbClick,
                   onLongClick = onLongClick,
                 ),
-            contentAlignment = Alignment.Center,
           ) {
-            val folderImageBitmap = remember(folderThumbnail) { folderThumbnail?.asImageBitmap() }
-            val resolvedThumbnail = thumbnail ?: folderImageBitmap.takeIf { showFolderThumbnails }
-            val showMosaic =
-              thumbnail == null &&
-                showFolderThumbnails &&
-                folderPreviewFrames.size > 1 &&
-                folderPreviewFrames.any { it != null }
-            val previewReveal =
-              rememberThumbnailReveal(
-                showMosaic || resolvedThumbnail != null,
-                folder.bucketId,
-                thumbnailGenerator,
-                thumbnailCacheRevision,
-              )
             if (showMosaic) {
               FolderPreviewMosaic(
                 folderPreviewFrames,
@@ -430,10 +462,8 @@ fun FolderCard(
                     .stringResource(app.gyrolet.mpvrx.R.string.ui_folder),
                 modifier =
                   placeholderIconSize?.let {
-                    Modifier.size(
-                      it,
-                    )
-                  } ?: Modifier.fillMaxWidth().aspectRatio(aspect),
+                    Modifier.size(it)
+                  } ?: Modifier.size(44.dp),
                 tint = MaterialTheme.colorScheme.secondary.copy(alpha = 0.5f),
               )
             }
@@ -443,7 +473,7 @@ fun FolderCard(
                 modifier =
                   Modifier
                     .align(Alignment.TopEnd)
-                    .padding(6.dp)
+                    .padding(end = 30.dp)
                     .cardOverlay(containerColor = MaterialTheme.colorScheme.primary)
                     .padding(horizontal = 7.dp, vertical = 2.dp),
               ) {
@@ -459,14 +489,14 @@ fun FolderCard(
               }
             }
 
-            SelectionIndicator(isSelected, Modifier.align(Alignment.TopEnd).padding(6.dp))
+            SelectionIndicator(isSelected, Modifier.align(Alignment.TopEnd))
 
             if (isPinned) {
               PinnedFolderBadge(
                 modifier =
                   Modifier
                     .align(Alignment.TopStart)
-                    .padding(6.dp),
+                    .padding(2.dp),
               )
             }
 
@@ -476,7 +506,6 @@ fun FolderCard(
                 modifier =
                   Modifier
                     .align(Alignment.BottomStart)
-                    .padding(6.dp)
                     .cardOverlay()
                     .padding(horizontal = 5.dp, vertical = 3.dp),
               ) {
@@ -489,19 +518,21 @@ fun FolderCard(
               }
             }
 
-            if (showTotalDurationChip && folder.totalDuration > 0) {
+            if (!isSelected && onLongClick != null) {
               Box(
                 modifier =
                   Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(6.dp)
-                    .cardOverlay()
-                    .padding(horizontal = 6.dp, vertical = 2.dp),
+                    .align(Alignment.TopEnd)
+                    .size(32.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .mediaCardClickable(onClick = onLongClick, onLongClick = onLongClick),
+                contentAlignment = Alignment.Center,
               ) {
-                Text(
-                  text = formatDuration(folder.totalDuration),
-                  style = MaterialTheme.typography.labelSmall,
-                  color = Color.White,
+                Icon(
+                  imageVector = Icons.RoundedFilled.MoreVert,
+                  contentDescription = null,
+                  modifier = Modifier.size(20.dp),
+                  tint = MaterialTheme.colorScheme.onSurfaceVariant.onWallpaper(),
                 )
               }
             }
@@ -511,7 +542,7 @@ fun FolderCard(
 
           Text(
             folder.name,
-            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+            style = OndaliraText.cardTitle,
             color =
               when {
                 isActive -> MaterialTheme.colorScheme.primary
@@ -526,22 +557,45 @@ fun FolderCard(
               } else {
                 androidx.compose.ui.text.style.TextAlign.Start
               },
+            modifier = if (centerGridTitles) Modifier.fillMaxWidth() else Modifier,
           )
 
-          if (showTotalVideosChip && folder.videoCount > 0) {
-              Text(
-                androidx.compose.ui.res.pluralStringResource(
-                  when {
-                    isAudioOnly -> R.plurals.folder_song_count
-                    includeAudio -> R.plurals.folder_media_item_count
-                    else -> R.plurals.folder_video_count
-                  },
-                  folder.videoCount,
-                  folder.videoCount,
-                ),
-                style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                color = MaterialTheme.colorScheme.onSurfaceVariant.onWallpaper(),
-              )
+          val gridMetaParts =
+            buildList {
+              if (showTotalVideosChip && folder.videoCount > 0) {
+                add(
+                  androidx.compose.ui.res.pluralStringResource(
+                    when {
+                      isAudioOnly -> R.plurals.folder_song_count
+                      includeAudio -> R.plurals.folder_media_item_count
+                      else -> R.plurals.folder_video_count
+                    },
+                    folder.videoCount,
+                    folder.videoCount,
+                  ),
+                )
+              }
+              if (showTotalSizeChip && folder.totalSize > 0) add(formatFileSize(folder.totalSize))
+              if (showTotalDurationChip && folder.totalDuration > 0) add(formatDuration(folder.totalDuration))
+              if (showDateChip && folder.lastModified > 0) add(formatDate(folder.lastModified))
+            }
+          if (gridMetaParts.isNotEmpty()) {
+            Text(
+              text = gridMetaParts.joinToString(" \u2022 "),
+              style = OndaliraText.cardMeta,
+              color = MaterialTheme.colorScheme.onSurfaceVariant.onWallpaper(),
+              maxLines = 1,
+              overflow = TextOverflow.Ellipsis,
+            )
+          }
+          if (showFolderPath && parentPath.isNotEmpty()) {
+            Text(
+              parentPath,
+              style = MaterialTheme.typography.bodySmall,
+              color = MaterialTheme.colorScheme.onSurfaceVariant.onWallpaper(),
+              maxLines = 1,
+              overflow = TextOverflow.Ellipsis,
+            )
           }
           if (customChipContent != null) {
             FlowRow(
@@ -561,14 +615,14 @@ fun FolderCard(
           modifier =
             Modifier
               .fillMaxWidth()
-              .padding(horizontal = 12.dp, vertical = 7.dp),
+              .padding(horizontal = 14.dp, vertical = 10.dp),
           verticalAlignment = Alignment.CenterVertically,
         ) {
           Box(
             modifier =
               Modifier
-                .size(if (thumbnail != null) listThumbnailSize else 48.dp)
-                .clip(RoundedCornerShape(13.dp))
+                .size(if (thumbnail != null) listThumbnailSize else 52.dp)
+                .clip(RoundedCornerShape(14.dp))
                 .background(
                   if (thumbnail != null) {
                     Color.Transparent
@@ -576,7 +630,7 @@ fun FolderCard(
                     Color.Transparent
                   },
                 )
-                .tvFocusHighlight(RoundedCornerShape(13.dp), focusedScale = 1.03f)
+                .tvFocusHighlight(RoundedCornerShape(14.dp), focusedScale = 1.03f)
                 .mediaCardClickable(
                   onClick = onThumbClick,
                   onLongClick = onLongClick,
@@ -587,7 +641,7 @@ fun FolderCard(
               androidx.compose.foundation.Image(
                 bitmap = thumbnail,
                 contentDescription = null,
-                modifier = Modifier.matchParentSize().clip(RoundedCornerShape(13.dp)),
+                modifier = Modifier.matchParentSize().clip(RoundedCornerShape(14.dp)),
                 contentScale = ContentScale.Crop,
               )
             } else {
@@ -598,7 +652,7 @@ fun FolderCard(
                 contentDescription =
                   androidx.compose.ui.res
                     .stringResource(app.gyrolet.mpvrx.R.string.ui_folder),
-                modifier = placeholderIconSize?.let { Modifier.size(it.coerceAtMost(32.dp)) } ?: Modifier.size(40.dp),
+                modifier = placeholderIconSize?.let { Modifier.size(it.coerceAtMost(44.dp)) } ?: Modifier.size(48.dp),
                 tint = semanticColor,
               )
             }
@@ -642,7 +696,7 @@ fun FolderCard(
           ) {
             Text(
               folder.name,
-              style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+              style = OndaliraText.cardTitle,
               color =
                 when {
                   isActive -> MaterialTheme.colorScheme.primary
@@ -657,7 +711,7 @@ fun FolderCard(
                 parentPath,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant.onWallpaper(),
-                maxLines = maxLines,
+                maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
               )
             }
@@ -680,9 +734,12 @@ fun FolderCard(
                 if (showTotalDurationChip && folder.totalDuration > 0) add(formatDuration(folder.totalDuration))
                 if (showDateChip && folder.lastModified > 0) add(formatDate(folder.lastModified))
               }
-            Row(
-              verticalAlignment = Alignment.CenterVertically,
+            // Reference list row: count/size as separate inset pill chips under
+            // the name (not one muted dot-joined line), chevron at the end.
+            FlowRow(
               horizontalArrangement = Arrangement.spacedBy(6.dp),
+              verticalArrangement = Arrangement.spacedBy(4.dp),
+              itemVerticalAlignment = Alignment.CenterVertically,
             ) {
               if (folder.isHidden) {
                 Icon(
@@ -695,13 +752,20 @@ fun FolderCard(
               if (customChipContent != null) {
                 customChipContent()
               }
-              if (metaParts.isNotEmpty()) {
+              metaParts.forEach { part ->
                 Text(
-                  text = metaParts.joinToString(" \u2022 "),
-                  style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                  text = part,
+                  style = OndaliraText.cardMeta,
                   color = MaterialTheme.colorScheme.onSurfaceVariant.onWallpaper(),
                   maxLines = 1,
+                  softWrap = false,
                   overflow = TextOverflow.Ellipsis,
+                  modifier =
+                    Modifier
+                      .background(
+                        app.gyrolet.mpvrx.ui.theme.OndaliraSurface.insetColor(),
+                        RoundedCornerShape(8.dp),
+                      ).padding(horizontal = 8.dp, vertical = 3.dp),
                 )
               }
             }

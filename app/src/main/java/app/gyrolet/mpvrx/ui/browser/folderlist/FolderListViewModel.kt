@@ -46,6 +46,7 @@ import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
@@ -63,15 +64,44 @@ data class FolderWithNewCount(
   val newVideoCount: Int = 0,
 )
 
+/**
+ * Whether the blacklists hide a folder in a list of the given mode. An audio-only list follows the
+ * audio blacklist; a mixed browser keeps a video-blacklisted folder while it still has included,
+ * non-blacklisted audio; a video-only list ([forceExcludeAudio]) never keeps it for its audio.
+ */
+internal fun folderBlacklistHides(
+  audioOnly: Boolean,
+  forceExcludeAudio: Boolean,
+  includeAudio: Boolean,
+  audioHidden: Boolean,
+  videoHidden: Boolean,
+): Boolean =
+  if (audioOnly) {
+    audioHidden
+  } else {
+    (!(includeAudio && !forceExcludeAudio) || audioHidden) && videoHidden
+  }
+
+/**
+ * @param audioOnly List only folders holding audio, with song counts (the Music tab and the audio
+ * playlist picker).
+ * @param forceExcludeAudio List only folders holding video, with video counts, whatever the
+ * mixed-browser includeAudioBrowser preference says (the video playlist picker). Ignored when
+ * [audioOnly] is set. The default keeps the browser's preference-driven behaviour.
+ */
 class FolderListViewModel(
   application: Application,
   private val audioOnly: Boolean = false,
+  private val forceExcludeAudio: Boolean = false,
 ) : BaseBrowserViewModel(application),
   KoinComponent {
   private val foldersPreferences: FoldersPreferences by inject()
   private val appearancePreferences: AppearancePreferences by inject()
   private val browserPreferences: app.gyrolet.mpvrx.preferences.BrowserPreferences by inject()
   private val playbackStateRepository: PlaybackStateRepository by inject()
+
+  /** [forceExcludeAudio] as it applies: an audio-only list is never video-only. */
+  private val videoOnly: Boolean = forceExcludeAudio && !audioOnly
 
   private val allVideoFoldersState = MutableStateFlow<List<VideoFolder>>(emptyList())
   private val pendingFolderDeletionKeys = MutableStateFlow<Set<String>>(emptySet())
@@ -80,8 +110,11 @@ class FolderListViewModel(
   val videoFolders: StateFlow<List<VideoFolder>> = _videoFolders.asStateFlow()
   val recentlyPlayedFilePath =
     RecentlyPlayedOps
-      .observeLastPlayedFolderPath(videoFolders, browserPreferences.includeAudioBrowser.changes(), audioOnly)
-      .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+      .observeLastPlayedFolderPath(
+        videoFolders,
+        browserPreferences.includeAudioBrowser.changes().map { it && !videoOnly },
+        audioOnly,
+      ).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
   private val _foldersWithNewCount = MutableStateFlow<List<FolderWithNewCount>>(emptyList())
   val foldersWithNewCount: StateFlow<List<FolderWithNewCount>> = _foldersWithNewCount.asStateFlow()
@@ -125,6 +158,14 @@ class FolderListViewModel(
    */
   private var observedMediaStoreGeneration: String? = null
 
+  /** Whether folder scans/counts may include audio in this list's mode. */
+  private fun effectiveIncludeAudio(): Boolean =
+    when {
+      audioOnly -> true
+      forceExcludeAudio -> false
+      else -> browserPreferences.includeAudioBrowser.get()
+    }
+
   companion object {
     private const val TAG = "FolderListViewModel"
     private const val MEDIA_LIBRARY_REFRESH_DEBOUNCE_MS = 750L
@@ -132,9 +173,11 @@ class FolderListViewModel(
     fun factory(
       application: Application,
       audioOnly: Boolean = false,
+      forceExcludeAudio: Boolean = false,
     ) = object : ViewModelProvider.Factory {
       @Suppress("UNCHECKED_CAST")
-      override fun <T : ViewModel> create(modelClass: Class<T>): T = FolderListViewModel(application, audioOnly) as T
+      override fun <T : ViewModel> create(modelClass: Class<T>): T =
+        FolderListViewModel(application, audioOnly, forceExcludeAudio) as T
     }
   }
 
@@ -170,11 +213,19 @@ class FolderListViewModel(
           foldersPreferences.sharedScanMarkedFolders.changes(),
           foldersPreferences.sharedScanDotFolders.changes(),
           foldersPreferences.sharedIgnoredMarkers.changes(),
-          browserPreferences.includeAudioBrowser.changes(),
-          browserPreferences.minimumAudioDurationSeconds.changes(),
+          // A video-only list ignores the audio preferences entirely: pinning them to constants
+          // (distinctUntilChanged) keeps a toggle from clearing and rescanning this list.
+          browserPreferences.includeAudioBrowser.changes()
+            .map { it && !videoOnly }
+            .distinctUntilChanged(),
+          browserPreferences.minimumAudioDurationSeconds.changes()
+            .map { if (videoOnly) 0 else it }
+            .distinctUntilChanged(),
           // Scans leave blacklisted media out of folder counts, so a change has to rescan.
           foldersPreferences.blacklistedFolders.changes(),
-          foldersPreferences.blacklistedAudioFolders.changes(),
+          foldersPreferences.blacklistedAudioFolders.changes()
+            .map { if (videoOnly) emptySet() else it }
+            .distinctUntilChanged(),
         ) { _ -> Unit }
           .drop(1)
 
@@ -216,20 +267,21 @@ class FolderListViewModel(
         browserPreferences.includeAudioBrowser.changes(),
       ) { videoBlacklist, audioBlacklist, includeAudio ->
         { path: String ->
-          val audioHidden =
-            audioBlacklist.any {
-              app.gyrolet.mpvrx.utils.storage
-                .isMediaPathInFolder(path, it)
-            }
-          if (audioOnly) {
-            audioHidden
-          } else {
-            (!includeAudio || audioHidden) &&
+          folderBlacklistHides(
+            audioOnly = audioOnly,
+            forceExcludeAudio = forceExcludeAudio,
+            includeAudio = includeAudio,
+            audioHidden =
+              audioBlacklist.any {
+                app.gyrolet.mpvrx.utils.storage
+                  .isMediaPathInFolder(path, it)
+              },
+            videoHidden =
               videoBlacklist.any {
                 app.gyrolet.mpvrx.utils.storage
                   .isMediaPathInFolder(path, it)
-              }
-          }
+              },
+          )
         }
       }
 
@@ -362,16 +414,43 @@ class FolderListViewModel(
       }
   }
 
-  private fun currentFolderCacheKey(): String =
-    "folders_v3_${if (audioOnly) "audioOnly" else "video"}" +
+  private fun currentFolderCacheKey(): String {
+    // A video-only list gets its own cache slot, keyed on the effective (audio-free) scan options:
+    // it must never read the mixed browser's cached counts, nor change slot when the
+    // includeAudioBrowser preference toggles. Other modes keep their historical keys.
+    val scanOptions =
+      MediaFileRepository
+        .currentScanOptions(
+          includeAudioOverride = if (videoOnly) false else null,
+        ).let { options ->
+          if (videoOnly) {
+            options.copy(audioBlacklist = emptySet(), minimumAudioDurationSeconds = 0)
+          } else {
+            options
+          }
+        }
+    val mode =
+      when {
+        audioOnly -> "audioOnly"
+        forceExcludeAudio -> "videoOnly"
+        else -> "video"
+      }
+    val audioKey =
+      if (videoOnly) {
+        "false_0"
+      } else {
+        "${browserPreferences.includeAudioBrowser.get()}_${browserPreferences.minimumAudioDurationSeconds.get()}"
+      }
+    return "folders_v3_$mode" +
       "_${if (foldersPreferences.includeNoMediaFolders.get()) "with_nomedia" else "exclude_nomedia"}" +
       "_enabled${foldersPreferences.foldersHiddenScanEnabled.get()}" +
       "_m${foldersPreferences.sharedScanMarkedFolders.get()}_d${foldersPreferences.sharedScanDotFolders.get()}" +
       "_markers${foldersPreferences.hiddenFolderMarkerNames.get().sorted().joinToString(",")}" +
       "_ignore${foldersPreferences.sharedIgnoredMarkers.get().sorted().joinToString(",")}" +
-      "_audio_${browserPreferences.includeAudioBrowser.get()}_${browserPreferences.minimumAudioDurationSeconds.get()}" +
-      "_${MediaFileRepository.currentScanOptions().mediaFilterKey}" +
-      "_${MediaFileRepository.currentScanOptions().blacklistKey}"
+      "_audio_$audioKey" +
+      "_${scanOptions.mediaFilterKey}" +
+      "_${scanOptions.blacklistKey}"
+  }
 
   private fun serializeFoldersToJson(folders: List<VideoFolder>): String {
     // Simple JSON serialization
@@ -433,6 +512,7 @@ class FolderListViewModel(
                   context = getApplication(),
                   bucketId = folder.bucketId,
                   forceFileSystemCheck = false,
+                  includeAudioOverride = if (videoOnly) false else null,
                 ).also {
                   currentCoroutineContext().ensureActive()
                   folderVideos[folder] = it
@@ -794,7 +874,7 @@ class FolderListViewModel(
           }
 
           val previousFolders = allVideoFoldersState.value.associateBy(::folderKey)
-          val indexedFolders = MediaFileRepository.getIndexedNoMediaFolders()
+          val indexedFolders = videoOnlyHiddenFolders(MediaFileRepository.getIndexedNoMediaFolders())
           ensureActive()
 
           // A cold boot with an unchanged MediaStore reuses the cached list instead of re-querying
@@ -815,7 +895,7 @@ class FolderListViewModel(
                   if (!hasExistingData && !silent) _scanStatus.value = "Found $count folders"
                 },
                 forceFileSystemCheck = forceFileSystemCheck,
-                includeAudioOverride = browserPreferences.includeAudioBrowser.get(),
+                includeAudioOverride = effectiveIncludeAudio(),
               )
             }
           ensureActive()
@@ -834,7 +914,7 @@ class FolderListViewModel(
                 mediaStoreFolders + indexedFolders,
                 MediaFileRepository.getScopedHiddenVideoFolders(
                   getApplication(),
-                  includeAudioOverride = if (audioOnly) true else null,
+                  includeAudioOverride = if (videoOnly) false else null,
                 ),
               )
             } else {
@@ -865,7 +945,7 @@ class FolderListViewModel(
                 forceDiscovery = forceFileSystemCheck,
               ).collect { batch ->
                 ensureActive()
-                visibleFolders = mergeFolders(visibleFolders, batch)
+                visibleFolders = mergeFolders(visibleFolders, videoOnlyHiddenFolders(batch))
                 if (!hasExistingData) {
                   allVideoFoldersState.value = visibleFolders
                   if (!silent) _scanStatus.value = "Found ${visibleFolders.size} folders"
@@ -873,7 +953,7 @@ class FolderListViewModel(
               }
 
             // Replace the old indexed snapshot after the scan, removing deleted/stale folders.
-            val indexedAfterScan = MediaFileRepository.getIndexedNoMediaFolders()
+            val indexedAfterScan = videoOnlyHiddenFolders(MediaFileRepository.getIndexedNoMediaFolders())
             hiddenFolderKeys = indexedAfterScan.mapTo(hashSetOf(), ::folderKey)
             visibleFolders = mergeFolders(mediaStoreFolders, indexedAfterScan, scopedFolders)
             ensureActive()
@@ -925,16 +1005,24 @@ class FolderListViewModel(
               if (!silent) {
                 _scanStatus.value = "Processing metadata..."
               }
+              val foldersToEnrich =
+                foldersForEnrichment.filterNot { isDeferredDurationFolder(it, hiddenFolderKeys) }
+              // The shared enrichment sums whatever the browser preference includes, so a
+              // video-only list totals its durations from videos alone instead.
               val enrichedFolders =
-                MetadataRetrieval.enrichFoldersIfNeeded(
-                  context = getApplication(),
-                  folders = foldersForEnrichment.filterNot { isDeferredDurationFolder(it, hiddenFolderKeys) },
-                  browserPreferences = browserPreferences,
-                  metadataCache = metadataCache,
-                  onProgress = { processed, total ->
-                    if (!silent) _scanStatus.value = "Processing metadata $processed/$total"
-                  },
-                )
+                if (videoOnly) {
+                  enrichVideoOnlyFolderDurations(foldersToEnrich)
+                } else {
+                  MetadataRetrieval.enrichFoldersIfNeeded(
+                    context = getApplication(),
+                    folders = foldersToEnrich,
+                    browserPreferences = browserPreferences,
+                    metadataCache = metadataCache,
+                    onProgress = { processed, total ->
+                      if (!silent) _scanStatus.value = "Processing metadata $processed/$total"
+                    },
+                  )
+                }
               ensureActive()
               val enrichedByKey = enrichedFolders.associateBy(::folderKey)
               foldersForEnrichment.map { enrichedByKey[folderKey(it)] ?: it }
@@ -985,15 +1073,88 @@ class FolderListViewModel(
     for (folder in pending) {
       currentCoroutineContext().ensureActive()
       val totalDuration =
-        MetadataRetrieval
-          .enrichFolderIfNeeded(getApplication(), folder, browserPreferences, metadataCache, audioOnly = audioOnly)
-          .totalDuration
+        if (videoOnly) {
+          enrichVideoOnlyFolderDurations(listOf(folder)).firstOrNull()?.totalDuration ?: folder.totalDuration
+        } else {
+          MetadataRetrieval
+            .enrichFolderIfNeeded(getApplication(), folder, browserPreferences, metadataCache, audioOnly = audioOnly)
+            .totalDuration
+        }
       val key = folderKey(folder)
       allVideoFoldersState.update { current ->
         current.map { if (folderKey(it) == key) it.copy(totalDuration = totalDuration) else it }
       }
     }
   }
+
+  /**
+   * Hidden-folder aggregates come from an index/scan keyed on the browser preference, so with audio
+   * included their counts, sizes and durations mix songs in. A video-only list recounts those
+   * folders from their videos alone (dropping folders that hold only audio); every other mode, and
+   * a video-only list while the preference is already off, keeps the aggregates as scanned.
+   */
+  private suspend fun videoOnlyHiddenFolders(folders: List<VideoFolder>): List<VideoFolder> {
+    if (!videoOnly || !browserPreferences.includeAudioBrowser.get()) return folders
+    return folders.mapNotNull { folder ->
+      currentCoroutineContext().ensureActive()
+      val videos =
+        MediaFileRepository
+          .getVideosInFolder(
+            context = getApplication(),
+            bucketId = folder.bucketId,
+            includeAudioOverride = false,
+            deferFileMetadata = true,
+          ).filter { !it.isAudio }
+      if (videos.isEmpty()) {
+        null
+      } else {
+        folder.copy(
+          videoCount = videos.size,
+          totalSize = videos.sumOf { it.size },
+          totalDuration = videos.sumOf { it.duration.coerceAtLeast(0L) },
+          lastModified = maxOf(folder.lastModified, videos.maxOf { it.dateModified }),
+        )
+      }
+    }
+  }
+
+  /**
+   * Duration totals for a video-only list, summed from videos alone. The shared metadata
+   * enrichment follows the browser preference and would add song durations while audio is
+   * included there. A folder keeps its scanned total when that is already the larger one, since a
+   * listing can miss durations only a probe would find.
+   */
+  private suspend fun enrichVideoOnlyFolderDurations(folders: List<VideoFolder>): List<VideoFolder> =
+    folders.map { folder ->
+      currentCoroutineContext().ensureActive()
+      if (folder.videoCount == 0 ||
+        (folder.totalDuration > 0 && !ScopedHiddenFolderScanner.isScopedFolder(folder.bucketId))
+      ) {
+        folder
+      } else {
+        try {
+          val totalDuration =
+            MediaFileRepository
+              .getVideosInFolder(
+                context = getApplication(),
+                bucketId = folder.bucketId,
+                includeAudioOverride = false,
+                deferFileMetadata = true,
+              ).filter { !it.isAudio }
+              .sumOf { it.duration.coerceAtLeast(0L) }
+          if (totalDuration > folder.totalDuration) {
+            folder.copy(totalDuration = totalDuration)
+          } else {
+            folder
+          }
+        } catch (cancelled: CancellationException) {
+          throw cancelled
+        } catch (e: Exception) {
+          Log.e(TAG, "Error totalling video durations for folder ${folder.name}", e)
+          folder
+        }
+      }
+    }
 
   /** Folders listed without a blocking metadata pass: Play Store grants and indexed hidden folders. */
   private fun isDeferredDurationFolder(

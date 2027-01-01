@@ -356,15 +356,38 @@ class PlaylistDetailViewModel(
     playlistRepository.removeItemsFromPlaylist(itemsToRemove)
   }
 
-  suspend fun addVideosToPlaylist(videos: List<Video>) {
-    if (_playlist.value?.isZipPlaylist == true) return
-    val isAudio = _playlist.value?.isAudio ?: return
+  /** Adds compatible entries; returns how many were newly added (duplicates are skipped). */
+  suspend fun addVideosToPlaylist(videos: List<Video>): Int {
+    if (_playlist.value?.isZipPlaylist == true) return 0
+    // The playlist flow may not have emitted yet when the picker adds; the picked items
+    // themselves carry the media type, so never silently drop the whole selection.
+    val isAudio = _playlist.value?.isAudio ?: videos.firstOrNull()?.isAudio ?: return 0
     val compatibleVideos = videos.filter { it.isAudio == isAudio }
-    playlistRepository.addItemsToPlaylist(
+    return playlistRepository.addItemsToPlaylist(
       playlistId,
       compatibleVideos.map { PlaylistItemInput(it.path, it.displayName) },
     )
   }
+
+  suspend fun renamePlaylist(newName: String): Boolean =
+    playlistRepository.renamePlaylist(playlistId, newName)
+
+  /** Sibling names for the rename dialog's duplicate check; empty until the playlist loads. */
+  suspend fun siblingPlaylistNames(): List<String> {
+    val playlist = _playlist.value ?: playlistRepository.getPlaylistById(playlistId) ?: return emptyList()
+    return playlistRepository.siblingPlaylistNames(playlist)
+  }
+
+  /** Deletes this playlist (never the protected favorites list). True when it is gone. */
+  suspend fun deletePlaylist(): Boolean {
+    val playlist = _playlist.value ?: playlistRepository.getPlaylistById(playlistId) ?: return false
+    if (playlistRepository.isProtectedPlaylist(playlist)) return false
+    playlistRepository.deletePlaylist(playlist)
+    return playlistRepository.getPlaylistById(playlistId) == null
+  }
+
+  fun isProtectedPlaylist(): Boolean =
+    _playlist.value?.let { playlistRepository.isProtectedPlaylist(it) } == true
 
   suspend fun updatePlayHistory(
     filePath: String,

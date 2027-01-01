@@ -15,6 +15,30 @@ import java.io.File
 import java.io.IOException
 import java.security.MessageDigest
 
+/**
+ * How a per-song saved lyrics copy came to exist. Persisted beside the
+ * lyrics so the UI can badge it honestly ("Saved edits" vs "Imported"
+ * vs a synced copy saved from online) and so restore-original knows
+ * there is a saved copy to remove, whichever flow created it.
+ */
+enum class SavedLyricsOrigin {
+  /** Saved from the lyrics editor / Tap-to-Sync. */
+  EDITED,
+
+  /** Timestamped lyrics the user imported (file or pasted text). */
+  IMPORTED,
+
+  /** Synced lyrics fetched online and saved for this song (offline use). */
+  AUTO_SYNCED,
+  ;
+
+  companion object {
+    /** Unknown/absent values (older saves) read as [EDITED]. */
+    fun fromName(name: String?): SavedLyricsOrigin =
+      entries.firstOrNull { it.name == name } ?: EDITED
+  }
+}
+
 internal class EditedLyricsStore(
   private val directory: File,
 ) {
@@ -22,6 +46,8 @@ internal class EditedLyricsStore(
   private data class Entry(
     val mediaPath: String,
     val lyrics: Lyrics,
+    /** [SavedLyricsOrigin] name; absent in saves from older builds. */
+    val origin: String = SavedLyricsOrigin.EDITED.name,
   )
 
   private val json = Json { ignoreUnknownKeys = true }
@@ -33,7 +59,16 @@ internal class EditedLyricsStore(
   }
 
   @Synchronized
-  fun read(mediaPath: String): Lyrics? {
+  fun read(mediaPath: String): Lyrics? = readWithOrigin(mediaPath)?.first
+
+  /**
+   * The saved lyrics plus how they got here, or null when this song has
+   * no saved copy. Imported lyrics come back as
+   * [LyricsSourceType.IMPORTED] in memory; the stored JSON always keeps
+   * LOCAL (see [write]) so older builds can still decode the file.
+   */
+  @Synchronized
+  fun readWithOrigin(mediaPath: String): Pair<Lyrics, SavedLyricsOrigin>? {
     val file = fileFor(mediaPath)
     if (!file.exists() && !File("${file.path}.bak").exists()) return null
     val entry =
@@ -48,16 +83,36 @@ internal class EditedLyricsStore(
     if (entry.mediaPath != mediaPath || !entry.lyrics.isValid()) {
       throw IOException("Saved lyrics do not match this track or contain no lyric text.")
     }
-    return entry.lyrics.copy(areFromRemote = false, sourceType = LyricsSourceType.LOCAL)
+    val origin = SavedLyricsOrigin.fromName(entry.origin)
+    val lyrics =
+      entry.lyrics.copy(
+        areFromRemote = false,
+        sourceType =
+          if (origin == SavedLyricsOrigin.IMPORTED) {
+            LyricsSourceType.IMPORTED
+          } else {
+            LyricsSourceType.LOCAL
+          },
+      )
+    return lyrics to origin
   }
 
   @Synchronized
   fun write(
     mediaPath: String,
     lyrics: Lyrics,
+    origin: SavedLyricsOrigin = SavedLyricsOrigin.EDITED,
   ) {
     require(lyrics.isValid()) { "Edited lyrics must contain lyric text." }
-    val entry = Entry(mediaPath, lyrics.copy(areFromRemote = false, sourceType = LyricsSourceType.LOCAL))
+    // Stored sourceType stays LOCAL for every origin: the origin field
+    // carries the distinction, and JSON written here remains decodable
+    // by builds that predate LyricsSourceType.IMPORTED.
+    val entry =
+      Entry(
+        mediaPath,
+        lyrics.copy(areFromRemote = false, sourceType = LyricsSourceType.LOCAL),
+        origin.name,
+      )
     val bytes =
       try {
         json.encodeToString(entry).toByteArray(Charsets.UTF_8)

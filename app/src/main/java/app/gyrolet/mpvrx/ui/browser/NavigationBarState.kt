@@ -77,8 +77,8 @@ object NavigationBarState {
   val floatingBarSpacing: Dp = 12.dp
   internal val connectedDockSpacing: Dp = 2.dp
   internal val connectedDockCorner: Dp = 4.dp
-  internal val navigationPillMaxWidth: Dp = 400.dp
-  internal val navigationPillMaxMargin: Dp = 58.dp
+  internal val navigationPillMaxWidth: Dp = 640.dp
+  internal val navigationPillMaxMargin: Dp = 12.dp
   internal val miniPlayerMinWidth: Dp = 320.dp
 
   // Heights exclude system insets and outer margins.

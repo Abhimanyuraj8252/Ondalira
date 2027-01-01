@@ -20,18 +20,18 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -48,7 +48,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FloatingActionButtonMenu
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PlainTooltip
@@ -76,7 +75,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -113,6 +111,7 @@ import app.gyrolet.mpvrx.ui.browser.cards.VideoCardUiConfig
 import app.gyrolet.mpvrx.ui.browser.cards.mediaSelectionNeighbors
 import app.gyrolet.mpvrx.ui.browser.components.BrowserBottomBar
 import app.gyrolet.mpvrx.ui.browser.components.BrowserTopBar
+import app.gyrolet.mpvrx.ui.browser.components.BrowserTopBarActionButton
 import app.gyrolet.mpvrx.ui.browser.components.ExpressiveScrollBar
 import app.gyrolet.mpvrx.ui.browser.components.fastScrollGlyph
 import app.gyrolet.mpvrx.ui.browser.components.mediaItemMotion
@@ -128,6 +127,7 @@ import app.gyrolet.mpvrx.ui.browser.dialogs.FolderTransfer
 import app.gyrolet.mpvrx.ui.browser.dialogs.RenameDialog
 import app.gyrolet.mpvrx.ui.browser.dialogs.rememberBrowserSortDialogOpen
 import app.gyrolet.mpvrx.ui.browser.dialogs.rememberSelectionInfoAction
+import app.gyrolet.mpvrx.ui.browser.fab.AppFabMenu
 import app.gyrolet.mpvrx.ui.browser.fab.AppFabMenuItem
 import app.gyrolet.mpvrx.ui.browser.fab.AppToggleFab
 import app.gyrolet.mpvrx.ui.browser.fab.AppToggleFabIcon
@@ -823,7 +823,7 @@ object FolderListScreen : Screen {
                 modifier =
                   Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
                 inputFieldModifier = Modifier.focusRequester(focusRequester),
                 placeholder = {
                   Text(
@@ -879,9 +879,13 @@ object FolderListScreen : Screen {
                 },
                 additionalActions = {
                   if (showPluginsShortcut) {
-                    IconButton(onClick = { backstack.navigateTo(app.gyrolet.mpvrx.ui.preferences.PluginsScreen) }) {
-                      Icon(Icons.RoundedFilled.Bookmarks, contentDescription = stringResource(app.gyrolet.mpvrx.R.string.ond_plugins))
-                    }
+                    // Same glass-circle chip as search / A-Z / settings: the bare
+                    // bookmark glyph was the one washed-out icon in the row.
+                    BrowserTopBarActionButton(
+                      icon = Icons.RoundedFilled.Bookmarks,
+                      contentDescription = stringResource(app.gyrolet.mpvrx.R.string.ond_plugins),
+                      onClick = { backstack.navigateTo(app.gyrolet.mpvrx.ui.preferences.PluginsScreen) },
+                    )
                   }
                 },
                 onTitleDoubleTap = { backstack.navigateTo(SecureFolderGateScreen) },
@@ -1136,12 +1140,9 @@ object FolderListScreen : Screen {
               !(isDualPaneActive && selectedFolderBucketId != null)
           val menuVisible = isFabExpanded.value && !quickPlayFabDirect
 
-          FloatingActionButtonMenu(
-            modifier =
-              Modifier
-                .align(Alignment.BottomEnd)
-                .then(FabPlacement.overlayMenu()),
+          AppFabMenu(
             expanded = menuVisible,
+            hasMenuItems = !quickPlayFabDirect,
             button = {
               TooltipBox(
                 positionProvider =
@@ -1833,7 +1834,7 @@ private fun GridContent(
       ) {
         20.dp
       } else {
-        8.dp
+        14.dp
       }
 
     val spansInfo = calculateResponsiveGridSpans(maxWidth = maxWidth, isDualPane = isDualPane)
@@ -1983,7 +1984,7 @@ private fun ListContent(
     ) {
       20.dp
     } else {
-      8.dp
+      14.dp
     }
   val newCountByBucketId =
     remember(foldersWithNewCount) {
@@ -2230,8 +2231,8 @@ private fun SearchResultsContent(
           modifier = Modifier.fillMaxSize(),
           contentPadding =
             PaddingValues(
-              start = 8.dp,
-              end = 8.dp,
+              start = 14.dp,
+              end = 14.dp,
               top = 8.dp,
               bottom = navigationBarHeight + 8.dp,
             ),
@@ -2289,8 +2290,8 @@ private fun SearchResultsContent(
         verticalArrangement = Arrangement.spacedBy(MediaSelectionListGap),
         contentPadding =
           PaddingValues(
-            start = 8.dp,
-            end = 8.dp,
+            start = 14.dp,
+            end = 14.dp,
             top = 8.dp,
             bottom = navigationBarHeight + 8.dp,
           ),
@@ -2420,6 +2421,11 @@ private suspend fun searchFoldersAndVideos(
   return results
 }
 
+/**
+ * Home header exactly as the File Browser board: full-width Home / Folder Tree / Library
+ * segmented pill, then the Local source chip with the library summary and the list/grid
+ * pill toggle. No extra shortcut rows — those destinations live in Tools and Profile.
+ */
 @Composable
 private fun HomeLibraryHeroCard(
   folders: List<VideoFolder>,
@@ -2427,8 +2433,6 @@ private fun HomeLibraryHeroCard(
   audioOnly: Boolean,
   modifier: Modifier = Modifier,
 ) {
-  val cs = MaterialTheme.colorScheme
-  val backstack = LocalBackStack.current
   val totalItems = remember(folders) { folders.sumOf { it.videoCount } }
   val totalSizeBytes = remember(folders) { folders.sumOf { it.totalSize } }
   val sizeText =
@@ -2439,35 +2443,96 @@ private fun HomeLibraryHeroCard(
         ""
       }
     }
+  val summary =
+    buildString {
+      append("${folders.size} ${if (folders.size == 1) "folder" else "folders"}")
+      if (totalItems > 0) {
+        append(" \u2022 $totalItems ${if (audioOnly) if (totalItems == 1) "track" else "tracks" else if (totalItems == 1) "video" else "videos"}")
+      }
+      if (sizeText.isNotBlank()) append(" \u2022 $sizeText")
+    }
 
   val browserPreferences = koinInject<BrowserPreferences>()
   val layoutMode by browserPreferences.folderViewFolderLayoutMode.collectAsState()
   Column(
-    modifier = modifier.fillMaxWidth().padding(horizontal = 2.dp, vertical = 2.dp),
-    verticalArrangement = Arrangement.spacedBy(8.dp),
+    modifier = modifier.fillMaxWidth(),
+    verticalArrangement = Arrangement.spacedBy(10.dp),
   ) {
-    // Summary line at top (matches Ref #6: "11 folders • 234 videos • 3.7 GB")
-    Row(
-      modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
-      horizontalArrangement = Arrangement.SpaceBetween,
-      verticalAlignment = Alignment.CenterVertically,
-    ) {
-      Text(
-        text =
-          buildString {
-            append("${folders.size} ${if (folders.size == 1) "folder" else "folders"}")
-            if (totalItems > 0) {
-              append(" \u2022 $totalItems ${if (audioOnly) if (totalItems == 1) "track" else "tracks" else if (totalItems == 1) "video" else "videos"}")
-            }
-            if (sizeText.isNotBlank()) append(" \u2022 $sizeText")
-          },
-        style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
-        fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
-        color = cs.onSurface,
-        maxLines = 1,
-        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-        modifier = Modifier.weight(1f),
+    if (!audioOnly) {
+      OndaliraFolderModeBar(
+        layoutMode = layoutMode,
+        onLayoutModeChange = { browserPreferences.folderViewFolderLayoutMode.set(it) },
+        summary = summary,
+        newCount = newCount,
       )
+    } else if (summary.isNotBlank()) {
+      LibraryStatsPill(summary = summary)
+    }
+  }
+}
+
+/**
+ * Home / Folder Tree / Library segmented bar plus the Local chip + list/grid toggle row,
+ * shared by Home, the folder tree root and the media library so all three match the board.
+ */
+@Composable
+internal fun OndaliraFolderModeBar(
+  layoutMode: MediaLayoutMode,
+  onLayoutModeChange: (MediaLayoutMode) -> Unit,
+  modifier: Modifier = Modifier,
+  summary: String? = null,
+  newCount: Int = 0,
+) {
+  val cs = MaterialTheme.colorScheme
+  val browserPreferences = koinInject<BrowserPreferences>()
+  val folderViewMode by browserPreferences.folderViewMode.collectAsState()
+  val modes =
+    listOf(
+      FolderViewMode.AlbumView,
+      FolderViewMode.FileManager,
+      FolderViewMode.MediaLibrary,
+    )
+  Column(
+    modifier = modifier.fillMaxWidth(),
+    verticalArrangement = Arrangement.spacedBy(10.dp),
+  ) {
+    app.gyrolet.mpvrx.ui.browser.components.OndaliraSegmentedBar(
+      segments =
+        listOf(
+          app.gyrolet.mpvrx.ui.browser.components.ReferenceSegment(
+            label = stringResource(R.string.ui_home),
+            icon = Icons.RoundedFilled.Home,
+          ),
+          app.gyrolet.mpvrx.ui.browser.components.ReferenceSegment(
+            label = "Folder Tree",
+            icon = Icons.RoundedFilled.AccountTree,
+          ),
+          app.gyrolet.mpvrx.ui.browser.components.ReferenceSegment(
+            label = "Library",
+            icon = Icons.RoundedFilled.VideoLibrary,
+          ),
+        ),
+      selectedIndex = modes.indexOf(folderViewMode).coerceAtLeast(0),
+      onSelect = { browserPreferences.folderViewMode.set(modes[it]) },
+    )
+    // Reference stats line ("11 folders • 234 videos • 3.7 GB") as a premium
+    // full-width pill, like the segmented bar above it: squeezed between the
+    // Local chip and the toggle it truncated to "11 folders …", and as plain
+    // text it read as a stray caption instead of part of the chrome.
+    if (!summary.isNullOrBlank()) {
+      LibraryStatsPill(summary = summary)
+    }
+    Row(
+      modifier = Modifier.fillMaxWidth(),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+      app.gyrolet.mpvrx.ui.browser.components.OndaliraPillChip(
+        label = "Local",
+        icon = Icons.RoundedFilled.Devices,
+        showChevron = false,
+      )
+      Spacer(modifier = Modifier.weight(1f))
       if (newCount > 0) {
         Surface(
           shape = CircleShape,
@@ -2478,160 +2543,103 @@ private fun HomeLibraryHeroCard(
             text = stringResource(R.string.folder_new_count, newCount),
             style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
             fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
-            modifier = Modifier.padding(horizontal = 9.dp, vertical = 2.dp),
+            modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
             maxLines = 1,
+            softWrap = false,
           )
         }
       }
-    }
-
-    if (!audioOnly) {
-      Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-      ) {
-        HomeQuickPill(
-          icon = Icons.RoundedFilled.VideoLibrary,
-          label = stringResource(R.string.home_quick_watch_inbox),
-          modifier = Modifier.weight(1f),
-          onClick = { backstack.navigateTo(app.gyrolet.mpvrx.ui.preferences.WatchInboxScreen) },
-        )
-        HomeQuickPill(
-          icon = Icons.RoundedFilled.Movie,
-          label = stringResource(R.string.home_quick_studio),
-          modifier = Modifier.weight(1f),
-          onClick = { backstack.navigateTo(app.gyrolet.mpvrx.ui.preferences.LocalMediaStudioScreen) },
-        )
-        HomeQuickPill(
-          icon = Icons.RoundedFilled.AutoAwesome,
-          label = stringResource(R.string.ond_plugins),
-          modifier = Modifier.weight(1f),
-          onClick = { backstack.navigateTo(app.gyrolet.mpvrx.ui.preferences.PluginsScreen) },
-        )
-      }
-
-      // Segmented switcher: Folder | Tree | Library + List/Grid toggle (matches Ref #5 / Ref #6)
-      OndaliraFolderModeBar(
-        layoutMode = layoutMode,
-        onLayoutModeChange = { browserPreferences.folderViewFolderLayoutMode.set(it) },
+      app.gyrolet.mpvrx.ui.browser.components.OndaliraListGridToggle(
+        gridSelected = layoutMode == MediaLayoutMode.GRID,
+        onSelect = { grid ->
+          onLayoutModeChange(if (grid) MediaLayoutMode.GRID else MediaLayoutMode.LIST)
+        },
       )
     }
   }
 }
 
+/**
+ * Library summary as a premium pill bar matching the segmented chrome:
+ * tinted icon disc, then each "11 folders" / "234 videos" / "3.7 GB" segment
+ * with its number extra-bold and label medium, split by hairline dividers.
+ * Segments share the width by length so no segment is ever cut.
+ */
 @Composable
-internal fun OndaliraFolderModeBar(
-  layoutMode: MediaLayoutMode,
-  onLayoutModeChange: (MediaLayoutMode) -> Unit,
+internal fun LibraryStatsPill(
+  summary: String,
   modifier: Modifier = Modifier,
 ) {
   val cs = MaterialTheme.colorScheme
   val glass = app.gyrolet.mpvrx.ui.theme.LocalSoftGlassActive.current
-  val browserPreferences = koinInject<BrowserPreferences>()
-  val folderViewMode by browserPreferences.folderViewMode.collectAsState()
-  Row(
-    modifier = modifier.fillMaxWidth(),
-    verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.spacedBy(6.dp),
-  ) {
-    Surface(
-      shape = CircleShape,
-      color = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardColor(elevated = true, glass = glass),
-      border = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardBorder(selected = false, glass = glass),
-      modifier = Modifier.weight(1f),
-    ) {
-      Row(
-        modifier = Modifier.fillMaxWidth().padding(3.dp),
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
-      ) {
-        listOf(
-          Triple(FolderViewMode.AlbumView, "Folder", Icons.RoundedFilled.Folder),
-          Triple(FolderViewMode.FileManager, "Tree", Icons.RoundedFilled.FolderOpen),
-          Triple(FolderViewMode.MediaLibrary, "Library", Icons.RoundedFilled.VideoLibrary),
-        ).forEach { (mode, label, icon) ->
-          val selected = folderViewMode == mode
-          Surface(
-            onClick = { browserPreferences.folderViewMode.set(mode) },
-            shape = CircleShape,
-            color = if (selected) cs.primary else Color.Transparent,
-            contentColor = if (selected) cs.onPrimary else cs.onSurfaceVariant,
-            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-          ) {
-            Row(
-              modifier = Modifier.padding(vertical = 7.dp, horizontal = 4.dp),
-              verticalAlignment = Alignment.CenterVertically,
-              horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
-            ) {
-              Icon(icon, contentDescription = null, modifier = Modifier.size(14.dp))
-              Text(
-                text = label,
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = if (selected) androidx.compose.ui.text.font.FontWeight.SemiBold else androidx.compose.ui.text.font.FontWeight.Medium,
-                maxLines = 1,
-                softWrap = false,
-              )
-            }
-          }
-        }
-      }
-    }
-    Surface(
-      shape = CircleShape,
-      color = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardColor(elevated = true, glass = glass),
-      border = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardBorder(selected = false, glass = glass),
-    ) {
-      Row(modifier = Modifier.padding(3.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-        listOf(
-          MediaLayoutMode.LIST to Icons.RoundedFilled.ViewList,
-          MediaLayoutMode.GRID to Icons.RoundedFilled.GridView,
-        ).forEach { (mode, icon) ->
-          val selected = layoutMode == mode
-          Surface(
-            onClick = { onLayoutModeChange(mode) },
-            shape = CircleShape,
-            color = if (selected) cs.primary else Color.Transparent,
-            contentColor = if (selected) cs.onPrimary else cs.onSurfaceVariant,
-          ) {
-            Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-              Icon(icon, contentDescription = mode.name, modifier = Modifier.size(16.dp))
-            }
-          }
-        }
-      }
-    }
-  }
-}
-
-@Composable
-private fun HomeQuickPill(
-  icon: app.gyrolet.mpvrx.ui.icons.AppIcon,
-  label: String,
-  modifier: Modifier = Modifier,
-  onClick: () -> Unit,
-) {
-  val cs = MaterialTheme.colorScheme
-  val glass = app.gyrolet.mpvrx.ui.theme.LocalSoftGlassActive.current
-  val pillShape = CircleShape
+  val segments = summary.split("\u2022").map { it.trim() }.filter { it.isNotEmpty() }
+  if (segments.isEmpty()) return
   Surface(
-    shape = pillShape,
+    shape = CircleShape,
     color = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardColor(elevated = true, glass = glass),
     border = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardBorder(selected = false, glass = glass),
-    modifier = modifier.heightIn(min = 48.dp).clickable(onClick = onClick),
+    modifier =
+      modifier
+        .fillMaxWidth()
+        .then(app.gyrolet.mpvrx.ui.theme.ondaliraGlassSheenModifier(CircleShape, glass)),
   ) {
     Row(
-      modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
+      modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 5.dp),
       verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
     ) {
-      Icon(icon, contentDescription = null, modifier = Modifier.size(17.dp), tint = cs.primary)
-      Text(
-        text = label,
-        style = MaterialTheme.typography.labelSmall,
-        fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
-        color = cs.onSurface,
-        maxLines = 1,
-        softWrap = false,
-      )
+      Box(
+        modifier =
+          Modifier
+            .size(34.dp)
+            .background(
+              app.gyrolet.mpvrx.ui.browser.components.referenceSelectedTintColor(),
+              CircleShape,
+            ),
+        contentAlignment = Alignment.Center,
+      ) {
+        Icon(
+          imageVector = Icons.RoundedFilled.VideoLibrary,
+          contentDescription = null,
+          modifier = Modifier.size(18.dp),
+          tint = app.gyrolet.mpvrx.ui.browser.components.referenceSelectedTintContentColor(),
+        )
+      }
+      segments.forEachIndexed { index, segment ->
+        if (index > 0) {
+          VerticalDivider(
+            modifier = Modifier.height(20.dp).padding(horizontal = 2.dp),
+            color = cs.outlineVariant.copy(alpha = 0.55f),
+          )
+        }
+        val number = segment.substringBefore(' ')
+        val label = segment.substringAfter(' ', "")
+        Row(
+          modifier = Modifier.weight(segment.length + 4f).padding(horizontal = 4.dp, vertical = 4.dp),
+          horizontalArrangement = Arrangement.Center,
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          Text(
+            text = number,
+            style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+            fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold,
+            color = cs.onSurface,
+            maxLines = 1,
+            softWrap = false,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Visible,
+          )
+          if (label.isNotEmpty()) {
+            Text(
+              text = " $label",
+              style = MaterialTheme.typography.labelLarge,
+              fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
+              color = cs.onSurfaceVariant,
+              maxLines = 1,
+              softWrap = false,
+              overflow = androidx.compose.ui.text.style.TextOverflow.Visible,
+            )
+          }
+        }
+      }
     }
   }
 }

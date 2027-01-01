@@ -100,9 +100,6 @@ import app.gyrolet.mpvrx.ui.utils.rememberTabNavigation
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import org.koin.compose.koinInject
-import app.gyrolet.mpvrx.presentation.components.AppAlertDialog as AlertDialog
-import app.gyrolet.mpvrx.presentation.components.AppDialogTextButton as TextButton
-import app.gyrolet.mpvrx.presentation.components.AppTextField as OutlinedTextField
 import app.gyrolet.mpvrx.ui.utils.NavigationBackHandler as BackHandler
 
 /** Imported stream and archive lists stay with videos even when they carry audio entries. */
@@ -463,8 +460,18 @@ object PlaylistScreen : BottomOverlayAwareScreen {
     PlaylistActionSheet(
       isOpen = showPlaylistActionSheet,
       savedXtreamServerUrls = playlistsWithCount.mapNotNull { it.playlist.xtreamServerUrl },
+      existingPlaylistNames =
+        playlistsWithCount
+          .filter { !it.playlist.isAudio && !it.playlist.isM3uPlaylist && !it.playlist.isZipPlaylist }
+          .map { it.playlist.name },
       onDismiss = { showPlaylistActionSheet = false },
-      onCreatePlaylist = { name -> viewModel.createPlaylist(name) },
+      onCreatePlaylist = { name ->
+        val id = viewModel.createPlaylist(name)
+        // Open the new playlist straight away so songs/videos can be added without hunting
+        // for it in the list first (the audio create flow already did this).
+        if (id > 0) backStack.navigateTo(PlaylistDetailScreen(id.toInt()))
+        id
+      },
       onCreateM3UPlaylistFromFile = viewModel::createM3UPlaylistFromFile,
       onCreateZipPlaylist = viewModel::createZipPlaylist,
       onCreateM3UPlaylist = viewModel::createM3UPlaylist,
@@ -477,6 +484,10 @@ object PlaylistScreen : BottomOverlayAwareScreen {
         title = stringResource(R.string.ui_create_playlist),
         initialName = "",
         confirmLabel = stringResource(R.string.ui_create),
+        existingNames =
+          playlistsWithCount
+            .filter { it.playlist.isAudio && !it.playlist.isM3uPlaylist && !it.playlist.isZipPlaylist }
+            .map { it.playlist.name },
         onConfirm = { name ->
           showCreateAudioDialog = false
           scope.launch {
@@ -493,10 +504,19 @@ object PlaylistScreen : BottomOverlayAwareScreen {
         title = stringResource(R.string.ui_rename_playlist),
         initialName = target.name,
         confirmLabel = stringResource(R.string.rename),
+        existingNames =
+          playlistsWithCount
+            .filter {
+              it.playlist.isAudio == target.isAudio &&
+                it.playlist.id != target.id &&
+                !it.playlist.isM3uPlaylist &&
+                !it.playlist.isZipPlaylist
+            }
+            .map { it.playlist.name },
         onConfirm = { name ->
           renameTarget = null
           scope.launch {
-            viewModel.updatePlaylist(target.copy(name = name))
+            viewModel.renamePlaylist(target.id, name)
             selectionManager.clear()
           }
         },
@@ -534,40 +554,6 @@ object PlaylistScreen : BottomOverlayAwareScreen {
         itemNames = listOf(target.playlist.name),
       )
     }
-  }
-
-  @Composable
-  private fun PlaylistNameDialog(
-    title: String,
-    initialName: String,
-    confirmLabel: String,
-    onConfirm: (String) -> Unit,
-    onDismiss: () -> Unit,
-  ) {
-    var name by rememberSaveable { mutableStateOf(initialName) }
-    val trimmed = name.trim()
-    // "Favorites" is the reserved per-type favorites list; a second one would be undeletable.
-    val isValid = trimmed.isNotEmpty() && !trimmed.equals(PlaylistRepository.FAVORITES_PLAYLIST_NAME, ignoreCase = true)
-    AlertDialog(
-      onDismissRequest = onDismiss,
-      title = { Text(title) },
-      text = {
-        OutlinedTextField(
-          value = name,
-          onValueChange = { name = it },
-          label = { Text(stringResource(R.string.ui_playlist_name)) },
-          singleLine = true,
-          isError = trimmed.isNotEmpty() && !isValid,
-          modifier = Modifier.fillMaxWidth(),
-        )
-      },
-      confirmButton = {
-        TextButton(onClick = { onConfirm(trimmed) }, enabled = isValid) { Text(confirmLabel) }
-      },
-      dismissButton = {
-        TextButton(onClick = onDismiss) { Text(stringResource(R.string.generic_cancel)) }
-      },
-    )
   }
 
   @Composable
@@ -715,6 +701,18 @@ object PlaylistScreen : BottomOverlayAwareScreen {
                 onLongClick = { onPlaylistLongClick(playlistWithCount) },
                 onThumbClick = { onPlaylistClick(playlistWithCount) },
                 isGridMode = false,
+                onRenameClick =
+                  if (isPlaylistProtected(playlistWithCount)) {
+                    null
+                  } else {
+                    { onPlaylistRename(playlistWithCount) }
+                  },
+                onDeleteClick =
+                  if (isPlaylistProtected(playlistWithCount)) {
+                    null
+                  } else {
+                    { onPlaylistDelete(playlistWithCount) }
+                  },
               )
             }
           }

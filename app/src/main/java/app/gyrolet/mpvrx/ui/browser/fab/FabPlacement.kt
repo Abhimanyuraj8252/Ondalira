@@ -50,7 +50,7 @@ internal object FabPlacement {
     Modifier.windowInsetsPadding(overlayInsets()).then(padding(extraSpacing = ScaffoldSpacing))
 
   @Composable
-  fun overlayButton(clearance: Dp): Modifier =
+  fun overlayButton(clearance: Dp = LocalNavigationBarHeight.current): Modifier =
     Modifier
       .windowInsetsPadding(overlayInsets())
       .then(padding(extraSpacing = ScaffoldSpacing + MenuSpacing, clearance = clearance))

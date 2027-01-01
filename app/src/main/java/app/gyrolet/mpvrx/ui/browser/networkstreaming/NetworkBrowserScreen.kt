@@ -223,8 +223,9 @@ data class NetworkBrowserScreen(
         visible.filter(::isSelectable)
       }
 
-    // Membership set: the list also renders files the picker cannot add (e.g. .m3u), and toggling
-    // one would count it without getSelectedItems() ever returning it.
+    // Membership set: in normal browsing the list also renders files that cannot be added to a
+    // playlist (e.g. .m3u), and toggling one would count it without getSelectedItems() ever
+    // returning it. Picker mode hides such files entirely (see isVisibleNetworkMedia).
     val selectablePaths = remember(selectableVideos) { selectableVideos.mapTo(mutableSetOf()) { it.path } }
 
     // The picker writes straight into the playlist it was opened for; the ordinary browser has no
@@ -392,7 +393,16 @@ data class NetworkBrowserScreen(
       },
       bottomBar = {
         if (hasBottomAction) {
-          BrowserBottomActionButton(stringResource(R.string.playlist_add_videos_button, selectedFiles.size)) {
+          BrowserBottomActionButton(
+            stringResource(
+              if (isPickerMode && targetPlaylistIsAudio == true) {
+                R.string.playlist_add_songs_button
+              } else {
+                R.string.playlist_add_videos_button
+              },
+              selectedFiles.size,
+            ),
+          ) {
             if (isPickerMode) addSelectedToPlaylist() else addToPlaylistDialogOpen.value = true
           }
         }
@@ -410,8 +420,12 @@ data class NetworkBrowserScreen(
         manualGridColumnsEnabled = manualGridColumnsEnabled,
         videoGridColumnsPortrait = videoGridColumnsPortrait,
         videoGridColumnsLandscape = videoGridColumnsLandscape,
-        // Upstream added the manual-grid columns; the picker keeps overriding include-audio.
-        includeAudio = targetPlaylistIsAudio ?: showAudio,
+        // The picker filters by the target playlist's media type inside the content (see
+        // isVisibleNetworkMedia); include-audio stays the normal-browser preference and only
+        // decides a picker whose playlist type is unknown, matching isSelectable above.
+        includeAudio = showAudio,
+        isPickerMode = isPickerMode,
+        pickerIsAudio = targetPlaylistIsAudio,
         preserveServerOrder = orderedDlnaFolder,
         searchQuery = searchQuery,
         bottomClearance = if (hasBottomAction) 0.dp else LocalNavigationBarHeight.current,
@@ -436,12 +450,14 @@ data class NetworkBrowserScreen(
           }
         },
         onVideoLongClick = { video ->
-          // Playlist files are listed here but cannot be added to a playlist, so they must not
-          // open selection mode either.
+          // In normal browsing playlist files are listed but cannot be added to a playlist, so
+          // they must not open selection mode either. Picker mode does not list them at all.
           if (video.path in selectablePaths) selectionManager.handleLongClick(video)
         },
         isVideoSelected = { video -> selectionManager.isSelected(video) },
-        includeImages = includeImagesInBrowser,
+        // Images can never be added to a playlist, so the picker ignores the images preference;
+        // forcing it off also keeps media-type badges and the hidden-images hint out of the picker.
+        includeImages = !isPickerMode && includeImagesInBrowser,
         onImageClick = { image, visibleImages ->
           val index = visibleImages.indexOfFirst { it.path == image.path }
           if (index >= 0) {
@@ -581,6 +597,8 @@ private fun NetworkBrowserContent(
   videoGridColumnsPortrait: Int,
   videoGridColumnsLandscape: Int,
   includeAudio: Boolean,
+  isPickerMode: Boolean = false,
+  pickerIsAudio: Boolean? = null,
   preserveServerOrder: Boolean,
   searchQuery: String,
   bottomClearance: Dp,
@@ -598,6 +616,8 @@ private fun NetworkBrowserContent(
       if (preserveServerOrder) files else files.sortedForNetworkBrowser(networkSortType, networkSortOrder)
     }
 
+  // Search narrows by name first; the picker media-type filter is applied when the media/image
+  // runs are derived below, so searching cannot surface files the picker cannot add.
   val filteredFiles =
     remember(sortedFiles, searchQuery) {
       if (searchQuery.isBlank()) {
@@ -663,19 +683,30 @@ private fun NetworkBrowserContent(
     }
 
     else -> {
+      // Folders always stay listed so the picker can navigate into them; only the media run is
+      // restricted to the target playlist's type.
       val folders = remember(filteredFiles) { filteredFiles.filter { it.isDirectory } }
       val videos =
-        remember(filteredFiles, includeAudio) {
-          filteredFiles.filter { it.isPlayableNetworkMedia(includeAudio) || it.isNetworkPlaylistFile() }
+        remember(filteredFiles, includeAudio, isPickerMode, pickerIsAudio) {
+          filteredFiles.filter {
+            it.isVisibleNetworkMedia(
+              includeAudio = includeAudio,
+              isPickerMode = isPickerMode,
+              pickerIsAudio = pickerIsAudio,
+            )
+          }
         }
       val videoIndices = remember(videos) { videos.mapIndexed { index, file -> file.path to index }.toMap() }
       val images =
-        remember(filteredFiles, includeImages) {
-          if (includeImages) filteredFiles.filter { it.isNetworkImageFile() } else emptyList()
+        remember(filteredFiles, includeImages, isPickerMode) {
+          filteredFiles.filter {
+            it.isVisibleNetworkImage(includeImages = includeImages, isPickerMode = isPickerMode)
+          }
         }
       // Images hidden by the toggle still count as "the folder has content" — reporting an empty
-      // folder here would be wrong and leaves the user no way to discover the toggle.
-      val hasHiddenImages = !includeImages && filteredFiles.any { it.isNetworkImageFile() }
+      // folder here would be wrong and leaves the user no way to discover the toggle. In picker
+      // mode images are excluded by design, so the hint must not appear there.
+      val hasHiddenImages = !isPickerMode && !includeImages && filteredFiles.any { it.isNetworkImageFile() }
       if (folders.isEmpty() && videos.isEmpty() && images.isEmpty()) {
         Box(
           modifier = modifier.fillMaxSize(),
@@ -683,9 +714,22 @@ private fun NetworkBrowserContent(
         ) {
           EmptyState(
             icon = Icons.RoundedFilled.Image,
-            title = stringResource(R.string.ui_no_items),
+            title =
+              stringResource(
+                when {
+                  isPickerMode && pickerIsAudio == true -> R.string.playlist_add_songs_empty_title
+                  isPickerMode && pickerIsAudio == false -> R.string.playlist_add_videos_empty_title
+                  else -> R.string.ui_no_items
+                },
+              ),
             message =
               when {
+                // A folder full of the other media type is simply empty for this picker.
+                isPickerMode && pickerIsAudio == true ->
+                  stringResource(R.string.playlist_add_songs_empty_message)
+                isPickerMode && pickerIsAudio == false ->
+                  stringResource(R.string.playlist_add_videos_empty_message)
+                isPickerMode -> stringResource(R.string.ui_folder_no_media)
                 hasHiddenImages -> stringResource(R.string.ui_folder_only_images_hidden)
                 includeImages -> stringResource(R.string.ui_folder_no_media)
                 else -> stringResource(R.string.ui_folder_no_videos_or_folders)

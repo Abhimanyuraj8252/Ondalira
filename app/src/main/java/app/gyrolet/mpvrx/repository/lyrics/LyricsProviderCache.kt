@@ -1,3 +1,12 @@
+/*
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as published
+ * by the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ */
+
 package app.gyrolet.mpvrx.repository.lyrics
 
 import android.util.AtomicFile
@@ -10,8 +19,19 @@ import kotlinx.serialization.json.Json
 import java.io.File
 import java.security.MessageDigest
 
+/**
+ * Saved online answers, one file per track+provider, so a synced copy
+ * fetched once keeps highlighting offline on every later play.
+ *
+ * [directory] is permanent app storage (filesDir): the cache directory
+ * Android may purge under storage pressure is exactly where an offline
+ * copy must not live. [legacyDirectory] is that old cache-dir location,
+ * read as a fallback (and cleaned up per provider on rewrite) so copies
+ * saved by older builds survive the move.
+ */
 internal class LyricsProviderCache(
   private val directory: File,
+  private val legacyDirectory: File? = null,
 ) {
   @Serializable
   private data class Entry(
@@ -27,6 +47,7 @@ internal class LyricsProviderCache(
     val key = trackKey(mediaPath)
     LyricsProvider.entries.forEach { provider ->
       AtomicFile(File(directory, "${key}_${provider.name}.json")).delete()
+      legacyDirectory?.let { AtomicFile(File(it, "${key}_${provider.name}.json")).delete() }
     }
   }
 
@@ -38,6 +59,9 @@ internal class LyricsProviderCache(
   ) {
     if (mediaPath.isBlank()) return
     AtomicFile(File(directory, "${trackKey(mediaPath)}_${provider.name}.json")).delete()
+    legacyDirectory?.let {
+      AtomicFile(File(it, "${trackKey(mediaPath)}_${provider.name}.json")).delete()
+    }
   }
 
   @Synchronized
@@ -46,26 +70,42 @@ internal class LyricsProviderCache(
     val trackKey = trackKey(mediaPath)
     return buildMap {
       LyricsProvider.available.forEach { provider ->
-        val file = File(directory, "${trackKey}_${provider.name}.json")
-        if (!file.exists() && !File("${file.path}.bak").exists()) return@forEach
-        val atomicFile = AtomicFile(file)
-        try {
-          val entry =
-            atomicFile.openRead().use { input ->
-              require(input.channel.size() <= MAX_ENTRY_BYTES)
-              json.decodeFromString<Entry>(input.readBytes().toString(Charsets.UTF_8))
-            }
-          if (entry.mediaPath == mediaPath && entry.provider == provider.name && entry.lyrics.isValid()) {
-            put(provider, entry.lyrics)
-            file.setLastModified(System.currentTimeMillis())
-          } else {
-            atomicFile.delete()
-          }
-        } catch (error: Exception) {
-          Log.w(TAG, "Unable to read saved provider lyrics", error)
-          atomicFile.delete()
-        }
+        val name = "${trackKey}_${provider.name}.json"
+        // Permanent copy wins; the legacy cache-dir copy is the
+        // fallback for tracks saved before the move.
+        val lyrics =
+          readEntry(File(directory, name), mediaPath, provider)
+            ?: legacyDirectory?.let { readEntry(File(it, name), mediaPath, provider) }
+        if (lyrics != null) put(provider, lyrics)
       }
+    }
+  }
+
+  /** One saved answer from [file], or null (dropping a corrupt/mismatched file). */
+  private fun readEntry(
+    file: File,
+    mediaPath: String,
+    provider: LyricsProvider,
+  ): Lyrics? {
+    if (!file.exists() && !File("${file.path}.bak").exists()) return null
+    val atomicFile = AtomicFile(file)
+    return try {
+      val entry =
+        atomicFile.openRead().use { input ->
+          require(input.channel.size() <= MAX_ENTRY_BYTES)
+          json.decodeFromString<Entry>(input.readBytes().toString(Charsets.UTF_8))
+        }
+      if (entry.mediaPath == mediaPath && entry.provider == provider.name && entry.lyrics.isValid()) {
+        file.setLastModified(System.currentTimeMillis())
+        entry.lyrics
+      } else {
+        atomicFile.delete()
+        null
+      }
+    } catch (error: Exception) {
+      Log.w(TAG, "Unable to read saved provider lyrics", error)
+      atomicFile.delete()
+      null
     }
   }
 
@@ -88,6 +128,10 @@ internal class LyricsProviderCache(
       } catch (error: Exception) {
         file.failWrite(output)
         throw error
+      }
+      // The permanent copy now exists; the purgeable legacy twin goes.
+      legacyDirectory?.let {
+        AtomicFile(File(it, "${trackKey(mediaPath)}_${provider.name}.json")).delete()
       }
       trim()
     } catch (error: Exception) {

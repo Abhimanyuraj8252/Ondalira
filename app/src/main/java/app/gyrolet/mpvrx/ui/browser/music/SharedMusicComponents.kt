@@ -62,7 +62,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import app.gyrolet.mpvrx.R
 import app.gyrolet.mpvrx.preferences.BrowserPreferences
 import app.gyrolet.mpvrx.preferences.VideoSwipeAction
@@ -88,6 +87,7 @@ import app.gyrolet.mpvrx.ui.theme.AppShapeScale
 import app.gyrolet.mpvrx.ui.tv.tvFocusMemory
 import org.koin.compose.koinInject
 import app.gyrolet.mpvrx.ui.theme.OndaliraSurface
+import app.gyrolet.mpvrx.ui.theme.OndaliraText
 
 /**
  * Deterministic themed gradient + emblem for tracks/albums without artwork, so tiles never
@@ -198,10 +198,12 @@ fun SharedMusicTrackListItem(
         .mediaCardClickable(onClick = onClick, onLongClick = onLongClick),
     shape = cardShape,
     border =
-      when {
-        isSelected -> BorderStroke(1.2.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.72f))
-        isPlaying -> BorderStroke(0.9.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.42f))
-        else -> null
+      // Selected is fill-only (animatedSelectionColor); only the playing row
+      // keeps a primary edge so it stays distinct from a merely selected row.
+      if (isPlaying && !isSelected) {
+        BorderStroke(0.9.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.42f))
+      } else {
+        null
       },
     colors =
       CardDefaults.cardColors(
@@ -222,11 +224,11 @@ fun SharedMusicTrackListItem(
       modifier =
         Modifier
           .fillMaxWidth()
-          .heightIn(min = 64.dp)
-          .padding(horizontal = 12.dp, vertical = 4.dp),
+          .heightIn(min = 72.dp)
+          .padding(horizontal = 12.dp, vertical = 6.dp),
       verticalAlignment = Alignment.CenterVertically,
     ) {
-      val itemArtSize = if (isCircular) (coverArtSizeDp * 1.3f).toInt().coerceAtLeast(48).dp else coverArtSizeDp.dp
+      val itemArtSize = if (isCircular) (coverArtSizeDp * 1.15f).toInt().coerceIn(48, 60).dp else coverArtSizeDp.dp
       Box(
         modifier =
           Modifier
@@ -295,10 +297,15 @@ fun SharedMusicTrackListItem(
       Column(modifier = Modifier.weight(1f)) {
         Text(
           text = title,
-          style = if (isPlaying) MaterialTheme.typography.titleMediumEmphasized else MaterialTheme.typography.titleMedium,
+          style = OndaliraText.cardTitle,
           maxLines = 1,
           overflow = TextOverflow.Ellipsis,
-          color = MaterialTheme.colorScheme.onSurface,
+          color =
+            if (isPlaying) {
+              MaterialTheme.colorScheme.primary
+            } else {
+              MaterialTheme.colorScheme.onSurface
+            },
         )
         if (!subtitle.isNullOrBlank()) {
           Text(
@@ -468,11 +475,7 @@ fun SharedMusicGridCard(
         Text(
           text = title,
           style =
-            if (isCircular) {
-              MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold)
-            } else {
-              MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold)
-            },
+            OndaliraText.cardTitleSmall,
           maxLines = 2,
           overflow = TextOverflow.Ellipsis,
           color = MaterialTheme.colorScheme.onSurface,
@@ -495,8 +498,10 @@ fun SharedMusicGridCard(
         if (!thirdLine.isNullOrBlank()) {
           Text(
             text = thirdLine,
-            style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+            style = OndaliraText.chipLabel,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
             textAlign = if (isCircular) TextAlign.Center else TextAlign.Start,
             modifier = Modifier.fillMaxWidth(),
           )
@@ -537,7 +542,7 @@ fun SharedMusicSectionHeader(
       )
       Text(
         text = title,
-        style = MaterialTheme.typography.titleLargeEmphasized.copy(fontWeight = FontWeight.Bold, letterSpacing = (-0.2).sp),
+        style = OndaliraText.sectionTitle,
         color = cs.onSurface,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
@@ -637,7 +642,7 @@ fun <T> SharedCompactTrackGridSection(
           Column(modifier = Modifier.weight(1f)) {
             Text(
               text = getTitle(track),
-              style = MaterialTheme.typography.bodyMediumEmphasized,
+              style = OndaliraText.cardTitleSmall,
               color = MaterialTheme.colorScheme.onSurface,
               maxLines = 1,
               overflow = TextOverflow.Ellipsis,
@@ -754,6 +759,7 @@ fun SharedMusicDetailHeader(
         Text(
           text = title,
           style = MaterialTheme.typography.headlineSmallEmphasized,
+          color = MaterialTheme.colorScheme.onSurface,
           maxLines = 3,
           overflow = TextOverflow.Ellipsis,
         )

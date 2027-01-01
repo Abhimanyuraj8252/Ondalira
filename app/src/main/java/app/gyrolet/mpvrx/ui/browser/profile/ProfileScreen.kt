@@ -37,7 +37,6 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -95,7 +94,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathFillType
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
@@ -128,7 +126,6 @@ import app.gyrolet.mpvrx.preferences.ProfileSection
 import app.gyrolet.mpvrx.preferences.preference.collectAsState
 import app.gyrolet.mpvrx.preferences.visibleProfileItems
 import app.gyrolet.mpvrx.presentation.Screen
-import app.gyrolet.mpvrx.presentation.components.LiquidGlassSurface
 import app.gyrolet.mpvrx.presentation.components.ResponsiveBottomSheet
 import app.gyrolet.mpvrx.presentation.components.pullrefresh.PullRefreshBox
 import app.gyrolet.mpvrx.ui.browser.LocalNavigationBarHeight
@@ -157,12 +154,9 @@ import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.player.controls.components.tvFocusHighlight
 import app.gyrolet.mpvrx.ui.preferences.PreferencesScreen
 import app.gyrolet.mpvrx.ui.preferences.ProfileWatchStatistics
-import app.gyrolet.mpvrx.ui.theme.AppConnectedShapeTokens
 import app.gyrolet.mpvrx.ui.theme.AppMotion
 import app.gyrolet.mpvrx.ui.theme.AppShapeScale
-import app.gyrolet.mpvrx.ui.theme.ConnectedLayout
 import app.gyrolet.mpvrx.ui.theme.onWallpaper
-import app.gyrolet.mpvrx.ui.theme.rememberConnectedShape
 import app.gyrolet.mpvrx.ui.theme.wallpaperAwareBackgroundColor
 import app.gyrolet.mpvrx.ui.utils.LocalBackStack
 import app.gyrolet.mpvrx.ui.utils.navigateTo
@@ -185,7 +179,7 @@ import app.gyrolet.mpvrx.ui.theme.OndaliraSurface
 private const val SHELF_LIMIT = 15
 private const val AVATAR_FILE_PREFIX = "profile_avatar_"
 private const val AVATAR_SIZE_PX = 512
-private val SHELF_VIDEO_CARD_WIDTH = 214.dp
+private val SHELF_VIDEO_CARD_WIDTH = 172.dp
 private val SHELF_AUDIO_CARD_WIDTH = 120.dp
 private val NewestVideoFirst = compareByDescending<Video> { it.dateAdded }.thenBy { it.path }
 
@@ -386,14 +380,11 @@ object ProfileScreen : Screen {
               } else {
                 Row(
                   verticalAlignment = Alignment.CenterVertically,
-                  horizontalArrangement = Arrangement.spacedBy(8.dp),
+                  horizontalArrangement = Arrangement.spacedBy(10.dp),
                   modifier = Modifier.padding(start = 8.dp),
                 ) {
-                  Image(
-                    painter = androidx.compose.ui.res.painterResource(R.drawable.ondalira_dragon),
-                    contentDescription = null,
-                    modifier = Modifier.size(34.dp),
-                  )
+                  // Same shared logo/size as the Music/Network/Tools header.
+                  app.gyrolet.mpvrx.presentation.components.OndaliraLogo(size = 40.dp)
                   Text(
                     text = stringResource(R.string.app_name),
                     style = MaterialTheme.typography.headlineSmall,
@@ -430,7 +421,7 @@ object ProfileScreen : Screen {
             app.gyrolet.mpvrx.ui.browser.components.OndaliraSectionTitleRow(
               title = stringResource(R.string.ui_profile),
               icon = Icons.RoundedFilled.Person,
-              iconTint = MaterialTheme.colorScheme.primary,
+              iconTint = MaterialTheme.colorScheme.tertiary,
             )
           }
           item(key = "profile_overview") {
@@ -465,6 +456,7 @@ object ProfileScreen : Screen {
                 item(key = "recents_header", contentType = "section_header") {
                   SectionHeader(
                     title = stringResource(R.string.pref_advanced_enable_recently_played_title),
+                    icon = Icons.RoundedFilled.History,
                     count = if (enableRecentlyPlayed) recentItems.size else null,
                     onViewAll = { backStack.navigateTo(RecentlyPlayedScreen) },
                   )
@@ -550,6 +542,7 @@ object ProfileScreen : Screen {
                 item(key = "recently_added_header", contentType = "section_header") {
                   SectionHeader(
                     title = stringResource(R.string.profile_recently_added),
+                    icon = Icons.RoundedFilled.Movie,
                     count = recentlyAdded.size,
                   )
                 }
@@ -594,6 +587,7 @@ object ProfileScreen : Screen {
                 item(key = "playlists_header", contentType = "section_header") {
                   SectionHeader(
                     title = stringResource(R.string.ui_playlists),
+                    icon = Icons.RoundedFilled.QueueMusic,
                     count = playlists.size,
                     onViewAll = { backStack.navigateTo(PlaylistScreen) },
                   )
@@ -636,6 +630,7 @@ object ProfileScreen : Screen {
                 item(key = "snapshots_header", contentType = "section_header") {
                   SectionHeader(
                     title = stringResource(R.string.ui_snapshots),
+                    icon = Icons.RoundedFilled.Image,
                     count = snapshots.size,
                     onViewAll = { backStack.navigateTo(SnapshotScreen) },
                   )
@@ -677,6 +672,33 @@ object ProfileScreen : Screen {
                   ProfileWatchStatistics()
                 }
               }
+            }
+          }
+
+          // Board footer: Preferences and Edit Profile as two outlined pill buttons.
+          item(key = "profile_footer_actions") {
+            Row(
+              modifier =
+                Modifier
+                  .fillMaxWidth()
+                  .padding(horizontal = horizontalShelfPadding, vertical = 18.dp),
+              horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+              ProfileFooterButton(
+                label = stringResource(R.string.ui_settings),
+                icon = Icons.RoundedFilled.Settings,
+                onClick = { backStack.navigateTo(PreferencesScreen) },
+                modifier = Modifier.weight(1f),
+              )
+              ProfileFooterButton(
+                label = stringResource(R.string.profile_edit),
+                icon = Icons.RoundedFilled.Edit,
+                onClick = {
+                  haptics.tick()
+                  showProfileDialog = true
+                },
+                modifier = Modifier.weight(1f),
+              )
             }
           }
         }
@@ -818,313 +840,118 @@ internal fun ProfileOverviewCard(
   val isTablet = configuration.smallestScreenWidthDp >= 600
   val colors = MaterialTheme.colorScheme
   val horizontalPadding = if (isTablet) 24.dp else 16.dp
-  Column(
-    modifier = Modifier.fillMaxWidth().padding(horizontal = horizontalPadding, vertical = 10.dp),
-    verticalArrangement = Arrangement.spacedBy(14.dp),
-  ) {
-    // Clean Profile Hero Card matching approved Core Workspace board
-    val glass = app.gyrolet.mpvrx.ui.theme.LocalSoftGlassActive.current
-    Surface(
-      modifier = Modifier.fillMaxWidth().tvFocusHighlight(RoundedCornerShape(22.dp)),
-      color = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardColor(glass = glass),
-      shape = RoundedCornerShape(22.dp),
-      border = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardBorder(selected = false, glass = glass),
-    ) {
-      Column(
-        modifier = Modifier.fillMaxWidth(),
-      ) {
-        Row(
-          modifier =
-            Modifier
-              .fillMaxWidth()
-              .clickable(onClick = onEditProfile)
-              .padding(horizontal = 18.dp, vertical = 18.dp),
-          horizontalArrangement = Arrangement.spacedBy(14.dp),
-          verticalAlignment = Alignment.CenterVertically,
-        ) {
-          Box(
-            modifier =
-              Modifier
-                .background(colors.primary.copy(alpha = 0.25f), CircleShape)
-                .padding(2.dp),
-          ) {
-            ProfileAvatar(
-              size = if (isTablet) 76.dp else 62.dp,
-              tint = colors.primary,
-              containerColor = OndaliraSurface.cardColor(elevated = true),
-              contentDescription = null,
-            )
-          }
-          Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(
-              text = name.ifBlank { stringResource(R.string.ui_profile) },
-              modifier = Modifier.semantics { heading() },
-              style = MaterialTheme.typography.headlineSmall,
-              fontWeight = FontWeight.ExtraBold,
-              color = colors.onSurface,
-              maxLines = 1,
-              overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-              "Personal Media Hub",
-              style = MaterialTheme.typography.bodySmall,
-              color = colors.onSurfaceVariant,
-              maxLines = 1,
-            )
-          }
-          Surface(
-            onClick = onEditProfile,
-            shape = CircleShape,
-            color = OndaliraSurface.cardColor(elevated = true),
-            border = OndaliraSurface.cardBorder(),
-            contentColor = colors.onSurface,
-          ) {
-            Row(
-              modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-              verticalAlignment = Alignment.CenterVertically,
-              horizontalArrangement = Arrangement.spacedBy(5.dp),
-            ) {
-              Icon(Icons.RoundedFilled.Edit, contentDescription = null, modifier = Modifier.size(14.dp), tint = colors.primary)
-              Text(
-                text = stringResource(R.string.profile_edit),
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                softWrap = false,
-              )
-            }
-          }
-        }
-
-        // Hairline divider
-        Box(
-          modifier =
-            Modifier
-              .fillMaxWidth()
-              .padding(horizontal = 18.dp)
-              .height(0.75.dp)
-              .background(colors.outlineVariant.copy(alpha = 0.25f)),
-        )
-
-        // Integrated 3-Stat Library Strip
-        Row(
-          modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
-          verticalAlignment = Alignment.CenterVertically,
-        ) {
-          ProfileHeroStat(
-            value = recentCount,
-            label = stringResource(R.string.ui_recents),
-            accent = colors.primary,
-            onClick = onRecents,
-            modifier = Modifier.weight(1f),
-          )
-          Box(Modifier.width(0.75.dp).height(30.dp).background(colors.outlineVariant.copy(alpha = 0.22f)))
-          ProfileHeroStat(
-            value = playlistCount,
-            label = stringResource(R.string.ui_playlists),
-            accent = colors.secondary,
-            onClick = onPlaylists,
-            modifier = Modifier.weight(1f),
-          )
-          Box(Modifier.width(0.75.dp).height(30.dp).background(colors.outlineVariant.copy(alpha = 0.22f)))
-          ProfileHeroStat(
-            value = snapshotCount,
-            label = stringResource(R.string.ui_snapshots),
-            accent = colors.tertiary,
-            onClick = onSnapshots,
-            modifier = Modifier.weight(1f),
-          )
-        }
-      }
-    }
-
-    Row(
-      modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp),
-      verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-      Box(Modifier.size(7.dp).clip(CircleShape).background(colors.primary))
-      Text(
-        "Quick Access",
-        style = MaterialTheme.typography.titleSmall,
-        fontWeight = FontWeight.Bold,
-        color = colors.onSurface,
-        modifier = Modifier.semantics { heading() },
-      )
-    }
-
-    val shortcuts =
-      listOf(
-        ProfileShortcutDestination(
-          Icons.RoundedFilled.VideoLibrary,
-          "Watch Inbox",
-          null,
-          colors.primary,
-          onWatchInbox,
-        ),
-        ProfileShortcutDestination(
-          Icons.RoundedFilled.Download,
-          stringResource(R.string.downloads_title),
-          null,
-          colors.secondary,
-          onDownloads,
-        ),
-        ProfileShortcutDestination(
-          Icons.RoundedFilled.AutoAwesome,
-          stringResource(R.string.ond_plugins),
-          null,
-          colors.tertiary,
-          onPlugins,
-        ),
-        ProfileShortcutDestination(
-          Icons.RoundedFilled.BringYourOwnIp,
-          stringResource(R.string.ui_network),
-          null,
-          colors.primary,
-          onNetwork,
-        ),
-      )
-
-    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-      val columns = if (maxWidth >= 540.dp) 4 else 2
-      Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        shortcuts.chunked(columns).forEach { rowShortcuts ->
-          Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-          ) {
-            rowShortcuts.forEach { shortcut ->
-              ProfileShortcutTile(
-                icon = shortcut.icon,
-                label = shortcut.label,
-                count = shortcut.count,
-                containerColor = OndaliraSurface.cardColor(),
-                contentColor = shortcut.accent,
-                onClick = shortcut.onClick,
-                shape = RoundedCornerShape(18.dp),
-                modifier = Modifier.weight(1f),
-              )
-            }
-            repeat(columns - rowShortcuts.size) {
-              Spacer(modifier = Modifier.weight(1f))
-            }
-          }
-        }
-      }
-    }
-  }
-}
-
-@Composable
-private fun ProfileHeroStat(
-  value: Int,
-  label: String,
-  accent: Color,
-  onClick: () -> Unit,
-  modifier: Modifier = Modifier,
-) {
-  Column(
-    modifier =
-      modifier
-        .clip(RoundedCornerShape(14.dp))
-        .clickable(onClick = onClick)
-        .padding(vertical = 10.dp, horizontal = 4.dp),
-    horizontalAlignment = Alignment.CenterHorizontally,
-    verticalArrangement = Arrangement.spacedBy(2.dp),
-  ) {
-    Text(
-      text = value.toString(),
-      style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"),
-      fontWeight = FontWeight.ExtraBold,
-      color = accent,
-      maxLines = 1,
-    )
-    Text(
-      text = label,
-      style = MaterialTheme.typography.labelSmall,
-      color = MaterialTheme.colorScheme.onSurfaceVariant,
-      maxLines = 1,
-      overflow = TextOverflow.Ellipsis,
-    )
-  }
-}
-
-/** Existing destinations and counts, with geometry kept separate from navigation behavior. */
-private data class ProfileShortcutDestination(
-  val icon: AppIcon,
-  val label: String,
-  val count: Int?,
-  val accent: Color,
-  val onClick: () -> Unit,
-)
-
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-private fun ProfileShortcutTile(
-  icon: AppIcon,
-  label: String,
-  count: Int?,
-  containerColor: Color,
-  contentColor: Color,
-  onClick: () -> Unit,
-  shape: Shape,
-  modifier: Modifier = Modifier,
-) {
   val glass = app.gyrolet.mpvrx.ui.theme.LocalSoftGlassActive.current
-  val tileShape = RoundedCornerShape(18.dp)
+  // Identity card from the Core Workspace Profile board: avatar, bold name, muted
+  // library summary and an outlined Edit Profile pill. Counts and shortcuts live in
+  // their own sections below, exactly as on the board.
   Surface(
-    onClick = onClick,
-    shape = tileShape,
-    color = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardColor(glass = glass),
-    contentColor = contentColor,
-    border = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardBorder(selected = false, glass = glass),
     modifier =
-      modifier
-        .heightIn(min = 66.dp)
-        .tvFocusHighlight(tileShape),
+      Modifier
+        .fillMaxWidth()
+        .padding(horizontal = horizontalPadding, vertical = 8.dp)
+        .tvFocusHighlight(RoundedCornerShape(24.dp)),
+    color = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardColor(glass = glass),
+    shape = RoundedCornerShape(24.dp),
+    border = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardBorder(selected = false, glass = glass),
   ) {
     Row(
-      modifier = Modifier.padding(horizontal = 12.dp, vertical = 11.dp),
+      modifier =
+        Modifier
+          .fillMaxWidth()
+          .clickable(onClick = onEditProfile)
+          .padding(horizontal = 18.dp, vertical = 16.dp),
+      horizontalArrangement = Arrangement.spacedBy(14.dp),
       verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-      Surface(
-        shape = RoundedCornerShape(11.dp),
-        color = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.softAccentPillColor(contentColor, glass),
-        contentColor = contentColor,
-        modifier = Modifier.size(36.dp),
-      ) {
-        Box(contentAlignment = Alignment.Center) {
-          Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
-        }
-      }
-      Column(
-        modifier = Modifier.weight(1f),
-        verticalArrangement = Arrangement.spacedBy(1.dp),
-      ) {
-        if (count != null) {
-          Text(
-            text = count.toString(),
-            style = MaterialTheme.typography.titleMediumEmphasized.copy(fontFeatureSettings = "tnum"),
-            color = MaterialTheme.colorScheme.onSurface,
-          )
-        }
+      ProfileAvatar(
+        size = if (isTablet) 76.dp else 64.dp,
+        tint = colors.tertiary,
+        containerColor = OndaliraSurface.cardColor(elevated = true),
+        contentDescription = null,
+      )
+      Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
         Text(
-          text = label,
-          style =
-            if (count ==
-              null
-            ) {
-              MaterialTheme.typography.titleSmallEmphasized
-            } else {
-              MaterialTheme.typography.labelMedium
-            },
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
-          maxLines = 2,
+          text = name.ifBlank { stringResource(R.string.ui_profile) },
+          modifier = Modifier.semantics { heading() },
+          style = MaterialTheme.typography.headlineSmall,
+          fontWeight = FontWeight.ExtraBold,
+          color = colors.onSurface,
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+          text =
+            "$recentCount ${stringResource(R.string.ui_recents)} \u2022 " +
+              "$playlistCount ${stringResource(R.string.ui_playlists)} \u2022 " +
+              "$snapshotCount ${stringResource(R.string.ui_snapshots)}",
+          style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+          color = colors.onSurfaceVariant,
+          maxLines = 1,
           overflow = TextOverflow.Ellipsis,
         )
       }
+      Surface(
+        onClick = onEditProfile,
+        shape = CircleShape,
+        color = Color.Transparent,
+        border = OndaliraSurface.cardBorder(),
+        contentColor = colors.onSurface,
+      ) {
+        Row(
+          modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+          Icon(
+            Icons.RoundedFilled.Edit,
+            contentDescription = null,
+            modifier = Modifier.size(15.dp),
+            tint = colors.tertiary,
+          )
+          Text(
+            text = stringResource(R.string.profile_edit),
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            softWrap = false,
+          )
+        }
+      }
+    }
+  }
+}
 
+
+@Composable
+private fun ProfileFooterButton(
+  label: String,
+  icon: AppIcon,
+  onClick: () -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  val glass = app.gyrolet.mpvrx.ui.theme.LocalSoftGlassActive.current
+  Surface(
+    onClick = onClick,
+    shape = CircleShape,
+    color = OndaliraSurface.cardColor(glass = glass),
+    border = OndaliraSurface.cardBorder(selected = false, glass = glass),
+    contentColor = MaterialTheme.colorScheme.onSurface,
+    modifier = modifier.heightIn(min = 52.dp),
+  ) {
+    Row(
+      modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+    ) {
+      Icon(imageVector = icon, contentDescription = null, modifier = Modifier.size(19.dp))
+      Text(
+        text = label,
+        style = MaterialTheme.typography.labelLarge,
+        fontWeight = FontWeight.Bold,
+        maxLines = 1,
+        softWrap = false,
+        overflow = TextOverflow.Ellipsis,
+      )
     }
   }
 }
@@ -1134,6 +961,7 @@ private fun ProfileShortcutTile(
 private fun SectionHeader(
   title: String,
   count: Int? = null,
+  icon: AppIcon? = null,
   onViewAll: (() -> Unit)? = null,
 ) {
   val configuration = LocalConfiguration.current
@@ -1153,14 +981,25 @@ private fun SectionHeader(
   ) {
     Row(
       verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.spacedBy(8.dp),
+      horizontalArrangement = Arrangement.spacedBy(9.dp),
       modifier = Modifier.weight(1f),
     ) {
+      if (icon != null) {
+        Icon(
+          imageVector = icon,
+          contentDescription = null,
+          modifier = Modifier.size(23.dp),
+          tint = MaterialTheme.colorScheme.tertiary,
+        )
+      }
       Text(
         text = title,
         modifier = Modifier.weight(1f, fill = false).semantics { heading() },
-        style = MaterialTheme.typography.titleMediumEmphasized,
+        style = MaterialTheme.typography.titleLarge,
+        fontWeight = FontWeight.ExtraBold,
         color = MaterialTheme.colorScheme.onSurface,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
       )
       if (count != null && count > 0) {
         Surface(
@@ -1185,11 +1024,17 @@ private fun SectionHeader(
       ) {
         Text(
           stringResource(R.string.profile_view_all),
-          style = MaterialTheme.typography.labelMedium,
-          fontWeight = FontWeight.SemiBold,
+          style = MaterialTheme.typography.labelLarge,
+          fontWeight = FontWeight.Bold,
+          color = MaterialTheme.colorScheme.tertiary,
         )
         Spacer(Modifier.width(2.dp))
-        Icon(Icons.RoundedFilled.ChevronRight, contentDescription = null, modifier = Modifier.size(16.dp))
+        Icon(
+          Icons.RoundedFilled.ChevronRight,
+          contentDescription = null,
+          modifier = Modifier.size(17.dp),
+          tint = MaterialTheme.colorScheme.tertiary,
+        )
       }
     }
   }
@@ -1256,7 +1101,7 @@ private fun ShelfCard(
   frame: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit,
 ) {
   val cardWidth = if (isAudio) SHELF_AUDIO_CARD_WIDTH else SHELF_VIDEO_CARD_WIDTH
-  val cardShape = if (isAudio) RoundedCornerShape(16.dp) else RoundedCornerShape(14.dp)
+  val cardShape = RoundedCornerShape(18.dp)
   val aspectRatio = if (isAudio) 1f else (16f / 9f)
 
   Column(
@@ -1283,7 +1128,7 @@ private fun ShelfCard(
     ) {
       Text(
         text = title,
-        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
         color = MaterialTheme.colorScheme.onSurface,
         maxLines = if (subtitle == null) 2 else 1,
         overflow = TextOverflow.Ellipsis,
@@ -1392,7 +1237,7 @@ private fun RecentVideoCard(
       LinearProgressIndicator(
         progress = { progress },
         modifier = Modifier.fillMaxWidth().height(3.dp).align(Alignment.BottomCenter),
-        color = MaterialTheme.colorScheme.primary,
+        color = MaterialTheme.colorScheme.tertiary,
         trackColor = Color.Black.copy(alpha = 0.35f),
       )
     }

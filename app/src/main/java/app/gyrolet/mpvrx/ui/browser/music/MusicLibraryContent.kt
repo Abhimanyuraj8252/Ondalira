@@ -47,17 +47,13 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FloatingActionButtonMenu
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PlainTooltip
-import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleFloatingActionButtonDefaults.animateIcon
 import androidx.compose.material3.TooltipAnchorPosition
@@ -116,8 +112,6 @@ import app.gyrolet.mpvrx.presentation.components.PlayerSheetAction
 import app.gyrolet.mpvrx.presentation.components.RemoteImage
 import app.gyrolet.mpvrx.presentation.components.ResponsiveBottomSheet
 import app.gyrolet.mpvrx.presentation.components.captureLiquidGlassBackdrop
-import app.gyrolet.mpvrx.ui.liquidglass.connectedGlassRim
-import app.gyrolet.mpvrx.ui.liquidglass.liquidGlassActive
 import app.gyrolet.mpvrx.presentation.components.pullrefresh.PullRefreshBox
 import app.gyrolet.mpvrx.ui.browser.LocalNavigationBarHeight
 import app.gyrolet.mpvrx.ui.browser.MainScreen
@@ -130,7 +124,6 @@ import app.gyrolet.mpvrx.ui.browser.cards.mediaCardClickable
 import app.gyrolet.mpvrx.ui.browser.cards.mediaSelectionNeighbors
 import app.gyrolet.mpvrx.ui.browser.cards.rememberMediaSelectionShape
 import app.gyrolet.mpvrx.ui.browser.components.BrowserBottomBar
-import app.gyrolet.mpvrx.ui.browser.components.BrowserHeaderCornerRadius
 import app.gyrolet.mpvrx.ui.browser.components.BrowserHeaderShape
 import app.gyrolet.mpvrx.ui.browser.components.BrowserTopBar
 import app.gyrolet.mpvrx.ui.browser.components.ExpressiveScrollBar
@@ -150,6 +143,7 @@ import app.gyrolet.mpvrx.ui.browser.dialogs.FolderSortDialog
 import app.gyrolet.mpvrx.ui.browser.dialogs.MusicSortDialog
 import app.gyrolet.mpvrx.ui.browser.dialogs.rememberSelectionInfoAction
 import app.gyrolet.mpvrx.ui.browser.dialogs.toPlaylistCandidates
+import app.gyrolet.mpvrx.ui.browser.fab.AppFabMenu
 import app.gyrolet.mpvrx.ui.browser.fab.AppFabMenuItem
 import app.gyrolet.mpvrx.ui.browser.fab.AppToggleFab
 import app.gyrolet.mpvrx.ui.browser.fab.FabPlacement
@@ -186,10 +180,10 @@ import okhttp3.OkHttpClient
 import org.koin.compose.koinInject
 import kotlin.math.floor
 import kotlin.math.sqrt
-import app.gyrolet.mpvrx.presentation.components.AppDialogTextButton as TextButton
-import app.gyrolet.mpvrx.presentation.components.AppTextField as OutlinedTextField
+import app.gyrolet.mpvrx.ui.browser.playlist.PlaylistNameDialog
 import app.gyrolet.mpvrx.ui.utils.NavigationBackHandler as BackHandler
 import app.gyrolet.mpvrx.ui.theme.OndaliraSurface
+import app.gyrolet.mpvrx.ui.theme.OndaliraText
 
 private fun MusicSong.toVideo(): Video =
   Video(
@@ -650,14 +644,13 @@ fun MusicLibraryContent(
             }
           }
 
-          val musicGlass = app.gyrolet.mpvrx.ui.theme.LocalSoftGlassActive.current
           val musicCs = MaterialTheme.colorScheme
 
           if (!activeSelectionManager.isInSelectionMode && !isSearchActive) {
             app.gyrolet.mpvrx.ui.browser.components.OndaliraSectionTitleRow(
               title = stringResource(R.string.ui_music),
               icon = Icons.RoundedFilled.Audiotrack,
-              iconTint = musicCs.onSurfaceVariant,
+              iconTint = musicCs.tertiary,
               trailing = { MusicSourceDropdown() },
             )
           }
@@ -686,66 +679,60 @@ fun MusicLibraryContent(
             )
           }
 
-          // Clean Single-Row 5-Tab Bar matching Ref #3 (Music): stacked icon + 1-line label, never wraps.
-          Surface(
-            shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp),
-            color = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardColor(elevated = false, glass = musicGlass),
-            border = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardBorder(selected = false, glass = musicGlass),
+          // Music board tab bar: no container card — the selected tab is a filled blue
+          // rounded rectangle (icon over label), the rest sit plain on the canvas.
+          Row(
             modifier =
               Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 4.dp),
+                .padding(horizontal = 16.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
           ) {
-            Row(
-              modifier = Modifier.fillMaxWidth().padding(3.dp),
-              horizontalArrangement = Arrangement.spacedBy(2.dp),
-              verticalAlignment = Alignment.CenterVertically,
-            ) {
-              visibleTabs.forEachIndexed { index, tab ->
-                val isSelected = pagerState.currentPage == index
-                val tabIcon =
-                  when (tab) {
-                    MusicTab.SONGS -> Icons.RoundedFilled.Audiotrack
-                    MusicTab.ALBUMS -> Icons.RoundedFilled.Subscriptions
-                    MusicTab.ARTISTS -> Icons.RoundedFilled.Person
-                    MusicTab.PLAYLISTS -> Icons.RoundedFilled.QueueMusic
-                    MusicTab.FOLDERS -> Icons.RoundedFilled.Folder
+            visibleTabs.forEachIndexed { index, tab ->
+              val isSelected = pagerState.currentPage == index
+              val tabIcon =
+                when (tab) {
+                  MusicTab.SONGS -> Icons.RoundedFilled.Audiotrack
+                  MusicTab.ALBUMS -> Icons.RoundedFilled.Subscriptions
+                  MusicTab.ARTISTS -> Icons.RoundedFilled.Person
+                  MusicTab.PLAYLISTS -> Icons.RoundedFilled.QueueMusic
+                  MusicTab.FOLDERS -> Icons.RoundedFilled.Folder
+                }
+              Surface(
+                onClick = {
+                  if (pagerState.settledPage == index && (tab == MusicTab.SONGS || tab == MusicTab.FOLDERS)) {
+                    if (!activeSelectionManager.isInSelectionMode) locatePlayingSong(tab)
+                  } else {
+                    songToLocate = null
+                    folderSongToLocate = null
+                    if (selectedTab != tab) navigationHaptics.selection(true)
+                    musicViewModel.setTab(tab)
                   }
-                Surface(
-                  onClick = {
-                    if (pagerState.settledPage == index && (tab == MusicTab.SONGS || tab == MusicTab.FOLDERS)) {
-                      if (!activeSelectionManager.isInSelectionMode) locatePlayingSong(tab)
-                    } else {
-                      songToLocate = null
-                      folderSongToLocate = null
-                      if (selectedTab != tab) navigationHaptics.selection(true)
-                      musicViewModel.setTab(tab)
-                    }
-                  },
-                  shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
-                  color = if (isSelected) musicCs.primaryContainer else Color.Transparent,
-                  contentColor = if (isSelected) musicCs.onPrimaryContainer else musicCs.onSurfaceVariant,
-                  modifier = Modifier.weight(1f),
+                },
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
+                color = if (isSelected) musicCs.tertiary else Color.Transparent,
+                contentColor = if (isSelected) musicCs.onTertiary else musicCs.onSurfaceVariant,
+                modifier = Modifier.weight(1f),
+              ) {
+                Column(
+                  modifier = Modifier.padding(vertical = 9.dp, horizontal = 2.dp),
+                  horizontalAlignment = Alignment.CenterHorizontally,
+                  verticalArrangement = Arrangement.spacedBy(3.dp),
                 ) {
-                  Column(
-                    modifier = Modifier.padding(vertical = 8.dp, horizontal = 2.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
-                  ) {
-                    Icon(
-                      imageVector = tabIcon,
-                      contentDescription = null,
-                      modifier = Modifier.size(17.dp),
-                    )
-                    Text(
-                      text = stringResource(tab.titleRes),
-                      style = MaterialTheme.typography.labelSmall,
-                      fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                      maxLines = 2,
-                      softWrap = true,
-                      overflow = TextOverflow.Ellipsis,
-                    )
-                  }
+                  Icon(
+                    imageVector = tabIcon,
+                    contentDescription = null,
+                    modifier = Modifier.size(21.dp),
+                  )
+                  Text(
+                    text = stringResource(tab.titleRes),
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
+                  )
                 }
               }
             }
@@ -780,50 +767,37 @@ fun MusicLibraryContent(
             ) {
               Text(
                 text = summaryText,
-                style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
-                fontWeight = FontWeight.Medium,
+                style = OndaliraText.cardMeta,
                 color = musicCs.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
               )
-              Surface(
-                shape = CircleShape,
-                color = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardColor(elevated = true, glass = musicGlass),
-                border = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardBorder(selected = false, glass = musicGlass),
-              ) {
-                Row(
-                  modifier = Modifier.padding(3.dp),
-                  horizontalArrangement = Arrangement.spacedBy(2.dp),
-                ) {
-                  listOf(
-                    MusicViewMode.LIST to Icons.RoundedFilled.ViewList,
-                    MusicViewMode.GRID to Icons.RoundedFilled.GridView,
-                  ).forEach { (mode, modeIcon) ->
-                    val modeSelected = viewMode == mode
-                    Surface(
-                      onClick = { musicViewModel.setViewMode(mode) },
-                      shape = CircleShape,
-                      color = if (modeSelected) musicCs.primaryContainer else Color.Transparent,
-                      contentColor = if (modeSelected) musicCs.onPrimaryContainer else musicCs.onSurfaceVariant,
-                    ) {
-                      Box(modifier = Modifier.size(30.dp), contentAlignment = Alignment.Center) {
-                        Icon(modeIcon, contentDescription = mode.name, modifier = Modifier.size(16.dp))
-                      }
-                    }
-                  }
-                }
-              }
+              app.gyrolet.mpvrx.ui.browser.components.OndaliraListGridToggle(
+                gridSelected = viewMode == MusicViewMode.GRID,
+                onSelect = { grid ->
+                  musicViewModel.setViewMode(if (grid) MusicViewMode.GRID else MusicViewMode.LIST)
+                },
+                accent = musicCs.tertiary,
+                onAccent = musicCs.onTertiary,
+              )
             }
           }
         }
       },
     ) { innerPadding ->
-      Box(
+      Column(
         modifier =
           Modifier
             .fillMaxSize()
             .padding(innerPadding),
       ) {
+        // Plugin dynamic UI point (music.top); renders nothing and takes
+        // no space until an enabled plugin contributes here.
+        app.gyrolet.mpvrx.ui.preferences.PluginContributionHost(
+          "music.top",
+          modifier = Modifier.padding(horizontal = 16.dp),
+        )
+        Box(modifier = Modifier.weight(1f)) {
         PullRefreshBox(
           isRefreshing = isRefreshing,
           onRefresh = { musicViewModel.refreshLibrary(context, forceRefresh = false) },
@@ -988,11 +962,19 @@ fun MusicLibraryContent(
           )
         }
 
-        // Create Playlist Dialog
+        // Create Playlist Dialog — shared dialog so a blank/reserved/duplicate
+        // name shows its reason inline instead of failing silently in the repo.
         if (showCreatePlaylistDialog) {
-          CreatePlaylistDialog(
+          PlaylistNameDialog(
+            title = stringResource(R.string.ui_create_playlist),
+            initialName = "",
+            confirmLabel = stringResource(R.string.ui_create),
+            existingNames =
+              playlists
+                .filter { !it.isM3uPlaylist && !it.isZipPlaylist }
+                .map { it.name },
             onDismiss = { showCreatePlaylistDialog = false },
-            onCreate = { name ->
+            onConfirm = { name ->
               musicViewModel.createPlaylist(name)
               showCreatePlaylistDialog = false
             },
@@ -1004,7 +986,7 @@ fun MusicLibraryContent(
           ResponsiveBottomSheet(
             onDismissRequest = { selectedSongForOptions = null },
             title = song.title,
-            subtitle = "${song.artist} • ${song.album}",
+            subtitle = song.artist,
             leadingContent = {
               LocalAlbumArtImage(
                 uri = song.albumArtUri,
@@ -1349,7 +1331,11 @@ fun MusicLibraryContent(
         }
       }
     }
+    }
 
+    // FAB and selection bar are siblings of the Scaffold inside the outer
+    // Box, never Scaffold content: Scaffold ignores Box align parent data
+    // and would pin them to the top-start, over the logo/status bar.
     FabScrollHelper.FabScrim(
       visible = isFabExpanded.value && !quickPlayFabDirect,
       onDismiss = { isFabExpanded.value = false },
@@ -1366,12 +1352,9 @@ fun MusicLibraryContent(
       if (isFoldersTab) {
         // FolderListScreen.MediaStoreFolderListContent renders its own FAB, skip ours.
       } else if (isPlaylistsTab) {
-        FloatingActionButtonMenu(
-          modifier =
-            Modifier
-              .align(Alignment.BottomEnd)
-              .then(FabPlacement.overlayMenu()),
+        AppFabMenu(
           expanded = false,
+          hasMenuItems = false,
           button = {
             AppToggleFab(
               modifier =
@@ -1391,12 +1374,9 @@ fun MusicLibraryContent(
           },
         ) { }
       } else if (songs.isNotEmpty()) {
-        FloatingActionButtonMenu(
-          modifier =
-            Modifier
-              .align(Alignment.BottomEnd)
-              .then(FabPlacement.overlayMenu()),
+        AppFabMenu(
           expanded = isFabExpanded.value && !quickPlayFabDirect,
+          hasMenuItems = !quickPlayFabDirect,
           button = {
             TooltipBox(
               positionProvider =
@@ -1544,7 +1524,7 @@ fun MusicLibraryContent(
             )
           }
         }
-      }
+        }
 
     AnimatedVisibility(
       visible = activeSelectionManager.isInSelectionMode,
@@ -1610,7 +1590,7 @@ fun MusicLibraryContent(
       )
     }
   }
-}
+  }
 
 /**
  * Effective minimum grid tile for the user's cover-art size preference. The stored preference
@@ -1794,7 +1774,7 @@ private fun SongsTabContent(
         state = gridState,
         columns = GridCells.Adaptive(minSize = musicGridMinTileDp(gridCoverArtSizeDp).dp),
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 8.dp, top = 8.dp, end = 8.dp, bottom = navBarHeight + 88.dp),
+        contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = navBarHeight + 88.dp),
         verticalArrangement = Arrangement.spacedBy(MediaSelectionGridGap),
         horizontalArrangement = Arrangement.spacedBy(MediaSelectionGridGap),
       ) {
@@ -1820,7 +1800,7 @@ private fun SongsTabContent(
       LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 8.dp, top = 4.dp, end = 8.dp, bottom = navBarHeight + 88.dp),
+        contentPadding = PaddingValues(start = 12.dp, top = 4.dp, end = 20.dp, bottom = navBarHeight + 88.dp),
         verticalArrangement = Arrangement.spacedBy(MediaSelectionListGap),
       ) {
         items(count = songs.size, key = { index -> songs[index].id }, contentType = { "song_list" }) { index ->
@@ -1946,12 +1926,12 @@ private fun SongGridCard(
       Spacer(modifier = Modifier.height(4.dp))
 
       Column(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp),
         horizontalAlignment = Alignment.Start,
       ) {
         Text(
           text = song.title,
-          style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+          style = OndaliraText.cardTitleSmall,
           maxLines = 2,
           overflow = TextOverflow.Ellipsis,
           color = MaterialTheme.colorScheme.onSurface,
@@ -1996,7 +1976,7 @@ private fun SongListItem(
   SharedMusicTrackListItem(
     title = song.title,
     modifier = modifier,
-    subtitle = "${song.artist} • ${song.album}",
+    subtitle = song.artist,
     albumArtUri = song.albumArtUri,
     audioSong = song,
     durationSeconds = song.durationMs / 1000,
@@ -2005,6 +1985,22 @@ private fun SongListItem(
     isSelected = isSelected,
     selectionNeighbors = selectionNeighbors,
     coverArtSizeDp = coverArtSizeDp,
+    isCircular = true,
+    trailingContent =
+      if (onLongClick != null && !isSelected) {
+        {
+          IconButton(onClick = onLongClick, modifier = Modifier.size(40.dp)) {
+            Icon(
+              imageVector = Icons.RoundedFilled.MoreVert,
+              contentDescription = null,
+              modifier = Modifier.size(20.dp),
+              tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+          }
+        }
+      } else {
+        null
+      },
     onClick = onClick,
     onLongClick = onLongClick,
     swipeIdentity = song.path,
@@ -2039,7 +2035,7 @@ private fun AlbumsTabContent(
         state = gridState,
         columns = GridCells.Adaptive(minSize = musicGridMinTileDp(gridCoverArtSizeDp).dp),
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 8.dp, top = 8.dp, end = 8.dp, bottom = navBarHeight + 88.dp),
+        contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = navBarHeight + 88.dp),
         verticalArrangement = Arrangement.spacedBy(MediaSelectionGridGap),
         horizontalArrangement = Arrangement.spacedBy(MediaSelectionGridGap),
       ) {
@@ -2062,7 +2058,7 @@ private fun AlbumsTabContent(
       LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 8.dp, top = 4.dp, end = 8.dp, bottom = navBarHeight + 88.dp),
+        contentPadding = PaddingValues(start = 12.dp, top = 4.dp, end = 20.dp, bottom = navBarHeight + 88.dp),
         verticalArrangement = Arrangement.spacedBy(MediaSelectionListGap),
       ) {
         items(count = albums.size, key = { index -> albums[index].id }, contentType = { "album_list" }) { index ->
@@ -2152,12 +2148,12 @@ private fun AlbumGridCard(
       Spacer(modifier = Modifier.height(4.dp))
 
       Column(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp),
         horizontalAlignment = Alignment.Start,
       ) {
         Text(
           text = album.title,
-          style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+          style = OndaliraText.cardTitleSmall,
           maxLines = 2,
           overflow = TextOverflow.Ellipsis,
           color = MaterialTheme.colorScheme.onSurface,
@@ -2245,7 +2241,7 @@ private fun AlbumListCard(
       Column(modifier = Modifier.weight(1f)) {
         Text(
           text = album.title,
-          style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
+          style = OndaliraText.cardTitle,
           maxLines = 1,
           overflow = TextOverflow.Ellipsis,
           color = MaterialTheme.colorScheme.onSurface,
@@ -2295,7 +2291,7 @@ private fun ArtistsTabContent(
         state = gridState,
         columns = GridCells.Adaptive(minSize = (musicGridMinTileDp(gridCoverArtSizeDp) * 1.1f).toInt().dp),
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 8.dp, top = 8.dp, end = 8.dp, bottom = navBarHeight + 88.dp),
+        contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = navBarHeight + 88.dp),
         verticalArrangement = Arrangement.spacedBy(MediaSelectionGridGap),
         horizontalArrangement = Arrangement.spacedBy(MediaSelectionGridGap),
       ) {
@@ -2318,7 +2314,7 @@ private fun ArtistsTabContent(
       LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 8.dp, top = 4.dp, end = 8.dp, bottom = navBarHeight + 88.dp),
+        contentPadding = PaddingValues(start = 12.dp, top = 4.dp, end = 20.dp, bottom = navBarHeight + 88.dp),
         verticalArrangement = Arrangement.spacedBy(MediaSelectionListGap),
       ) {
         items(count = artists.size, key = { index -> artists[index].id }, contentType = { "artist_list" }) { index ->
@@ -2404,7 +2400,7 @@ private fun ArtistGridCard(
 
       Text(
         text = artist.name,
-        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+        style = OndaliraText.cardTitleSmall,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
         textAlign = TextAlign.Center,
@@ -2476,15 +2472,17 @@ private fun ArtistListCard(
       Column(modifier = Modifier.weight(1f)) {
         Text(
           text = artist.name,
-          style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
+          style = OndaliraText.cardTitle,
           maxLines = 1,
           overflow = TextOverflow.Ellipsis,
           color = MaterialTheme.colorScheme.onSurface,
         )
         Text(
           text = "${artist.songCount} songs • ${artist.albumCount} albums",
-          style = MaterialTheme.typography.bodySmall,
+          style = OndaliraText.cardMeta,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
         )
       }
     }
@@ -2744,7 +2742,7 @@ private fun MusicPlaylistCard(
         Column(modifier = Modifier.fillMaxWidth()) {
           Text(
             text = playlist.name,
-            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+            style = OndaliraText.cardTitle,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             color = MaterialTheme.colorScheme.onSurface,
@@ -2792,7 +2790,7 @@ private fun MusicPlaylistCard(
         Column(modifier = Modifier.weight(1f)) {
           Text(
             text = playlist.name,
-            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Medium),
+            style = OndaliraText.cardTitle,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             color = MaterialTheme.colorScheme.onSurface,
@@ -2879,7 +2877,7 @@ private fun PlaylistsTabContent(
             state = gridState,
             columns = GridCells.Adaptive(minSize = musicGridMinTileDp(gridCoverArtSizeDp).dp),
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 8.dp, top = 8.dp, end = 8.dp, bottom = navBarHeight + 88.dp),
+            contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = navBarHeight + 88.dp),
             verticalArrangement = Arrangement.spacedBy(MediaSelectionGridGap),
             horizontalArrangement = Arrangement.spacedBy(MediaSelectionGridGap),
           ) {
@@ -2908,7 +2906,7 @@ private fun PlaylistsTabContent(
           LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 8.dp, top = 4.dp, end = 8.dp, bottom = navBarHeight + 88.dp),
+            contentPadding = PaddingValues(start = 12.dp, top = 4.dp, end = 20.dp, bottom = navBarHeight + 88.dp),
             verticalArrangement = Arrangement.spacedBy(MediaSelectionListGap),
           ) {
             items(count = playlists.size, key = { index -> playlists[index].id }, contentType = { "playlist_list" }) { index ->
@@ -3055,41 +3053,6 @@ private fun ArtistDetailSheet(
       }
     }
   }
-}
-
-@Composable
-private fun CreatePlaylistDialog(
-  onDismiss: () -> Unit,
-  onCreate: (String) -> Unit,
-) {
-  var playlistName by remember { mutableStateOf("") }
-
-  app.gyrolet.mpvrx.presentation.components.AppAlertDialog(
-    onDismissRequest = onDismiss,
-    title = { Text("Create Playlist") },
-    text = {
-      OutlinedTextField(
-        value = playlistName,
-        onValueChange = { playlistName = it },
-        label = { Text("Playlist Name") },
-        singleLine = true,
-        modifier = Modifier.fillMaxWidth(),
-      )
-    },
-    confirmButton = {
-      TextButton(
-        onClick = { onCreate(playlistName) },
-        enabled = playlistName.isNotBlank(),
-      ) {
-        Text("Create")
-      }
-    },
-    dismissButton = {
-      TextButton(onClick = onDismiss) {
-        Text("Cancel")
-      }
-    },
-  )
 }
 
 @Composable

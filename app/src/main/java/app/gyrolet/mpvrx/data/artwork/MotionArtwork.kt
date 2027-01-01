@@ -111,7 +111,28 @@ internal object MotionArtworkMatching {
       .replace(Regex("[^\\p{L}\\p{N}]+"), " ")
       .trim()
 
-  fun cleanTitle(title: String): String = title.replace(TITLE_DECORATION, "").trim()
+  // Download-site dressing on a file name, never part of the song's name:
+  // a file name carrying "(MP3_160K)" or "[320 kbps]" is just the plain
+  // title. Only format/bitrate brackets go; a real bracketed part of a
+  // title (an edition or version marker) stays.
+  private val FILE_EXTENSION =
+    Regex("""\.(?:mp3|m4a|aac|flac|ogg|oga|opus|wav|wma|alac|aiff?|mp4|mkv|webm)\s*$""", RegexOption.IGNORE_CASE)
+  private val FORMAT_DECORATION =
+    Regex(
+      """\s*[\[(]\s*(?:(?:mp3|m4a|aac|flac|ogg|opus|wav|wma|alac|hi-?res|lossless|hq|hd)[\s_-]*\d*\s*(?:k|kbps|khz|bit)?|\d{2,4}\s*(?:k|kbps))\s*[\])]""",
+      RegexOption.IGNORE_CASE,
+    )
+
+  fun cleanTitle(title: String): String =
+    title
+      .replace(FILE_EXTENSION, "")
+      .replace(FORMAT_DECORATION, "")
+      .replace(TITLE_DECORATION, "")
+      .replace(Regex("""\s+"""), " ")
+      .trim()
+      .trim('-', '–', '—', '|')
+      .trim()
+      .ifBlank { title.trim() }
 
   fun titleMatches(
     query: MotionArtworkQuery,

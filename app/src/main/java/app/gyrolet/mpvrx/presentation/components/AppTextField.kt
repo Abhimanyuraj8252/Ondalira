@@ -1,3 +1,12 @@
+/*
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as published
+ * by the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ */
+
 package app.gyrolet.mpvrx.presentation.components
 
 import androidx.compose.animation.core.animateDpAsState
@@ -18,9 +27,11 @@ import androidx.compose.foundation.text.input.TextObfuscationMode
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.LocalTextStyle
+import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.TextFieldColors
+import androidx.compose.material3.TextFieldLabelScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -170,6 +181,41 @@ private fun keyboardActionHandlerFor(
     }
   }
 
+/**
+ * Shared field text hierarchy: semi-bold label, readable supporting line.
+ * Every form in the app goes through these wrappers, so a label or hint can
+ * never shrink back to the library's small defaults on one screen.
+ */
+@Composable
+private fun styledFieldLabel(
+  content: (@Composable () -> Unit)?,
+): (@Composable TextFieldLabelScope.() -> Unit)? =
+  content?.let {
+    @Composable {
+      ProvideTextStyle(
+        MaterialTheme.typography.labelLarge.copy(
+          fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+        ),
+      ) { it() }
+    }
+  }
+
+@Composable
+private fun styledFieldSupporting(content: (@Composable () -> Unit)?): (@Composable () -> Unit)? =
+  content?.let {
+    @Composable {
+      ProvideTextStyle(app.gyrolet.mpvrx.ui.theme.OndaliraText.captionText) { it() }
+    }
+  }
+
+@Composable
+private fun styledFieldPlaceholder(content: (@Composable () -> Unit)?): (@Composable () -> Unit)? =
+  content?.let {
+    @Composable {
+      ProvideTextStyle(MaterialTheme.typography.bodyMedium) { it() }
+    }
+  }
+
 @Composable
 fun AppTextField(
   value: String,
@@ -203,13 +249,13 @@ fun AppTextField(
     enabled = enabled,
     readOnly = readOnly,
     textStyle = textStyle,
-    label = label?.let { content -> @Composable { content() } },
-    placeholder = placeholder,
+    label = styledFieldLabel(label),
+    placeholder = styledFieldPlaceholder(placeholder),
     leadingIcon = leadingIcon,
     trailingIcon = trailingIcon,
     prefix = prefix,
     suffix = suffix,
-    supportingText = supportingText,
+    supportingText = styledFieldSupporting(supportingText),
     isError = isError,
     outputTransformation = outputTransformation,
     keyboardOptions = keyboardOptions,
@@ -259,13 +305,13 @@ fun AppTextField(
     enabled = enabled,
     readOnly = readOnly,
     textStyle = textStyle,
-    label = label?.let { content -> @Composable { content() } },
-    placeholder = placeholder,
+    label = styledFieldLabel(label),
+    placeholder = styledFieldPlaceholder(placeholder),
     leadingIcon = leadingIcon,
     trailingIcon = trailingIcon,
     prefix = prefix,
     suffix = suffix,
-    supportingText = supportingText,
+    supportingText = styledFieldSupporting(supportingText),
     isError = isError,
     outputTransformation = outputTransformation,
     keyboardOptions = keyboardOptions,
@@ -323,13 +369,13 @@ fun AppSecureTextField(
     modifier = modifier,
     enabled = enabled,
     textStyle = textStyle,
-    label = label?.let { content -> @Composable { content() } },
-    placeholder = placeholder,
+    label = styledFieldLabel(label),
+    placeholder = styledFieldPlaceholder(placeholder),
     leadingIcon = leadingIcon,
     trailingIcon = trailingIcon,
     prefix = prefix,
     suffix = suffix,
-    supportingText = supportingText,
+    supportingText = styledFieldSupporting(supportingText),
     isError = isError,
     textObfuscationMode = textObfuscationMode,
     keyboardOptions = keyboardOptions,
@@ -368,13 +414,13 @@ fun AppSecureTextField(
     modifier = modifier,
     enabled = enabled,
     textStyle = textStyle,
-    label = label?.let { content -> @Composable { content() } },
-    placeholder = placeholder,
+    label = styledFieldLabel(label),
+    placeholder = styledFieldPlaceholder(placeholder),
     leadingIcon = leadingIcon,
     trailingIcon = trailingIcon,
     prefix = prefix,
     suffix = suffix,
-    supportingText = supportingText,
+    supportingText = styledFieldSupporting(supportingText),
     isError = isError,
     textObfuscationMode = textObfuscationMode,
     keyboardOptions = keyboardOptions,

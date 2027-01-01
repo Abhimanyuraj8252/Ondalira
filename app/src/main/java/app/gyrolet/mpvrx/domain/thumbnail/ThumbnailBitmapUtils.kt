@@ -105,3 +105,26 @@ internal fun isMostlySolidThumbnail(
 
   return similarCount.toFloat() / sampledColors.size >= threshold
 }
+
+/**
+ * True when sampled pixels are (near-)black: a fade-in/black first frame.
+ * Such frames must never be shown or cached as a thumbnail — the card shows
+ * its gradient fallback instead. Cheap 8x8 sampling, no allocation beyond it.
+ */
+internal fun isNearBlackThumbnail(bitmap: Bitmap): Boolean {
+  if (bitmap.width <= 0 || bitmap.height <= 0 || bitmap.isRecycled) return true
+  val grid = 8
+  var dark = 0
+  var total = 0
+  for (x in 0 until grid) {
+    for (y in 0 until grid) {
+      val px = (bitmap.width * (x + 0.5f) / grid).toInt().coerceIn(0, bitmap.width - 1)
+      val py = (bitmap.height * (y + 0.5f) / grid).toInt().coerceIn(0, bitmap.height - 1)
+      val c = bitmap.getPixel(px, py)
+      val lum = 0.2126f * ((c shr 16) and 0xFF) + 0.7152f * ((c shr 8) and 0xFF) + 0.0722f * (c and 0xFF)
+      if (lum < 14f) dark++
+      total++
+    }
+  }
+  return total > 0 && dark.toFloat() / total >= 0.92f
+}

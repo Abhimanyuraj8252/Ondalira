@@ -67,7 +67,6 @@ class FoldersPreferences(
     pinnedVideos.set(if (current.containsAll(paths)) current - paths.toSet() else current + paths)
   }
 
-  val filtersExpanded = preferenceStore.getBoolean("filters_expanded", true)
   val includeNoMediaFolders = preferenceStore.getBoolean("include_nomedia_folders", false)
 
   /** Persisted SAF tree grants for the Play Store (scoped-storage) distribution. */

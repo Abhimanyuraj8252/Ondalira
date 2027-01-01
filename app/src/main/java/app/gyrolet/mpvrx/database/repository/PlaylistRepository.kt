@@ -87,9 +87,29 @@ class PlaylistRepository(
   private fun activeProfileId(): String =
     app.gyrolet.mpvrx.ui.preferences.UserProfileStore.getActiveId(applicationContext)
 
+  /**
+   * Creates a user playlist and returns its id, or -1 when [name] is blank, reserved
+   * ("Favorites") or already used by another playlist of the same media type in the active
+   * profile. Returning -1 instead of throwing keeps fire-and-forget callers crash-free;
+   * dialogs validate with [PlaylistNamePolicy] first so users see why.
+   */
   suspend fun createPlaylist(
     name: String,
     isAudio: Boolean = false,
+  ): Long {
+    val normalized = PlaylistNamePolicy.normalize(name)
+    val existingNames =
+      playlistDao
+        .getAllPlaylists(activeProfileId())
+        .filter { it.isAudio == isAudio && !it.isM3uPlaylist && !it.isZipPlaylist }
+        .map { it.name }
+    if (PlaylistNamePolicy.validate(normalized, existingNames) != null) return -1L
+    return insertPlaylist(normalized, isAudio)
+  }
+
+  private suspend fun insertPlaylist(
+    name: String,
+    isAudio: Boolean,
   ): Long {
     val now = System.currentTimeMillis()
     return playlistDao.insertPlaylist(
@@ -102,6 +122,39 @@ class PlaylistRepository(
       ),
     )
   }
+
+  /**
+   * Renames a user playlist. Returns false (and writes nothing) for the protected favorites
+   * playlist, a missing playlist, or a blank/reserved/duplicate name.
+   */
+  suspend fun renamePlaylist(
+    playlistId: Int,
+    newName: String,
+  ): Boolean {
+    val playlist = playlistDao.getPlaylistById(playlistId) ?: return false
+    if (isProtectedPlaylist(playlist)) return false
+    val normalized = PlaylistNamePolicy.normalize(newName)
+    val existingNames = siblingPlaylistNames(playlist)
+    if (PlaylistNamePolicy.validate(normalized, existingNames, currentName = playlist.name) != null) {
+      return false
+    }
+    playlistDao.updatePlaylist(
+      playlist.copy(name = normalized, updatedAt = System.currentTimeMillis()),
+    )
+    return true
+  }
+
+  /**
+   * Names a rename of [playlist] must not collide with: the other user playlists of the
+   * same media type in its profile. Rename dialogs load this so a duplicate is explained
+   * inline by [PlaylistNamePolicy] instead of failing after the tap.
+   */
+  suspend fun siblingPlaylistNames(playlist: PlaylistEntity): List<String> =
+    playlistDao
+      .getAllPlaylists(playlist.profileId)
+      .filter {
+        it.id != playlist.id && it.isAudio == playlist.isAudio && !it.isM3uPlaylist && !it.isZipPlaylist
+      }.map { it.name }
 
   suspend fun getOrCreateFavoritesPlaylist(isAudio: Boolean = true): PlaylistEntity =
     playlistWriteMutex.withLock { getOrCreateFavoritesPlaylistLocked(isAudio) }
@@ -188,7 +241,8 @@ class PlaylistRepository(
       }
     if (existing != null) return existing
 
-    val id = createPlaylist(name = FAVORITES_PLAYLIST_NAME, isAudio = isAudio)
+    // Bypass createPlaylist's name policy: "Favorites" is reserved for exactly this row.
+    val id = insertPlaylist(name = FAVORITES_PLAYLIST_NAME, isAudio = isAudio)
     return getPlaylistById(id.toInt()) ?: PlaylistEntity(
       id = id.toInt(),
       name = FAVORITES_PLAYLIST_NAME,
@@ -402,12 +456,13 @@ class PlaylistRepository(
     return true
   }
 
+  /** Appends new entries (duplicates by path are skipped); returns how many were added. */
   suspend fun addItemsToPlaylist(
     playlistId: Int,
     items: List<PlaylistItemInput>,
-  ) {
+  ): Int =
     playlistWriteMutex.withLock {
-      if (items.isEmpty()) return@withLock
+      if (items.isEmpty()) return@withLock 0
       val seenPaths = playlistDao.getPlaylistItems(playlistId).mapTo(mutableSetOf()) { playlistPathKey(it.filePath) }
       val uniqueItems =
         items.mapNotNull { input ->
@@ -415,7 +470,7 @@ class PlaylistRepository(
           val cleanPath = normalizePlaylistPath(input.filePath)
           if (seenPaths.add(playlistPathKey(cleanPath))) input.copy(filePath = cleanPath) else null
         }
-      if (uniqueItems.isEmpty()) return@withLock
+      if (uniqueItems.isEmpty()) return@withLock 0
       val maxPosition = playlistDao.getMaxPosition(playlistId) ?: -1
       val now = System.currentTimeMillis()
       val playlistItems =
@@ -433,8 +488,8 @@ class PlaylistRepository(
       getPlaylistById(playlistId)?.let { playlist ->
         updatePlaylist(playlist)
       }
+      playlistItems.size
     }
-  }
 
   suspend fun removeItemsFromPlaylist(items: List<PlaylistItemEntity>) {
     if (items.isEmpty()) return

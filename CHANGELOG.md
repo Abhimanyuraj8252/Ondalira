@@ -2,6 +2,51 @@
 
 These notes are written in plain English and focus on what changed for real use.
 
+## 3.6.0 — New look, lyrics in time, smoother playback
+
+This is a big update. The whole app has been redesigned, lyrics now line up
+with the song much better, and everyday things like playlists, thumbnails and
+the floating player window work more reliably.
+
+- **A new look across the whole app:** Home, library, settings, the music and
+  video players, dialogs and menus now share one clean design. You can pick
+  wallpapers, gradient colours and text styles, and the Liquid Glass effect is
+  there only if you turn it on — the normal solid look is complete on its own.
+- **Lyrics that stay in time:** Synced lyrics are matched to the song
+  automatically, including lyrics saved inside the file. If a song is still a
+  little early or late, you can nudge the timing for that one song and the app
+  remembers it. A small floating lyrics pill can also stay on screen over
+  other apps.
+- **Playlists are easier to manage:** Creating a playlist, naming it and
+  adding songs or videos has clearer screens and checks, so names stay tidy
+  and adding items takes fewer steps.
+- **Progress bars and visualizers you can choose:** Music and video players
+  have new progress-bar styles, and the music player has more visualizer
+  styles that react to the music and to your touch. Swipe to switch between
+  the album artwork and the visualizer.
+- **Floating window:** Popup play keeps the video playing in a small window
+  over other apps while you do something else, without restarting the video.
+- **Picture-in-picture rule:** With Auto PiP on, pressing Home or Back shrinks
+  the video only while it is playing. A paused video never jumps into PiP on
+  its own — Back simply closes the player. The PiP button in the controls
+  still works while paused when you tap it yourself.
+- **Better thumbnails and artwork:** Video thumbnails and embedded album
+  artwork are picked and loaded more reliably, and thumbnail work is kept
+  under control so lists keep scrolling smoothly, including on phones with
+  less memory.
+- **Plugins:** The plugin system is bigger — install and manage plugins, see
+  what they add to the app, and use the built-in Plugin Studio and developer
+  tools if you want to build your own.
+- **Performance and polish:** Smoother scrolling and animations, clearer text
+  in light, dark and glass modes, and many small fixes across the player,
+  library and settings.
+
+For most Android phones, choose the arm64-v8a APK. Choose universal if you are
+unsure. Install over the signed 3.5.1 or 3.5.2 app to keep your settings.
+
+Ondalira is free and open source under AGPL-3.0-or-later. Modified by
+Abhimanyu Raj, 2026 — based on mpvRx by Ritesh Pandit and contributors.
+
 ## 3.5.2 — Android interface update
 
 - Use a consistent visual style across setup, the browser, settings, creator tools, media servers, sync and download controls. Glass can now show the shared backdrop behind nested pages. Solid mode skips popup blur.

@@ -114,7 +114,7 @@ fun ExpandableCard(
       verticalAlignment = Alignment.CenterVertically,
     ) {
       Box(Modifier.weight(1f)) {
-        ProvideTextStyle(MaterialTheme.typography.titleMedium) {
+        ProvideTextStyle(app.gyrolet.mpvrx.ui.theme.OndaliraText.cardTitle) {
           title(isExpanded)
         }
       }

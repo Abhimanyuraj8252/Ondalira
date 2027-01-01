@@ -251,6 +251,8 @@ node sdk/test_studio.mjs
 ## ⚖ License & Attribution
 
 - **Source Code:** Licensed under **[GNU Affero General Public License v3.0 or later (AGPL-3.0-or-later)](LICENSE)**.
+- **Modification notice:** Modified by Abhimanyu Raj, 2026 — based on mpvRx.
+- **Bundled font:** Google Sans Flex is licensed under the SIL Open Font License 1.1; see [`app/src/main/assets/fonts/LICENSE-OFL.txt`](app/src/main/assets/fonts/LICENSE-OFL.txt).
 - **Upstream Attribution:** Ondalira is built upon **[mpvRx](https://github.com/Riteshp2001/mpvRx)** by Ritesh Pandit and contributors, and leverages open-source components including **mpv**, **libplacebo**, **FFmpeg**, **Media3**, and **yt-dlp**.
 - **Brand Policy:** The **Ondalira** name and original dragon artwork files under `branding/ondalira/` are governed separately by **[`TRADEMARK.md`](TRADEMARK.md)**. They are preserved byte-for-byte; third-party forks distributing modified builds should substitute their own branding and package identity.
 

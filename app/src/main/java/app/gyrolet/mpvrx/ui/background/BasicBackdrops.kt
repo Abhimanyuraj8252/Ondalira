@@ -1,3 +1,12 @@
+/*
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as published
+ * by the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ */
+
 package app.gyrolet.mpvrx.ui.background
 
 import androidx.compose.ui.geometry.CornerRadius
@@ -45,15 +54,16 @@ internal fun DrawScope.drawCircles(
       )
     val color = p.accent(i)
     val breath = 0.86f + 0.14f * sin(t * (0.18f + 0.16f * depth) + i * 1.8f)
-    drawLight(p.lens[i % 3], c, r * 1.12f, (0.08f + 0.10f * depth) * breath)
+    drawLight(p.lens[i % 3], c, r * 1.12f, (0.22f + 0.24f * depth) * breath)
+    drawCircle(color.copy(alpha = 0.14f * breath), radius = r, center = c)
     drawCircle(
-      color.copy(alpha = (0.12f + 0.14f * depth) * breath),
+      color.copy(alpha = (0.40f + 0.36f * depth) * breath),
       radius = r,
       center = c,
       style = Stroke(width = 1.2.dp.toPx()),
     )
     val bead = c + Offset(cos(-ang * 1.4f), sin(-ang * 1.4f)) * r
-    drawCircle(color.copy(alpha = 0.38f * breath), radius = (1.4f + depth).dp.toPx(), center = bead)
+    drawCircle(color.copy(alpha = 0.75f * breath), radius = (1.4f + depth).dp.toPx(), center = bead)
   }
 }
 
@@ -79,7 +89,7 @@ internal fun DrawScope.drawRings(
       val ph = fract(t / (10f + s) + k / 5f + hash01(s, 12))
       val fade = (1f - ph)
       val radius = reach * (1f - fade * fade)
-      val alpha = fade * fade * 0.46f * smoothstep(0f, 0.08f, ph)
+      val alpha = fade * fade * 0.80f * smoothstep(0f, 0.08f, ph)
       drawCircle(
         color = color.copy(alpha = alpha),
         radius = radius,
@@ -87,7 +97,7 @@ internal fun DrawScope.drawRings(
         style = Stroke(width = (1f + 2.2f * fade).dp.toPx()),
       )
     }
-    drawLight(p.haze[s], Offset(cx, cy), 32.dp.toPx(), 0.14f)
+    drawLight(p.haze[s], Offset(cx, cy), 40.dp.toPx(), 0.30f)
   }
 }
 
@@ -129,10 +139,10 @@ internal fun DrawScope.drawShapes(
     translate(center.x, center.y) {
       rotate(spin, pivot = Offset.Zero) {
         scale(radius, radius, pivot = Offset.Zero) {
-          drawPath(path, color.copy(alpha = (0.08f + 0.05f * depth) * edge))
+          drawPath(path, color.copy(alpha = (0.18f + 0.14f * depth) * edge))
           drawPath(
             path,
-            color.copy(alpha = (0.18f + 0.14f * depth) * edge),
+            color.copy(alpha = (0.42f + 0.30f * depth) * edge),
             style =
               Stroke(
                 width =
@@ -174,7 +184,7 @@ internal fun DrawScope.drawGrid(
       val k3 = k * k * k
       val radius = (1.2f + 2.6f * k3).dp.toPx()
       drawRoundRect(
-        color = (if (lit1 > lit2) p.primary else p.tertiary).copy(alpha = 0.06f + 0.40f * k3),
+        color = (if (lit1 > lit2) p.primary else p.tertiary).copy(alpha = 0.14f + 0.66f * k3),
         topLeft = Offset(x - radius, y - radius),
         size = Size(radius * 2f, radius * 2f),
         cornerRadius = CornerRadius(radius * (1f - 0.55f * k3)),
@@ -205,7 +215,7 @@ internal fun DrawScope.drawLava(
     val center = Offset(cx, cy)
     rotate(sin(t * 0.16f + i) * 18f, pivot = center) {
       scale(scaleX = 1f / stretch, scaleY = stretch, pivot = center) {
-        drawLight(p.haze[i % 3], center, r * 1.3f, 0.36f)
+        drawLight(p.haze[i % 3], center, r * 1.3f, 0.74f)
       }
     }
   }
@@ -232,7 +242,7 @@ internal fun DrawScope.drawBokeh(
     val breath = 0.85f + 0.15f * sin(t * (0.12f + 0.14f * depth) + i * 2.1f)
     val center = Offset(x, y)
     val light = (i + 1) % 3
-    val opacity = edge * breath * (0.12f + 0.16f * depth)
+    val opacity = edge * breath * (0.34f + 0.38f * depth)
     drawLight(p.haze[light], center, r * 1.7f, opacity * 0.42f)
     drawLight(p.lens[light], center, r, opacity)
   }

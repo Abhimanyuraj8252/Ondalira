@@ -138,7 +138,6 @@ import app.gyrolet.mpvrx.ui.theme.ConnectedShapeTokens
 import app.gyrolet.mpvrx.ui.theme.LocalDarkAppColorScheme
 import app.gyrolet.mpvrx.ui.theme.ondaliraRatingAmber
 import app.gyrolet.mpvrx.ui.theme.rememberConnectedShape
-import app.gyrolet.mpvrx.ui.tv.focusableWhen
 import app.gyrolet.mpvrx.ui.tv.tvFocusMemory
 import app.gyrolet.mpvrx.ui.utils.LocalNavigationPageActive
 import app.gyrolet.mpvrx.utils.device.DeviceFormFactor
@@ -2456,44 +2455,65 @@ fun JellyfinEpisodeCard(
             }
           }
 
-          when (downloadState) {
-            EpisodeDownloadState.NOT_DOWNLOADED ->
-              IconButton(
-                onClick = { onDownload?.invoke() },
-                modifier =
-                  Modifier
-                    .size(36.dp)
-                    .tvFocusHighlight(CircleShape, clipToShape = false),
-              ) {
-                Icon(
-                  imageVector = Icons.RoundedFilled.Download,
-                  contentDescription = stringResource(R.string.downloads_download),
-                  tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                  modifier = Modifier.size(20.dp),
-                )
+          // Only states with a real action render as buttons. "Downloaded" is a
+          // status, not an action, so it renders as a plain indicator: no
+          // clickable/focusable dead button that does nothing when tapped.
+          when (
+            episodeDownloadAffordance(
+              state = downloadState,
+              hasDownloadAction = onDownload != null,
+              hasCancelAction = onCancelDownload != null,
+            )
+          ) {
+            EpisodeDownloadAffordance.DOWNLOAD ->
+              onDownload?.let { downloadAction ->
+                IconButton(
+                  onClick = downloadAction,
+                  modifier =
+                    Modifier
+                      .size(36.dp)
+                      .tvFocusHighlight(CircleShape, clipToShape = false),
+                ) {
+                  Icon(
+                    imageVector = Icons.RoundedFilled.Download,
+                    contentDescription = stringResource(R.string.downloads_download),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp),
+                  )
+                }
               }
-            EpisodeDownloadState.ACTIVE ->
-              IconButton(
-                onClick = { onCancelDownload?.invoke() },
-                modifier =
-                  Modifier
-                    .size(36.dp)
-                    .tvFocusHighlight(CircleShape, clipToShape = false),
+            EpisodeDownloadAffordance.CANCEL ->
+              onCancelDownload?.let { cancelAction ->
+                IconButton(
+                  onClick = cancelAction,
+                  modifier =
+                    Modifier
+                      .size(36.dp)
+                      .tvFocusHighlight(CircleShape, clipToShape = false),
+                ) {
+                  HotstarDownloadProgressCircle(
+                    progress = downloadProgress ?: 0f,
+                    modifier = Modifier.size(20.dp),
+                    strokeWidth = 2.5.dp,
+                  )
+                }
+              }
+            EpisodeDownloadAffordance.ACTIVE_INDICATOR ->
+              Box(
+                modifier = Modifier.size(36.dp),
+                contentAlignment = Alignment.Center,
               ) {
                 HotstarDownloadProgressCircle(
                   progress = downloadProgress ?: 0f,
                   modifier = Modifier.size(20.dp),
                   strokeWidth = 2.5.dp,
+                  showStopSquare = false,
                 )
               }
-            EpisodeDownloadState.DOWNLOADED ->
-              IconButton(
-                onClick = {},
-                modifier =
-                  Modifier
-                    .size(36.dp)
-                    .focusableWhen(!DeviceFormFactor.isTelevision(LocalContext.current))
-                    .tvFocusHighlight(CircleShape, clipToShape = false),
+            EpisodeDownloadAffordance.DOWNLOADED_INDICATOR ->
+              Box(
+                modifier = Modifier.size(36.dp),
+                contentAlignment = Alignment.Center,
               ) {
                 Icon(
                   imageVector = Icons.RoundedFilled.CheckCircle,
@@ -2502,7 +2522,7 @@ fun JellyfinEpisodeCard(
                   modifier = Modifier.size(20.dp),
                 )
               }
-            null -> {}
+            EpisodeDownloadAffordance.NONE -> {}
           }
         }
       }
@@ -2614,6 +2634,37 @@ enum class EpisodeDownloadState {
   ACTIVE,
   DOWNLOADED,
 }
+
+/**
+ * What the trailing download slot of an episode row actually offers.
+ *
+ * [DOWNLOAD] and [CANCEL] are real buttons and are only chosen when the caller
+ * supplied the matching action. [DOWNLOADED_INDICATOR] and [ACTIVE_INDICATOR]
+ * are status-only visuals and must never be rendered as clickable buttons —
+ * a downloaded episode has nothing to tap here (playback is the row itself,
+ * managing the file lives on the Downloads screen).
+ */
+internal enum class EpisodeDownloadAffordance {
+  DOWNLOAD,
+  CANCEL,
+  ACTIVE_INDICATOR,
+  DOWNLOADED_INDICATOR,
+  NONE,
+}
+
+internal fun episodeDownloadAffordance(
+  state: EpisodeDownloadState?,
+  hasDownloadAction: Boolean,
+  hasCancelAction: Boolean,
+): EpisodeDownloadAffordance =
+  when (state) {
+    null -> EpisodeDownloadAffordance.NONE
+    EpisodeDownloadState.NOT_DOWNLOADED ->
+      if (hasDownloadAction) EpisodeDownloadAffordance.DOWNLOAD else EpisodeDownloadAffordance.NONE
+    EpisodeDownloadState.ACTIVE ->
+      if (hasCancelAction) EpisodeDownloadAffordance.CANCEL else EpisodeDownloadAffordance.ACTIVE_INDICATOR
+    EpisodeDownloadState.DOWNLOADED -> EpisodeDownloadAffordance.DOWNLOADED_INDICATOR
+  }
 
 /** Small overlay badge marking items with a completed local download. */
 @Composable

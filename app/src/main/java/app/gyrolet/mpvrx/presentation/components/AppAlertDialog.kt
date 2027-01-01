@@ -31,7 +31,6 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
@@ -79,7 +78,9 @@ fun AppAlertDialog(
   val surfaceColor = popupBlur?.surfaceColor ?: containerColor
   BasicAlertDialog(onDismissRequest = onDismissRequest, modifier = modifier, properties = properties) {
     Surface(
-      modifier = Modifier.appDialogEnter().then(popupBlur?.modifier ?: Modifier),
+      modifier =
+        Modifier.appDialogEnter().then(popupBlur?.modifier ?: Modifier)
+          .then(app.gyrolet.mpvrx.ui.theme.ondaliraGlassSheenModifier(unifiedShape, glass)),
       shape = unifiedShape,
       color = surfaceColor,
       border = OndaliraSurface.cardBorder(selected = false, glass = glass),
@@ -117,7 +118,7 @@ fun AppAlertDialog(
             if (title != null) {
               Box(Modifier.weight(1f).semantics { heading() }) {
                 ProvideTextStyle(
-                  MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold, color = titleContentColor),
+                  app.gyrolet.mpvrx.ui.theme.OndaliraText.pageTitle.copy(color = titleContentColor),
                 ) { title() }
               }
             }
@@ -136,12 +137,12 @@ fun AppAlertDialog(
               )
               .then(if (scrollableBody) Modifier.verticalScroll(bodyScrollState) else Modifier),
           ) {
-            ProvideTextStyle(MaterialTheme.typography.bodyMedium.copy(color = textContentColor)) { text() }
+            ProvideTextStyle(app.gyrolet.mpvrx.ui.theme.OndaliraText.bodyText.copy(color = textContentColor)) { text() }
           }
         }
         HorizontalDivider(
           modifier = Modifier.padding(horizontal = 16.dp),
-          color = colors.outlineVariant.copy(alpha = 0.40f),
+          color = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.dividerColor(),
         )
         Box(modifier = Modifier.fillMaxWidth()) {
           if (singleRowActions) {

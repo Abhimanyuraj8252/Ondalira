@@ -1,3 +1,12 @@
+/*
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as published
+ * by the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ */
+
 package app.gyrolet.mpvrx.ui.browser
 
 import android.graphics.RenderEffect
@@ -26,7 +35,7 @@ import androidx.compose.ui.unit.offset
 import app.gyrolet.mpvrx.ui.liquidglass.connectedGlassRim
 import app.gyrolet.mpvrx.ui.theme.AppMotion
 import app.gyrolet.mpvrx.ui.theme.LocalSoftGlassActive
-import app.gyrolet.mpvrx.ui.theme.ondaliraSoftGlassLightFill
+import app.gyrolet.mpvrx.ui.theme.ondaliraGlassSheen
 import app.gyrolet.mpvrx.ui.theme.rememberLowEndDevice
 import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazeState
@@ -60,18 +69,22 @@ internal fun NavigationGlassSurface(
   }
 
   val neutralRim =
-    Brush.verticalGradient(
-      listOf(
-        Color.White.copy(alpha = if (isLight) 0.76f else 0.24f),
-        Color.White.copy(alpha = if (isLight) 0.26f else 0.06f),
-      ),
-    )
+    remember(isLight) {
+      Brush.verticalGradient(
+        listOf(
+          Color.White.copy(alpha = if (isLight) 0.88f else 0.68f),
+          Color.White.copy(alpha = if (isLight) 0.34f else 0.22f),
+          Color.White.copy(alpha = if (isLight) 0.52f else 0.40f),
+        ),
+      )
+    }
 
   if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || lowEnd || reducedMotion) {
     Box(
       modifier
         .clip(shape)
-        .background(if (isLight) ondaliraSoftGlassLightFill else surfaceColor.copy(alpha = 0.78f))
+        .background(surfaceColor.copy(alpha = 0.74f))
+        .ondaliraGlassSheen(shape)
         .border(0.85.dp, neutralRim, shape),
     )
     return
@@ -80,7 +93,9 @@ internal fun NavigationGlassSurface(
   val blurStyle =
     remember(surfaceColor) {
       HazeBlurStyle {
-        blurRadius(16.dp)
+        // 10dp frosts the same as 12dp behind a pill this size; the smaller
+        // radius is cheaper on every scroll frame the bar floats over.
+        blurRadius(14.dp)
         backgroundColor(surfaceColor)
         colorEffects(listOf(HazeColorEffect.tint(Color.Transparent)))
         noiseFactor(0f)
@@ -92,10 +107,16 @@ internal fun NavigationGlassSurface(
     } else {
       Modifier
     }
+  // The refraction shader is a second full-pill sampling pass on top of the Haze
+  // blur; constrained devices keep blur + sheen + rim (the optical read) and skip
+  // the shader so scrolling under the bar stays smooth.
+  val constrained =
+    remember { app.gyrolet.mpvrx.utils.device.DevicePerformance.isConstrained }
   if (shape == CircleShape &&
     Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
     backdrop != null &&
-    glowStrength > 0f
+    glowStrength > 0f &&
+    !constrained
   ) {
     RefractedNavigationGlass(surfaceColor, glowStrength, modifier, backing)
   } else {
@@ -103,8 +124,9 @@ internal fun NavigationGlassSurface(
       modifier
         .clip(shape)
         .then(backing)
-        .background(surfaceColor.copy(alpha = if (backdrop != null) 0.56f else 0.80f))
-        .navigationGlassRim(glowStrength * 0.65f, shape, connectionProgress),
+        .background(surfaceColor.copy(alpha = if (backdrop != null) 0.46f else 0.62f))
+        .ondaliraGlassSheen(shape)
+        .navigationGlassRim(glowStrength * 0.95f, shape, connectionProgress),
     )
   }
 }
@@ -172,17 +194,17 @@ half4 main(float2 position) {
     float2 normal = float2(capsule.x * sign(local.x), capsule.y) / max(distanceToCenter, 0.001);
     float2 tangent = float2(-normal.y, normal.x);
     float depth = max(-distanceToEdge, 0.0) / density;
-    half3 surface = mix(backdrop.eval(position).rgb, surfaceTint, 0.58);
-    if (depth >= 12.0 || glowStrength <= 0.0) return half4(surface * coverage, coverage);
+    half3 surface = mix(backdrop.eval(position).rgb, surfaceTint, 0.56);
+    if (depth >= 16.0 || glowStrength <= 0.0) return half4(surface * coverage, coverage);
 
-    float rim = exp(-0.12 * depth - 0.04 * depth * depth);
+    float rim = exp(-0.09 * depth - 0.028 * depth * depth);
     float upperLight = 0.24 + 0.76 * pow(max(-normal.y, 0.0), 0.7);
     float bend = pow(rim, 0.35);
-    half3 refracted = sampleLight(position - normal * density * 14.0 * bend, tangent);
-    half3 color = mix(surface, refracted, 0.14 * rim * glowStrength);
+    half3 refracted = sampleLight(position - normal * density * 18.0 * bend, tangent);
+    half3 color = mix(surface, refracted, 0.30 * rim * glowStrength);
     float highlight = exp(-pow((depth - 0.45) / 0.55, 2.0));
     float highlightLight = 0.18 + 0.82 * sqrt(max((1.0 - normal.y) * 0.5, 0.0));
-    color += half3(0.28, 0.29, 0.30) * highlight * highlightLight * glowStrength * upperLight;
+    color += half3(0.30, 0.31, 0.33) * highlight * highlightLight * glowStrength * upperLight;
     return half4(clamp(color, 0.0, 1.0) * coverage, coverage);
 }
 """

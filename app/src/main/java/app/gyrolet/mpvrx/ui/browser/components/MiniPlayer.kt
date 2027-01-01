@@ -642,14 +642,14 @@ private fun MiniPlayerContent(
     fallbackColor = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.barColor(glass = false),
     connectionProgress = NavigationBarState.dockProgress,
   ) {
-    val progressColor = MaterialTheme.colorScheme.primary
+    val progressColor = MaterialTheme.colorScheme.tertiary
 
     // Audio Mini Player View
     Row(
       modifier =
         Modifier
           .fillMaxWidth()
-          .height(64.dp)
+          .height(68.dp)
           .drawBehind {
             val progressFraction = progressFraction()
             val barH = 3.dp.toPx()
@@ -667,7 +667,7 @@ private fun MiniPlayerContent(
                 size = Size(playedWidth, barH),
               )
             }
-          }.padding(horizontal = 10.dp, vertical = 4.dp),
+          }.padding(horizontal = 12.dp, vertical = 4.dp),
       verticalAlignment = Alignment.CenterVertically,
     ) {
       // Music Cover Art
@@ -675,7 +675,7 @@ private fun MiniPlayerContent(
       Box(
         modifier =
           Modifier
-            .size(42.dp)
+            .size(48.dp)
             .onGloballyPositioned { coords ->
               inAppSheet?.miniArtworkBounds = coords.boundsInRoot()
             }.clip(CircleShape)
@@ -717,7 +717,7 @@ private fun MiniPlayerContent(
         key(currentItem?.stableId ?: currentItem?.originalUri ?: audiobook?.book?.id) {
           Text(
             text = title,
-            style = MaterialTheme.typography.bodyMediumEmphasized,
+            style = MaterialTheme.typography.titleSmall.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold),
             color = MaterialTheme.colorScheme.onSurface,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -789,15 +789,15 @@ private fun MiniPlayerContent(
       ) {
         Surface(
           shape = CircleShape,
-          color = MaterialTheme.colorScheme.primary,
-          contentColor = MaterialTheme.colorScheme.onPrimary,
-          modifier = Modifier.size(40.dp),
+          color = MaterialTheme.colorScheme.tertiary,
+          contentColor = MaterialTheme.colorScheme.onTertiary,
+          modifier = Modifier.size(42.dp),
         ) {
           Box(contentAlignment = Alignment.Center) {
             AnimatedIcon(
               imageVector = if (isPlaying) Icons.RoundedFilled.Pause else Icons.RoundedFilled.PlayArrow,
               contentDescription = stringResource(if (isPlaying) R.string.audiobook_pause else R.string.ui_play),
-              tint = MaterialTheme.colorScheme.onPrimary,
+              tint = MaterialTheme.colorScheme.onTertiary,
               modifier = Modifier.size(22.dp),
               reduceMotion = reduceMotion,
             )
@@ -930,7 +930,7 @@ private fun rememberMiniPlayerArtwork(
                   ?: if (isLocalArtworkSource(pathOrUri)) {
                     repository.getArtwork(pathOrUri)
                   } else {
-                    EmbeddedArtworkResolver.decodeSidecar(cleanPath)
+                    EmbeddedArtworkResolver.decodeSidecar(cleanPath, includeFolderArtwork = true)
                   },
               motionArtwork = EmbeddedMotionArtwork.animatedBytes(pictureBytes),
             )

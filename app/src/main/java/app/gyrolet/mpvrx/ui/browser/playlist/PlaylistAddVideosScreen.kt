@@ -11,6 +11,7 @@ package app.gyrolet.mpvrx.ui.browser.playlist
 
 import android.app.Application
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -18,6 +19,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -25,6 +27,7 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -35,6 +38,7 @@ import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -66,6 +70,7 @@ import app.gyrolet.mpvrx.ui.browser.cards.MediaSelectionGridGap
 import app.gyrolet.mpvrx.ui.browser.cards.MediaSelectionListGap
 import app.gyrolet.mpvrx.ui.browser.cards.VideoCard
 import app.gyrolet.mpvrx.ui.browser.cards.mediaSelectionNeighbors
+import app.gyrolet.mpvrx.ui.browser.cards.rememberFolderCardUiConfig
 import app.gyrolet.mpvrx.ui.browser.cards.rememberVideoCardUiConfig
 import app.gyrolet.mpvrx.ui.browser.components.BrowserBottomActionButton
 import app.gyrolet.mpvrx.ui.browser.components.BrowserTopBar
@@ -76,6 +81,7 @@ import app.gyrolet.mpvrx.ui.browser.networkstreaming.NetworkBrowserScreen
 import app.gyrolet.mpvrx.ui.browser.selection.rememberSelectionManager
 import app.gyrolet.mpvrx.ui.browser.states.EmptyState
 import app.gyrolet.mpvrx.ui.browser.videolist.VideoListViewModel
+import app.gyrolet.mpvrx.ui.components.InlineSearchBar
 import app.gyrolet.mpvrx.ui.components.themedSegmentedButtonColors
 import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
@@ -85,7 +91,9 @@ import app.gyrolet.mpvrx.ui.utils.LocalBackStack
 import app.gyrolet.mpvrx.ui.utils.navigateTo
 import app.gyrolet.mpvrx.ui.utils.popSafely
 import app.gyrolet.mpvrx.utils.sort.SortUtils
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
@@ -129,6 +137,12 @@ data class PlaylistAddVideosScreen(
     val browserPreferences = koinInject<BrowserPreferences>()
     val networkRepository = koinInject<NetworkRepository>()
     val videoCardUiConfig = rememberVideoCardUiConfig()
+    // The picker is single-media-type: pin the folder card config to this playlist's type so the
+    // count label ("songs"/"videos", never "media items") and the grid preview follow the picker,
+    // not the mixed-browser includeAudioBrowser preference.
+    val baseFolderCardUiConfig = rememberFolderCardUiConfig()
+    val folderCardUiConfig =
+      remember(baseFolderCardUiConfig, isAudio) { baseFolderCardUiConfig.copy(includeAudio = isAudio) }
     val showSubtitleIndicator by browserPreferences.showSubtitleIndicator.collectAsState()
     val folderLayoutMode by browserPreferences.folderViewFolderLayoutMode.collectAsState()
     val videoLayoutMode by browserPreferences.folderViewVideoLayoutMode.collectAsState()
@@ -189,9 +203,20 @@ data class PlaylistAddVideosScreen(
       )
     }
 
-    // Folder list step (mirrors FolderListScreen's browsing + sort)
+    // Folder list step (mirrors FolderListScreen's browsing + sort). The scan is pinned to this
+    // playlist's media type: an audio picker lists only folders holding songs, and a video picker
+    // excludes audio from folders/counts even when the mixed browser includes it. The key keeps
+    // the two pickers (and the browser's own folder lists) from reusing each other's ViewModel.
     val folderListViewModel: FolderListViewModel =
-      viewModel(factory = FolderListViewModel.factory(application))
+      viewModel(
+        key = "PlaylistAddVideosFolders_${if (isAudio) "audio" else "video"}",
+        factory =
+          FolderListViewModel.factory(
+            application,
+            audioOnly = isAudio,
+            forceExcludeAudio = !isAudio,
+          ),
+      )
     val videoFolders by folderListViewModel.videoFolders.collectAsState()
     val folderSortType by browserPreferences.folderSortType.collectAsState()
     val folderSortOrder by browserPreferences.folderSortOrder.collectAsState()
@@ -241,19 +266,89 @@ data class PlaylistAddVideosScreen(
         null
       }
 
+    // Search-to-add: typing searches the whole library of this media type instead of
+    // forcing a folder drill-down. Results are capped and the list stays lazy, so a huge
+    // library never loads into composition at once.
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    var searchResults by remember { mutableStateOf<List<Video>>(emptyList()) }
+    var isSearchLoading by remember { mutableStateOf(false) }
+    var cachedLibraryVideos by remember { mutableStateOf<List<Video>?>(null) }
+    val isSearchActive = selectedSourceTab == AddSourceTab.LOCAL && searchQuery.isNotBlank()
+    val playlistItems by playlistDetailViewModel.videoItems.collectAsState()
+    val alreadyInPlaylistPaths =
+      remember(playlistItems) { playlistItems.mapTo(HashSet()) { it.playlistItem.filePath } }
+    val searchSelectionManager =
+      rememberSelectionManager(
+        items = searchResults,
+        getId = { it.path },
+        onDeleteItems = { _, _ -> Pair(0, 0) },
+      )
+
+    LaunchedEffect(searchQuery, isAudio) {
+      val query = searchQuery.trim()
+      if (query.isEmpty()) {
+        searchResults = emptyList()
+        isSearchLoading = false
+        return@LaunchedEffect
+      }
+      delay(300)
+      isSearchLoading = true
+      try {
+        // distinctBy path: the lazy list keys on path, and MediaStore can
+        // return the same file twice — duplicate keys would crash the list.
+        searchResults =
+          withContext(Dispatchers.IO) {
+            if (isAudio) {
+              app.gyrolet.mpvrx.repository.MediaFileRepository
+                .searchAudio(context, query, limit = 200)
+            } else {
+              val library =
+                cachedLibraryVideos
+                  ?: app.gyrolet.mpvrx.repository.MediaFileRepository
+                    .getAllVideos(context, includeAudioOverride = false, deferFileMetadata = true)
+                    .also { cachedLibraryVideos = it }
+              val tokens = query.lowercase().split(Regex("\\s+")).filter { it.isNotEmpty() }
+              library
+                .asSequence()
+                .filter { video ->
+                  val haystack = "${video.displayName} ${video.path}".lowercase()
+                  tokens.all { haystack.contains(it) }
+                }.take(200)
+                .toList()
+            }
+          }.filter { it.isAudio == isAudio }
+          .distinctBy { it.path }
+      } catch (cancelled: CancellationException) {
+        throw cancelled
+      } catch (_: Exception) {
+        searchResults = emptyList()
+      } finally {
+        isSearchLoading = false
+      }
+    }
+
     fun addSelectedToPlaylist() {
-      val videos = selectionManager?.getSelectedItems() ?: emptyList()
+      val videos =
+        if (isSearchActive) {
+          searchSelectionManager.getSelectedItems()
+        } else {
+          selectionManager?.getSelectedItems() ?: emptyList()
+        }
       if (videos.isEmpty()) return
       scope.launch {
-        playlistDetailViewModel.addVideosToPlaylist(videos)
+        val added = playlistDetailViewModel.addVideosToPlaylist(videos)
         withContext(Dispatchers.Main) {
           Toast
             .makeText(
               context,
-              resources.getString(
-                if (isAudio) R.string.playlist_add_songs_success else R.string.playlist_add_videos_success,
-                videos.size,
-              ),
+              if (added == 0) {
+                resources.getString(R.string.playlist_all_already_added)
+              } else {
+                resources.getString(
+                  if (isAudio) R.string.playlist_add_songs_success else R.string.playlist_add_videos_success,
+                  added,
+                )
+              },
               Toast.LENGTH_SHORT,
             ).show()
           backstack.popSafely()
@@ -265,15 +360,24 @@ data class PlaylistAddVideosScreen(
     val onLocalVideoStep = selectedSourceTab == AddSourceTab.LOCAL && folder != null
 
     // Leaving the screen is the navigation host's Back, so the gesture can preview it.
-    BackHandler(enabled = selectionManager?.isInSelectionMode == true || onLocalVideoStep) {
+    BackHandler(
+      enabled = selectionManager?.isInSelectionMode == true || onLocalVideoStep || isSearchActive,
+    ) {
       when {
+        isSearchActive && searchSelectionManager.isInSelectionMode -> searchSelectionManager.clear()
+        isSearchActive -> searchQuery = ""
         selectionManager?.isInSelectionMode == true -> selectionManager.clear()
         else -> selectedFolder = null
       }
     }
 
     // The local selection's action must not appear over the network source tab.
-    val selectedCount = if (selectedSourceTab == AddSourceTab.LOCAL) selectionManager?.selectedCount ?: 0 else 0
+    val selectedCount =
+      when {
+        selectedSourceTab != AddSourceTab.LOCAL -> 0
+        isSearchActive -> searchSelectionManager.selectedCount
+        else -> selectionManager?.selectedCount ?: 0
+      }
     val bottomClearance = if (selectedCount > 0) 0.dp else LocalNavigationBarHeight.current
     val itemContentPadding = PaddingValues(start = 8.dp, top = 4.dp, end = 8.dp, bottom = bottomClearance + 4.dp)
 
@@ -325,6 +429,49 @@ data class PlaylistAddVideosScreen(
               selectedTab = selectedSourceTab,
               onTabSelected = { selectedSourceTab = it },
             )
+            if (selectedSourceTab == AddSourceTab.LOCAL) {
+              InlineSearchBar(
+                query = searchQuery,
+                onQueryChange = {
+                  searchQuery = it
+                  searchSelectionManager.clear()
+                },
+                onSearch = { },
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                placeholder = {
+                  Text(
+                    stringResource(
+                      if (isAudio) {
+                        R.string.playlist_search_songs_hint
+                      } else {
+                        R.string.playlist_search_videos_hint
+                      },
+                    ),
+                  )
+                },
+                leadingIcon = {
+                  Icon(Icons.RoundedFilled.Search, contentDescription = null)
+                },
+                trailingIcon =
+                  if (searchQuery.isNotEmpty()) {
+                    {
+                      androidx.compose.material3.IconButton(
+                        onClick = {
+                          searchQuery = ""
+                          searchSelectionManager.clear()
+                        },
+                      ) {
+                        Icon(
+                          Icons.RoundedFilled.Close,
+                          contentDescription = stringResource(R.string.generic_cancel),
+                        )
+                      }
+                    }
+                  } else {
+                    null
+                  },
+              )
+            }
           }
         }
       },
@@ -347,6 +494,55 @@ data class PlaylistAddVideosScreen(
           onConnectionClick = { connection -> openNetworkConnection(connection.id, connection.name) },
           modifier = Modifier.padding(padding),
         )
+      } else if (isSearchActive) {
+        when {
+          isSearchLoading && searchResults.isEmpty() ->
+            Box(
+              modifier = Modifier.fillMaxSize().padding(padding),
+              contentAlignment = Alignment.Center,
+            ) {
+              CircularProgressIndicator(modifier = Modifier.size(36.dp))
+            }
+          searchResults.isEmpty() ->
+            EmptyState(
+              icon = Icons.RoundedFilled.Search,
+              title = stringResource(R.string.playlist_search_media_empty),
+              message = stringResource(R.string.playlist_search_media_empty_hint),
+              modifier = Modifier.padding(padding),
+            )
+          else ->
+            LazyColumn(
+              modifier = Modifier.padding(padding),
+              contentPadding = itemContentPadding,
+              verticalArrangement = Arrangement.spacedBy(MediaSelectionListGap),
+            ) {
+              items(
+                count = searchResults.size,
+                key = { searchResults[it].path },
+                contentType = { "video" },
+              ) { index ->
+                val video = searchResults[index]
+                val alreadyAdded = video.path in alreadyInPlaylistPaths
+                val neighbors =
+                  mediaSelectionNeighbors(index, searchResults.size, 1) { n ->
+                    searchSelectionManager.isSelected(searchResults[n])
+                  }
+                VideoCard(
+                  video = video,
+                  isSelected = searchSelectionManager.isSelected(video),
+                  selectionNeighbors = neighbors,
+                  sourceLabel =
+                    if (alreadyAdded) stringResource(R.string.playlist_already_added) else null,
+                  onClick = { if (!alreadyAdded) searchSelectionManager.toggle(video) },
+                  onThumbClick = { if (!alreadyAdded) searchSelectionManager.toggle(video) },
+                  onLongClick = { if (!alreadyAdded) searchSelectionManager.handleLongClick(video) },
+                  uiConfig = videoCardUiConfig,
+                  showSubtitleIndicator = showSubtitleIndicator,
+                  modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                )
+              }
+            }
+        }
       } else if (folder == null) {
         if (sortedFolders.isEmpty()) {
           EmptyState(
@@ -407,6 +603,8 @@ data class PlaylistAddVideosScreen(
                 FolderCard(
                   folder = videoFolder,
                   isGridMode = true,
+                  isAudioOnly = isAudio,
+                  uiConfig = folderCardUiConfig,
                   onClick = { selectedFolder = videoFolder },
                   onThumbClick = { selectedFolder = videoFolder },
                 )
@@ -425,6 +623,8 @@ data class PlaylistAddVideosScreen(
             ) { videoFolder ->
               FolderCard(
                 folder = videoFolder,
+                isAudioOnly = isAudio,
+                uiConfig = folderCardUiConfig,
                 onClick = { selectedFolder = videoFolder },
                 onThumbClick = { selectedFolder = videoFolder },
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),

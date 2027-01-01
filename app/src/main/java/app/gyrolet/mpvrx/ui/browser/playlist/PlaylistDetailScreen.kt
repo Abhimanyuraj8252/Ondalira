@@ -46,6 +46,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -289,6 +290,12 @@ data class PlaylistDetailScreen(
     var showUrlDialog by rememberSaveable { mutableStateOf(false) }
     var urlDialogContent by remember { mutableStateOf("") }
     var videosForAddToPlaylist by remember { mutableStateOf<List<Video>>(emptyList()) }
+    var showRenamePlaylistDialog by rememberSaveable { mutableStateOf(false) }
+    var showDeletePlaylistDialog by rememberSaveable { mutableStateOf(false) }
+    // Favorites is a system playlist: it can be filled and emptied, never renamed or deleted.
+    val canManagePlaylist =
+      playlist != null &&
+        playlist?.name?.equals(PlaylistRepository.FAVORITES_PLAYLIST_NAME, ignoreCase = true) != true
 
     val selectedItems = selectionManager.getSelectedItems()
     val isReadOnlySource = playlist?.isM3uPlaylist == true || playlist?.isZipPlaylist == true
@@ -723,6 +730,50 @@ data class PlaylistDetailScreen(
               },
             ) {
               Column(modifier = Modifier.fillMaxSize()) {
+                if (canManagePlaylist && !selectionManager.isInSelectionMode && !isReorderMode) {
+                  Row(
+                    modifier =
+                      Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                  ) {
+                    OutlinedButton(
+                      onClick = { showRenamePlaylistDialog = true },
+                      modifier = Modifier.weight(1f),
+                    ) {
+                      Icon(
+                        Icons.RoundedFilled.Edit,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                      )
+                      Text(
+                        stringResource(R.string.ui_rename_playlist),
+                        modifier = Modifier.padding(start = 8.dp),
+                        maxLines = 1,
+                      )
+                    }
+                    OutlinedButton(
+                      onClick = { showDeletePlaylistDialog = true },
+                      modifier = Modifier.weight(1f),
+                      colors =
+                        ButtonDefaults.outlinedButtonColors(
+                          contentColor = MaterialTheme.colorScheme.error,
+                        ),
+                    ) {
+                      Icon(
+                        Icons.RoundedFilled.Delete,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                      )
+                      Text(
+                        stringResource(R.string.playlist_delete_action),
+                        modifier = Modifier.padding(start = 8.dp),
+                        maxLines = 1,
+                      )
+                    }
+                  }
+                }
                 if (!isReorderMode &&
                   (hasFavoriteStreams || (playlist?.isM3uPlaylist == true && categories.isNotEmpty()))
                 ) {
@@ -806,6 +857,48 @@ data class PlaylistDetailScreen(
             onConfirm = { selectionManager.deleteSelected() },
             itemCount = selectionManager.selectedCount,
           )
+
+          // Load sibling names before showing the dialog so a duplicate name is
+          // explained inline, not rejected with a toast after the tap.
+          var renameExistingNames by remember { mutableStateOf<List<String>?>(null) }
+          LaunchedEffect(showRenamePlaylistDialog) {
+            renameExistingNames =
+              if (showRenamePlaylistDialog) viewModel.siblingPlaylistNames() else null
+          }
+          val loadedRenameNames = renameExistingNames
+          if (showRenamePlaylistDialog && canManagePlaylist && loadedRenameNames != null) {
+            PlaylistNameDialog(
+              title = stringResource(R.string.ui_rename_playlist),
+              initialName = playlist?.name.orEmpty(),
+              confirmLabel = stringResource(R.string.rename),
+              existingNames = loadedRenameNames,
+              onDismiss = { showRenamePlaylistDialog = false },
+              onConfirm = { name ->
+                showRenamePlaylistDialog = false
+                coroutineScope.launch {
+                  if (!viewModel.renamePlaylist(name)) {
+                    showToast(resources.getString(R.string.playlist_rename_failed))
+                  }
+                }
+              },
+            )
+          }
+
+          if (showDeletePlaylistDialog && canManagePlaylist) {
+            app.gyrolet.mpvrx.ui.browser.dialogs.DeleteConfirmationDialog(
+              isOpen = true,
+              onDismiss = { showDeletePlaylistDialog = false },
+              onConfirm = {
+                showDeletePlaylistDialog = false
+                coroutineScope.launch {
+                  if (viewModel.deletePlaylist()) backStack.popSafely()
+                }
+              },
+              itemCount = 1,
+              itemType = "playlist",
+              itemNames = listOf(playlist?.name.orEmpty()),
+            )
+          }
 
           // URL Dialog for M3U streams
           if (showUrlDialog) {

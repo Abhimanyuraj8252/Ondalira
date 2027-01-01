@@ -58,8 +58,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.gyrolet.mpvrx.R
-import app.gyrolet.mpvrx.preferences.AppearancePreferences
-import app.gyrolet.mpvrx.preferences.preference.collectAsState
 import app.gyrolet.mpvrx.presentation.components.LiquidGlassBackdrop
 import app.gyrolet.mpvrx.presentation.components.LiquidGlassEditingBarSurface
 import app.gyrolet.mpvrx.presentation.components.rememberLiquidGlassBackdrop
@@ -70,12 +68,13 @@ import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.player.controls.components.tvFocusHighlight
 import app.gyrolet.mpvrx.ui.theme.AppMotion
-import org.koin.compose.koinInject
 
 @Composable
 internal fun rememberBrowserBottomBarBackdrop(): LiquidGlassBackdrop? {
-  val preferences = koinInject<AppearancePreferences>()
-  val enabled by preferences.liquidGlassEnabled.collectAsState()
+  // Actual glass state, not the raw preference: in Solid mode (or below Android 12)
+  // the raw flag stayed on and the screen kept capturing its list for a bar that
+  // never samples it. Capture itself is demand-gated in captureLiquidGlassBackdrop.
+  val enabled = app.gyrolet.mpvrx.ui.theme.LocalSoftGlassActive.current
   return rememberLiquidGlassBackdrop().takeIf { enabled }
 }
 

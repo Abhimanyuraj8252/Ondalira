@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FloatingActionButtonMenu
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.PlainTooltip
@@ -40,7 +39,6 @@ import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -83,6 +81,7 @@ import app.gyrolet.mpvrx.ui.browser.dialogs.VideoSortDialog
 import app.gyrolet.mpvrx.ui.browser.dialogs.rememberBrowserSortDialogOpen
 import app.gyrolet.mpvrx.ui.browser.dialogs.rememberSelectionInfoAction
 import app.gyrolet.mpvrx.ui.browser.dialogs.toPlaylistCandidates
+import app.gyrolet.mpvrx.ui.browser.fab.AppFabMenu
 import app.gyrolet.mpvrx.ui.browser.fab.AppFabMenuItem
 import app.gyrolet.mpvrx.ui.browser.fab.AppToggleFab
 import app.gyrolet.mpvrx.ui.browser.fab.AppToggleFabIcon
@@ -542,6 +541,13 @@ fun MediaLibraryContent(forceAudio: Boolean = false) {
               modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
             )
           }
+          // Plugin dynamic UI point (library.top); zero-size until a
+          // plugin contributes here.
+          app.gyrolet.mpvrx.ui.preferences.PluginContributionHost(
+            "library.top",
+            modifier =
+              Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+          )
           if (includeAudioBrowser && !forceAudio) {
             SingleChoiceSegmentedButtonRow(
               modifier =
@@ -634,12 +640,9 @@ fun MediaLibraryContent(forceAudio: Boolean = false) {
           !MainScreen.getPermissionDeniedState()
       val menuVisible = isFabExpanded.value && !quickPlayFabDirect
 
-      FloatingActionButtonMenu(
-        modifier =
-          Modifier
-            .align(Alignment.BottomEnd)
-            .then(FabPlacement.overlayMenu()),
+      AppFabMenu(
         expanded = menuVisible,
+        hasMenuItems = !quickPlayFabDirect,
         button = {
           TooltipBox(
             positionProvider =

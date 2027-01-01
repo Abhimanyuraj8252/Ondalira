@@ -13,6 +13,10 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.MutableIntState
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -31,6 +35,8 @@ import app.gyrolet.mpvrx.ui.liquidglass.rememberLiquidGlassSettings
 import app.gyrolet.mpvrx.ui.theme.AppMotion
 import app.gyrolet.mpvrx.ui.theme.LocalAppBackgroundBackdrop
 import app.gyrolet.mpvrx.ui.theme.LocalSoftGlassActive
+import app.gyrolet.mpvrx.ui.theme.OndaliraSurface
+import app.gyrolet.mpvrx.ui.theme.ondaliraGlassSheen
 import app.gyrolet.mpvrx.ui.theme.rememberLowEndDevice
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.LayerBackdrop
@@ -51,10 +57,47 @@ internal val LocalLiquidGlassBackdrop = staticCompositionLocalOf<Backdrop?> { nu
 @Composable
 fun rememberLiquidGlassBackdrop(): LiquidGlassBackdrop = rememberLayerBackdrop()
 
+/**
+ * Per-backdrop consumer demand. A layerBackdrop re-records its whole subtree into an
+ * offscreen layer on every invalidation, so capturing a full-screen scrolling list for a
+ * floating bar that is not on screen (mini player hidden, selection bar closed) taxes
+ * every scroll frame for nothing. Capture sites therefore only record while at least
+ * one glass surface actually samples that backdrop; surfaces register via
+ * [GlassBackdropDemand]. The first frame after a surface appears samples the previous
+ * (or empty) layer under its tint, then capture switches on.
+ */
+private val glassBackdropDemand =
+  java.util.Collections.synchronizedMap(java.util.WeakHashMap<Backdrop, MutableIntState>())
+
+private fun glassBackdropDemandState(backdrop: Backdrop): MutableIntState =
+  synchronized(glassBackdropDemand) {
+    glassBackdropDemand.getOrPut(backdrop) { mutableIntStateOf(0) }
+  }
+
+/** Registers [backdrop] as sampled by a visible glass surface while [active]. */
+@Composable
+fun GlassBackdropDemand(
+  backdrop: Backdrop?,
+  active: Boolean,
+) {
+  if (backdrop == null || !active) return
+  DisposableEffect(backdrop) {
+    val demand = glassBackdropDemandState(backdrop)
+    demand.intValue++
+    onDispose { demand.intValue-- }
+  }
+}
+
+@Composable
 fun Modifier.captureLiquidGlassBackdrop(
   backdrop: LiquidGlassBackdrop?,
   enabled: Boolean = true,
-): Modifier = if (enabled && backdrop != null) layerBackdrop(backdrop) else this
+): Modifier {
+  if (!enabled || backdrop == null) return this
+  // Read in composition so capture switches with demand; demand changes are rare
+  // (a floating bar appearing/disappearing), never per scroll frame.
+  return if (glassBackdropDemandState(backdrop).intValue > 0) layerBackdrop(backdrop) else this
+}
 
 /**
  * Shared backdrop for floating bars: combines the top-level app background with the screen layer.
@@ -113,29 +156,33 @@ fun LiquidGlassSurface(
   val isLight = MaterialTheme.colorScheme.background.luminance() >= 0.5f
   val sceneBackdrop = if (!glassActive || lowEnd || reducedMotion) null else rememberSceneGlassBackdrop(backdrop)
   val renderGlass = glassActive && sceneBackdrop != null
+  GlassBackdropDemand(backdrop, active = renderGlass)
   val connection = connectionProgress.coerceIn(0f, 1f)
   val surfaceTint =
     lerp(
       glassColor,
-      (if (isLight) Color(0xCCFFFFFF) else Color(0xAA172631)),
+      OndaliraSurface.barColor(glass = true),
       connection * 0.6f,
     )
+  // Capped radii: past ~10dp the frosted look barely changes, but the blur/lens
+  // passes keep sampling a full-resolution backdrop every scroll frame.
   val blurRadius =
     when (style) {
-      LiquidGlassStyle.MiniPlayer -> 14.dp * (1f - connection) + 8.dp * connection
-      LiquidGlassStyle.Navigation -> 12.dp
+      LiquidGlassStyle.MiniPlayer -> 15.dp * (1f - connection) + 9.dp * connection
+      LiquidGlassStyle.Navigation -> 14.dp
     }
   val refractionHeight =
     when (style) {
-      LiquidGlassStyle.MiniPlayer -> 10.dp
-      LiquidGlassStyle.Navigation -> 9.dp
+      LiquidGlassStyle.MiniPlayer -> 12.dp
+      LiquidGlassStyle.Navigation -> 12.dp
     }
   val refractionAmount =
     when (style) {
-      LiquidGlassStyle.MiniPlayer -> 14.dp
-      LiquidGlassStyle.Navigation -> 12.dp
+      LiquidGlassStyle.MiniPlayer -> 16.dp
+      LiquidGlassStyle.Navigation -> 16.dp
     }
-  val shadowElevation: Dp = if (style == LiquidGlassStyle.MiniPlayer) 8.dp else 6.dp
+  // Same elevation in solid and glass: material changes, geometry/shadow do not.
+  val shadowElevation: Dp = if (style == LiquidGlassStyle.MiniPlayer) 6.dp else 4.dp
   val glassShape =
     when {
       cornerRadius != null -> RoundedRectangle(cornerRadius)
@@ -143,12 +190,15 @@ fun LiquidGlassSurface(
       else -> Capsule()
     }
   val neutralOpticalRim =
-    Brush.verticalGradient(
-      listOf(
-        Color.White.copy(alpha = (if (isLight) 0.72f else 0.24f) * glowStrength),
-        Color.White.copy(alpha = (if (isLight) 0.24f else 0.06f) * glowStrength),
-      ),
-    )
+    remember(isLight, glowStrength) {
+      Brush.verticalGradient(
+        listOf(
+          Color.White.copy(alpha = (if (isLight) 0.88f else 0.68f) * glowStrength),
+          Color.White.copy(alpha = (if (isLight) 0.34f else 0.22f) * glowStrength),
+          Color.White.copy(alpha = (if (isLight) 0.52f else 0.40f) * glowStrength),
+        ),
+      )
+    }
 
   val surfaceModifier =
     if (renderGlass) {
@@ -169,24 +219,29 @@ fun LiquidGlassSurface(
           highlight = {
             glassSettings.highlight(
               Highlight.Ambient.copy(
-                alpha = (if (reducedMotion) 0.20f else 0.42f) * glowStrength * (1f - connection),
+                alpha = (if (reducedMotion) 0.28f else 0.58f) * glowStrength * (1f - connection),
               ),
             )
           },
           shadow = {
             Shadow(
               radius = shadowElevation,
-              color = Color.Black.copy(alpha = (if (isLight) 0.12f else 0.22f) * glowStrength * (1f - connection)),
+              color = Color.Black.copy(alpha = (if (isLight) 0.08f else 0.20f) * glowStrength * (1f - connection)),
             )
           },
           innerShadow = {
             InnerShadow(
               radius = 1.5.dp,
-              color = Color.White.copy(alpha = (if (isLight) 0.40f else 0.14f) * glowStrength * (1f - connection)),
+              color = Color.White.copy(alpha = (if (isLight) 0.45f else 0.26f) * glowStrength * (1f - connection)),
             )
           },
           onDrawSurface = {
-            drawShapeTint(glassShape, glassSettings.surfaceColor(surfaceTint))
+            // Firmer than card glass for label contrast, still clearly translucent:
+            // the blurred backdrop must read through the bar (reference boards).
+            drawShapeTint(
+              glassShape,
+              glassSettings.surfaceColor(surfaceTint).let { it.copy(alpha = (it.alpha * 0.88f).coerceAtMost(0.80f)) },
+            )
           },
         ).then(
           if (connection > 0f) {
@@ -197,28 +252,27 @@ fun LiquidGlassSurface(
               connectionProgress = connection,
             )
           } else {
-            Modifier.border(width = 0.85.dp, brush = neutralOpticalRim, shape = shape)
+            Modifier.border(width = 1.dp, brush = neutralOpticalRim, shape = shape)
           },
         )
     } else if (glassActive) {
       // Low-cost Soft Optical Glass fallback (low-end / reduced motion / Android 12).
-      val softFill =
-        if (isLight) {
-          Color(0xC2FFFFFF)
-        } else {
-          fallbackColor.copy(alpha = 0.78f)
-        }
+      // Fixed glass tokens, not fallbackColor at reduced alpha: in glass mode the
+      // fallback is already translucent, so halving it again turned the bar muddy
+      // and near-invisible over busy lists.
+      val softFill = OndaliraSurface.barColor(glass = true)
       modifier
         .outsideShadow(shape, radius = if (lowEnd) 0.dp else shadowElevation, color = Color.Black.copy(alpha = if (isLight) 0.10f else 0.18f))
         .clip(shape)
         .background(softFill)
-        .border(width = 0.85.dp, brush = neutralOpticalRim, shape = shape)
+        .ondaliraGlassSheen(shape)
+        .border(width = 1.dp, brush = neutralOpticalRim, shape = shape)
     } else {
       // Normal mode: genuinely opaque solid Material surface with crisp subtle hairline.
       modifier
         .outsideShadow(
           shape,
-          radius = if (lowEnd) 0.dp else 4.dp,
+          radius = if (lowEnd) 0.dp else shadowElevation,
           color = Color.Black.copy(alpha = if (isLight) 0.08f else 0.20f),
         )
         .clip(shape)

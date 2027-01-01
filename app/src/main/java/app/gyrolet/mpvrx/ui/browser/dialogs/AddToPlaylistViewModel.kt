@@ -145,25 +145,35 @@ class AddToPlaylistViewModel :
       }
   }
 
+  /** Creates a playlist and adds to it; the result is how many entries were newly added. */
   suspend fun createAndAdd(
     name: String,
     candidates: List<PlaylistAddCandidate>,
     isJellyfin: Boolean = false,
-  ): Result<Unit> =
+  ): Result<Int> =
     withContext(Dispatchers.IO) {
       if (isJellyfin) {
         val server =
           activeJellyfinServer ?: jellyfinRepository.allServers.firstOrNull()?.firstOrNull()
             ?: return@withContext Result.failure(IllegalStateException("No Jellyfin server is available"))
-        jellyfinRepository.createPlaylist(server, name, candidates.mapNotNull { it.jellyfinItemId }).map { Unit }
+        jellyfinRepository
+          .createPlaylist(server, name, candidates.mapNotNull { it.jellyfinItemId })
+          .map { candidates.size }
       } else {
         try {
           val isAudio =
             candidates.firstOrNull()?.isAudio
               ?: throw IllegalArgumentException("No compatible items were selected")
           val playlistId = repository.createPlaylist(name, isAudio = isAudio).toInt()
-          repository.addItemsToPlaylist(playlistId, candidates.filter { it.isAudio == isAudio }.asPlaylistItems())
-          Result.success(Unit)
+          if (playlistId <= 0) {
+            throw IllegalArgumentException("Playlist name is reserved or already in use")
+          }
+          val added =
+            repository.addItemsToPlaylist(
+              playlistId,
+              candidates.filter { it.isAudio == isAudio }.asPlaylistItems(),
+            )
+          Result.success(added)
         } catch (cancelled: CancellationException) {
           throw cancelled
         } catch (error: Exception) {
@@ -172,23 +182,30 @@ class AddToPlaylistViewModel :
       }
     }
 
+  /** Adds to an existing playlist; the result is how many entries were newly added. */
   suspend fun addToPlaylist(
     option: PlaylistOption,
     candidates: List<PlaylistAddCandidate>,
     isJellyfin: Boolean = false,
-  ): Result<Unit> =
+  ): Result<Int> =
     withContext(Dispatchers.IO) {
       if (isJellyfin) {
         val server =
           activeJellyfinServer ?: jellyfinRepository.allServers.firstOrNull()?.firstOrNull()
             ?: return@withContext Result.failure(IllegalStateException("No Jellyfin server is available"))
-        jellyfinRepository.addToPlaylist(server, option.id, candidates.mapNotNull { it.jellyfinItemId })
+        jellyfinRepository
+          .addToPlaylist(server, option.id, candidates.mapNotNull { it.jellyfinItemId })
+          .map { candidates.size }
       } else {
         try {
           val playlistId = option.id.toIntOrNull() ?: throw IllegalArgumentException("Invalid playlist")
           val isAudio = option.localPlaylist?.isAudio ?: throw IllegalArgumentException("Unknown playlist media type")
-          repository.addItemsToPlaylist(playlistId, candidates.filter { it.isAudio == isAudio }.asPlaylistItems())
-          Result.success(Unit)
+          val added =
+            repository.addItemsToPlaylist(
+              playlistId,
+              candidates.filter { it.isAudio == isAudio }.asPlaylistItems(),
+            )
+          Result.success(added)
         } catch (cancelled: CancellationException) {
           throw cancelled
         } catch (error: Exception) {

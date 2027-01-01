@@ -17,6 +17,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -55,17 +56,18 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpOffset
@@ -80,6 +82,8 @@ import app.gyrolet.mpvrx.ui.player.controls.components.tvFocusHighlight
 import app.gyrolet.mpvrx.ui.theme.AppMotion
 import app.gyrolet.mpvrx.ui.theme.DarkMode
 import app.gyrolet.mpvrx.ui.theme.LocalAppWallpaperActive
+import app.gyrolet.mpvrx.ui.theme.LocalSoftGlassActive
+import app.gyrolet.mpvrx.ui.theme.ondaliraGlassSheen
 import app.gyrolet.mpvrx.ui.theme.LocalThemeTransitionState
 import app.gyrolet.mpvrx.ui.theme.onWallpaper
 import app.gyrolet.mpvrx.ui.utils.rememberAppHaptics
@@ -114,28 +118,61 @@ internal fun browserTopBarColors(containerColor: Color = browserHeaderColor()): 
 private fun Modifier.browserTopBarFocus(enabled: Boolean = true): Modifier =
   tvFocusHighlight(CircleShape, enabled = enabled, focusedScale = 1.06f)
 
+/**
+ * Reference-board top-bar action: each icon in its own glass circle
+ * (search / A-Z / bookmark / gear circles on the Four Modes and Liquid
+ * Glass boards) — never one joined pill with dividers, which washed the
+ * glyphs out in dark/glass mode. The circle is a lit material in every
+ * mode: a vertical face gradient (bright top, settled bottom), a rim that
+ * catches light at the top and quiets at the bottom, and in Liquid Glass
+ * the shared optical sheen on top. Solid light/dark keep the same recipe
+ * at opaque alpha, so the row reads identical in shape across modes and
+ * only the material changes. Callers pass the full-ink tint (onSurface);
+ * the muted secondary tint made the glyphs look grey and unfinished.
+ */
 @Composable
 private fun TopBarActionChip(
   icon: app.gyrolet.mpvrx.ui.icons.AppIcon,
   contentDescription: String?,
   tint: Color,
 ) {
-  val glass = app.gyrolet.mpvrx.ui.theme.LocalSoftGlassActive.current
-  val chipShape = if (glass) CircleShape else MaterialTheme.shapes.medium
-  val chipFill = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.actionChipColor(glass)
+  val cs = MaterialTheme.colorScheme
+  val glass = LocalSoftGlassActive.current
+  val light = cs.background.luminance() >= 0.5f
+  val base = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.actionChipColor(glass = glass)
+  // Face gradient keeps the base alpha: in glass the circle stays genuinely
+  // translucent over the backdrop instead of firming up into a solid disc.
+  val faceTop = lerp(base, Color.White, if (light) 0.38f else 0.16f).copy(alpha = base.alpha)
+  val faceBottom = lerp(base, Color.Black, if (light) 0.05f else 0.20f).copy(alpha = base.alpha)
+  val rimTop =
+    when {
+      glass && !light -> Color.White.copy(alpha = 0.42f)
+      glass -> Color.White.copy(alpha = 0.75f)
+      light -> cs.outlineVariant.copy(alpha = 0.85f)
+      else -> Color.White.copy(alpha = 0.28f)
+    }
+  val rimBottom =
+    when {
+      glass && !light -> Color.White.copy(alpha = 0.12f)
+      glass -> cs.outline.copy(alpha = 0.45f)
+      light -> cs.outlineVariant.copy(alpha = 0.55f)
+      else -> cs.outlineVariant.copy(alpha = 0.45f)
+    }
   Box(
     modifier =
       Modifier
-        .size(42.dp)
-        .clip(chipShape)
-        .background(chipFill, chipShape)
-        .border(app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardBorder(), chipShape),
+        .size(41.dp)
+        .background(Brush.verticalGradient(listOf(faceTop, faceBottom)), CircleShape)
+        .border(
+          BorderStroke(1.dp, Brush.verticalGradient(listOf(rimTop, rimBottom))),
+          CircleShape,
+        ).ondaliraGlassSheen(CircleShape, glass),
     contentAlignment = Alignment.Center,
   ) {
     Icon(
       icon,
       contentDescription = contentDescription,
-      modifier = Modifier.size(21.dp),
+      modifier = Modifier.size(22.dp),
       tint = tint,
     )
   }
@@ -157,20 +194,23 @@ fun OndaliraSectionTitleRow(
     modifier =
       modifier
         .fillMaxWidth()
-        .padding(start = 16.dp, end = 14.dp, top = 4.dp, bottom = 6.dp),
+        .padding(start = 16.dp, end = 14.dp, top = 6.dp, bottom = 8.dp),
     verticalAlignment = Alignment.CenterVertically,
   ) {
     Icon(
       imageVector = icon,
       contentDescription = null,
       tint = iconTint,
-      modifier = Modifier.size(22.dp),
+      modifier = Modifier.size(27.dp),
     )
-    androidx.compose.foundation.layout.Spacer(modifier = Modifier.width(8.dp))
+    androidx.compose.foundation.layout.Spacer(modifier = Modifier.width(9.dp))
     Text(
       text = title,
-      style = MaterialTheme.typography.titleLarge,
-      fontWeight = FontWeight.Bold,
+      style =
+        MaterialTheme.typography.headlineSmall.copy(
+          fontWeight = FontWeight.ExtraBold,
+          letterSpacing = (-0.3).sp,
+        ),
       color = MaterialTheme.colorScheme.onSurface.onWallpaper(),
       maxLines = 1,
       overflow = TextOverflow.Ellipsis,
@@ -183,7 +223,7 @@ fun OndaliraSectionTitleRow(
 }
 
 /**
- * Top-bar action matching the built-in [BrowserTopBar] actions (touch target, spacing, squircle chip,
+ * Top-bar action matching the built-in [BrowserTopBar] actions (touch target, spacing, glass-circle chip,
  * TV focus), for screens that add their own actions via `additionalActions`.
  */
 @Composable
@@ -192,11 +232,11 @@ fun BrowserTopBarActionButton(
   contentDescription: String?,
   onClick: () -> Unit,
   modifier: Modifier = Modifier,
-  tint: Color = MaterialTheme.colorScheme.secondary.onWallpaper(),
+  tint: Color = MaterialTheme.colorScheme.onSurface.onWallpaper(),
 ) {
   IconButton(
     onClick = onClick,
-    modifier = modifier.browserTopBarFocus(),
+    modifier = modifier.size(46.dp).browserTopBarFocus(),
   ) {
     TopBarActionChip(icon = icon, contentDescription = contentDescription, tint = tint)
   }
@@ -430,9 +470,9 @@ private fun NormalTopBar(
         ) {
           if (title == stringResource(R.string.app_name) && onBackClick == null &&
             androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 360) {
-            androidx.compose.foundation.Image(
-              androidx.compose.ui.res.painterResource(R.drawable.ondalira_dragon), null,
-              Modifier.padding(end = 8.dp).size(36.dp),
+            app.gyrolet.mpvrx.presentation.components.OndaliraLogo(
+              modifier = Modifier.padding(end = 10.dp),
+              size = 40.dp,
             )
           }
           Box(
@@ -452,7 +492,7 @@ private fun NormalTopBar(
                 when {
                   compactAppTitle -> MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold)
                   forceHeadlineSmall -> MaterialTheme.typography.headlineSmallEmphasized.copy(fontWeight = FontWeight.ExtraBold)
-                  else -> MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold)
+                  else -> MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.ExtraBold)
                 },
               color = MaterialTheme.colorScheme.onSurface.onWallpaper(),
               maxLines = 1,
@@ -474,7 +514,7 @@ private fun NormalTopBar(
       if (onBackClick != null) {
         IconButton(
           onClick = onBackClick,
-          modifier = Modifier.padding(start = 4.dp).browserTopBarFocus(),
+          modifier = Modifier.padding(start = 4.dp).size(46.dp).browserTopBarFocus(),
         ) {
           TopBarActionChip(
             icon = Icons.RoundedFilled.ArrowBack,
@@ -489,7 +529,7 @@ private fun NormalTopBar(
       if (onRequestClick != null) {
         IconButton(
           onClick = onRequestClick,
-          modifier = Modifier.browserTopBarFocus(),
+          modifier = Modifier.size(46.dp).browserTopBarFocus(),
         ) {
           TopBarActionChip(
             icon = Icons.RoundedFilled.Seerr,
@@ -497,14 +537,14 @@ private fun NormalTopBar(
               androidx.compose.ui.res.stringResource(
                 app.gyrolet.mpvrx.R.string.seerr_discover,
               ),
-            tint = MaterialTheme.colorScheme.secondary.onWallpaper(),
+            tint = MaterialTheme.colorScheme.onSurface.onWallpaper(),
           )
         }
       }
       if (onSearchClick != null) {
         IconButton(
           onClick = onSearchClick,
-          modifier = Modifier.browserTopBarFocus(),
+          modifier = Modifier.size(46.dp).browserTopBarFocus(),
         ) {
           TopBarActionChip(
             icon = Icons.RoundedFilled.Search,
@@ -512,7 +552,7 @@ private fun NormalTopBar(
               androidx.compose.ui.res.stringResource(
                 app.gyrolet.mpvrx.R.string.settings_search_title,
               ),
-            tint = MaterialTheme.colorScheme.secondary.onWallpaper(),
+            tint = MaterialTheme.colorScheme.onSurface.onWallpaper(),
           )
         }
       }
@@ -520,12 +560,12 @@ private fun NormalTopBar(
       if (onSortClick != null) {
         IconButton(
           onClick = onSortClick,
-          modifier = Modifier.browserTopBarFocus(),
+          modifier = Modifier.size(46.dp).browserTopBarFocus(),
         ) {
           TopBarActionChip(
             icon = Icons.RoundedFilled.SortByAlpha,
             contentDescription = stringResource(R.string.sort),
-            tint = MaterialTheme.colorScheme.secondary.onWallpaper(),
+            tint = MaterialTheme.colorScheme.onSurface.onWallpaper(),
           )
         }
       }
@@ -533,14 +573,14 @@ private fun NormalTopBar(
       if (onSettingsClick != null) {
         IconButton(
           onClick = onSettingsClick,
-          modifier = Modifier.padding(end = 4.dp).browserTopBarFocus(),
+          modifier = Modifier.padding(end = 4.dp).size(46.dp).browserTopBarFocus(),
         ) {
           TopBarActionChip(
             icon = Icons.RoundedFilled.Settings,
             contentDescription =
               androidx.compose.ui.res
                 .stringResource(app.gyrolet.mpvrx.R.string.ui_settings),
-            tint = MaterialTheme.colorScheme.primary.onWallpaper(),
+            tint = MaterialTheme.colorScheme.onSurface.onWallpaper(),
           )
         }
       }

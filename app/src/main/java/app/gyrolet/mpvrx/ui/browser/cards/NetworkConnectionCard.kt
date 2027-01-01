@@ -9,7 +9,8 @@
 
 package app.gyrolet.mpvrx.ui.browser.cards
 
-import app.gyrolet.mpvrx.ui.theme.AppShapeScale
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,9 +18,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -31,16 +33,26 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.gyrolet.mpvrx.R
 import app.gyrolet.mpvrx.domain.network.NetworkConnection
 import app.gyrolet.mpvrx.presentation.components.AppDropdownMenu
 import app.gyrolet.mpvrx.presentation.components.AppDropdownMenuItem
+import app.gyrolet.mpvrx.ui.browser.components.referenceSelectedColor
 import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
+import app.gyrolet.mpvrx.ui.theme.OndaliraSurface
 
+/**
+ * Saved-server row from the Core Workspace Network board: protocol tile, bold name, muted
+ * address, a status dot with its label and an overflow menu, all in one compact card.
+ * Tapping the row connects (or browses when already connected).
+ */
 @Composable
 fun NetworkConnectionCard(
   connection: NetworkConnection,
@@ -56,6 +68,7 @@ fun NetworkConnectionCard(
   error: String? = null,
 ) {
   var showOptions by remember { mutableStateOf(false) }
+  val cs = MaterialTheme.colorScheme
   val status =
     when {
       isConnecting -> R.string.ui_connecting
@@ -63,54 +76,100 @@ fun NetworkConnectionCard(
       error != null -> R.string.network_server_connection_error
       else -> R.string.network_server_disconnected
     }
+  val statusColor =
+    when {
+      isConnected -> Color(0xFF3FB96B)
+      error != null -> cs.error
+      isConnecting -> referenceSelectedColor()
+      else -> cs.onSurfaceVariant.copy(alpha = 0.55f)
+    }
+  val address =
+    buildString {
+      append(connection.protocol.displayName.lowercase())
+      append("://")
+      append(connection.host)
+      append(':')
+      append(connection.port)
+      if (connection.path.isNotBlank() && connection.path != "/") append(connection.path)
+    }
 
   Surface(
-    modifier = modifier.fillMaxWidth(),
-    shape = MaterialTheme.shapes.extraLarge,
-    color =
-      app.gyrolet.mpvrx.ui.theme.OndaliraSurface
-        .cardColor(elevated = isConnected),
-    border =
-      app.gyrolet.mpvrx.ui.theme.OndaliraSurface
-        .cardBorder(selected = isConnected),
+    modifier =
+      modifier
+        .fillMaxWidth()
+        .clip(RoundedCornerShape(24.dp))
+        .clickable(enabled = !isConnecting) {
+          if (isConnected) onBrowse(connection) else onConnect(connection)
+        },
+    shape = RoundedCornerShape(24.dp),
+    color = OndaliraSurface.cardColor(elevated = isConnected),
+    border = OndaliraSurface.cardBorder(selected = isConnected),
   ) {
-    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(
+      modifier = Modifier.padding(horizontal = 16.dp, vertical = 13.dp),
+      verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
       Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(13.dp),
         verticalAlignment = Alignment.CenterVertically,
       ) {
         Surface(
-          shape = MaterialTheme.shapes.medium,
-          color =
-            app.gyrolet.mpvrx.ui.theme.OndaliraSurface
-              .softAccentPillColor(),
+          shape = RoundedCornerShape(14.dp),
+          color = OndaliraSurface.softAccentPillColor(referenceSelectedColor()),
+          modifier = Modifier.size(48.dp),
         ) {
-          Icon(
-            imageVector = Icons.RoundedFilled.FolderOpen,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.padding(10.dp).size(20.dp),
-          )
+          Box(contentAlignment = Alignment.Center) {
+            Icon(
+              imageVector = Icons.RoundedFilled.FolderOpen,
+              contentDescription = null,
+              tint = referenceSelectedColor(),
+              modifier = Modifier.size(23.dp),
+            )
+          }
         }
-        Column(Modifier.weight(1f)) {
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
           Text(
             connection.name,
             style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
           )
           Text(
-            "${connection.protocol.displayName} · ${connection.host}:${connection.port}",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            address,
+            style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+            color = cs.onSurfaceVariant,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
           )
         }
+        if (isConnecting) {
+          CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+        } else {
+          Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+          ) {
+            Box(modifier = Modifier.size(9.dp).clip(CircleShape).background(statusColor))
+            Text(
+              text = stringResource(status),
+              style = MaterialTheme.typography.labelMedium,
+              fontWeight = FontWeight.SemiBold,
+              color = if (isConnected || error != null) statusColor else cs.onSurfaceVariant,
+              maxLines = 1,
+              softWrap = false,
+            )
+          }
+        }
         Box {
-          IconButton(onClick = { showOptions = true }) {
-            Icon(Icons.RoundedFilled.MoreVert, contentDescription = stringResource(R.string.network_server_actions))
+          IconButton(onClick = { showOptions = true }, modifier = Modifier.size(40.dp)) {
+            Icon(
+              Icons.RoundedFilled.MoreVert,
+              contentDescription = stringResource(R.string.network_server_actions),
+              modifier = Modifier.size(20.dp),
+              tint = cs.onSurfaceVariant,
+            )
           }
           val menuSize = if (isConnected) 4 else 3
           AppDropdownMenu(showOptions, onDismissRequest = { showOptions = false }) {
@@ -146,7 +205,7 @@ fun NetworkConnectionCard(
               )
             }
             AppDropdownMenuItem(
-              text = { Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error) },
+              text = { Text(stringResource(R.string.delete), color = cs.error) },
               index = menuSize - 1,
               itemCount = menuSize,
               onClick = {
@@ -157,45 +216,14 @@ fun NetworkConnectionCard(
           }
         }
       }
-      if (connection.path != "/" && connection.path.isNotBlank()) {
+      if (error != null) {
         Text(
-          connection.path,
+          error,
           style = MaterialTheme.typography.bodySmall,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
-          maxLines = 1,
+          color = cs.error,
+          maxLines = 3,
           overflow = TextOverflow.Ellipsis,
         )
-      }
-      if (error != null) {
-        Text(error, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, maxLines = 3)
-      }
-      Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-      ) {
-        Text(
-          stringResource(status),
-          modifier = Modifier.weight(1f),
-          style = MaterialTheme.typography.labelMedium,
-          color =
-            when {
-              isConnected -> MaterialTheme.colorScheme.primary
-              error != null -> MaterialTheme.colorScheme.error
-              else -> MaterialTheme.colorScheme.onSurfaceVariant
-            },
-        )
-        FilledTonalButton(
-          shape = AppShapeScale.large,
-          onClick = { if (isConnected) onBrowse(connection) else onConnect(connection) },
-          enabled = !isConnecting,
-        ) {
-          if (isConnecting) {
-            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-          } else {
-            Text(stringResource(if (isConnected) R.string.ui_browse else R.string.ui_connect))
-          }
-        }
       }
     }
   }

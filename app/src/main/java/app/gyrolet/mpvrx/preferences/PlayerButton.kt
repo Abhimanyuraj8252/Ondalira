@@ -41,6 +41,7 @@ enum class PlayerButton(
   AUDIO_TRACK(Icons.RoundedFilled.Audiotrack),
   SUBTITLES(Icons.RoundedFilled.Subtitles),
   CLIP(Icons.RoundedFilled.ContentCut),
+  MEDIA_INFO(Icons.RoundedFilled.Info),
   MORE_OPTIONS(Icons.RoundedFilled.MoreVert),
   CURRENT_CHAPTER(Icons.RoundedFilled.Bookmarks), // <-- CHANGED ICON
   REPEAT_MODE(Icons.RoundedFilled.Repeat),
@@ -58,6 +59,11 @@ enum class PlayerButton(
   PLAYLIST(Icons.RoundedFilled.PlaylistPlay),
   MOTION_INTERPOLATION(Icons.RoundedFilled.MotionInterpolation),
   SWITCH_PLAYER_LAYOUT(Icons.RoundedFilled.ReplaceAudio),
+
+  // Opens the video progress-bar style selector (preview sheet). Lives in
+  // the controls drawer by default; like every drawer option it can be
+  // moved, removed or placed in a button row from the layout editor.
+  VIDEO_PROGRESS_STYLE(Icons.RoundedFilled.Movie),
   NONE(Icons.RoundedFilled.Bookmarks),
 }
 
@@ -98,6 +104,7 @@ fun getPlayerButtonLabel(button: PlayerButton): String =
     PlayerButton.AUDIO_TRACK -> stringResource(R.string.btn_label_audio)
     PlayerButton.SUBTITLES -> stringResource(R.string.btn_label_subtitles)
     PlayerButton.CLIP -> stringResource(R.string.clip_action)
+    PlayerButton.MEDIA_INFO -> stringResource(R.string.ui_media_info)
     PlayerButton.MORE_OPTIONS -> stringResource(R.string.btn_label_more)
     PlayerButton.CURRENT_CHAPTER -> stringResource(R.string.btn_label_chapter)
     PlayerButton.REPEAT_MODE -> stringResource(R.string.btn_label_repeat_mode)
@@ -115,5 +122,6 @@ fun getPlayerButtonLabel(button: PlayerButton): String =
     PlayerButton.PLAYLIST -> stringResource(R.string.ui_playlist)
     PlayerButton.MOTION_INTERPOLATION -> stringResource(R.string.btn_label_motion_interpolation)
     PlayerButton.SWITCH_PLAYER_LAYOUT -> stringResource(R.string.player_switch_to_audio)
+    PlayerButton.VIDEO_PROGRESS_STYLE -> stringResource(R.string.btn_label_video_progress)
     PlayerButton.NONE -> stringResource(R.string.btn_label_none)
   }

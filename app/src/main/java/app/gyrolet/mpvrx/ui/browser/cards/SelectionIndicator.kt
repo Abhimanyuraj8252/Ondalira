@@ -1,3 +1,12 @@
+/*
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as published
+ * by the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ */
+
 package app.gyrolet.mpvrx.ui.browser.cards
 
 import androidx.compose.animation.core.snap
@@ -45,7 +54,7 @@ internal fun Modifier.mediaCardClickable(
  * Stable, visible empty space between neighboring media surfaces. Kept in the layout (not
  * conditional on selection) so toggling selection never jumps rows or reloads thumbnails.
  */
-internal val MediaSelectionGridGap = 4.dp
+internal val MediaSelectionGridGap = 10.dp
 
 // Keep the list and grid breathing room identical; gaps never depend on selection.
 internal val MediaSelectionListGap = MediaSelectionGridGap
@@ -90,9 +99,9 @@ internal fun rememberMediaSelectionShape(
   grid: Boolean,
   neighbors: MediaSelectionNeighbors = MediaSelectionNeighbors(),
 ): Shape {
-  val outer = if (grid) 24.dp else 20.dp
+  val outer = if (grid) 20.dp else 18.dp
   val inner = 5.dp
-  val regular = if (grid) 22.dp else 18.dp
+  val regular = if (grid) 20.dp else 18.dp
   val spec = AppMotion.spatial(AppMotion.Spatial.SnappyDp, snap())
   val scope = rememberCoroutineScope()
   val topStart by animateDpWhenChanged(

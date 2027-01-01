@@ -10,6 +10,15 @@ enum class LyricsSourceType {
   EMBEDDED,
   ONLINE,
   LOCAL,
+
+  /**
+   * Timestamped lyrics the user imported for this song (file or pasted
+   * text, e.g. produced with an AI tool). Saved per song on the device
+   * and shown with an "Imported" badge; never written into the audio
+   * file. Stored JSON keeps [LOCAL] plus a separate origin marker (see
+   * EditedLyricsStore) so older builds can still read the saved copy.
+   */
+  IMPORTED,
 }
 
 @Serializable
@@ -19,11 +28,19 @@ data class Lyrics(
   val areFromRemote: Boolean = false,
   val sourceType: LyricsSourceType = LyricsSourceType.ONLINE,
   val songwriters: List<String>? = null,
+  /**
+   * The line stamps were estimated on-device from plain text (see the lyrics
+   * aligner), not supplied by the file or a provider. They still drive
+   * highlight/scroll, but [timing] grades them PLAIN so a real synced source
+   * always outranks them and the online search is never blocked by a guess.
+   */
+  val estimatedTiming: Boolean = false,
 ) {
   fun isValid(): Boolean = synced.orEmpty().any { it.line.isNotBlank() } || plain.orEmpty().any { it.isNotBlank() }
 
   /** How closely the provider's timestamps follow the singing. */
   fun timing(): LyricsTiming {
+    if (estimatedTiming) return LyricsTiming.PLAIN
     val lines = synced.orEmpty().filter { it.line.isNotBlank() }
     if (lines.isEmpty()) return LyricsTiming.PLAIN
     // A whole song stamped at a few moments (often all at 00:00) cannot follow anything.

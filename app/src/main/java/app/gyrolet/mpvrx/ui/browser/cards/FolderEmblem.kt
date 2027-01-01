@@ -264,7 +264,7 @@ private val APP_NAME_PREFIXES: List<Pair<String, FolderEmblem>> =
  * with a well-known name carries its emblem, centred on the folder body on a raised front panel.
  */
 @Composable
-internal fun FolderPlaceholderIcon(
+fun FolderPlaceholderIcon(
   name: String,
   path: String,
   customIcon: AppIcon?,

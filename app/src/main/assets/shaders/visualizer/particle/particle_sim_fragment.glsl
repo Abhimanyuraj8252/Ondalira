@@ -79,6 +79,8 @@ vec4 spawn(vec2 fc, float t, float seed){
 uniform highp sampler2D uState;
 uniform float uTime, uDt, uSubBass, uBass, uLowMid, uMid, uHighMid, uTreble, uBeat, uEnergy, uFlux;
 uniform vec3 uPointer; // Aspect-correct position and smoothly released influence.
+uniform vec2 uPointerVel; // Hand velocity (aspect-correct); drags/flings nearby particles.
+uniform vec4 uBurst; // Tap shockwave: centre xy, strength, expanding ring radius.
 uniform float uMotion;
 out vec4 o;
 
@@ -125,9 +127,20 @@ void main(){
   // This is a velocity field, so displacement is integrated with the same dt as the music.
   vec2 toPointer = uPointer.xy - p;
   float distanceSq = dot(toPointer, toPointer);
-  float influence = exp(-distanceSq * 5.0) * uPointer.z;
+  float influence = exp(-distanceSq * 4.2) * uPointer.z;
   vec2 tangent = vec2(-toPointer.y, toPointer.x);
-  v += toPointer * (0.003 * uPointer.z) + (toPointer * 0.026 + tangent * 0.018) * influence;
+  v += toPointer * (0.003 * uPointer.z) + (toPointer * 0.026 + tangent * 0.022) * influence;
+  // The hand carries particles with it: a drag sweeps a stream along, and the
+  // release fling keeps throwing them while the shared velocity glides out.
+  v += uPointerVel * influence * 0.020;
+  // Tap burst: an expanding shockwave ring pushes particles outward.
+  if (uBurst.z > 0.001) {
+    vec2 fromBurst = p - uBurst.xy;
+    float burstDist = length(fromBurst) + 1e-4;
+    float ringDelta = (burstDist - uBurst.w) * 4.5;
+    float ring = exp(-ringDelta * ringDelta) * uBurst.z;
+    v += (fromBurst / burstDist) * ring * 0.030;
+  }
 
   float sp = 0.55 + 0.95*fract(seed*5.19);
   p += v * sp * (uDt*60.0) * uMotion;

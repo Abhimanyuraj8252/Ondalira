@@ -57,14 +57,9 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarDefaults
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.contentColorFor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -88,9 +83,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.GraphicsLayerScope
@@ -350,6 +347,11 @@ object MainScreen : Screen, TvEdgeToEdgeScreen {
       NavigationBarState.dockBackdrop = liquidLayerBackdrop
       NavigationBarState.navigationBarBottomSpacing =
         if (legacyNavigationBar) 0.dp else NavigationBarState.floatingBarSpacing
+      if (legacyNavigationBar &&
+        kotlin.math.abs(NavigationBarState.navigationPillHeight.value - LegacyNavigationBarHeight.value) > 0.5f
+      ) {
+        NavigationBarState.navigationPillHeight = LegacyNavigationBarHeight
+      }
     }
 
     val coroutineScope = rememberCoroutineScope()
@@ -619,6 +621,8 @@ object MainScreen : Screen, TvEdgeToEdgeScreen {
           selectedTab = navigationSelectedTab,
           onTabSelected = onTabSelected,
           modifier = modifier,
+          kyantBackdrop = liquidNavigationBackdrop,
+          liquidGlassEnabled = liquidGlassEnabled,
         )
       } else {
         ExpressivePillNavigationBar(
@@ -696,9 +700,19 @@ object MainScreen : Screen, TvEdgeToEdgeScreen {
               Modifier
                 .fillMaxSize()
                 .padding(tvContentPadding)
-                .then(if (liquidGlassEnabled) Modifier.layerBackdrop(liquidLayerBackdrop) else Modifier)
+                // Capture only while a surface samples it (pill visible or mini player
+                // docked onto it); layerBackdrop re-records the whole pager per frame.
                 .then(
-                  if (!legacyNavigationBar && (!liquidGlassEnabled || progressiveNavigationBlur)) {
+                  if (liquidGlassEnabled && (showBottomNavigation || NavigationBarState.isMiniPlayerDocked)) {
+                    Modifier.layerBackdrop(liquidLayerBackdrop)
+                  } else {
+                    Modifier
+                  },
+                ).then(
+                  // Haze is the non-glass path only. With glass on, this was a second
+                  // full-screen capture of the same scrolling pager next to the Kyant
+                  // one; the progressive fade becomes a cheap gradient scrim instead.
+                  if (!liquidGlassEnabled && progressiveNavigationBlur) {
                     Modifier.hazeSource(navigationBackdrop)
                   } else {
                     Modifier
@@ -750,9 +764,14 @@ object MainScreen : Screen, TvEdgeToEdgeScreen {
                       }
                     }
                   }.nestedScroll(NavigationBarState.navScrollConnection)
-                  .then(if (liquidGlassEnabled) Modifier.layerBackdrop(liquidLayerBackdrop) else Modifier)
                   .then(
-                    if (!legacyNavigationBar && (!liquidGlassEnabled || progressiveNavigationBlur)) {
+                    if (liquidGlassEnabled && (showBottomNavigation || NavigationBarState.isMiniPlayerDocked)) {
+                      Modifier.layerBackdrop(liquidLayerBackdrop)
+                    } else {
+                      Modifier
+                    },
+                  ).then(
+                    if (!liquidGlassEnabled && progressiveNavigationBlur) {
                       Modifier.hazeSource(navigationBackdrop)
                     } else {
                       Modifier
@@ -1007,16 +1026,32 @@ object MainScreen : Screen, TvEdgeToEdgeScreen {
           ) {
             Box(Modifier.fillMaxWidth()) {
               Box(Modifier.matchParentSize()) {
-                // Haze only runs while its navigation surface is visible.
-                if (progressiveNavigationBlur && !legacyNavigationBar) {
-                  ProgressiveNavigationBackdrop(
-                    state = navigationBackdrop,
-                    modifier =
-                      Modifier
-                        .fillMaxHeight()
-                        .fillMaxWidth(if (isDualPaneFolderSelected && selectedTab == MainTab.HOME) 0.4f else 1f)
-                        .align(Alignment.BottomStart),
-                  )
+                // Progressive fade behind the pill. In glass mode a gradient scrim
+                // gives the same fade without a second backdrop capture + 28dp blur
+                // over the scrolling list; Haze blur stays for the non-glass path.
+                if (progressiveNavigationBlur) {
+                  val stripModifier =
+                    Modifier
+                      .fillMaxHeight()
+                      .fillMaxWidth(if (isDualPaneFolderSelected && selectedTab == MainTab.HOME) 0.4f else 1f)
+                      .align(Alignment.BottomStart)
+                  if (liquidGlassEnabled) {
+                    val scrimColor = MaterialTheme.colorScheme.background
+                    Box(
+                      stripModifier.background(
+                        Brush.verticalGradient(
+                          0f to Color.Transparent,
+                          0.55f to scrimColor.copy(alpha = 0.34f),
+                          1f to scrimColor.copy(alpha = 0.72f),
+                        ),
+                      ),
+                    )
+                  } else {
+                    ProgressiveNavigationBackdrop(
+                      state = navigationBackdrop,
+                      modifier = stripModifier,
+                    )
+                  }
                 }
               }
               BoxWithConstraints(
@@ -1032,7 +1067,7 @@ object MainScreen : Screen, TvEdgeToEdgeScreen {
                           .only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
                       },
                     ).padding(
-                      top = 24.dp,
+                      top = if (progressiveNavigationBlur) 44.dp else 24.dp,
                       bottom = if (legacyNavigationBar) 0.dp else NavigationBarState.floatingBarSpacing,
                     ),
               ) {
@@ -1042,18 +1077,24 @@ object MainScreen : Screen, TvEdgeToEdgeScreen {
                     selectedTab = navigationSelectedTab,
                     onTabSelected = onTabSelected,
                     modifier = Modifier.fillMaxWidth(),
+                    kyantBackdrop = liquidNavigationBackdrop,
+                    liquidGlassEnabled = liquidGlassEnabled,
                   )
                 } else {
                   val canPlaceMiniPlayerBeside =
                     isMiniPlayerVisible &&
                       !(isDualPaneFolderSelected && selectedTab == MainTab.HOME) &&
                       NavigationBarState.canPlaceMiniPlayerBesideNavigation(maxWidth)
+                  // The pill always keeps the board margin from both screen edges.
+                  // (It used to shrink by 30dp as labels appeared: 12dp - 30dp = a
+                  // negative margin, so the bar grew wider than the screen and the
+                  // Home pill / Profile label were clipped off both edges.)
                   val horizontalMargin by animateDpAsState(
                     targetValue =
                       if (NavigationBarState.isMiniPlayerDocked || canPlaceMiniPlayerBeside) {
                         NavigationBarState.floatingBarSpacing
                       } else {
-                        NavigationBarState.navigationPillMaxMargin - 30.dp * NavigationBarState.navLabelVisibility
+                        NavigationBarState.navigationPillMaxMargin
                       },
                     animationSpec = if (reduceMotion) snap() else tween(300, easing = NavigationBarEasing),
                     label = "navigation_margin",
@@ -1079,7 +1120,7 @@ object MainScreen : Screen, TvEdgeToEdgeScreen {
                   val navModifier =
                     Modifier
                       .layout { measurable, constraints ->
-                        val margin = horizontalMargin.roundToPx()
+                        val margin = horizontalMargin.roundToPx().coerceAtLeast(0)
                         val paneWidth =
                           if (isDualPaneFolderSelected && selectedTab == MainTab.HOME) {
                             (constraints.maxWidth * 0.4f).roundToInt()
@@ -1136,7 +1177,7 @@ private fun ProgressiveNavigationBackdrop(
           blurRadius(28.dp)
           noiseFactor(0f)
           backgroundColor(surfaceColor)
-          colorEffects(listOf(HazeColorEffect.tint(surfaceColor.copy(alpha = 0.16f))))
+          colorEffects(listOf(HazeColorEffect.tint(surfaceColor.copy(alpha = 0.24f))))
           fallbackColorEffect(HazeColorEffect.tint(surfaceColor.copy(alpha = 0.85f)))
           progressive(HazeProgressive.verticalGradient(endY = heightPx * 0.75f))
           mask(
@@ -1192,9 +1233,32 @@ internal fun ExpressivePillNavigationBar(
   )
   val compactIcons = androidx.compose.ui.platform.LocalConfiguration.current.smallestScreenWidthDp >= 600
   val iconSize = if (compactIcons) 24.dp else 24.dp
-  val labelStyle = MaterialTheme.typography.labelSmall.copy(fontSize = androidx.compose.ui.unit.TextUnit(11.5f, androidx.compose.ui.unit.TextUnitType.Sp), lineHeight = androidx.compose.ui.unit.TextUnit(14f, androidx.compose.ui.unit.TextUnitType.Sp))
-  val activeLabelStyle = labelStyle.copy(fontWeight = FontWeight.SemiBold)
-  val labelLineCount = if (density.fontScale > 1.15f) 2 else 1
+  // Label size fits the measured bar: with six tabs the longest label
+  // (Network / Jellyfin / Profile) must sit whole inside its pill at any
+  // phone width and font scale — never ellipsised, never clipped by the
+  // pill's corners. ~0.62em average bold glyph width + corner clearance.
+  val estimatedBarWidthDp =
+    (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp - 24)
+      .coerceIn(240, 640)
+      .toFloat()
+  var barWidthDp by remember { mutableStateOf(estimatedBarWidthDp) }
+  val labelLineCount = if (density.fontScale > 1.3f) 2 else 1
+  val longestLabelChars = labels.maxOfOrNull { it.length }?.coerceAtLeast(1) ?: 1
+  val tabWidthDp = ((barWidthDp - 8f) / visibleTabs.size.coerceAtLeast(1)).coerceAtLeast(36f)
+  val fittedLabelSp =
+    if (labelLineCount > 1) {
+      11.5f
+    } else {
+      minOf(11.5f, (tabWidthDp - 7f) / (0.62f * longestLabelChars * density.fontScale))
+        .coerceAtLeast(8.5f)
+    }
+  val labelStyle =
+    MaterialTheme.typography.labelSmall.copy(
+      fontSize = androidx.compose.ui.unit.TextUnit(fittedLabelSp, androidx.compose.ui.unit.TextUnitType.Sp),
+      lineHeight = androidx.compose.ui.unit.TextUnit(fittedLabelSp + 2.5f, androidx.compose.ui.unit.TextUnitType.Sp),
+      letterSpacing = androidx.compose.ui.unit.TextUnit(-0.1f, androidx.compose.ui.unit.TextUnitType.Sp),
+    )
+  val activeLabelStyle = labelStyle.copy(fontWeight = FontWeight.Bold)
   val labelHeight = with(density) { labelStyle.lineHeight.toDp() } * labelLineCount
   val labelFraction by animateFloatAsState(
     targetValue = NavigationBarState.navLabelVisibility,
@@ -1240,9 +1304,23 @@ internal fun ExpressivePillNavigationBar(
 
   val surfaceColor = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.barColor(glass = app.gyrolet.mpvrx.ui.theme.LocalSoftGlassActive.current)
   val mutedColor = MaterialTheme.colorScheme.onSurfaceVariant
-  val selectedSurface = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.pillColor(selected = true)
+  // Reference boards: dark/gray select with a filled teal pill, cream with a pale
+  // blue pill and blue icon/label.
+  val navLight = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.isLight
+  val selectedSurface =
+    if (navLight) {
+      app.gyrolet.mpvrx.ui.browser.components.referenceSelectedTintColor()
+    } else {
+      app.gyrolet.mpvrx.ui.theme.OndaliraSurface.pillColor(selected = true)
+    }
   val accentGradient = app.gyrolet.mpvrx.ui.theme.LocalAccentGradient.current
-  val selectedContent = accentGradient?.onColor ?: MaterialTheme.colorScheme.onPrimary
+  val selectedContent =
+    accentGradient?.onColor
+      ?: if (navLight) {
+        MaterialTheme.colorScheme.primary
+      } else {
+        MaterialTheme.colorScheme.onPrimary
+      }
 
   val tabRow: @Composable (Boolean) -> Unit = { active ->
     Row(
@@ -1270,7 +1348,7 @@ internal fun ExpressivePillNavigationBar(
               horizontalAlignment = Alignment.CenterHorizontally,
               verticalArrangement = Arrangement.Center,
             ) {
-              Box(Modifier.size(iconSize).graphicsLayer { translationY = 2.dp.toPx() * labelFraction }) {
+              Box(Modifier.size(iconSize)) {
                 MainTabIcon(tab, contentColor, null, iconSize)
               }
               Box(
@@ -1284,10 +1362,10 @@ internal fun ExpressivePillNavigationBar(
                   style = if (active) activeLabelStyle else labelStyle,
                   color = contentColor,
                   maxLines = labelLineCount,
-                  softWrap = true,
-                  overflow = TextOverflow.Ellipsis,
+                  softWrap = labelLineCount > 1,
+                  overflow = TextOverflow.Visible,
                   textAlign = TextAlign.Center,
-                  modifier = Modifier.fillMaxWidth().padding(horizontal = 1.dp),
+                  modifier = Modifier.fillMaxWidth().padding(horizontal = 3.dp),
                 )
               }
             }
@@ -1302,12 +1380,28 @@ internal fun ExpressivePillNavigationBar(
       .widthIn(max = NavigationBarState.navigationPillMaxWidth)
       .fillMaxWidth()
       .animatedHeight { 48.dp + labelHeight * labelFraction }
-      .onSizeChanged { motion.resize(it.width / density.density, it.height / density.density) }
+      .onSizeChanged {
+        motion.resize(it.width / density.density, it.height / density.density)
+        val measuredDp = it.width / density.density
+        if (kotlin.math.abs(measuredDp - barWidthDp) > 1f) barWidthDp = measuredDp
+      }
       .onGloballyPositioned { coordinates ->
         // The outer layout fills the screen; measure the real pill for mini-player clearance.
-        NavigationBarState.navbarWidth = with(density) { coordinates.size.width.toDp() }
-        NavigationBarState.navigationPillHeight = with(density) { coordinates.size.height.toDp() }
-        NavigationBarState.navbarLeftOffset = with(density) { coordinates.positionInRoot().x.toDp() }
+        // Guarded writes: the label-height animation relayouts the pill every frame
+        // while scrolling, and each unguarded write recomposed the root mini-player
+        // placement that reads these values.
+        val width = with(density) { coordinates.size.width.toDp() }
+        val height = with(density) { coordinates.size.height.toDp() }
+        val left = with(density) { coordinates.positionInRoot().x.toDp() }
+        if (kotlin.math.abs(width.value - NavigationBarState.navbarWidth.value) > 0.5f) {
+          NavigationBarState.navbarWidth = width
+        }
+        if (kotlin.math.abs(height.value - NavigationBarState.navigationPillHeight.value) > 0.5f) {
+          NavigationBarState.navigationPillHeight = height
+        }
+        if (kotlin.math.abs(left.value - NavigationBarState.navbarLeftOffset.value) > 0.5f) {
+          NavigationBarState.navbarLeftOffset = left
+        }
       }.then(
         if (reducedMotion) {
           Modifier
@@ -1393,20 +1487,20 @@ internal fun ExpressivePillNavigationBar(
                 effects = {
                   liquidGlassEffects(
                     glassSettings,
-                    12.dp.toPx(),
-                    28.dp.toPx(),
-                    28.dp.toPx(),
+                    10.dp.toPx(),
+                    16.dp.toPx(),
+                    16.dp.toPx(),
                     vibrant = true,
                   )
                 },
                 layerBlock = navigationMotionLayer,
                 highlight = {
-                  glassSettings.highlight(Highlight.Ambient.copy(alpha = 0.34f * glowStrength * (1f - dockProgress)))
+                  glassSettings.highlight(Highlight.Ambient.copy(alpha = 0.26f * glowStrength * (1f - dockProgress)))
                 },
                 shadow = {
                   Shadow(
-                    radius = 10.dp,
-                    color = Color.Black.copy(alpha = 0.18f * glowStrength * (1f - dockProgress)),
+                    radius = 4.dp,
+                    color = Color.Black.copy(alpha = 0.12f * glowStrength * (1f - dockProgress)),
                   )
                 },
                 onDrawSurface = {
@@ -1461,7 +1555,7 @@ internal fun ExpressivePillNavigationBar(
             }
           },
         ) { tabRow(true) }
-        Row(Modifier.matchParentSize().padding(horizontal = 4.dp).selectableGroup()) {
+        Row(Modifier.matchParentSize().padding(horizontal = 4.dp, vertical = 6.dp).selectableGroup()) {
           visibleTabs.forEachIndexed { index, tab ->
             Box(
               Modifier
@@ -1509,48 +1603,229 @@ internal fun mainNavigationLabel(tab: MainScreen.MainTab): String =
     },
   )
 
+/**
+ * Classic full-width bar. Custom row instead of Material NavigationBarItem: with six
+ * tabs the Material selected indicator (64.dp) is wider than a phone tab slot
+ * (~60.dp), so the first/last pill spilled off the screen edge, and the default
+ * container colour is translucent in glass themes, letting sharp list text show
+ * through the labels. Here the selected pill is inset inside its own slot, labels
+ * are fitted to the slot, and the surface is either real liquid glass (same Kyant
+ * backdrop as the pill) or genuinely opaque — never translucent over sharp content.
+ */
 @Composable
 private fun LegacyMaterialNavigationBar(
   visibleTabs: List<MainScreen.MainTab>,
   selectedTab: MainScreen.MainTab,
   onTabSelected: (MainScreen.MainTab) -> Unit,
   modifier: Modifier = Modifier,
+  kyantBackdrop: Backdrop? = null,
+  liquidGlassEnabled: Boolean = false,
 ) {
+  if (visibleTabs.isEmpty()) return
   val density = LocalDensity.current
-  val containerColor = NavigationBarDefaults.containerColor
+  val appearancePreferences = koinInject<AppearancePreferences>()
+  val navigationHaptics =
+    app.gyrolet.mpvrx.ui.utils
+      .rememberAppHaptics()
+  val reducedMotion = AppMotion.shouldReduceMotion()
+  val glowEnabled by appearancePreferences.navigationBarGlow.collectAsState()
+  val glowStrength by animateFloatAsState(
+    targetValue = if (glowEnabled) 1f else 0f,
+    animationSpec = if (reducedMotion) snap() else tween(420, easing = NavigationBarEasing),
+    label = "legacy_navigation_glow",
+  )
+  val glassSettings = rememberLiquidGlassSettings()
+  val softGlassActive = app.gyrolet.mpvrx.ui.theme.LocalSoftGlassActive.current
+  val renderLiquidGlass = liquidGlassEnabled && softGlassActive && kyantBackdrop != null
+  // Connected dock: the top corners join the mini player's bottom corners.
+  val dockProgress = NavigationBarState.dockProgress
+  val topCorner =
+    16.dp * (1f - dockProgress) + NavigationBarState.connectedDockCorner * dockProgress
+  val barShape = RoundedCornerShape(topStart = topCorner, topEnd = topCorner)
+  val labels = visibleTabs.map { tab -> mainNavigationLabel(tab) }
+  val navLight = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.isLight
+  val selectedSurface =
+    if (navLight) {
+      app.gyrolet.mpvrx.ui.browser.components.referenceSelectedTintColor()
+    } else {
+      app.gyrolet.mpvrx.ui.theme.OndaliraSurface.pillColor(selected = true)
+    }
+  val accentGradient = app.gyrolet.mpvrx.ui.theme.LocalAccentGradient.current
+  val selectedContent =
+    accentGradient?.onColor
+      ?: if (navLight) {
+        MaterialTheme.colorScheme.primary
+      } else {
+        MaterialTheme.colorScheme.onPrimary
+      }
+  val mutedColor = MaterialTheme.colorScheme.onSurfaceVariant
+  val solidColor =
+    app.gyrolet.mpvrx.ui.theme.OndaliraSurface
+      .barColor(glass = false)
+      .copy(alpha = 1f)
+  val dividerColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+  val glassBarColor = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.barColor(glass = true)
+  val glowColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.5f * glowStrength)
   val barInsets = WindowInsets.systemBars.union(WindowInsets.displayCutout)
-  // Draw one full-width surface behind the controls and system navigation inset.
-  Box(
-    modifier =
-      modifier
-        .fillMaxWidth()
-        .background(containerColor, LegacyNavigationBarShape)
-        .windowInsetsPadding(barInsets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)),
-  ) {
-    NavigationBar(
-      containerColor = Color.Transparent,
-      contentColor = contentColorFor(containerColor),
-      windowInsets = WindowInsets(0),
+
+  Box(modifier = modifier.fillMaxWidth()) {
+    if (renderLiquidGlass) {
+      Box(
+        modifier =
+          Modifier
+            .matchParentSize()
+            .drawBackdrop(
+              backdrop = checkNotNull(kyantBackdrop),
+              shape = { barShape },
+              effects = {
+                liquidGlassEffects(
+                  glassSettings,
+                  10.dp.toPx(),
+                  16.dp.toPx(),
+                  16.dp.toPx(),
+                  vibrant = true,
+                )
+              },
+              highlight = {
+                glassSettings.highlight(Highlight.Ambient.copy(alpha = 0.26f * glowStrength * (1f - dockProgress)))
+              },
+              shadow = {
+                Shadow(
+                  radius = 4.dp,
+                  color = Color.Black.copy(alpha = 0.12f * glowStrength * (1f - dockProgress)),
+                )
+              },
+              onDrawSurface = {
+                drawShapeTint(
+                  barShape,
+                  glassSettings.surfaceColor(glassBarColor),
+                )
+              },
+            ).navigationGlassRim(
+              glowStrength * glassSettings.highlightStrength.coerceAtMost(0.75f),
+              barShape,
+              dockProgress,
+            ),
+      )
+    } else {
+      Box(
+        modifier =
+          Modifier
+            .matchParentSize()
+            .clip(barShape)
+            .background(solidColor)
+            .drawBehind {
+              drawRect(dividerColor, size = Size(size.width, 1.dp.toPx()))
+              if (glowStrength > 0f) {
+                drawRect(glowColor, size = Size(size.width, 1.5.dp.toPx()))
+              }
+            },
+      )
+    }
+    BoxWithConstraints(
       modifier =
-        Modifier.onGloballyPositioned { coordinates ->
-          NavigationBarState.navbarWidth = with(density) { coordinates.size.width.toDp() }
-          NavigationBarState.navigationPillHeight = with(density) { coordinates.size.height.toDp() }
-          NavigationBarState.navbarLeftOffset = with(density) { coordinates.positionInRoot().x.toDp() }
-        },
+        Modifier
+          .fillMaxWidth()
+          .windowInsetsPadding(barInsets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)),
     ) {
-      visibleTabs.forEach { tab ->
-        NavigationBarItem(
-          selected = tab == selectedTab,
-          onClick = { onTabSelected(tab) },
-          icon = {
-            MainTabIcon(
-              tab = tab,
-              tint = LocalContentColor.current,
-              contentDescription = null,
-            )
-          },
-          label = { Text(mainNavigationLabel(tab)) },
+      // Same label fitting as the floating pill: longest label whole inside its slot
+      // at any phone width / font scale, two lines only at very large font scales.
+      val slotWidthDp = (maxWidth.value / visibleTabs.size.coerceAtLeast(1)).coerceAtLeast(36f)
+      val labelLineCount = if (density.fontScale > 1.3f) 2 else 1
+      val longestLabelChars = labels.maxOfOrNull { it.length }?.coerceAtLeast(1) ?: 1
+      val fittedLabelSp =
+        if (labelLineCount > 1) {
+          11.5f
+        } else {
+          minOf(11.5f, (slotWidthDp - 12f) / (0.62f * longestLabelChars * density.fontScale))
+            .coerceAtLeast(8.5f)
+        }
+      val labelStyle =
+        MaterialTheme.typography.labelSmall.copy(
+          fontSize = androidx.compose.ui.unit.TextUnit(fittedLabelSp, androidx.compose.ui.unit.TextUnitType.Sp),
+          lineHeight = androidx.compose.ui.unit.TextUnit(fittedLabelSp + 2.5f, androidx.compose.ui.unit.TextUnitType.Sp),
+          letterSpacing = androidx.compose.ui.unit.TextUnit(-0.1f, androidx.compose.ui.unit.TextUnitType.Sp),
         )
+      val labelHeight = with(density) { labelStyle.lineHeight.toDp() } * labelLineCount
+      Row(
+        modifier =
+          Modifier
+            .fillMaxWidth()
+            // Grow past the classic height at large font scales instead of clipping labels.
+            .height(maxOf(LegacyNavigationBarHeight, 44.dp + labelHeight))
+            .selectableGroup()
+            .onGloballyPositioned { coordinates ->
+              val width = with(density) { coordinates.size.width.toDp() }
+              val height = with(density) { coordinates.size.height.toDp() }
+              val left = with(density) { coordinates.positionInRoot().x.toDp() }
+              if (kotlin.math.abs(width.value - NavigationBarState.navbarWidth.value) > 0.5f) {
+                NavigationBarState.navbarWidth = width
+              }
+              if (kotlin.math.abs(height.value - NavigationBarState.navigationPillHeight.value) > 0.5f) {
+                NavigationBarState.navigationPillHeight = height
+              }
+              if (kotlin.math.abs(left.value - NavigationBarState.navbarLeftOffset.value) > 0.5f) {
+                NavigationBarState.navbarLeftOffset = left
+              }
+            },
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        visibleTabs.forEachIndexed { index, tab ->
+          key(tab) {
+            val selected = tab == selectedTab
+            val contentColor = if (selected) selectedContent else mutedColor
+            Box(
+              modifier =
+                Modifier
+                  .weight(1f)
+                  .fillMaxHeight()
+                  .selectable(
+                    selected = selected,
+                    role = Role.Tab,
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                  ) {
+                    if (!selected) navigationHaptics.selection(true)
+                    onTabSelected(tab)
+                  }.semantics { contentDescription = labels[index] },
+              contentAlignment = Alignment.Center,
+            ) {
+              Box(
+                modifier =
+                  Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 4.dp, vertical = 6.dp)
+                    .then(
+                      if (!selected) {
+                        Modifier
+                      } else if (accentGradient != null) {
+                        Modifier.background(accentGradient.brush(), RoundedCornerShape(18.dp))
+                      } else {
+                        Modifier.background(selectedSurface, RoundedCornerShape(18.dp))
+                      },
+                    ),
+                contentAlignment = Alignment.Center,
+              ) {
+                Column(
+                  horizontalAlignment = Alignment.CenterHorizontally,
+                  verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                  MainTabIcon(tab, contentColor, null, 24.dp)
+                  Text(
+                    text = labels[index],
+                    style = if (selected) labelStyle.copy(fontWeight = FontWeight.Bold) else labelStyle,
+                    color = contentColor,
+                    maxLines = labelLineCount,
+                    softWrap = labelLineCount > 1,
+                    overflow = TextOverflow.Visible,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp),
+                  )
+                }
+              }
+            }
+          }
+        }
       }
     }
   }
@@ -1590,7 +1865,7 @@ internal fun MainTabIcon(
 }
 
 private val MainNavigationIconSize = 28.dp
-private val LegacyNavigationBarShape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
+private val LegacyNavigationBarHeight = 72.dp
 private val NavigationBarEasing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
 private const val ADJACENT_TAB_WARMUP_DELAY_MS = 2_500L
 private const val ADJACENT_TAB_IDLE_MS = 1_200L

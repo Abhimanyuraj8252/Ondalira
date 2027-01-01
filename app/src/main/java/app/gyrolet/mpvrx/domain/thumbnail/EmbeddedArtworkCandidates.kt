@@ -35,7 +35,18 @@ object EmbeddedArtworkCandidates {
     return File(folder, "cover.mp4").takeIf { it.isFile && it.canRead() }?.let { Uri.fromFile(it).toString() }
   }
 
-  fun forVideoPath(path: String): List<String> {
+  /**
+   * Sidecar candidates for one media file. By default only images named after the file itself
+   * count: a generic folder image (cover/poster/thumbnail/folder.jpg) is NOT this video's
+   * thumbnail. Treating it as one put the same unrelated picture on every video in a folder
+   * whose MediaStore thumbnail was missing (owner report, 1 Jan 2027: one stray
+   * "thumbnail"-style image in Download appeared on many unrelated videos). Folder artwork is
+   * an audio-album convention, so only audio callers opt in via [includeFolderArtwork].
+   */
+  fun forVideoPath(
+    path: String,
+    includeFolderArtwork: Boolean = false,
+  ): List<String> {
     if (path.isBlank() || path.isRemoteOrOpaqueUri()) return emptyList()
     val normalizedPath = path.replace('\\', '/')
     val parent =
@@ -56,9 +67,11 @@ object EmbeddedArtworkCandidates {
         add("$parent/$baseName.cover.$extension")
         add("$parent/$baseName-cover.$extension")
       }
-      genericArtworkNames.forEach { name ->
-        artworkExtensions.forEach { extension ->
-          add("$parent/$name.$extension")
+      if (includeFolderArtwork) {
+        genericArtworkNames.forEach { name ->
+          artworkExtensions.forEach { extension ->
+            add("$parent/$name.$extension")
+          }
         }
       }
     }.distinct()
@@ -157,9 +170,10 @@ internal object EmbeddedArtworkResolver {
   fun decodeSidecar(
     videoPath: String?,
     maxSize: Int = MAX_THUMBNAIL_SIZE,
+    includeFolderArtwork: Boolean = false,
   ): Bitmap? =
     videoPath
-      ?.let(EmbeddedArtworkCandidates::forVideoPath)
+      ?.let { EmbeddedArtworkCandidates.forVideoPath(it, includeFolderArtwork) }
       ?.asSequence()
       ?.map(::File)
       ?.firstNotNullOfOrNull { decodeArtworkFile(it, maxSize) }
@@ -176,9 +190,9 @@ internal object EmbeddedArtworkResolver {
         null, "" -> audioPath
         "file" -> parsed.path
         else -> null
-      } ?: return decodeSidecar(audioPath, maxSize)
+      } ?: return decodeSidecar(audioPath, maxSize, includeFolderArtwork = true)
     val cover = File(localPath).parentFile?.let { File(it, "cover.jpg") }
-    return decodeArtworkFile(cover, maxSize) ?: decodeSidecar(audioPath, maxSize)
+    return decodeArtworkFile(cover, maxSize) ?: decodeSidecar(audioPath, maxSize, includeFolderArtwork = true)
   }
 
   private fun decodeArtworkFile(

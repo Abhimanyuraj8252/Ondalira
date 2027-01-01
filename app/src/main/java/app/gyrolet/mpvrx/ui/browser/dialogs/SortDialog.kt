@@ -12,6 +12,7 @@ package app.gyrolet.mpvrx.ui.browser.dialogs
 import app.gyrolet.mpvrx.ui.theme.OndaliraControls
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -29,6 +30,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentHeight
@@ -40,14 +42,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -68,11 +65,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.gyrolet.mpvrx.presentation.components.AppPickerSheet
-import app.gyrolet.mpvrx.ui.components.themedSegmentedButtonColors
 import app.gyrolet.mpvrx.ui.icons.AppIcon
 import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
@@ -120,23 +117,25 @@ fun SortDialog(
   val sharedDialog = LocalBrowserSortDialogState.current
   val sheetContent: @Composable () -> Unit = {
     val haptics = rememberAppHaptics()
+    // Secondary sections (Library filters, Media types, Fields) all start
+    // collapsed every time the sheet opens and expand on tap; the collapsed
+    // header summary keeps the current selection visible.
     var isFieldsExpanded by rememberSaveable { mutableStateOf(false) }
+    var isMediaTypesExpanded by rememberSaveable { mutableStateOf(false) }
 
     val (ascLabel, descLabel) = getLabelForType(sortType, sortOrderAsc)
 
     AppPickerSheet(
       onDismissRequest = onDismiss,
       title = title,
-      actions = {
-        TextButton(onClick = onDismiss) {
-          Text(
-            text =
-              androidx.compose.ui.res
-                .stringResource(app.gyrolet.mpvrx.R.string.ui_done),
-          )
-        }
-      },
+      actions = {},
       modifier = modifier,
+      // Opaque sheet surface (no backdrop blur) for this dense control sheet.
+      // The fixed line that used to cut through the A-Z/Z-A pill was the sheet
+      // border drawn from the window top (see ResponsiveBottomSheet); the
+      // section hairlines that lined this sheet are gone too — titles and
+      // spacing separate the sections now.
+      opaqueContainer = true,
     ) {
       Column {
         Column(
@@ -166,32 +165,33 @@ fun SortDialog(
           }
 
           if (viewModeSelector != null) {
-            HorizontalDivider(modifier = Modifier.padding(top = 10.dp))
             DialogSectionTitle(text = viewModeSelector.label)
-            SingleChoiceSegmentedButtonRow(
-              modifier = Modifier.fillMaxWidth(),
-            ) {
-              viewModeSelector.options.forEachIndexed { index, option ->
-                SegmentedButton(
-                  selected = option.isSelected,
-                  onClick = {
-                    if (enableViewModeOptions && !option.isSelected) {
-                      option.onClick()
-                      haptics.selection(true)
-                    }
-                  },
-                  enabled = enableViewModeOptions,
-                  shape = SegmentedButtonDefaults.itemShape(index = index, count = viewModeSelector.options.size),
-                  colors = themedSegmentedButtonColors(),
-                ) {
-                  Text(text = option.label)
+            // Reference pill-in-pill control, not M3 SegmentedButton: the M3
+            // border lining (double vertical rules + square selected edge
+            // inside a rounded outline) read as a stray line across the
+            // control while the sheet scrolled, and its check icon squeezed
+            // "Library". Segment widths follow label length here.
+            app.gyrolet.mpvrx.ui.browser.components.OndaliraSegmentedBar(
+              segments =
+                viewModeSelector.options.map { option ->
+                  app.gyrolet.mpvrx.ui.browser.components.ReferenceSegment(
+                    label = option.label,
+                    icon = option.icon,
+                  )
+                },
+              selectedIndex = viewModeSelector.options.indexOfFirst { it.isSelected }.coerceAtLeast(0),
+              onSelect = { index ->
+                val option = viewModeSelector.options[index]
+                if (!option.isSelected) {
+                  option.onClick()
+                  haptics.selection(true)
                 }
-              }
-            }
+              },
+              enabled = enableViewModeOptions,
+            )
           }
 
           if (layoutModeSelector != null) {
-            HorizontalDivider(modifier = Modifier.padding(top = 10.dp))
             DialogSectionTitle(text = layoutModeSelector.label)
             // A page with three layouts owns its own selection, so the third option decides whether
             // the middle one is the one showing; with only two the flag still describes both.
@@ -217,33 +217,24 @@ fun SortDialog(
                 )
                 layoutModeSelector.thirdOption?.let(::add)
               }
-            SingleChoiceSegmentedButtonRow(
-              modifier = Modifier.fillMaxWidth(),
-            ) {
-              options.forEachIndexed { index, option ->
-                SegmentedButton(
-                  selected = option.isSelected,
-                  onClick = {
-                    if (enableLayoutModeOptions && !option.isSelected) {
-                      option.onClick()
-                      haptics.selection(true)
-                    }
-                  },
-                  enabled = enableLayoutModeOptions,
-                  shape = SegmentedButtonDefaults.itemShape(index = index, count = options.size),
-                  colors = themedSegmentedButtonColors(),
-                  icon = {
-                    Icon(
-                      imageVector = option.icon,
-                      contentDescription = option.label,
-                      modifier = Modifier.size(16.dp),
-                    )
-                  },
-                ) {
-                  Text(text = option.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            app.gyrolet.mpvrx.ui.browser.components.OndaliraSegmentedBar(
+              segments =
+                options.map { option ->
+                  app.gyrolet.mpvrx.ui.browser.components.ReferenceSegment(
+                    label = option.label,
+                    icon = option.icon,
+                  )
+                },
+              selectedIndex = options.indexOfFirst { it.isSelected }.coerceAtLeast(0),
+              onSelect = { index ->
+                val option = options[index]
+                if (!option.isSelected) {
+                  option.onClick()
+                  haptics.selection(true)
                 }
-              }
-            }
+              },
+              enabled = enableLayoutModeOptions,
+            )
             val showSeparateLayout =
               !isFirstSelected &&
                 layoutModeSelector.checkboxLabel != null &&
@@ -328,65 +319,70 @@ fun SortDialog(
 
           if (libraryFilters) LibraryFilters()
           if (mediaTypeToggles.isNotEmpty()) {
-            HorizontalDivider(modifier = Modifier.padding(top = 10.dp, bottom = 4.dp))
-            DialogSectionTitle(
-              text =
+            ExpandableSectionCard(
+              icon = Icons.RoundedFilled.Movie,
+              title =
                 androidx.compose.ui.res
                   .stringResource(app.gyrolet.mpvrx.R.string.ui_media_types),
-            )
-            ToggleChipRow(mediaTypeToggles)
+              summary =
+                toggleSummary(
+                  toggles = mediaTypeToggles,
+                  emptyHint =
+                    androidx.compose.ui.res
+                      .stringResource(app.gyrolet.mpvrx.R.string.ond_sort_media_types_hint),
+                ),
+              expanded = isMediaTypesExpanded,
+              onToggle = { isMediaTypesExpanded = !isMediaTypesExpanded },
+            ) {
+              ToggleChipRow(mediaTypeToggles)
+            }
           }
 
           if (visibilityToggles.isNotEmpty()) {
-            HorizontalDivider(modifier = Modifier.padding(top = 10.dp, bottom = 4.dp))
-            Column(
-              modifier =
-                Modifier
-                  .fillMaxWidth()
-                  .animateContentSize(
-                    animationSpec = AppMotion.spatial(tween(durationMillis = 250), snap()),
-                  ),
-            ) {
-              Row(
-                modifier =
-                  Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(8.dp))
-                    .clickable { isFieldsExpanded = !isFieldsExpanded }
-                    .padding(vertical = 8.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-              ) {
-                Text(
-                  text =
+            ExpandableSectionCard(
+              icon = Icons.RoundedFilled.Visibility,
+              title =
+                androidx.compose.ui.res
+                  .stringResource(app.gyrolet.mpvrx.R.string.ui_fields),
+              summary =
+                toggleSummary(
+                  toggles = visibilityToggles,
+                  emptyHint =
                     androidx.compose.ui.res
-                      .stringResource(app.gyrolet.mpvrx.R.string.ui_fields),
-                  style = MaterialTheme.typography.titleSmall,
-                )
-                Icon(
-                  imageVector =
-                    if (isFieldsExpanded) {
-                      Icons.RoundedFilled.KeyboardArrowUp
-                    } else {
-                      Icons.RoundedFilled.KeyboardArrowDown
-                    },
-                  contentDescription =
-                    androidx.compose.ui.res.stringResource(
-                      if (isFieldsExpanded) {
-                        app.gyrolet.mpvrx.R.string.generic_collapse
-                      } else {
-                        app.gyrolet.mpvrx.R.string.generic_expand
-                      },
-                    ),
-                  tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                  modifier = Modifier.size(20.dp),
-                )
-              }
-              if (isFieldsExpanded) {
-                FieldToggleChipRow(visibilityToggles)
-              }
+                      .stringResource(app.gyrolet.mpvrx.R.string.ond_sort_fields_hint),
+                ),
+              expanded = isFieldsExpanded,
+              onToggle = { isFieldsExpanded = !isFieldsExpanded },
+            ) {
+              FieldToggleChipRow(visibilityToggles)
             }
           }
+
+          // Board footer: one big filled Done button.
+          Spacer(modifier = Modifier.height(20.dp))
+          androidx.compose.material3.Button(
+            onClick = onDismiss,
+            shape = RoundedCornerShape(16.dp),
+            colors =
+              androidx.compose.material3.ButtonDefaults.buttonColors(
+                containerColor = app.gyrolet.mpvrx.ui.browser.components.referenceSelectedColor(),
+                contentColor = app.gyrolet.mpvrx.ui.browser.components.referenceOnSelectedColor(),
+              ),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
+          ) {
+            Icon(
+              imageVector = Icons.RoundedFilled.Check,
+              contentDescription = null,
+              modifier = Modifier.size(20.dp),
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+              text = androidx.compose.ui.res.stringResource(app.gyrolet.mpvrx.R.string.ui_done),
+              style = MaterialTheme.typography.titleMedium,
+              fontWeight = FontWeight.Bold,
+            )
+          }
+          Spacer(modifier = Modifier.height(8.dp))
         }
       }
     }
@@ -423,7 +419,7 @@ private fun SortTypeSelector(
       val containerColor by animateColorAsState(
         targetValue =
           if (selected) {
-            MaterialTheme.colorScheme.primaryContainer
+            app.gyrolet.mpvrx.ui.browser.components.referenceSelectedColor()
           } else {
             MaterialTheme.colorScheme.surfaceContainerHighest
           },
@@ -463,7 +459,7 @@ private fun SortTypeSelector(
             modifier = Modifier.size(30.dp),
             tint =
               if (selected) {
-                MaterialTheme.colorScheme.onPrimaryContainer
+                app.gyrolet.mpvrx.ui.browser.components.referenceOnSelectedColor()
               } else {
                 MaterialTheme.colorScheme.onSurfaceVariant
               },
@@ -497,48 +493,182 @@ private fun SortOrderSelector(
   val options = listOf(ascLabel, descLabel)
   val selectedIndex = if (sortOrderAsc) 0 else 1
 
-  SingleChoiceSegmentedButtonRow(
+  // Same pill-in-pill control as View Mode / Layout: no M3 border lining
+  // across A-Z / Z-A while the sheet scrolls, selected side is a full pill.
+  app.gyrolet.mpvrx.ui.browser.components.OndaliraSegmentedBar(
+    segments =
+      listOf(
+        app.gyrolet.mpvrx.ui.browser.components.ReferenceSegment(
+          label = ascLabel,
+          icon = Icons.RoundedFilled.KeyboardArrowUp,
+        ),
+        app.gyrolet.mpvrx.ui.browser.components.ReferenceSegment(
+          label = descLabel,
+          icon = Icons.RoundedFilled.KeyboardArrowDown,
+        ),
+      ),
+    selectedIndex = selectedIndex,
+    onSelect = { index ->
+      if (index != selectedIndex) {
+        onSortOrderChange(index == 0)
+        haptics.selection(true)
+      }
+    },
     modifier = modifier,
+  )
+}
+@Composable
+private fun DialogSectionTitle(text: String) {
+  Text(
+    text = text,
+    style = MaterialTheme.typography.titleMedium,
+    fontWeight = FontWeight.Bold,
+    modifier = Modifier.padding(top = 12.dp, bottom = 8.dp),
+  )
+}
+
+/**
+ * One shared card for every secondary, tap-to-expand section of this sheet
+ * (Library filters, Media types, Fields) so no section looks plainer or more
+ * open than the others: tinted leading icon, bold title, a summary of what is
+ * currently selected (visible while collapsed, so a chosen filter is never
+ * hidden), and a clear chevron in its own circle. The card and its border are
+ * part of the scrolling content, never a fixed line across the sheet.
+ */
+@Composable
+private fun ExpandableSectionCard(
+  icon: AppIcon,
+  title: String,
+  summary: String,
+  expanded: Boolean,
+  onToggle: () -> Unit,
+  content: @Composable () -> Unit,
+) {
+  val haptics = rememberAppHaptics()
+  val colors = MaterialTheme.colorScheme
+  val chevronRotation by animateFloatAsState(
+    targetValue = if (expanded) 180f else 0f,
+    animationSpec = AppMotion.spatial(tween(durationMillis = 250), snap()),
+    label = "sectionChevronRotation",
+  )
+  val actionLabel =
+    androidx.compose.ui.res.stringResource(
+      if (expanded) {
+        app.gyrolet.mpvrx.R.string.generic_collapse
+      } else {
+        app.gyrolet.mpvrx.R.string.generic_expand
+      },
+    )
+  val stateLabel =
+    androidx.compose.ui.res.stringResource(
+      if (expanded) {
+        app.gyrolet.mpvrx.R.string.ond_sort_expanded
+      } else {
+        app.gyrolet.mpvrx.R.string.ond_sort_collapsed
+      },
+    )
+  Column(
+    modifier =
+      Modifier
+        .fillMaxWidth()
+        .padding(top = 12.dp)
+        .clip(MaterialTheme.shapes.large)
+        .background(OndaliraSurface.cardColor())
+        .border(1.dp, colors.outlineVariant.copy(alpha = 0.35f), MaterialTheme.shapes.large)
+        .animateContentSize(
+          animationSpec = AppMotion.spatial(tween(durationMillis = 250), snap()),
+        ),
   ) {
-    options.forEachIndexed { index, label ->
-      SegmentedButton(
-        selected = index == selectedIndex,
-        onClick = {
-          if (index != selectedIndex) {
-            onSortOrderChange(index == 0)
-            haptics.selection(true)
-          }
-        },
-        shape = SegmentedButtonDefaults.itemShape(index = index, count = options.size),
-        colors = themedSegmentedButtonColors(),
-        icon = {
-          Icon(
-            imageVector =
-              if (index ==
-                0
-              ) {
-                Icons.RoundedFilled.KeyboardArrowUp
-              } else {
-                Icons.RoundedFilled.KeyboardArrowDown
-              },
-            contentDescription = null,
-            modifier = Modifier.size(16.dp),
-          )
-        },
+    Row(
+      modifier =
+        Modifier
+          .fillMaxWidth()
+          .heightIn(min = 64.dp)
+          .semantics { stateDescription = stateLabel }
+          .clickable(role = Role.Button, onClickLabel = actionLabel) {
+            haptics.selection(!expanded)
+            onToggle()
+          }.padding(horizontal = 14.dp, vertical = 12.dp),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+      Box(
+        modifier =
+          Modifier
+            .size(40.dp)
+            .clip(CircleShape)
+            .background(colors.primary.copy(alpha = 0.14f)),
+        contentAlignment = Alignment.Center,
       ) {
-        Text(text = label)
+        Icon(
+          imageVector = icon,
+          contentDescription = null,
+          tint = colors.primary,
+          modifier = Modifier.size(22.dp),
+        )
+      }
+      Column(modifier = Modifier.weight(1f)) {
+        Text(
+          text = title,
+          style = MaterialTheme.typography.titleMedium,
+          fontWeight = FontWeight.Bold,
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+          text = summary,
+          style = MaterialTheme.typography.bodySmall,
+          color = colors.onSurfaceVariant,
+          maxLines = 2,
+          overflow = TextOverflow.Ellipsis,
+        )
+      }
+      Box(
+        modifier =
+          Modifier
+            .size(32.dp)
+            .clip(CircleShape)
+            .background(OndaliraSurface.actionChipColor()),
+        contentAlignment = Alignment.Center,
+      ) {
+        Icon(
+          imageVector = Icons.RoundedFilled.ExpandMore,
+          contentDescription = null,
+          tint = if (expanded) colors.primary else colors.onSurfaceVariant,
+          modifier =
+            Modifier
+              .size(22.dp)
+              .graphicsLayer { rotationZ = chevronRotation },
+        )
+      }
+    }
+    if (expanded) {
+      Column(modifier = Modifier.padding(start = 14.dp, end = 14.dp, bottom = 14.dp)) {
+        content()
       }
     }
   }
 }
 
+/** Collapsed-header summary: the selected options, or a hint when none are on. */
 @Composable
-private fun DialogSectionTitle(text: String) {
-  Text(
-    text = text,
-    style = MaterialTheme.typography.titleSmall,
-    modifier = Modifier.padding(top = 12.dp, bottom = 4.dp),
-  )
+private fun toggleSummary(
+  toggles: List<VisibilityToggle>,
+  emptyHint: String,
+): String {
+  val selected = toggles.filter { it.checked }.map { it.label }
+  if (selected.isEmpty()) return emptyHint
+  val shown = selected.take(3).joinToString(" · ")
+  return if (selected.size > 3) {
+    shown +
+      " · " +
+      androidx.compose.ui.res.stringResource(
+        app.gyrolet.mpvrx.R.string.ond_sort_more,
+        selected.size - 3,
+      )
+  } else {
+    shown
+  }
 }
 
 /** Shared by the Media Types and Fields groups so the two chip rows cannot drift apart. */
@@ -654,10 +784,12 @@ private fun GridColumnsNextSection(
 
   val haptic = rememberAppHaptics()
 
-  HorizontalDivider(modifier = Modifier.padding(top = 10.dp))
-
   if (folderGridColumnSelector != null && videoGridColumnSelector != null) {
-    DialogSectionTitle(text = "Grid Columns")
+    DialogSectionTitle(
+      text =
+        androidx.compose.ui.res
+          .stringResource(app.gyrolet.mpvrx.R.string.ond_sort_grid_columns),
+    )
     Row(
       modifier = Modifier.fillMaxWidth(),
       horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -884,7 +1016,11 @@ data class GridColumnSelector(
 internal fun LibraryFilters() {
   val prefs = koinInject<FoldersPreferences>()
   val browser = koinInject<BrowserPreferences>()
-  val expanded by prefs.filtersExpanded.collectAsState()
+  // Same behaviour as Media types and Fields: collapsed when the sheet opens,
+  // expanded on tap. The expanded state is deliberately not persisted — the
+  // old persisted flag (default on) kept this section open on every visit
+  // while the other sections started closed.
+  var expanded by rememberSaveable { mutableStateOf(false) }
   val audio by browser.includeAudioBrowser.collectAsState()
   val hidden by prefs.sharedScanDotFolders.collectAsState()
   val master by prefs.includeNoMediaFolders.collectAsState()
@@ -897,42 +1033,52 @@ internal fun LibraryFilters() {
   val isNoMedia: (String) -> Boolean = { app.gyrolet.mpvrx.utils.storage.normalizeHiddenMarkerName(it) == ".nomedia" }
   val marked = master && scanMarkers && names.any(isNoMedia) && ignored.none(isNoMedia)
   val colors = MaterialTheme.colorScheme
-  Column(Modifier.fillMaxWidth().padding(vertical = 8.dp).clip(MaterialTheme.shapes.large)
-    .background(OndaliraSurface.cardColor())) {
-    Row(Modifier.fillMaxWidth().clickable { prefs.filtersExpanded.set(!expanded) }.padding(14.dp),
-      verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-      Icon(Icons.RoundedFilled.Tune, null, tint = colors.primary)
-      Column(Modifier.weight(1f)) {
-        Text("Library filters", style = MaterialTheme.typography.titleMedium)
-        Text("Dot files ${if (hidden) "on" else "off"} · .nomedia ${if (marked) "on" else "off"}",
-          style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
-      }
-      Icon(if (expanded) Icons.RoundedFilled.ExpandLess else Icons.RoundedFilled.ExpandMore, null)
-    }
-    if (expanded) {
-      Column(Modifier.padding(start = 14.dp, end = 14.dp, bottom = 14.dp)) {
-        HorizontalDivider()
-        FilterSwitch(app.gyrolet.mpvrx.R.string.ond_audio, audio) { browser.includeAudioBrowser.set(it) }
-        FilterSwitch(app.gyrolet.mpvrx.R.string.ond_hidden, hidden) { prefs.sharedScanDotFolders.set(it) }
-        FilterSwitch(app.gyrolet.mpvrx.R.string.ond_marker, marked) { show ->
-          if (show) {
-            if (names.none(isNoMedia)) prefs.hiddenFolderMarkerNames.set(names + ".nomedia")
-            // Enabling .nomedia alone must not expose previously disabled custom markers.
-            val keepHidden = if (master && scanMarkers) ignored else ignored + names
-            prefs.sharedIgnoredMarkers.set(keepHidden.filterNot(isNoMedia).toSet())
-            prefs.sharedScanMarkedFolders.set(true)
-            prefs.includeNoMediaFolders.set(true)
-          } else {
-            if (names.none { !isNoMedia(it) && it !in ignored }) prefs.includeNoMediaFolders.set(false)
-            else prefs.sharedIgnoredMarkers.set(ignored + ".nomedia")
-          }
-        }
-        val disabled = listOfNotNull("Library".takeUnless { library }, "Tree".takeUnless { tree }, "Folders".takeUnless { folders })
-        Text(if (disabled.isEmpty()) "Applies across library views with storage access."
-          else "Hidden scanning disabled in ${disabled.joinToString()}. Change this in Folder settings.",
-          style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+  val onLabel = androidx.compose.ui.res.stringResource(app.gyrolet.mpvrx.R.string.ond_sort_on)
+  val offLabel = androidx.compose.ui.res.stringResource(app.gyrolet.mpvrx.R.string.ond_sort_off)
+  ExpandableSectionCard(
+    icon = Icons.RoundedFilled.Tune,
+    title =
+      androidx.compose.ui.res.stringResource(app.gyrolet.mpvrx.R.string.ond_sort_library_filters),
+    summary =
+      androidx.compose.ui.res.stringResource(
+        app.gyrolet.mpvrx.R.string.ond_sort_filters_summary,
+        if (audio) onLabel else offLabel,
+        if (hidden) onLabel else offLabel,
+        if (marked) onLabel else offLabel,
+      ),
+    expanded = expanded,
+    onToggle = { expanded = !expanded },
+  ) {
+    FilterSwitch(app.gyrolet.mpvrx.R.string.ond_audio, audio) { browser.includeAudioBrowser.set(it) }
+    FilterSwitch(app.gyrolet.mpvrx.R.string.ond_hidden, hidden) { prefs.sharedScanDotFolders.set(it) }
+    FilterSwitch(app.gyrolet.mpvrx.R.string.ond_marker, marked) { show ->
+      if (show) {
+        if (names.none(isNoMedia)) prefs.hiddenFolderMarkerNames.set(names + ".nomedia")
+        // Enabling .nomedia alone must not expose previously disabled custom markers.
+        val keepHidden = if (master && scanMarkers) ignored else ignored + names
+        prefs.sharedIgnoredMarkers.set(keepHidden.filterNot(isNoMedia).toSet())
+        prefs.sharedScanMarkedFolders.set(true)
+        prefs.includeNoMediaFolders.set(true)
+      } else {
+        if (names.none { !isNoMedia(it) && it !in ignored }) prefs.includeNoMediaFolders.set(false)
+        else prefs.sharedIgnoredMarkers.set(ignored + ".nomedia")
       }
     }
+    val disabled = listOfNotNull("Library".takeUnless { library }, "Tree".takeUnless { tree }, "Folders".takeUnless { folders })
+    Text(
+      text =
+        if (disabled.isEmpty()) {
+          androidx.compose.ui.res.stringResource(app.gyrolet.mpvrx.R.string.ond_sort_filters_applies)
+        } else {
+          androidx.compose.ui.res.stringResource(
+            app.gyrolet.mpvrx.R.string.ond_sort_filters_disabled,
+            disabled.joinToString(),
+          )
+        },
+      style = MaterialTheme.typography.bodySmall,
+      color = colors.onSurfaceVariant,
+      modifier = Modifier.padding(top = 4.dp),
+    )
   }
 }
 

@@ -69,7 +69,10 @@ import kotlin.math.max
 import kotlin.math.roundToInt
 
 private const val NETWORK_THUMBNAIL_FAILURE_RETRY_MS = 30_000L
-private const val LOCAL_THUMBNAIL_FAILURE_RETRY_MS = 60_000L
+
+// Short enough that a visible card's bounded retry loop recovers from a transient decoder
+// failure in the same visit; long enough that a broken file is not re-decoded on every scroll.
+private const val LOCAL_THUMBNAIL_FAILURE_RETRY_MS = 20_000L
 private const val RESOLVED_PATH_TTL_MS = 60_000L
 private const val AUDIO_ARTWORK_SMALL_TIER_PX = 256
 
@@ -118,7 +121,23 @@ class ThumbnailRepository(
   private val diskCacheLock = ReentrantReadWriteLock()
   private val _cacheRevision = MutableStateFlow(0L)
   val cacheRevision = _cacheRevision.asStateFlow()
-  private val ongoingOperations = ConcurrentHashMap<String, Deferred<Bitmap?>>()
+  /**
+   * A generation shared by every surface showing the same video (list card, folder preview,
+   * playlist, prefetch). The work lives in [repositoryScope], never in one caller's scope:
+   * previously the first caller owned the Deferred, so pausing folder prefetch on scroll — or
+   * one card leaving composition — cancelled the shared work and every still-visible waiter
+   * died with it and never retried, leaving a permanent letter placeholder. Waiters are
+   * refcounted instead: the work is cancelled only when the last waiter leaves, which keeps
+   * offscreen work from piling up behind the generation semaphore during a fling.
+   */
+  private class SharedOperation(
+    val deferred: Deferred<Bitmap?>,
+  ) {
+    var waiters = 0
+  }
+
+  private val ongoingOperations = ConcurrentHashMap<String, SharedOperation>()
+  private val ongoingOperationsLock = Any()
   private val diskVideoBaseKeyCache = LruCache<String, String>(if (lowMemory) 1024 else 4096)
 
   // Lets composition reuse keys already computed on worker threads.
@@ -145,14 +164,16 @@ class ThumbnailRepository(
 
   private class WorkLimits(
     val parallelism: Int,
+    cachedReadParallelism: Int,
   ) {
     val generation = Semaphore(parallelism)
 
     // Cached JPEG decoding is CPU/memory work too; Dispatchers.IO alone allows dozens at once.
-    val cachedReads = Semaphore(parallelism)
+    val cachedReads = Semaphore(cachedReadParallelism)
   }
 
-  @Volatile private var workLimits = WorkLimits(thumbnailParallelism(lowMemory))
+  @Volatile private var workLimits =
+    WorkLimits(thumbnailParallelism(lowMemory), thumbnailCachedReadParallelism(lowMemory))
 
   private val networkGenerationSemaphore = Semaphore(1)
   private val maxFolderBatchSize = if (lowMemory) 4 else 12
@@ -177,6 +198,59 @@ class ThumbnailRepository(
     )
   val thumbnailReadyKeys: SharedFlow<String> = _thumbnailReadyKeys.asSharedFlow()
 
+  init {
+    // One-time purge of pre-v3 local thumbnails. Entries written before the folder-artwork fix
+    // can contain a generic folder image served as many videos' thumbnail; their hashed file
+    // names cannot be told apart from valid entries, so the whole local cache regenerates once
+    // (audio covers included — they re-extract from their own files). The file list is captured
+    // now, before any v3 entry can be written, and only those names are deleted.
+    val prefs = context.getSharedPreferences("ondalira_thumbnail_cache", Context.MODE_PRIVATE)
+    if (!prefs.getBoolean("video_thumb_v3_purged", false)) {
+      val staleFiles = localDiskDir.listFiles()?.toList().orEmpty()
+      repositoryScope.launch {
+        staleFiles.forEach { file ->
+          val deleted = runCatching { file.delete() }.getOrDefault(false)
+          if (!deleted) file.deleteOnExit()
+        }
+        prefs.edit().putBoolean("video_thumb_v3_purged", true).apply()
+      }
+    }
+  }
+
+  /**
+   * Join the in-flight generation for [key], or start it in [repositoryScope]. Cancelling one
+   * waiter only detaches that waiter; the shared work is cancelled when its last waiter leaves.
+   */
+  private suspend fun awaitSharedOperation(
+    key: String,
+    create: () -> Deferred<Bitmap?>,
+  ): Bitmap? {
+    val operation =
+      synchronized(ongoingOperationsLock) {
+        val existing = ongoingOperations[key]
+        if (existing != null && !existing.deferred.isCancelled) {
+          existing.also { it.waiters++ }
+        } else {
+          SharedOperation(create()).also {
+            it.waiters = 1
+            ongoingOperations[key] = it
+          }
+        }
+      }
+    operation.deferred.start()
+    try {
+      return operation.deferred.await()
+    } finally {
+      synchronized(ongoingOperationsLock) {
+        operation.waiters--
+        if (operation.waiters <= 0) {
+          if (ongoingOperations[key] === operation) ongoingOperations.remove(key)
+          if (!operation.deferred.isCompleted) operation.deferred.cancel()
+        }
+      }
+    }
+  }
+
   suspend fun getThumbnail(
     video: Video,
     widthPx: Int,
@@ -195,14 +269,22 @@ class ThumbnailRepository(
         return@withContext null
       }
 
+      // A near-black video frame cached by an older build must not be served again: cards hide
+      // it as a placeholder, so it would look like generation never ran. Evict and regenerate.
+      // Audio covers may legitimately be near-black artwork and are never rejected.
+      val rejectNearBlack = !isAudioArtwork(video)
       synchronized(memoryCache) {
-        memoryCache.get(key)
+        val hit = memoryCache.get(key)
+        if (hit != null && rejectNearBlack && isNearBlackThumbnail(hit)) {
+          memoryCache.remove(key)
+          null
+        } else {
+          hit
+        }
       }?.let { return@withContext it }
 
-      ongoingOperations[operationKey]?.let { return@withContext it.await() }
-
-      val candidate =
-        async(start = CoroutineStart.LAZY) {
+      awaitSharedOperation(operationKey) {
+        repositoryScope.async(start = CoroutineStart.LAZY) {
           if (revision != cacheRevision.value) return@async null
           readCachedThumbnail(video, widthPx, heightPx, generator, key)?.let { cached ->
             diskCacheLock.read {
@@ -244,6 +326,19 @@ class ThumbnailRepository(
               return@async null
             }
 
+          // Last line of defence: a near-black video frame is never written to disk or memory.
+          // Once cached it hides behind the placeholder forever and no source is ever retried.
+          if (rejectNearBlack && isNearBlackThumbnail(generated)) {
+            generated.recycle()
+            currentCoroutineContext().ensureActive()
+            if (localFailureKey != null) {
+              synchronized(localThumbnailFailedAt) {
+                localThumbnailFailedAt.put(localFailureKey, SystemClock.elapsedRealtime())
+              }
+            }
+            return@async null
+          }
+
           currentCoroutineContext().ensureActive()
           if (localFailureKey != null) {
             synchronized(localThumbnailFailedAt) { localThumbnailFailedAt.remove(localFailureKey) }
@@ -259,18 +354,7 @@ class ThumbnailRepository(
           _thumbnailReadyKeys.tryEmit(key)
           bitmap
         }
-
-      val operation =
-        ongoingOperations.putIfAbsent(operationKey, candidate)?.also {
-          candidate.cancel()
-        } ?: candidate.also { owned ->
-          owned.invokeOnCompletion {
-            ongoingOperations.remove(operationKey, owned)
-          }
-          owned.start()
-        }
-
-      operation.await()
+      }
     }
 
   private fun hasRecentLocalThumbnailFailure(key: String): Boolean =
@@ -304,15 +388,29 @@ class ThumbnailRepository(
 
         // Recheck after acquiring a permit: another request may have populated memory meanwhile.
         val key = resolvedKey ?: thumbnailKey(video, widthPx, heightPx, generator)
+        val rejectNearBlack = !isAudioArtwork(video)
         synchronized(memoryCache) {
-          memoryCache.get(key)
+          val hit = memoryCache.get(key)
+          if (hit != null && rejectNearBlack && isNearBlackThumbnail(hit)) {
+            memoryCache.remove(key)
+            null
+          } else {
+            hit
+          }
         }?.let { return@withPermit it }
 
         val isNetwork = isNetworkUrl(video.path)
         val artworkTier = audioArtworkTier(video, widthPx, heightPx)
         val fullColor = artworkTier > 0
         var decoded =
-          readBitmapFromDisk(diskCacheKey(video, generator, artworkTier), isNetwork, widthPx, heightPx, fullColor)
+          readBitmapFromDisk(
+            diskCacheKey(video, generator, artworkTier),
+            isNetwork,
+            widthPx,
+            heightPx,
+            fullColor,
+            rejectNearBlack,
+          )
         if (decoded == null && !isNetwork) {
           if (video.duration > 0L) {
             decoded =
@@ -322,6 +420,7 @@ class ThumbnailRepository(
                 widthPx,
                 heightPx,
                 fullColor,
+                rejectNearBlack,
               )
           } else {
             val canonical = canonicalLocalPath(video)
@@ -387,10 +486,12 @@ class ThumbnailRepository(
       folderJobs.values.forEach { it.cancel() }
       folderJobs.clear()
       folderStates.clear()
-      ongoingOperations.values.forEach { it.cancel() }
-      ongoingOperations.clear()
+      synchronized(ongoingOperationsLock) {
+        ongoingOperations.values.forEach { it.deferred.cancel() }
+        ongoingOperations.clear()
+      }
       // Cancelled native work can still hold its old permit until its decoder returns.
-      workLimits = WorkLimits(thumbnailParallelism(lowMemory))
+      workLimits = WorkLimits(thumbnailParallelism(lowMemory), thumbnailCachedReadParallelism(lowMemory))
       diskVideoBaseKeyCache.evictAll()
       resolvedThumbnailKeys.evictAll()
       resolvedContentPaths.evictAll()
@@ -546,7 +647,15 @@ class ThumbnailRepository(
   ): Bitmap? {
     val key = resolvedThumbnailKeys.get(peekIdentity(video, widthPx, heightPx)) ?: return null
     return synchronized(memoryCache) {
-      memoryCache.get(key)
+      val hit = memoryCache.get(key)
+      // Never seed a card with a near-black video frame: it renders as the letter placeholder
+      // and blocks regeneration. Audio covers may legitimately be near-black.
+      if (hit != null && !isAudioArtwork(video) && isNearBlackThumbnail(hit)) {
+        memoryCache.remove(key)
+        null
+      } else {
+        hit
+      }
     }
   }
 
@@ -567,9 +676,16 @@ class ThumbnailRepository(
     generator: ThumbnailGenerator = browserPreferences.thumbnailGenerator.get(),
     artworkTier: Int = 0,
   ): String =
-    "${if (artworkTier > 0) "audio-art-v5|$artworkTier" else "video-thumb-v2"}|${diskVideoBaseKey(video)}|" +
+    // video-thumb-v3: v2 entries may hold a generic folder image (cover/poster/thumbnail.jpg)
+    // that was wrongly used as the thumbnail of every video in that folder. The version bump
+    // orphans those entries; the one-time purge in init deletes them from disk.
+    "${if (artworkTier > 0) "audio-art-v5|$artworkTier" else "video-thumb-v3"}|${diskVideoBaseKey(video)}|" +
       "${thumbnailModeKey()}|${thumbnailQualityKey()}" +
       thumbnailGeneratorCacheKey(video, generator)
+
+  private fun isAudioPath(path: String): Boolean =
+    app.gyrolet.mpvrx.utils.storage.FileTypeUtils
+      .isAudioFile(File(path.substringBefore('?').substringBefore('#')))
 
   private fun isAudioArtwork(video: Video): Boolean =
     video.isAudio ||
@@ -755,12 +871,15 @@ class ThumbnailRepository(
   private fun diskVideoBaseKey(video: Video): String {
     val baseKey = videoBaseKey(video)
     if (isNetworkUrl(video.path)) return baseKey
-    diskVideoBaseKeyCache[baseKey]?.let { return it }
+    // Generic folder artwork counts as a sidecar for audio albums only, never for videos.
+    val includeFolderArtwork = isAudioArtwork(video)
+    val cacheKey = "$baseKey|folderArt:$includeFolderArtwork"
+    diskVideoBaseKeyCache[cacheKey]?.let { return it }
 
     val canonicalPath = canonicalLocalPath(video)
     val artworkSignature =
       EmbeddedArtworkCandidates
-        .forVideoPath(canonicalPath)
+        .forVideoPath(canonicalPath, includeFolderArtwork)
         .asSequence()
         .map(::File)
         .firstOrNull { it.isFile && it.canRead() }
@@ -768,7 +887,7 @@ class ThumbnailRepository(
         .orEmpty()
     val resolvedKey = "$baseKey$artworkSignature"
     return synchronized(diskVideoBaseKeyCache) {
-      diskVideoBaseKeyCache[baseKey] ?: resolvedKey.also { diskVideoBaseKeyCache.put(baseKey, it) }
+      diskVideoBaseKeyCache[cacheKey] ?: resolvedKey.also { diskVideoBaseKeyCache.put(cacheKey, it) }
     }
   }
 
@@ -793,45 +912,115 @@ class ThumbnailRepository(
         video.mimeType.startsWith("audio/", ignoreCase = true) ||
         app.gyrolet.mpvrx.utils.storage.FileTypeUtils
           .isAudioFile(File(canonicalPath))
+    // Decode near the size cards actually show (list rows are ~128dp), bounded so one small
+    // request still leaves a usable disk copy for grid/playlist and a large request cannot
+    // allocate a full-size frame on a low-end device.
     val dimension =
-      if (artworkTier > 0) artworkTier else maxOf(widthPx, heightPx, MAX_THUMBNAIL_SIZE)
+      if (artworkTier > 0) artworkTier else maxOf(widthPx, heightPx).coerceIn(384, 640)
 
     fun fitRequest(bitmap: Bitmap): Bitmap =
       if (artworkTier > 0) bitmap.scaleToThumbnailMax(artworkTier) else scaleBitmap(bitmap, widthPx, heightPx)
 
     var embeddedArtwork: Bitmap? = null
-    if (generator != ThumbnailGenerator.Native) {
+    var embeddedTried = false
+    fun tryEmbeddedArtwork(): Bitmap? {
+      if (!embeddedTried) {
+        embeddedTried = true
+        embeddedArtwork = generateEmbeddedArtwork(video, dimension)
+      }
+      return embeddedArtwork
+    }
+
+    if (isAudio) {
       // MediaStore's generated audio thumbnail can be smaller than the artwork embedded in the
       // source file. Auto therefore prefers the original embedded image and uses MediaStore only
       // when native extraction is unavailable. Explicit MediaStore mode remains Android-only.
-      if (generator == ThumbnailGenerator.Auto && isAudio) {
-        embeddedArtwork = generateEmbeddedArtwork(video, dimension)
-        embeddedArtwork?.let { return fitRequest(it) }
+      // Audio covers are intentional artwork: a near-black cover is shown, never rejected.
+      if (generator == ThumbnailGenerator.Auto) {
+        tryEmbeddedArtwork()?.let { return fitRequest(it) }
       }
-      MediaStoreThumbnailLoader.load(context, video, canonicalPath, dimension, isAudio)?.let {
-        return fitRequest(it)
+      if (generator != ThumbnailGenerator.Native) {
+        MediaStoreThumbnailLoader.load(context, video, canonicalPath, dimension, isAudio = true)?.let {
+          return fitRequest(it)
+        }
+        if (generator == ThumbnailGenerator.MediaStore) return null
+        currentCoroutineContext().ensureActive()
       }
-      if (generator == ThumbnailGenerator.MediaStore) return null
+      return tryEmbeddedArtwork()?.let { fitRequest(it) }
+    }
+
+    // Video: every source is quality-gated. Android's thumbnail service picks an early frame,
+    // which for many episodes is a black fade-in or studio logo; accepting it unchecked (the
+    // old behaviour) cached a black rectangle that cards hide behind the letter placeholder
+    // forever, and no other source was ever tried. A near-black candidate is discarded and the
+    // chain continues; a merely solid frame (sky, title card) is kept only as a last resort
+    // while later sources look for a real scene.
+    var solidFallback: Bitmap? = null
+    fun acceptCandidate(bitmap: Bitmap): Bitmap? =
+      when {
+        isNearBlackThumbnail(bitmap) -> {
+          bitmap.recycle()
+          null
+        }
+        isMostlySolidThumbnail(bitmap) -> {
+          if (solidFallback == null) solidFallback = bitmap else bitmap.recycle()
+          null
+        }
+        else -> bitmap
+      }
+
+    // Embedded artwork is the file's own poster: in Embedded mode it wins over any frame.
+    if (mode == ThumbnailMode.EmbeddedThumbnail) {
+      tryEmbeddedArtwork()?.let { artwork ->
+        if (!isNearBlackThumbnail(artwork)) {
+          return fitRequest(artwork)
+        }
+        artwork.recycle()
+        embeddedArtwork = null
+      }
+    }
+
+    if (generator != ThumbnailGenerator.Native) {
+      MediaStoreThumbnailLoader.load(context, video, canonicalPath, dimension, isAudio = false)?.let { frame ->
+        acceptCandidate(frame)?.let { accepted ->
+          solidFallback?.takeUnless { it.isRecycled }?.recycle()
+          return fitRequest(accepted)
+        }
+      }
+      if (generator == ThumbnailGenerator.MediaStore) {
+        return solidFallback?.let { fitRequest(it) }
+      }
       currentCoroutineContext().ensureActive()
     }
 
-    if (isAudio || mode == ThumbnailMode.Smart || mode == ThumbnailMode.EmbeddedThumbnail) {
-      (embeddedArtwork ?: generateEmbeddedArtwork(video, dimension))
-        ?.let { return fitRequest(it) }
-      if (isAudio) {
-        return null
+    if (mode == ThumbnailMode.Smart || mode == ThumbnailMode.EmbeddedThumbnail) {
+      tryEmbeddedArtwork()?.let { artwork ->
+        if (!isNearBlackThumbnail(artwork)) {
+          solidFallback?.takeUnless { it.isRecycled }?.recycle()
+          return fitRequest(artwork)
+        }
+        artwork.recycle()
+        embeddedArtwork = null
       }
     }
 
     // Play Console reports a process abort inside FFmpeg's format probe. Use
     // Android's thumbnail paths in the Play build while that native path is investigated.
     if (!BuildConfig.IS_PLAY_STORE_BUILD) {
-      generateWithFastThumbnails(video, mode, dimension)?.let {
-        return scaleBitmap(it, widthPx, heightPx)
+      generateWithFastThumbnails(video, mode, dimension)?.let { frame ->
+        solidFallback?.takeUnless { it.isRecycled }?.recycle()
+        return scaleBitmap(frame, widthPx, heightPx)
       }
+      currentCoroutineContext().ensureActive()
     }
 
-    return extractLocalVideoFrame(video, widthPx, heightPx)
+    extractLocalVideoFrame(video, widthPx, heightPx)?.let { frame ->
+      solidFallback?.takeUnless { it.isRecycled }?.recycle()
+      return frame
+    }
+
+    // Nothing better exists: a solid scene frame still beats the letter placeholder.
+    return solidFallback?.let { fitRequest(it) }
   }
 
   private fun generateEmbeddedArtwork(
@@ -891,22 +1080,37 @@ class ThumbnailRepository(
         if (metaDur > 0L) metaDur else extractDurationFallback(targetVideo)
       }
     val durationSeconds = resolvedDuration.coerceAtLeast(0L) / 1000.0
-    val requestedPosition =
-      when (mode) {
-        ThumbnailMode.FirstFrame, ThumbnailMode.EmbeddedThumbnail -> 0.0
-        ThumbnailMode.FrameAtPosition ->
-          durationSeconds * (browserPreferences.thumbnailFramePosition.get() / 100.0).coerceIn(0.0, 1.0)
-        ThumbnailMode.Smart -> durationSeconds * 0.33
-      }
-    val lastSafePosition = (durationSeconds - 0.1).coerceAtLeast(0.0)
+    // Every mode gets fallback positions: a single fixed timestamp is often a black fade-in,
+    // a solid title card, or a seek the decoder cannot land on (sparse x265 keyframes). The
+    // preferred position is tried first; later positions run only when it fails or is unusable,
+    // so the common case still costs exactly one extraction.
     val positions =
-      listOf(requestedPosition)
-        .map { position ->
-          if (durationSeconds > 0.0) position.coerceIn(0.0, lastSafePosition) else position.coerceAtLeast(0.0)
-        }.distinct()
+      when {
+        durationSeconds > 2.0 ->
+          when (mode) {
+            ThumbnailMode.Smart -> listOf(0.33, 0.5, 0.16, 0.68, 0.08)
+            ThumbnailMode.FirstFrame, ThumbnailMode.EmbeddedThumbnail ->
+              listOf(0.0, 1.0 / durationSeconds, 3.0 / durationSeconds, 0.1, 0.33)
+            ThumbnailMode.FrameAtPosition -> {
+              val requested = (browserPreferences.thumbnailFramePosition.get() / 100.0).coerceIn(0.0, 1.0)
+              listOf(requested, requested + 0.15, requested - 0.15, 0.33, 0.5)
+            }
+          }.map { durationSeconds * it }
+        durationSeconds > 0.0 -> listOf(durationSeconds * 0.5, 0.0)
+        // Duration unknown (playlist entries): absolute positions past the intro. Seeking past
+        // the end simply fails and the next position is tried.
+        else -> listOf(10.0, 30.0, 3.0, 60.0, 1.0)
+      }.map { position ->
+        if (durationSeconds > 0.0) {
+          position.coerceIn(0.0, (durationSeconds - 0.1).coerceAtLeast(0.0))
+        } else {
+          position.coerceAtLeast(0.0)
+        }
+      }.distinct()
 
-    var lastSolidBitmap: Bitmap? = null
+    var solidFallback: Bitmap? = null
     for (position in positions) {
+      currentCoroutineContext().ensureActive()
       val bitmap =
         try {
           FastThumbnails.generateAsync(
@@ -916,23 +1120,27 @@ class ThumbnailRepository(
             useHwDec = false,
           )
         } catch (cancellation: CancellationException) {
-          lastSolidBitmap?.takeUnless { it.isRecycled }?.recycle()
+          solidFallback?.takeUnless { it.isRecycled }?.recycle()
           throw cancellation
         } catch (_: Exception) {
           continue
         } ?: continue
 
-      if (mode == ThumbnailMode.Smart && isMostlySolidThumbnail(bitmap)) {
-        lastSolidBitmap?.takeUnless { it.isRecycled }?.recycle()
-        lastSolidBitmap = bitmap
-        continue
+      when {
+        isNearBlackThumbnail(bitmap) -> bitmap.recycle()
+        isMostlySolidThumbnail(bitmap) -> {
+          if (solidFallback == null) solidFallback = bitmap else bitmap.recycle()
+        }
+        else -> {
+          solidFallback?.takeUnless { it.isRecycled }?.recycle()
+          return rotateNativeThumbnail(video, bitmap)
+        }
       }
-
-      lastSolidBitmap?.takeUnless { it.isRecycled }?.recycle()
-      return rotateNativeThumbnail(video, bitmap)
     }
 
-    return lastSolidBitmap?.let { rotateNativeThumbnail(video, it) }
+    // A solid scene frame (sky, title card) still beats the letter placeholder; only an
+    // all-black/all-failed run returns null so the retriever chain gets its turn.
+    return solidFallback?.let { rotateNativeThumbnail(video, it) }
   }
 
   private suspend fun rotateNativeThumbnail(
@@ -965,6 +1173,24 @@ class ThumbnailRepository(
     return rotated
   }
 
+  /**
+   * Retriever decode target: at least 384px on the long side so the disk copy stays usable in
+   * grid/playlist, at most 640px so a large card never allocates a full-size frame. Aspect of
+   * the request is preserved.
+   */
+  private fun boundedFrameTarget(
+    widthPx: Int,
+    heightPx: Int,
+  ): Pair<Int, Int> {
+    val width = widthPx.takeIf { it > 0 } ?: 384
+    val height = heightPx.takeIf { it > 0 } ?: 216
+    val longSide = maxOf(width, height)
+    val bounded = longSide.coerceIn(384, 640)
+    if (bounded == longSide) return width to height
+    val scale = bounded.toFloat() / longSide
+    return (width * scale).roundToInt().coerceAtLeast(1) to (height * scale).roundToInt().coerceAtLeast(1)
+  }
+
   private fun extractLocalVideoFrame(
     video: Video,
     widthPx: Int,
@@ -974,14 +1200,15 @@ class ThumbnailRepository(
       val retriever = MediaMetadataRetriever()
       try {
         setLocalDataSource(retriever, video)
+        val (targetWidth, targetHeight) = boundedFrameTarget(widthPx, heightPx)
         extractFrameWithStrategy(
           retriever = retriever,
           strategy =
             browserPreferences.thumbnailMode.get().toThumbnailStrategy(
               browserPreferences.thumbnailFramePosition.get(),
             ),
-          targetWidth = widthPx.takeIf { it > 0 },
-          targetHeight = heightPx.takeIf { it > 0 },
+          targetWidth = targetWidth,
+          targetHeight = targetHeight,
           videoPath = canonicalLocalPath(video),
         )
       } finally {
@@ -1008,16 +1235,16 @@ class ThumbnailRepository(
                 maxSize = artworkTier,
               )?.scaleToThumbnailMax(artworkTier)
           } else {
-            // The disk copy serves every card size, so decode at the same size as native frames.
-            val dimension = maxOf(widthPx, heightPx, MAX_THUMBNAIL_SIZE)
+            // The disk copy serves every card size, so decode at the bounded frame target.
+            val (targetWidth, targetHeight) = boundedFrameTarget(widthPx, heightPx)
             extractFrameWithStrategy(
               retriever = retriever,
               strategy =
                 browserPreferences.thumbnailMode.get().toThumbnailStrategy(
                   browserPreferences.thumbnailFramePosition.get(),
                 ),
-              targetWidth = dimension,
-              targetHeight = dimension,
+              targetWidth = targetWidth,
+              targetHeight = targetHeight,
             )
           }
         } finally {
@@ -1047,25 +1274,46 @@ class ThumbnailRepository(
     widthPx: Int = 0,
     heightPx: Int = 0,
     fullColor: Boolean = false,
+    rejectNearBlack: Boolean = false,
   ): Bitmap? =
     diskCacheLock.read {
       val file = File(if (network) networkDiskDir else localDiskDir, keyToFileName(key))
       if (!file.isFile) return@read null
 
-      runCatching {
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeFile(file.absolutePath, bounds)
-        BitmapFactory.decodeFile(
-          file.absolutePath,
-          BitmapFactory.Options().apply {
-            // Only the request bounds the decode; a stored thumbnail is already sized for its card.
-            inSampleSize =
-              calculateThumbnailSampleSize(bounds.outWidth, bounds.outHeight, Int.MAX_VALUE, widthPx, heightPx)
-            // RGB_565 bands the gradients common in cover art; video frames tolerate it.
-            inPreferredConfig = if (fullColor) Bitmap.Config.ARGB_8888 else Bitmap.Config.RGB_565
-          },
-        )
-      }.getOrNull()
+      val decoded =
+        runCatching {
+          val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+          BitmapFactory.decodeFile(file.absolutePath, bounds)
+          if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@runCatching null
+          BitmapFactory.decodeFile(
+            file.absolutePath,
+            BitmapFactory.Options().apply {
+              // Only the request bounds the decode; a stored thumbnail is already sized for its card.
+              inSampleSize =
+                calculateThumbnailSampleSize(bounds.outWidth, bounds.outHeight, Int.MAX_VALUE, widthPx, heightPx)
+              // RGB_565 bands the gradients common in cover art; video frames tolerate it.
+              inPreferredConfig = if (fullColor) Bitmap.Config.ARGB_8888 else Bitmap.Config.RGB_565
+            },
+          )
+        }.getOrNull()
+
+      when {
+        decoded == null -> {
+          // Corrupt or half-written entry: delete it so the next generation writes a clean
+          // copy instead of failing this decode on every visit.
+          try { file.delete() } catch (_: Exception) { }
+          null
+        }
+        rejectNearBlack && isNearBlackThumbnail(decoded) -> {
+          // Poisoned entry from a build that cached black intro frames. Cards hide it behind
+          // the placeholder, so serving it again would block regeneration forever. Deleting
+          // it here is what heals already-affected folders after an update.
+          decoded.recycle()
+          try { file.delete() } catch (_: Exception) { }
+          null
+        }
+        else -> decoded
+      }
     }
 
   private fun writeBitmapToDisk(
@@ -1074,7 +1322,8 @@ class ThumbnailRepository(
     network: Boolean,
     revision: Long,
   ) {
-    val file = File(if (network) networkDiskDir else localDiskDir, keyToFileName(key))
+    val directory = if (network) networkDiskDir else localDiskDir
+    val file = File(directory, keyToFileName(key))
     val encoded =
       runCatching {
         ByteArrayOutputStream().use { buffer ->
@@ -1089,8 +1338,21 @@ class ThumbnailRepository(
     diskCacheLock.write {
       if (revision != cacheRevision.value) return@write
       runCatching {
-        FileOutputStream(file).use { output ->
-          output.write(encoded)
+        // Write-then-rename: a process death mid-write must not leave a truncated JPEG that
+        // every later visit tries (and fails) to decode.
+        val temporary = File.createTempFile("thumb-", ".tmp", directory)
+        try {
+          FileOutputStream(temporary).use { output ->
+            output.write(encoded)
+          }
+          if (!temporary.renameTo(file)) {
+            temporary.delete()
+            FileOutputStream(file).use { output ->
+              output.write(encoded)
+            }
+          }
+        } finally {
+          if (temporary.exists()) temporary.delete()
         }
       }
     }
@@ -1149,12 +1411,15 @@ class ThumbnailRepository(
     widthPx: Int,
     heightPx: Int,
   ): Bitmap? {
+    val isAudio = isAudioArtwork(video)
     val jellyfinImageUrls = extractJellyfinImageUrls(video.path, maxOf(widthPx, heightPx, 400))
     for (url in jellyfinImageUrls) {
-      val jellyfinBitmap = fetchHttpImage(url)
-      if (jellyfinBitmap != null) {
-        return scaleBitmap(jellyfinBitmap, widthPx, heightPx)
+      val jellyfinBitmap = fetchHttpImage(url) ?: continue
+      if (!isAudio && isNearBlackThumbnail(jellyfinBitmap)) {
+        jellyfinBitmap.recycle()
+        continue
       }
+      return scaleBitmap(jellyfinBitmap, widthPx, heightPx)
     }
 
     if (!appearancePreferences.showNetworkThumbnails.get()) {
@@ -1166,12 +1431,14 @@ class ThumbnailRepository(
         browserPreferences.thumbnailFramePosition.get(),
       )
 
+    val (targetWidth, targetHeight) = boundedFrameTarget(widthPx, heightPx)
     val rotated =
       extractNetworkVideoFrame(
         url = video.path,
         strategy = strategy,
-        targetWidth = widthPx.takeIf { it > 0 },
-        targetHeight = heightPx.takeIf { it > 0 },
+        targetWidth = targetWidth,
+        targetHeight = targetHeight,
+        isAudio = isAudio,
       ) ?: generateFastNetworkThumbnail(video.path, widthPx, heightPx) ?: return null
 
     return scaleBitmap(rotated, widthPx, heightPx)
@@ -1243,13 +1510,14 @@ class ThumbnailRepository(
     strategy: ThumbnailStrategy,
     targetWidth: Int?,
     targetHeight: Int?,
+    isAudio: Boolean = false,
   ): Bitmap? =
     runCatching {
       val retriever = MediaMetadataRetriever()
       try {
         retriever.setDataSource(url, networkVideoHeaders())
 
-        extractFrameWithStrategy(retriever, strategy, targetWidth, targetHeight)
+        extractFrameWithStrategy(retriever, strategy, targetWidth, targetHeight, isAudio = isAudio)
       } finally {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) retriever.close() else retriever.release()
       }
@@ -1261,53 +1529,62 @@ class ThumbnailRepository(
     targetWidth: Int?,
     targetHeight: Int?,
     videoPath: String? = null,
+    isAudio: Boolean = false,
   ): Bitmap? {
-    val embeddedPicture =
-      if (strategy.prefersEmbeddedPicture()) {
-        EmbeddedArtworkResolver.decodeEmbeddedArtwork(videoPath, retriever)
-      } else {
-        null
+    if (strategy.prefersEmbeddedPicture()) {
+      EmbeddedArtworkResolver.decodeEmbeddedArtwork(videoPath, retriever)?.let { artwork ->
+        // Embedded art is the file's own poster and wins over any frame — unless it is a
+        // near-black placeholder image, in which case a real scene frame is better. Audio
+        // covers are intentional artwork and are never rejected for being dark.
+        if (isAudio || !isNearBlackThumbnail(artwork)) return artwork
+        artwork.recycle()
       }
-    val timeUs =
-      when (strategy) {
-        ThumbnailStrategy.FirstFrame -> 0L
-        is ThumbnailStrategy.FrameAtPercentage -> frameTimeMicros(retriever, strategy.percentage)
-        is ThumbnailStrategy.Hybrid, is ThumbnailStrategy.EmbeddedOrHybrid -> 0L
-        ThumbnailStrategy.EmbeddedOrFirstFrame -> 0L
-      }
+    }
+    if (isAudio) return null
 
-    var shouldRotate = true
-    val raw =
+    val durationMs =
+      retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
+    // One fixed timestamp is not enough: it lands on black fade-ins, solid title cards, or a
+    // seek the decoder cannot satisfy in sparse-keyframe x265 files. Try spread positions and
+    // keep the first real scene; a solid frame is retained only as a last resort, and a
+    // near-black frame is never returned (it would be cached behind the placeholder forever).
+    val candidateTimesUs =
       when (strategy) {
-        ThumbnailStrategy.EmbeddedOrFirstFrame ->
-          embeddedPicture?.also { shouldRotate = false }
-            ?: getFrameAt(retriever, timeUs, targetWidth, targetHeight)
-        ThumbnailStrategy.FirstFrame -> getFrameAt(retriever, 0L, targetWidth, targetHeight)
-        is ThumbnailStrategy.FrameAtPercentage -> getFrameAt(retriever, timeUs, targetWidth, targetHeight)
-        is ThumbnailStrategy.Hybrid -> decodeHybridFrame(retriever, strategy.percentage, targetWidth, targetHeight)
+        ThumbnailStrategy.FirstFrame, ThumbnailStrategy.EmbeddedOrFirstFrame ->
+          listOf(0L, 1_000_000L, 3_000_000L) +
+            listOf(0.1f, 0.33f).map { frameTimeMicros(durationMs, it) }
+        is ThumbnailStrategy.FrameAtPercentage ->
+          listOf(strategy.percentage, strategy.percentage + 0.15f, strategy.percentage - 0.15f, 0.33f, 0.5f)
+            .map { frameTimeMicros(durationMs, it) }
+        is ThumbnailStrategy.Hybrid ->
+          listOf(0L) +
+            listOf(strategy.percentage, 0.5f, 0.16f, 0.68f).map { frameTimeMicros(durationMs, it) }
         is ThumbnailStrategy.EmbeddedOrHybrid ->
-          embeddedPicture?.also { shouldRotate = false }
-            ?: getFrameAt(retriever, frameTimeMicros(retriever, strategy.percentage), targetWidth, targetHeight)
-      } ?: return null
+          listOf(strategy.percentage, 0.5f, 0.16f, 0.68f, 0.08f)
+            .map { frameTimeMicros(durationMs, it) }
+      }.map { timeUs ->
+        if (durationMs > 0L) {
+          timeUs.coerceIn(0L, (durationMs * 1000L - 100_000L).coerceAtLeast(0L))
+        } else {
+          timeUs.coerceAtLeast(0L)
+        }
+      }.distinct()
 
-    return if (shouldRotate) rotateBitmapIfNeeded(retriever, raw) else raw
-  }
-
-  private fun decodeHybridFrame(
-    retriever: MediaMetadataRetriever,
-    percentage: Float,
-    targetWidth: Int?,
-    targetHeight: Int?,
-  ): Bitmap? {
-    val first = getFrameAt(retriever, 0L, targetWidth, targetHeight) ?: return null
-    if (!isMostlySolidThumbnail(first)) return first
-    first.recycle()
-    return getFrameAt(
-      retriever,
-      frameTimeMicros(retriever, percentage),
-      targetWidth,
-      targetHeight,
-    )
+    var solidFallback: Bitmap? = null
+    for (timeUs in candidateTimesUs) {
+      val frame = getFrameAt(retriever, timeUs, targetWidth, targetHeight) ?: continue
+      when {
+        isNearBlackThumbnail(frame) -> frame.recycle()
+        isMostlySolidThumbnail(frame) -> {
+          if (solidFallback == null) solidFallback = frame else frame.recycle()
+        }
+        else -> {
+          solidFallback?.takeUnless { it.isRecycled }?.recycle()
+          return rotateBitmapIfNeeded(retriever, frame)
+        }
+      }
+    }
+    return solidFallback?.let { rotateBitmapIfNeeded(retriever, it) }
   }
 
   private fun getFrameAt(
@@ -1316,34 +1593,39 @@ class ThumbnailRepository(
     targetWidth: Int?,
     targetHeight: Int?,
   ): Bitmap? {
-    val w = targetWidth ?: return retriever.getFrameAtTime(timeUs)
-    val h = targetHeight ?: return retriever.getFrameAtTime(timeUs)
-    if (w <= 0 || h <= 0) {
-      return retriever.getFrameAtTime(timeUs)
-    }
-    return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+    val width = targetWidth?.takeIf { it > 0 }
+    val height = targetHeight?.takeIf { it > 0 }
+    if (width != null && height != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
       runCatching {
         retriever.getScaledFrameAtTime(
           timeUs,
           MediaMetadataRetriever.OPTION_CLOSEST_SYNC,
-          w,
-          h,
+          width,
+          height,
         )
-      }.getOrNull()
-        ?: retriever.getFrameAtTime(timeUs)
-    } else {
-      retriever.getFrameAtTime(timeUs)
+      }.getOrNull()?.let { return it }
     }
+    // The scaled sync-frame path fails outright on some HEVC-in-MKV files. Retry unscaled at
+    // the sync frame, then OPTION_CLOSEST, which decodes forward from the previous keyframe —
+    // slower, but it lands on a real frame where sync-only seeking returns nothing.
+    val frame =
+      runCatching {
+        retriever.getFrameAtTime(timeUs, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+      }.getOrNull()
+        ?: runCatching {
+          retriever.getFrameAtTime(timeUs, MediaMetadataRetriever.OPTION_CLOSEST)
+        }.getOrNull()
+        ?: return null
+    // Unscaled frames arrive at source resolution; downsample before they reach cache or UI
+    // so a 4K source cannot allocate a full-size bitmap on a low-end device.
+    val maxDimension = maxOf(width ?: 0, height ?: 0).coerceIn(384, 640)
+    return frame.scaleToThumbnailMax(maxDimension)
   }
 
   private fun frameTimeMicros(
-    retriever: MediaMetadataRetriever,
+    durationMs: Long,
     percentage: Float,
-  ): Long {
-    val durationMs =
-      retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
-    return (durationMs * percentage.coerceIn(0f, 1f) * 1000).toLong()
-  }
+  ): Long = (durationMs.coerceAtLeast(0L) * percentage.coerceIn(0f, 1f) * 1000).toLong()
 
   private fun rotateBitmapIfNeeded(
     retriever: MediaMetadataRetriever,
@@ -1392,11 +1674,19 @@ class ThumbnailRepository(
 
       val identity = networkThumbnailIdentity(path, connection)
       val memKey = networkThumbnailMemoryKey(identity, widthPx, heightPx)
-      synchronized(memoryCache) { memoryCache.get(memKey) }?.let { return@withContext it }
-      ongoingOperations[memKey]?.let { return@withContext it.await() }
+      val rejectNearBlack = !isAudioPath(path)
+      synchronized(memoryCache) {
+        val hit = memoryCache.get(memKey)
+        if (hit != null && rejectNearBlack && isNearBlackThumbnail(hit)) {
+          memoryCache.remove(memKey)
+          null
+        } else {
+          hit
+        }
+      }?.let { return@withContext it }
 
-      val candidate =
-        async(start = CoroutineStart.LAZY) {
+      awaitSharedOperation(memKey) {
+        repositoryScope.async(start = CoroutineStart.LAZY) {
           if (!isHttpUrl(path)) {
             return@async getNonHttpNetworkThumbnail(
               path = path,
@@ -1419,7 +1709,7 @@ class ThumbnailRepository(
           }
 
           val diskKey = networkThumbnailDiskKey(identity)
-          readBitmapFromDisk(diskKey, network = true)?.let { bitmap ->
+          readBitmapFromDisk(diskKey, network = true, rejectNearBlack = rejectNearBlack)?.let { bitmap ->
             val scaled = scaleBitmap(bitmap, widthPx, heightPx)
             diskCacheLock.read {
               if (revision != cacheRevision.value) return@async null
@@ -1438,13 +1728,15 @@ class ThumbnailRepository(
                 extractNetworkVideoFrame(
                   url = path,
                   strategy = strategy,
-                  targetWidth = widthPx.takeIf { it > 0 },
-                  targetHeight = heightPx.takeIf { it > 0 },
+                  targetWidth = boundedFrameTarget(widthPx, heightPx).first,
+                  targetHeight = boundedFrameTarget(widthPx, heightPx).second,
+                  isAudio = !rejectNearBlack,
                 ) ?: generateFastNetworkThumbnail(path, widthPx, heightPx)
               )?.let { scaleBitmap(it, widthPx, heightPx) }
             }
 
-          if (bitmap == null) {
+          if (bitmap == null || (rejectNearBlack && isNearBlackThumbnail(bitmap))) {
+            bitmap?.recycle()
             app.gyrolet.mpvrx.utils.logging.Log.w(
               "ThumbnailRepository",
               "All strategies failed for network stream $path",
@@ -1463,15 +1755,7 @@ class ThumbnailRepository(
           _thumbnailReadyKeys.tryEmit(memKey)
           bitmap
         }
-
-      val operation =
-        ongoingOperations.putIfAbsent(memKey, candidate)?.also {
-          candidate.cancel()
-        } ?: candidate.also { owned ->
-          owned.invokeOnCompletion { ongoingOperations.remove(memKey, owned) }
-          owned.start()
-        }
-      operation.await()
+      }
     }
 
   suspend fun getNetworkAudioArtwork(
@@ -1520,11 +1804,21 @@ class ThumbnailRepository(
     val memKey = networkThumbnailMemoryKey(identity, widthPx, heightPx)
     val diskKey = networkThumbnailDiskKey(identity)
 
+    val rejectNearBlack = !isAudioPath(path)
+
     // Memory cache hit
-    synchronized(memoryCache) { memoryCache.get(memKey) }?.let { return it }
+    synchronized(memoryCache) {
+      val hit = memoryCache.get(memKey)
+      if (hit != null && rejectNearBlack && isNearBlackThumbnail(hit)) {
+        memoryCache.remove(memKey)
+        null
+      } else {
+        hit
+      }
+    }?.let { return it }
 
     // Disk cache hit
-    readBitmapFromDisk(diskKey, network = true)?.let { bitmap ->
+    readBitmapFromDisk(diskKey, network = true, rejectNearBlack = rejectNearBlack)?.let { bitmap ->
       val scaled = scaleBitmap(bitmap, widthPx, heightPx)
       diskCacheLock.read {
         if (revision != cacheRevision.value) return null
@@ -1562,7 +1856,8 @@ class ThumbnailRepository(
         )?.let { scaleBitmap(it, widthPx, heightPx) }
       }
 
-    if (bitmap == null) {
+    if (bitmap == null || (rejectNearBlack && isNearBlackThumbnail(bitmap))) {
+      bitmap?.recycle()
       app.gyrolet.mpvrx.utils.logging.Log
         .w("ThumbnailRepository", "All strategies failed for network path $path")
       networkThumbnailFailedAt.put(identity, SystemClock.elapsedRealtime())
@@ -1603,11 +1898,13 @@ class ThumbnailRepository(
           mimeType = mimeType ?: NetworkMimeTypes.forFileName(path) ?: "application/octet-stream",
         )
 
+      val (boundedWidth, boundedHeight) = boundedFrameTarget(targetWidth, targetHeight)
       extractNetworkVideoFrame(
         url = localUrl,
         strategy = strategy,
-        targetWidth = targetWidth.takeIf { it > 0 },
-        targetHeight = targetHeight.takeIf { it > 0 },
+        targetWidth = boundedWidth,
+        targetHeight = boundedHeight,
+        isAudio = isAudioPath(path),
       ) ?: generateFastNetworkThumbnail(localUrl, targetWidth, targetHeight)
     } catch (cancellation: CancellationException) {
       throw cancellation
@@ -1700,18 +1997,38 @@ class ThumbnailRepository(
     heightPx: Int,
   ): Bitmap? {
     if (BuildConfig.IS_PLAY_STORE_BUILD) return null
-    return try {
-      FastThumbnails.generateAsync(
-        path,
-        10.0,
-        maxOf(widthPx, heightPx, MAX_THUMBNAIL_SIZE),
-        useHwDec = false,
-      )
-    } catch (cancellation: CancellationException) {
-      throw cancellation
-    } catch (_: Exception) {
-      null
+    val dimension = maxOf(widthPx, heightPx).coerceIn(384, 640)
+    var solidFallback: Bitmap? = null
+    // Bounded retries: network seeks are expensive and generation is serialized, so three
+    // positions past the intro is the ceiling. Later positions run only on failure/black.
+    for (position in listOf(10.0, 30.0, 3.0)) {
+      currentCoroutineContext().ensureActive()
+      val bitmap =
+        try {
+          FastThumbnails.generateAsync(
+            path,
+            position,
+            dimension,
+            useHwDec = false,
+          )
+        } catch (cancellation: CancellationException) {
+          solidFallback?.takeUnless { it.isRecycled }?.recycle()
+          throw cancellation
+        } catch (_: Exception) {
+          continue
+        } ?: continue
+      when {
+        isNearBlackThumbnail(bitmap) -> bitmap.recycle()
+        isMostlySolidThumbnail(bitmap) -> {
+          if (solidFallback == null) solidFallback = bitmap else bitmap.recycle()
+        }
+        else -> {
+          solidFallback?.takeUnless { it.isRecycled }?.recycle()
+          return bitmap
+        }
+      }
     }
+    return solidFallback
   }
 
   init {

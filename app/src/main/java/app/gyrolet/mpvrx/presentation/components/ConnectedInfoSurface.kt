@@ -46,7 +46,7 @@ internal fun ConnectedInfoSurface(
   val shape = rememberConnectedShape(index, itemCount, ConnectedLayout.Vertical, pressed = pressed && onClick != null)
   if (onClick == null) {
     Surface(
-      modifier = modifier.fillMaxWidth(),
+      modifier = modifier.fillMaxWidth().then(app.gyrolet.mpvrx.ui.theme.ondaliraGlassSheenModifier(shape)),
       shape = shape,
       border = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardBorder(),
       color = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardColor(),
@@ -56,7 +56,9 @@ internal fun ConnectedInfoSurface(
   } else {
     Surface(
       onClick = onClick,
-      modifier = modifier.fillMaxWidth().appPressFeedback(interactionSource, pressedScale = 0.985f),
+      modifier =
+        modifier.fillMaxWidth().appPressFeedback(interactionSource, pressedScale = 0.985f)
+          .then(app.gyrolet.mpvrx.ui.theme.ondaliraGlassSheenModifier(shape)),
       shape = shape,
       border = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardBorder(),
       color =

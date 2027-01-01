@@ -546,14 +546,17 @@ fun PlayerSheetHeader(
         leadingContent?.invoke()
         if (title.isNotBlank() || titleContent != null || subtitle != null) {
           val titleWidth = if (scrollActions) Modifier.widthIn(max = actionMaxWidth * 1.1f) else Modifier.weight(1f)
-          Column(titleWidth.padding(vertical = 10.dp)) {
+          Column(
+            titleWidth.padding(vertical = 11.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+          ) {
             if (titleContent != null) {
               titleContent()
             } else if (title.isNotBlank()) {
               Text(
                 text = title,
                 modifier = Modifier.semantics { heading() },
-                style = MaterialTheme.typography.titleMediumEmphasized,
+                style = app.gyrolet.mpvrx.ui.theme.OndaliraText.cardTitle,
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
@@ -562,7 +565,7 @@ fun PlayerSheetHeader(
             if (subtitle != null) {
               Text(
                 text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
+                style = app.gyrolet.mpvrx.ui.theme.OndaliraText.rowSummary,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
@@ -584,7 +587,7 @@ fun PlayerSheetHeader(
     }
     HorizontalDivider(
       modifier = Modifier.padding(horizontal = 12.dp),
-      color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f),
+      color = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.dividerColor(),
     )
   }
 }
@@ -624,8 +627,8 @@ fun PlayerSheetSectionHeader(
     )
     Text(
       text = title,
-      style = MaterialTheme.typography.labelLargeEmphasized,
-      color = MaterialTheme.colorScheme.onSurfaceVariant,
+      style = app.gyrolet.mpvrx.ui.theme.OndaliraText.cardTitleSmall,
+      color = MaterialTheme.colorScheme.onSurface,
     )
   }
 }

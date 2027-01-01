@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.ModalBottomSheetProperties
 import androidx.compose.material3.SheetValue
@@ -237,6 +236,8 @@ internal fun ResponsiveBottomSheet(
   showDragHandle: Boolean = true,
   overlayDragHandle: Boolean = false,
   title: String? = null,
+  /** False for sheets that must stay opaque (no backdrop lines through the content). */
+  popupBlurEnabled: Boolean = true,
   leadingIcon: AppIcon? = null,
   leadingContent: (@Composable () -> Unit)? = null,
   subtitle: String? = null,
@@ -259,12 +260,20 @@ internal fun ResponsiveBottomSheet(
     rememberPopupBlur(
       containerColor,
       shape,
-      enabled = sheetState.currentValue != SheetValue.Hidden || sheetState.targetValue != SheetValue.Hidden,
+      enabled =
+        popupBlurEnabled &&
+          (sheetState.currentValue != SheetValue.Hidden || sheetState.targetValue != SheetValue.Hidden),
     )
   ModalBottomSheet(
     onDismissRequest = { if (canDismiss) onDismiss() },
+    // Border/sheen must NOT ride on this modifier: ModalBottomSheet applies it
+    // outside its internal sheet offset, so a border drawn here is laid out from
+    // the top of the window with the sheet's height and its bottom edge cuts a
+    // fixed horizontal line straight across the sheet content (through the
+    // sort A-Z/Z-A pill) while the content scrolls under it. They are applied
+    // to the sheet content below instead, where they track the real sheet edge.
     modifier =
-      modifier.border(app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardBorder(), shape).semantics {
+      modifier.semantics {
         if (!title.isNullOrBlank()) paneTitle = title
         if (dismissEnabled) {
           dismiss(closeLabel) {
@@ -300,6 +309,8 @@ internal fun ResponsiveBottomSheet(
       reservedTopInsets = WindowInsets.safeDrawing,
       modifier =
         Modifier
+          .border(app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardBorder(), shape)
+          .then(app.gyrolet.mpvrx.ui.theme.ondaliraGlassSheenModifier(shape))
           .then(popupBlur?.modifier ?: Modifier)
           .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
           .then(if (window.television) Modifier.padding(vertical = TvSafeArea.Vertical) else Modifier),

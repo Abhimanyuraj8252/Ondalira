@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -49,7 +50,6 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -76,10 +76,12 @@ import app.gyrolet.mpvrx.ui.theme.AppShapeScale
 import app.gyrolet.mpvrx.ui.tv.tvFocusMemory
 import app.gyrolet.mpvrx.utils.storage.VideoScanUtils
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import org.koin.compose.koinInject
 import kotlin.math.roundToInt
 import app.gyrolet.mpvrx.ui.theme.OndaliraSurface
+import app.gyrolet.mpvrx.ui.theme.OndaliraText
 
 @Immutable
 data class VideoCardUiConfig(
@@ -101,6 +103,39 @@ data class VideoCardUiConfig(
   val swipeRight: VideoSwipeAction = VideoSwipeAction.ToggleWatched,
   val thumbnailGenerator: ThumbnailGenerator = ThumbnailGenerator.Auto,
 )
+
+
+/**
+ * Load a card thumbnail, retrying transient generation failures while the card stays visible.
+ *
+ * A single attempt used to be final: one decoder hiccup (or a shared generation cancelled by
+ * another surface) left the letter placeholder on screen until the card left composition and
+ * came back. Retries are bounded and spaced past the repository's failure throttle; the
+ * LaunchedEffect owning this call cancels the loop as soon as the card scrolls offscreen, so
+ * no offscreen work accumulates. Cache-only mode never retries generation it may not run.
+ */
+private suspend fun loadCardThumbnail(
+  thumbnailRepository: ThumbnailRepository,
+  video: Video,
+  widthPx: Int,
+  heightPx: Int,
+  allowThumbnailGeneration: Boolean,
+): android.graphics.Bitmap? {
+  val retryDelaysMs = if (allowThumbnailGeneration) listOf(0L, 21_000L, 45_000L) else listOf(0L)
+  for (retryDelayMs in retryDelaysMs) {
+    if (retryDelayMs > 0L) delay(retryDelayMs)
+    val loaded =
+      withContext(Dispatchers.IO) {
+        if (allowThumbnailGeneration) {
+          thumbnailRepository.getThumbnail(video, widthPx, heightPx)
+        } else {
+          thumbnailRepository.getCachedThumbnail(video, widthPx, heightPx)
+        }
+      }
+    if (loaded != null) return loaded
+  }
+  return null
+}
 
 /** Hoist this once per screen and pass the result to every card rather than collecting per item. */
 @Composable
@@ -317,7 +352,7 @@ fun VideoCard(
       hasResolutionMetadataChip ||
       hasFramerateMetadataChip ||
       hasDateMetadataChip
-  val displayName =
+  val rawDisplayName =
     if (resolvedUiConfig.showExtensionField) {
       video.displayName
     } else if (video.isAudio && video.title.isNotBlank()) {
@@ -325,6 +360,21 @@ fun VideoCard(
     } else {
       app.gyrolet.mpvrx.utils.storage.FileTypeUtils
         .stripExtension(video.displayName)
+    }
+  // Long file-name tokens ("[HindiAnimesZone.com] …") are wider than the title column,
+  // so Compose broke them mid-word ("…Zone.c / om] …"). Zero-width spaces after
+  // punctuation give the line breaker clean places to wrap instead.
+  val displayName =
+    remember(rawDisplayName) {
+      // "[HindiAnimesZone.com] Mushoku Tensei..." - the bracketed source tag is
+      // not the title; it forced the real title to break mid-word.
+      val cleaned =
+        rawDisplayName
+          .replace(Regex("^\\s*\\[[^\\]]{1,40}\\]\\s*"), "")
+          .replace(Regex("^\\s*\\([^\\)]{1,40}\\)\\s*"), "")
+          .trim()
+          .ifBlank { rawDisplayName }
+      cleaned.replace(Regex("(?<=[.\\]}/_-])"), "\u200B")
     }
 
   val selectionContainerColor = animatedSelectionColor(isSelected)
@@ -464,13 +514,13 @@ fun VideoCard(
             // without clearing it. Memory hits require no disk read or decoding.
             if (allowThumbnailLoading && exactMemoryThumbnail == null && showThumbnails) {
               val loaded =
-                withContext(Dispatchers.IO) {
-                  if (allowThumbnailGeneration) {
-                    thumbnailRepository.getThumbnail(video, resolvedThumbWidthPx, resolvedThumbHeightPx)
-                  } else {
-                    thumbnailRepository.getCachedThumbnail(video, resolvedThumbWidthPx, resolvedThumbHeightPx)
-                  }
-                }
+                loadCardThumbnail(
+                  thumbnailRepository,
+                  video,
+                  resolvedThumbWidthPx,
+                  resolvedThumbHeightPx,
+                  allowThumbnailGeneration,
+                )
               if (loaded != null) {
                 thumbnail = loaded
                 retainedThumbnail = loaded
@@ -479,7 +529,12 @@ fun VideoCard(
             }
           }
 
-          val thumbnailBitmap = remember(thumbnail) { thumbnail?.asImageBitmap() }
+          val thumbnailBitmap =
+            remember(thumbnail) {
+              thumbnail
+                ?.takeUnless { app.gyrolet.mpvrx.domain.thumbnail.isNearBlackThumbnail(it) }
+                ?.asImageBitmap()
+            }
           val thumbnailReveal = rememberThumbnailReveal(thumbnail != null, thumbnailRequestKey)
 
           // Thumbnail
@@ -637,10 +692,10 @@ fun VideoCard(
             Text(
               text = displayName,
               modifier = if (titleAction != null) Modifier.weight(1f) else Modifier,
-              style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+              style = OndaliraText.cardTitle,
               color =
                 if (isWatched) {
-                  MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+                  MaterialTheme.colorScheme.onSurfaceVariant
                 } else {
                   MaterialTheme.colorScheme.onSurface
                 },
@@ -740,7 +795,7 @@ fun VideoCard(
           modifier =
             Modifier
               .fillMaxWidth()
-              .padding(horizontal = 8.dp, vertical = 2.dp),
+              .padding(horizontal = 12.dp, vertical = 10.dp),
           verticalAlignment = Alignment.CenterVertically,
         ) {
           val thumbnailRepository = koinInject<ThumbnailRepository>()
@@ -792,13 +847,13 @@ fun VideoCard(
             // without clearing it. Memory hits require no disk read or decoding.
             if (allowThumbnailLoading && exactMemoryThumbnail == null && showThumbnails) {
               val loaded =
-                withContext(Dispatchers.IO) {
-                  if (allowThumbnailGeneration) {
-                    thumbnailRepository.getThumbnail(video, thumbWidthPx, thumbHeightPx)
-                  } else {
-                    thumbnailRepository.getCachedThumbnail(video, thumbWidthPx, thumbHeightPx)
-                  }
-                }
+                loadCardThumbnail(
+                  thumbnailRepository,
+                  video,
+                  thumbWidthPx,
+                  thumbHeightPx,
+                  allowThumbnailGeneration,
+                )
               if (loaded != null) {
                 thumbnail = loaded
                 retainedThumbnail = loaded
@@ -807,7 +862,12 @@ fun VideoCard(
             }
           }
 
-          val listThumbnailBitmap = remember(thumbnail) { thumbnail?.asImageBitmap() }
+          val listThumbnailBitmap =
+            remember(thumbnail) {
+              thumbnail
+                ?.takeUnless { app.gyrolet.mpvrx.domain.thumbnail.isNearBlackThumbnail(it) }
+                ?.asImageBitmap()
+            }
           val listThumbnailReveal = rememberThumbnailReveal(thumbnail != null, thumbnailRequestKey)
 
           Box(
@@ -938,14 +998,10 @@ fun VideoCard(
                 displayName,
                 modifier = Modifier.weight(1f),
                 style =
-                  if (useFolderNameStyle) {
-                    MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
-                  } else {
-                    MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold)
-                  },
+                  OndaliraText.cardTitle,
                 color =
                   if (isWatched) {
-                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+                    MaterialTheme.colorScheme.onSurfaceVariant
                   } else {
                     MaterialTheme.colorScheme.onSurface
                   },
@@ -1009,7 +1065,7 @@ fun VideoCard(
                 if (cleanMeta.isNotBlank()) {
                   Text(
                     text = cleanMeta,
-                    style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                    style = OndaliraText.cardMeta,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -1025,6 +1081,23 @@ fun VideoCard(
               style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
               color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+          }
+          if (!isSelected && onLongClick != null) {
+            Box(
+              modifier =
+                Modifier
+                  .size(36.dp)
+                  .clip(RoundedCornerShape(10.dp))
+                  .mediaCardClickable(onClick = onLongClick, onLongClick = onLongClick),
+              contentAlignment = Alignment.Center,
+            ) {
+              Icon(
+                imageVector = Icons.RoundedFilled.MoreVert,
+                contentDescription = null,
+                modifier = Modifier.size(20.dp),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+              )
+            }
           }
         }
       }
@@ -1054,38 +1127,52 @@ private fun MediaThumbnailPlaceholder(
   seed: String = "",
   modifier: Modifier = Modifier,
 ) {
-  val cs = MaterialTheme.colorScheme
+  // Beautiful fallback (never a black box): deep reference gradient seeded by
+  // the title, soft glow disc, play/music mark and the title initial.
   val pairs =
     listOf(
-      cs.primaryContainer to cs.surfaceContainerHigh,
-      cs.secondaryContainer to cs.surfaceContainerHigh,
-      cs.tertiaryContainer to cs.surfaceContainerHigh,
-      cs.surfaceContainerHighest to cs.secondaryContainer,
+      Color(0xFF0E3A5D) to Color(0xFF1565C0),
+      Color(0xFF123B3C) to Color(0xFF1B8A7A),
+      Color(0xFF2A2356) to Color(0xFF6A5ACD),
+      Color(0xFF4A2C14) to Color(0xFFD98A3D),
+      Color(0xFF3D1D3A) to Color(0xFFB0527A),
     )
   val (start, end) = pairs[(seed.hashCode() and Int.MAX_VALUE) % pairs.size]
+  val initial = seed.firstOrNull { it.isLetterOrDigit() }?.uppercaseChar()?.toString().orEmpty()
   Box(
     modifier =
       modifier
         .fillMaxSize()
-        .background(
-          Brush.linearGradient(
-            listOf(lerp(start, cs.surfaceContainerHigh, 0.25f), end),
-          ),
-        ),
+        .background(Brush.linearGradient(listOf(start, end))),
     contentAlignment = Alignment.Center,
   ) {
     Box(
+      Modifier
+        .size(72.dp)
+        .background(Color.White.copy(alpha = 0.14f), CircleShape),
+    )
+    if (initial.isNotEmpty()) {
+      Text(
+        initial,
+        style = MaterialTheme.typography.headlineMedium,
+        fontWeight = FontWeight.ExtraBold,
+        color = Color.White.copy(alpha = 0.92f),
+      )
+    }
+    Box(
       modifier =
         Modifier
-          .size(40.dp)
-          .background(cs.surface.copy(alpha = 0.55f), CircleShape),
+          .align(Alignment.BottomEnd)
+          .padding(6.dp)
+          .size(28.dp)
+          .background(Color.Black.copy(alpha = 0.38f), CircleShape),
       contentAlignment = Alignment.Center,
     ) {
       Icon(
-        imageVector = if (isAudio) Icons.RoundedFilled.Audiotrack else Icons.RoundedFilled.Movie,
+        imageVector = if (isAudio) Icons.RoundedFilled.Audiotrack else Icons.RoundedFilled.PlayArrow,
         contentDescription = stringResource(R.string.ui_play),
-        modifier = Modifier.size(20.dp),
-        tint = cs.onSurfaceVariant,
+        modifier = Modifier.size(16.dp),
+        tint = Color.White,
       )
     }
   }
@@ -1104,7 +1191,7 @@ private fun SubtitleMetadataChips(codecs: List<String>) {
             MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
             AppShapeScale.small,
           ).padding(horizontal = 7.dp, vertical = 3.dp),
-      style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+      style = OndaliraText.chipLabel,
       color = MaterialTheme.colorScheme.onSecondaryContainer,
       maxLines = 1,
     )

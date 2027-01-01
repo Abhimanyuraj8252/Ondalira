@@ -78,6 +78,10 @@ class AudioPreferences(
   val spotifySpDcCookie = preferenceStore.getString("spotify_sp_dc_cookie", "")
   val highQualityArtwork = preferenceStore.getBoolean("audio_high_quality_artwork", true)
   val audioWavySeekbar = preferenceStore.getBoolean("audio_wavy_seekbar", true)
+
+  /** Music progress-bar style, picked from the player's three-dot menu. */
+  val musicProgressStyle =
+    preferenceStore.getEnum("music_progress_style", MusicProgressStyle.AuroraRibbon)
   val showVolumeSlider = preferenceStore.getBoolean("audio_show_volume_slider", false)
   val enabledMusicTabs =
     preferenceStore.getStringSet(
@@ -154,9 +158,9 @@ enum class AudioVisualizerStyle(
 ) {
   Orbital(R.string.pref_audio_visualizer_style_orbital),
 
-  // Blob/Galaxy/Cuboid keep their stored names for preference compatibility; their
-  // rendering and display names are now Liquid Orb / Starfield / Prism (see the
-  // premium style sheet).
+  // Stored names never change (preference compatibility); rendering/display
+  // names are the current set (see PremiumVisualizerStyles for the mapping):
+  // Blob = Molten Metaballs, Galaxy = Spiral Galaxy, Cuboid = Sakura Drift.
   Blob(R.string.pref_audio_visualizer_style_blob),
   Galaxy(R.string.pref_audio_visualizer_style_galaxy),
   Cuboid(R.string.pref_audio_visualizer_style_cuboid),
@@ -165,6 +169,23 @@ enum class AudioVisualizerStyle(
   Aurora(R.string.pref_audio_visualizer_style_aurora),
   NeonRing(R.string.pref_audio_visualizer_style_neon_ring),
   Spectrum(R.string.pref_audio_visualizer_style_spectrum),
+
+  // Sakura = Silk Waveform, InkLines = Ember Rise, Halftone = Prism
+  // Lattice, Aurora = Aurora Curtains, Spectrum = Prism Spectrum,
+  // NeonRing = Neon Horizon — all on the premium Canvas path, each with its
+  // own movement/touch. Particles and Orbital keep their own renderers.
+  // Enum names are storage keys only; renaming a style's design never
+  // touches them, so a saved selection can never crash or be lost.
+  Sakura(R.string.pref_audio_visualizer_style_sakura),
+  InkLines(R.string.pref_audio_visualizer_style_ink_lines),
+  Halftone(R.string.pref_audio_visualizer_style_halftone),
+
+  // v10 additions, fresh stored names (no legacy mapping): each has its own
+  // shape language, movement and touch reaction on the premium Canvas path.
+  MandalaBloom(R.string.pref_audio_visualizer_style_mandala_bloom),
+  JellyfishDrift(R.string.pref_audio_visualizer_style_jellyfish_drift),
+  PrismTunnel(R.string.pref_audio_visualizer_style_prism_tunnel),
+  CircuitPulse(R.string.pref_audio_visualizer_style_circuit_pulse),
 }
 
 enum class AudioOutput(

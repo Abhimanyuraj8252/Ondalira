@@ -1,3 +1,12 @@
+/*
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as published
+ * by the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ */
+
 package app.gyrolet.mpvrx.presentation.components
 
 import androidx.compose.foundation.BorderStroke
@@ -10,6 +19,7 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
@@ -41,17 +51,21 @@ fun LiquidGlassEditingBarSurface(
   val lowEnd = rememberLowEndDevice()
   val isLight = MaterialTheme.colorScheme.background.luminance() >= 0.5f
   val sceneBackdrop = if (glassActive && !lowEnd) rememberSceneGlassBackdrop(backdrop) else null
+  // The list capture behind this bar only records while the bar is actually showing.
+  GlassBackdropDemand(backdrop, active = glassActive && sceneBackdrop != null)
   val settings = rememberLiquidGlassSettings()
   val reducedMotion = AppMotion.shouldReduceMotion()
   val shape = CircleShape
   val barFill = OndaliraSurface.barColor(glass = glassActive)
   val neutralRim =
-    Brush.verticalGradient(
-      listOf(
-        Color.White.copy(alpha = if (isLight) 0.76f else 0.24f),
-        Color.White.copy(alpha = if (isLight) 0.24f else 0.06f),
-      ),
-    )
+    remember(isLight) {
+      Brush.verticalGradient(
+        listOf(
+          Color.White.copy(alpha = if (isLight) 0.55f else 0.34f),
+          Color.White.copy(alpha = if (isLight) 0.18f else 0.10f),
+        ),
+      )
+    }
 
   val surfaceModifier =
     if (glassActive && sceneBackdrop != null) {
@@ -62,29 +76,29 @@ fun LiquidGlassEditingBarSurface(
           effects = {
             liquidGlassEffects(
               settings,
-              blurRadius = 12.dp.toPx(),
-              refractionHeight = 10.dp.toPx(),
-              refractionAmount = 14.dp.toPx(),
+              blurRadius = 10.dp.toPx(),
+              refractionHeight = 8.dp.toPx(),
+              refractionAmount = 10.dp.toPx(),
               vibrant = true,
               refractionEnabled = !reducedMotion && settings.allowRefraction,
             )
           },
           highlight = {
-            settings.highlight(Highlight.Ambient.copy(alpha = if (reducedMotion) 0.18f else 0.36f))
+            settings.highlight(Highlight.Ambient.copy(alpha = if (reducedMotion) 0.14f else 0.28f))
           },
           shadow = {
-            Shadow(radius = 8.dp, color = Color.Black.copy(alpha = if (isLight) 0.12f else 0.20f))
+            Shadow(radius = 4.dp, color = Color.Black.copy(alpha = if (isLight) 0.08f else 0.20f))
           },
           innerShadow = {
-            InnerShadow(radius = 1.5.dp, color = Color.White.copy(alpha = if (isLight) 0.38f else 0.12f))
+            InnerShadow(radius = 1.5.dp, color = Color.White.copy(alpha = if (isLight) 0.26f else 0.12f))
           },
           onDrawSurface = { drawCapsuleTint(settings.surfaceColor(barFill)) },
         ).border(0.85.dp, neutralRim, shape)
     } else if (glassActive) {
       Modifier
-        .outsideShadow(shape, radius = if (lowEnd) 0.dp else 6.dp, color = Color.Black.copy(alpha = if (isLight) 0.10f else 0.18f))
+        .outsideShadow(shape, radius = if (lowEnd) 0.dp else 4.dp, color = Color.Black.copy(alpha = if (isLight) 0.08f else 0.20f))
         .clip(shape)
-        .background(barFill.copy(alpha = 0.84f))
+        .background(barFill)
         .border(0.85.dp, neutralRim, shape)
     } else {
       Modifier

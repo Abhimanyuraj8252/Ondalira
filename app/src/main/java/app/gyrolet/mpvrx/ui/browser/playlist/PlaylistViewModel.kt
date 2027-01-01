@@ -287,4 +287,9 @@ class PlaylistViewModel(
   suspend fun updatePlaylist(playlist: PlaylistEntity) {
     repository.updatePlaylist(playlist)
   }
+
+  suspend fun renamePlaylist(
+    playlistId: Int,
+    newName: String,
+  ): Boolean = repository.renamePlaylist(playlistId, newName)
 }

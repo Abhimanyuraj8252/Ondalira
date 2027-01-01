@@ -1,3 +1,12 @@
+/*
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as published
+ * by the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ */
+
 package app.gyrolet.mpvrx.ui.browser
 
 import androidx.compose.runtime.Stable
@@ -291,11 +300,26 @@ internal fun DrawScope.navigationJellyPath(
 ): Path {
   val inset = 4.dp.toPx()
   val tabWidth = ((size.width - 2 * inset) / count).coerceAtLeast(0f)
-  val itemHeight = (size.height - 2 * inset).coerceAtLeast(0f)
-  val centerX = inset + (frame.position + 0.5f) * tabWidth
-  val halfWidth = tabWidth * frame.pillScaleX / 2
-  val halfHeight = itemHeight * frame.pillScaleY / 2
-  val radius = min(tabWidth, itemHeight) / 2
+  // Reference geometry: a rounded-rectangle pill inside the bar (like the
+  // selected cell on the reference boards), wide enough for icon + label.
+  // Corner radius is capped well below half the pill height: with six tabs
+  // the tab width is close to the bar height, so a fully round radius turned
+  // the pill into a circle and the label was clipped by its curved sides.
+  // The jelly scale is clamped to this box, so press / drag overshoot can
+  // never push it past the bar edge.
+  // Near-full tab width and a modest corner: the label sits low in the pill,
+  // so a big radius curves in exactly where the first/last letters are and
+  // clips them. 14dp keeps the whole label inside the filled shape.
+  val verticalInset = 3.dp.toPx()
+  val tabGap = 1.dp.toPx()
+  val maxHalfWidth = ((tabWidth - 2 * tabGap) / 2).coerceAtLeast(0f)
+  val maxHalfHeight = ((size.height - 2 * verticalInset) / 2).coerceAtLeast(0f)
+  val halfWidth = min(maxHalfWidth * frame.pillScaleX, maxHalfWidth)
+  val halfHeight = min(maxHalfHeight * frame.pillScaleY, maxHalfHeight)
+  val centerX =
+    (inset + (frame.position + 0.5f) * tabWidth)
+      .coerceIn(inset + halfWidth, (size.width - inset - halfWidth).coerceAtLeast(inset + halfWidth))
+  val radius = min(min(14.dp.toPx(), halfWidth), halfHeight)
   return Path().apply {
     addRoundRect(
       RoundRect(
@@ -303,7 +327,7 @@ internal fun DrawScope.navigationJellyPath(
         size.height / 2 - halfHeight,
         centerX + halfWidth,
         size.height / 2 + halfHeight,
-        CornerRadius(radius * frame.pillScaleX, radius * frame.pillScaleY),
+        CornerRadius(radius, radius),
       ),
     )
   }

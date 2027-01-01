@@ -413,6 +413,35 @@ internal fun NetworkFile.isPlayableNetworkAudio(): Boolean {
 internal fun NetworkFile.isPlayableNetworkMedia(includeAudio: Boolean): Boolean =
   isPlayableNetworkVideo() || (includeAudio && isPlayableNetworkAudio())
 
+/**
+ * Whether this file belongs in the media run of the network browser list. Folders and images are
+ * rendered as separate runs.
+ *
+ * Normal browsing keeps its established behaviour: playable media per the include-audio
+ * preference, plus playlist files (which open/import on tap). Picker mode instead shows only what
+ * can actually be added to the target playlist — audio files for an audio playlist, video files
+ * for a video playlist — so wrong-type media and playlist files are not listed at all rather than
+ * shown but unselectable. A picker without a known playlist type falls back to the same
+ * include-audio rule its selection uses, still without playlist files.
+ */
+internal fun NetworkFile.isVisibleNetworkMedia(
+  includeAudio: Boolean,
+  isPickerMode: Boolean,
+  pickerIsAudio: Boolean?,
+): Boolean =
+  when {
+    !isPickerMode -> isPlayableNetworkMedia(includeAudio) || isNetworkPlaylistFile()
+    pickerIsAudio == true -> isPlayableNetworkAudio()
+    pickerIsAudio == false -> isPlayableNetworkVideo()
+    else -> isPlayableNetworkMedia(includeAudio)
+  }
+
+/** Images follow their preference in normal browsing and never appear in the playlist picker. */
+internal fun NetworkFile.isVisibleNetworkImage(
+  includeImages: Boolean,
+  isPickerMode: Boolean,
+): Boolean = !isPickerMode && includeImages && isNetworkImageFile()
+
 internal fun NetworkFile.isNetworkPlaylistFile(): Boolean {
   val lowerName = name.lowercase()
   val lowerPath = path.substringBefore('?').substringBefore('#').lowercase()

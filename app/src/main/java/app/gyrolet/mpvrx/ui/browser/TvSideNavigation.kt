@@ -50,7 +50,6 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -271,20 +270,12 @@ private fun TvRailHeader(expanded: Boolean) {
         .padding(horizontal = 14.dp),
     verticalAlignment = Alignment.CenterVertically,
   ) {
-    Box(
-      modifier =
-        Modifier
-          .size(TvSideNavigationDefaults.LeadingVisualSize)
-          .clip(CircleShape)
-          .background(MaterialTheme.colorScheme.primary),
-      contentAlignment = Alignment.Center,
-    ) {
-      androidx.compose.foundation.Image(
-        painter = androidx.compose.ui.res.painterResource(R.drawable.ondalira_dragon),
-        contentDescription = stringResource(R.string.app_name),
-        modifier = Modifier.size(TvSideNavigationDefaults.LeadingVisualSize),
-      )
-    }
+    // Shared logo directly on the rail background — no coloured disc
+    // behind it, same as every other header.
+    app.gyrolet.mpvrx.presentation.components.OndaliraLogo(
+      size = TvSideNavigationDefaults.LeadingVisualSize,
+      contentDescription = stringResource(R.string.app_name),
+    )
     AnimatedVisibility(
       visible = expanded,
       enter = fadeIn(tween(280)) + expandHorizontally(tween(TvSideNavigationDefaults.PANEL_IN_MILLIS)),

@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -55,7 +56,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.FloatingActionButtonMenu
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LoadingIndicator
@@ -77,6 +77,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.focus.FocusRequester
@@ -109,6 +110,7 @@ import app.gyrolet.mpvrx.preferences.MediaLayoutMode
 import app.gyrolet.mpvrx.preferences.MediaServerPreferences
 import app.gyrolet.mpvrx.preferences.preference.collectAsState
 import app.gyrolet.mpvrx.presentation.components.pullrefresh.PullRefreshBox
+import app.gyrolet.mpvrx.ui.browser.fab.AppFabMenu
 import app.gyrolet.mpvrx.ui.browser.fab.AppFabMenuItem
 import app.gyrolet.mpvrx.ui.browser.fab.AppToggleFab
 import app.gyrolet.mpvrx.ui.browser.fab.AppToggleFabIcon
@@ -123,7 +125,6 @@ import app.gyrolet.mpvrx.ui.browser.components.browserHeaderColor
 import app.gyrolet.mpvrx.ui.browser.components.fastScrollGlyph
 import app.gyrolet.mpvrx.ui.browser.dialogs.JellyfinSortDialog
 import app.gyrolet.mpvrx.ui.browser.dialogs.MusicSortDialog
-import app.gyrolet.mpvrx.ui.browser.fab.FabPlacement
 import app.gyrolet.mpvrx.ui.browser.fab.FabScrollHelper
 import app.gyrolet.mpvrx.ui.browser.music.MusicSortField
 import app.gyrolet.mpvrx.ui.browser.selection.rememberSelectionManager
@@ -413,8 +414,9 @@ fun JellyfinContent(
     when {
       isMusicOnlyMode -> stringResource(R.string.ui_music)
       uiState.openLibrary != null -> uiState.openLibrary!!.title
-      uiState.activeServer != null -> uiState.activeServer!!.name
-      else -> stringResource(R.string.ui_jellyfin)
+      // Root keeps the Ondalira brand bar like every other main tab; the server name
+      // moves into the Jellyfin section row below it.
+      else -> stringResource(R.string.app_name)
     }
 
   val density = LocalDensity.current
@@ -1243,8 +1245,8 @@ fun JellyfinContent(
                 shape = CircleShape,
                 colors =
                   FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                    selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    selectedContainerColor = app.gyrolet.mpvrx.ui.browser.components.referenceSelectedColor(),
+                    selectedLabelColor = app.gyrolet.mpvrx.ui.browser.components.referenceOnSelectedColor(),
                   ),
               )
             }
@@ -1313,6 +1315,59 @@ fun JellyfinContent(
                   modifier = Modifier.size(24.dp),
                   tint = MaterialTheme.colorScheme.secondary,
                 )
+              }
+            }
+          },
+        )
+      }
+
+      if (!isMusicOnlyMode && uiState.openLibrary == null && !isSearching && !selectionManager.isInSelectionMode) {
+        app.gyrolet.mpvrx.ui.browser.components.OndaliraSectionTitleRow(
+          title = stringResource(R.string.ui_jellyfin),
+          icon = Icons.RoundedFilled.Jellyfin,
+          iconTint = Color(0xFF8B7EC8),
+          trailing = {
+            val server = uiState.activeServer
+            if (server != null) {
+              Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+              ) {
+                Text(
+                  text = server.name,
+                  style = MaterialTheme.typography.bodySmall,
+                  fontWeight = FontWeight.SemiBold,
+                  color = MaterialTheme.colorScheme.onSurfaceVariant,
+                  maxLines = 1,
+                  overflow = TextOverflow.Ellipsis,
+                  modifier = Modifier.widthIn(max = 130.dp),
+                )
+                Surface(
+                  shape = CircleShape,
+                  color = Color(0xFF3FB96B).copy(alpha = 0.16f),
+                  contentColor = Color(0xFF2E8B57),
+                ) {
+                  Row(
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                  ) {
+                    Box(
+                      modifier =
+                        Modifier
+                          .size(8.dp)
+                          .clip(CircleShape)
+                          .background(Color(0xFF3FB96B)),
+                    )
+                    Text(
+                      text = stringResource(R.string.network_server_connected),
+                      style = MaterialTheme.typography.labelMedium,
+                      fontWeight = FontWeight.Bold,
+                      maxLines = 1,
+                      softWrap = false,
+                    )
+                  }
+                }
               }
             }
           },
@@ -1502,12 +1557,9 @@ fun JellyfinContent(
         (uiState.currentItems.isNotEmpty() || uiState.resumeItems.isNotEmpty() || uiState.heroItems.isNotEmpty())
     val menuVisible = isFabExpanded && !quickPlayFabDirect
 
-    FloatingActionButtonMenu(
-        modifier =
-          Modifier
-            .align(Alignment.BottomEnd)
-            .then(FabPlacement.overlayMenu()),
+    AppFabMenu(
         expanded = menuVisible,
+        hasMenuItems = !quickPlayFabDirect,
         button = {
           AppToggleFab(
             modifier =

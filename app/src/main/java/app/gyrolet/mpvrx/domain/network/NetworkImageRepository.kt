@@ -131,7 +131,8 @@ class NetworkImageRepository(
     maxSize: Int,
   ): Bitmap? =
     withContext(Dispatchers.IO) {
-      val candidates = EmbeddedArtworkCandidates.forVideoPath(audioPath)
+      // Audio folder cover: generic cover/folder/poster names are the album convention here.
+      val candidates = EmbeddedArtworkCandidates.forVideoPath(audioPath, includeFolderArtwork = true)
       if (candidates.isEmpty()) return@withContext null
       val images = folderImages(connectionId, audioPath.substringBeforeLast('/'))
       val cover =

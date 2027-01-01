@@ -474,7 +474,10 @@ open class MainActivity : AppCompatActivity() {
         openUpdateSheet = false
       }
     }
-    val liquidGlassEnabled by appearancePreferences.liquidGlassEnabled.collectAsState()
+    // Actual glass state, not the raw preference: Solid mode / Android 11 kept the
+    // raw flag on and the whole nav display was captured for a mini player that
+    // never samples it. Capture is also demand-gated (mini player visible only).
+    val liquidGlassEnabled = app.gyrolet.mpvrx.ui.theme.LocalSoftGlassActive.current
     val legacyNavigationBar by appearancePreferences.legacyNavigationBar.collectAsState()
     val connectedMiniPlayerNavigation by appearancePreferences.connectedMiniPlayerNavigation.collectAsState()
     val musicSheet = LocalInAppMusicSheet.current
@@ -488,10 +491,9 @@ open class MainActivity : AppCompatActivity() {
       // Pending plugin requests (files.pick/export, library.edit, tools.run):
       // host confirmation surface; nothing executes without the user's tap.
       app.gyrolet.mpvrx.ui.preferences.PluginRequestSurface(includeNavigation = true)
-      // Developer Mode inspector: side tool + tap-to-identify extension points.
-      app.gyrolet.mpvrx.ui.preferences.DeveloperInspectorHost { pointId ->
-        typedBackstack.add(app.gyrolet.mpvrx.ui.preferences.PluginStudioScreen(pointId))
-      }
+      // NOTE: the Developer Mode inspector host is composed LAST, after all
+      // app content below — composing it here buried it under the UI (the
+      // button was covered and identify taps never reached it).
 
       LaunchedEffect(hasNavEntries) {
         if (!hasNavEntries) {
@@ -527,10 +529,11 @@ open class MainActivity : AppCompatActivity() {
               !isDualPane &&
               !DeviceFormFactor.isTelevision(context) &&
               NavigationBarState.canPlaceMiniPlayerBesideNavigation(maxWidth - leftInset - rightInset)
+          // Connected dock works over both bars: the floating pill and the legacy
+          // full-width bar (mini player matches its width, corners join at 4.dp).
           val dockedPlayer =
             connectedMiniPlayerNavigation &&
               isNavBarVisible &&
-              !legacyNavigationBar &&
               !isDualPane &&
               !canPlaceBeside &&
               !DeviceFormFactor.isTelevision(context) &&
@@ -746,6 +749,12 @@ open class MainActivity : AppCompatActivity() {
           onIgnore = updateViewModel::ignoreVersion,
           onRetryCheck = updateViewModel::retryCheck,
         )
+      }
+
+      // Developer Mode inspector: draggable button + tap-to-identify
+      // extension points. Must stay LAST (topmost) in this provider.
+      app.gyrolet.mpvrx.ui.preferences.DeveloperInspectorHost { pointId ->
+        typedBackstack.add(app.gyrolet.mpvrx.ui.preferences.PluginStudioScreen(pointId))
       }
     }
   }

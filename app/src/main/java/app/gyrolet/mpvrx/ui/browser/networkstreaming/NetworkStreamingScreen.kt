@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -94,6 +95,7 @@ import app.gyrolet.mpvrx.ui.browser.cards.NetworkConnectionCard
 import app.gyrolet.mpvrx.ui.browser.components.BrowserHeaderCornerRadius
 import app.gyrolet.mpvrx.ui.browser.components.BrowserHeaderShape
 import app.gyrolet.mpvrx.ui.browser.components.BrowserTopBar
+import app.gyrolet.mpvrx.ui.browser.components.BrowserTopBarActionButton
 import app.gyrolet.mpvrx.ui.browser.components.browserHeaderColor
 import app.gyrolet.mpvrx.ui.browser.components.browserTopBarColors
 import app.gyrolet.mpvrx.ui.browser.dialogs.AddConnectionSheet
@@ -405,17 +407,11 @@ object NetworkStreamingScreen : BottomOverlayAwareScreen {
                 onInvertSelection = null,
                 onDeselectAll = null,
                 additionalActions = {
-                  IconButton(
+                  BrowserTopBarActionButton(
+                    icon = Icons.RoundedFilled.Download,
+                    contentDescription = stringResource(R.string.downloads_open_downloads),
                     onClick = { backstack.navigateTo(app.gyrolet.mpvrx.ui.downloads.DownloadsScreen) },
-                    modifier = Modifier.padding(horizontal = 2.dp),
-                  ) {
-                    Icon(
-                      imageVector = Icons.RoundedFilled.Download,
-                      contentDescription = stringResource(R.string.downloads_open_downloads),
-                      modifier = Modifier.size(24.dp),
-                      tint = MaterialTheme.colorScheme.secondary,
-                    )
-                  }
+                  )
                 },
               )
             }
@@ -423,62 +419,36 @@ object NetworkStreamingScreen : BottomOverlayAwareScreen {
 
           // Clean Reference Pill Tabs matching approved Network workspace board.
           val navigateTab = rememberTabNavigation(pagerState)
-          val netGlass = app.gyrolet.mpvrx.ui.theme.LocalSoftGlassActive.current
-          val netCs = MaterialTheme.colorScheme
           if (!isSearching) {
             app.gyrolet.mpvrx.ui.browser.components.OndaliraSectionTitleRow(
               title = stringResource(R.string.ui_network),
-              icon = Icons.RoundedFilled.Language,
-              iconTint = netCs.tertiary,
+              icon = Icons.RoundedFilled.BringYourOwnIp,
+              iconTint = app.gyrolet.mpvrx.ui.browser.components.referenceSelectedColor(),
             )
           }
-          Row(
-            modifier =
-              Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-          ) {
-            NetworkTab.entries.forEachIndexed { index, tab ->
-              val isSelected = pagerState.currentPage == index
-              val tabIcon =
-                when (tab) {
-                  NetworkTab.LOCAL_NETWORK -> Icons.RoundedFilled.Devices
-                  NetworkTab.MEDIA -> Icons.RoundedFilled.VideoLibrary
-                  NetworkTab.SYNC_PLAY -> Icons.RoundedFilled.Sync
-                }
-              Surface(
-                onClick = {
-                  if (pagerState.currentPage != index) navigationHaptics.selection(true)
-                  navigateTab(index)
-                },
-                shape = CircleShape,
-                color = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.pillColor(isSelected, netGlass),
-                contentColor = if (isSelected) netCs.onPrimary else netCs.onSurfaceVariant,
-                border =
-                  if (isSelected) {
-                    null
-                  } else {
-                    app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardBorder(selected = false, glass = netGlass)
-                  },
-              ) {
-                Row(
-                  modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                  verticalAlignment = Alignment.CenterVertically,
-                  horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                  Icon(tabIcon, contentDescription = null, modifier = Modifier.size(16.dp))
-                  Text(
-                    text = stringResource(tab.titleResId),
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                    maxLines = 1,
-                    softWrap = false,
-                  )
-                }
-              }
-            }
-          }
+          app.gyrolet.mpvrx.ui.browser.components.OndaliraSegmentedBar(
+            segments =
+              listOf(
+                app.gyrolet.mpvrx.ui.browser.components.ReferenceSegment(
+                  label = stringResource(R.string.ui_local_network),
+                  icon = Icons.RoundedFilled.Devices,
+                ),
+                app.gyrolet.mpvrx.ui.browser.components.ReferenceSegment(
+                  label = stringResource(R.string.ui_media),
+                  icon = Icons.RoundedFilled.VideoLibrary,
+                ),
+                app.gyrolet.mpvrx.ui.browser.components.ReferenceSegment(
+                  label = stringResource(R.string.syncplay_title),
+                  icon = Icons.RoundedFilled.Sync,
+                ),
+              ),
+            selectedIndex = pagerState.currentPage.coerceIn(0, NetworkTab.entries.lastIndex),
+            onSelect = { index ->
+              if (pagerState.currentPage != index) navigationHaptics.selection(true)
+              navigateTab(index)
+            },
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+          )
         }
       },
     ) { padding ->
@@ -863,12 +833,18 @@ private fun LocalNetworkContent(
           )
         }
       }
+      // Plugin dynamic UI point (network.top); zero-size until a plugin
+      // contributes here.
+      item(key = "plugin_contributions_network_top") {
+        app.gyrolet.mpvrx.ui.preferences.PluginContributionHost("network.top")
+      }
       if (!searching && !streamLinkLast) streamLinkItem()
 
       if (!searching || connections.isNotEmpty()) {
         item(key = "connections_header") {
           NetworkSectionHeader(
             title = stringResource(R.string.network_saved_servers),
+            icon = Icons.RoundedFilled.Devices,
             action = {
               if (!streamLinkLast) NetworkAddButton(R.string.ui_add_connection, onAddConnection)
             },
@@ -893,59 +869,6 @@ private fun LocalNetworkContent(
                 color = protoCs.onSurfaceVariant,
               )
             }
-            Text(
-              text = "Protocols",
-              style = MaterialTheme.typography.titleSmall,
-              fontWeight = FontWeight.SemiBold,
-              color = protoCs.onSurface,
-              modifier = Modifier.padding(horizontal = 4.dp),
-            )
-            Row(
-              modifier = Modifier.fillMaxWidth(),
-              horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-              listOf(
-                Triple("SMB", Icons.RoundedFilled.Folder, true),
-                Triple("FTP", Icons.RoundedFilled.FolderOpen, false),
-                Triple("SFTP", Icons.RoundedFilled.Lock, false),
-                Triple("WebDAV", Icons.RoundedFilled.Language, false),
-                Triple("DLNA", Icons.RoundedFilled.Tv, false),
-              ).forEach { (proto, protoIcon, featured) ->
-                Surface(
-                  onClick = onAddConnection,
-                  shape = RoundedCornerShape(14.dp),
-                  color =
-                    if (featured) {
-                      app.gyrolet.mpvrx.ui.theme.OndaliraSurface.softAccentPillColor(protoCs.tertiary, protoGlass)
-                    } else {
-                      app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardColor(glass = protoGlass)
-                    },
-                  border = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardBorder(selected = featured, glass = protoGlass),
-                  modifier = Modifier.weight(1f),
-                ) {
-                  Column(
-                    modifier = Modifier.padding(vertical = 10.dp, horizontal = 4.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(5.dp),
-                  ) {
-                    Icon(
-                      imageVector = protoIcon,
-                      contentDescription = null,
-                      modifier = Modifier.size(18.dp),
-                      tint = if (featured) protoCs.tertiary else protoCs.onSurfaceVariant,
-                    )
-                    Text(
-                      text = proto,
-                      style = MaterialTheme.typography.labelSmall,
-                      fontWeight = FontWeight.SemiBold,
-                      color = if (featured) protoCs.tertiary else protoCs.onSurface,
-                      maxLines = 1,
-                      softWrap = false,
-                    )
-                  }
-                }
-              }
-            }
           }
         }
       }
@@ -964,6 +887,65 @@ private fun LocalNetworkContent(
           error = status?.error,
         )
       }
+      if (!searching) {
+        item(key = "protocols") {
+          val protoGlass = app.gyrolet.mpvrx.ui.theme.LocalSoftGlassActive.current
+          val protoCs = MaterialTheme.colorScheme
+          Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            NetworkSectionHeader(
+              title = "Protocols",
+              icon = Icons.RoundedFilled.BringYourOwnIp,
+              action = {},
+            )
+            Row(
+              modifier = Modifier.fillMaxWidth(),
+              horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+              listOf(
+                Triple("SMB", Icons.RoundedFilled.Folder, true),
+                Triple("FTP", Icons.RoundedFilled.FolderOpen, false),
+                Triple("SFTP", Icons.RoundedFilled.Lock, false),
+                Triple("WebDAV", Icons.RoundedFilled.Language, false),
+                Triple("DLNA", Icons.RoundedFilled.Tv, false),
+              ).forEach { (proto, protoIcon, featured) ->
+                Surface(
+                  onClick = onAddConnection,
+                  shape = RoundedCornerShape(16.dp),
+                  color =
+                    if (featured) {
+                      app.gyrolet.mpvrx.ui.browser.components.referenceSelectedColor()
+                    } else {
+                      app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardColor(glass = protoGlass)
+                    },
+                  border = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardBorder(selected = featured, glass = protoGlass),
+                  modifier = Modifier.weight(1f),
+                ) {
+                  Column(
+                    modifier = Modifier.padding(vertical = 10.dp, horizontal = 4.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(5.dp),
+                  ) {
+                    Icon(
+                      imageVector = protoIcon,
+                      contentDescription = null,
+                      modifier = Modifier.size(18.dp),
+                      tint = if (featured) app.gyrolet.mpvrx.ui.browser.components.referenceOnSelectedColor() else protoCs.onSurfaceVariant,
+                    )
+                    Text(
+                      text = proto,
+                      style = MaterialTheme.typography.labelSmall,
+                      fontWeight = FontWeight.SemiBold,
+                      color = if (featured) app.gyrolet.mpvrx.ui.browser.components.referenceOnSelectedColor() else protoCs.onSurface,
+                      maxLines = 1,
+                      softWrap = false,
+                    )
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
       if (!searching && streamLinkLast) {
         item(key = "add_connection") { NetworkAddButton(R.string.ui_add_connection, onAddConnection) }
       }
@@ -980,6 +962,7 @@ private fun LocalNetworkContent(
         item(key = "recent_header") {
           NetworkSectionHeader(
             title = stringResource(R.string.network_recent_streams),
+            icon = Icons.RoundedFilled.History,
             action = {
               if (!searching && recentLinks.size > 3) {
                 TextButton(onClick = { showAllRecent = !showAllRecent }) {
@@ -1024,17 +1007,28 @@ private fun LocalNetworkContent(
 @Composable
 private fun NetworkSectionHeader(
   title: String,
+  icon: app.gyrolet.mpvrx.ui.icons.AppIcon? = null,
   action: @Composable () -> Unit,
 ) {
   Row(
-    modifier = Modifier.fillMaxWidth().padding(start = 4.dp),
-    horizontalArrangement = Arrangement.spacedBy(8.dp),
+    modifier = Modifier.fillMaxWidth().padding(start = 4.dp, top = 6.dp),
+    horizontalArrangement = Arrangement.spacedBy(9.dp),
     verticalAlignment = Alignment.CenterVertically,
   ) {
+    if (icon != null) {
+      Icon(
+        imageVector = icon,
+        contentDescription = null,
+        modifier = Modifier.size(22.dp),
+        tint = app.gyrolet.mpvrx.ui.browser.components.referenceSelectedColor(),
+      )
+    }
     Text(
       text = title,
-      style = MaterialTheme.typography.titleMedium,
-      fontWeight = FontWeight.Bold,
+      style = MaterialTheme.typography.titleLarge,
+      fontWeight = FontWeight.ExtraBold,
+      maxLines = 1,
+      overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
       modifier = Modifier.weight(1f).semantics { heading() },
     )
     action()
@@ -1043,9 +1037,28 @@ private fun NetworkSectionHeader(
 
 @Composable
 private fun NetworkAddButton(labelRes: Int, onClick: () -> Unit) {
-  FilledTonalButton(shape = AppShapeScale.large, onClick = onClick) {
-    Icon(Icons.RoundedFilled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-    Text(stringResource(labelRes), modifier = Modifier.padding(start = 6.dp))
+  val accent = app.gyrolet.mpvrx.ui.browser.components.referenceSelectedColor()
+  Surface(
+    onClick = onClick,
+    shape = CircleShape,
+    color = Color.Transparent,
+    contentColor = accent,
+    border = androidx.compose.foundation.BorderStroke(1.2.dp, accent.copy(alpha = 0.75f)),
+  ) {
+    Row(
+      modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(5.dp),
+    ) {
+      Icon(Icons.RoundedFilled.Add, contentDescription = null, modifier = Modifier.size(17.dp))
+      Text(
+        stringResource(labelRes),
+        style = MaterialTheme.typography.labelLarge,
+        fontWeight = FontWeight.Bold,
+        maxLines = 1,
+        softWrap = false,
+      )
+    }
   }
 }
 
@@ -1332,27 +1345,26 @@ private fun StreamLinkSection(
   val glass = app.gyrolet.mpvrx.ui.theme.LocalSoftGlassActive.current
   val cs = MaterialTheme.colorScheme
   Surface(
-    shape = RoundedCornerShape(18.dp),
+    shape = RoundedCornerShape(24.dp),
     color = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardColor(glass = glass),
     border = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardBorder(selected = false, glass = glass),
     modifier = Modifier.fillMaxWidth(),
   ) {
     Column(
-      modifier = Modifier.fillMaxWidth().padding(14.dp),
-      verticalArrangement = Arrangement.spacedBy(12.dp),
+      modifier = Modifier.fillMaxWidth().padding(18.dp),
+      verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
       Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Surface(
-          shape = RoundedCornerShape(10.dp),
-          color = cs.primary.copy(alpha = 0.14f),
-          contentColor = cs.primary,
-        ) {
-          Icon(Icons.RoundedFilled.Link, contentDescription = null, modifier = Modifier.padding(8.dp).size(18.dp))
-        }
+        Icon(
+          Icons.RoundedFilled.Link,
+          contentDescription = null,
+          modifier = Modifier.size(22.dp),
+          tint = app.gyrolet.mpvrx.ui.browser.components.referenceSelectedColor(),
+        )
         Text(
           text = stringResource(R.string.network_play_link),
           style = MaterialTheme.typography.titleMedium,
-          fontWeight = FontWeight.SemiBold,
+          fontWeight = FontWeight.Bold,
           color = cs.onSurface,
         )
       }
@@ -1370,7 +1382,7 @@ private fun StreamLinkSection(
           }
         },
         singleLine = true,
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(16.dp),
         colors =
           OutlinedTextFieldDefaults.colors(
             focusedContainerColor = cs.surfaceContainerHigh,
@@ -1395,8 +1407,8 @@ private fun StreamLinkSection(
             }
           },
           enabled = !isPreparing,
-          shape = RoundedCornerShape(12.dp),
-          modifier = Modifier.weight(1f),
+          shape = CircleShape,
+          modifier = Modifier.weight(1f).heightIn(min = 50.dp),
         ) {
           Icon(Icons.RoundedFilled.ContentPaste, contentDescription = null, modifier = Modifier.size(17.dp))
           Text(stringResource(R.string.network_paste_link), modifier = Modifier.padding(start = 6.dp), maxLines = 1)
@@ -1404,8 +1416,8 @@ private fun StreamLinkSection(
         Button(
           onClick = { playCurrentLink() },
           enabled = linkUrl.isNotBlank() && !isPreparing,
-          shape = RoundedCornerShape(12.dp),
-          modifier = Modifier.weight(1f),
+          shape = CircleShape,
+          modifier = Modifier.weight(1f).heightIn(min = 50.dp),
         ) {
           if (isPreparing) {
             CircularProgressIndicator(modifier = Modifier.size(17.dp), strokeWidth = 2.dp, color = cs.onPrimary)
