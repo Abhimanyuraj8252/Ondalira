@@ -18,9 +18,11 @@ jobs:
       - name: Remove one-shot script
         run: git rm -f --ignore-unmatch scripts/mpvrx-cleanup.py
       - name: Verify debug build before pushing
+        env:
+          GRADLE_OPTS: '-Xmx8g -XX:MaxMetaspaceSize=1g'
         run: |
           chmod +x gradlew
-          ./gradlew :app:assembleStandardDebug --stacktrace
+          ./gradlew :app:assembleStandardDebug -Dorg.gradle.jvmargs='-Xmx8g -XX:MaxMetaspaceSize=1g' --no-daemon --stacktrace
       - name: Commit and push
         run: |
           git config user.name "github-actions[bot]"
