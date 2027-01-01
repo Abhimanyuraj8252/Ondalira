@@ -18,8 +18,8 @@ val controlColor = Color(0xFFFFFFFF)
 // Ondalira approved palette tokens — clean Material-inspired neutral slates & restrained accents.
 val ondaliraTealLight = Color(0xFF1565C0) // reference blue (light)
 val ondaliraTealDark = Color(0xFF4FD3E8) // reference cyan (dark)
-val ondaliraCoralLight = Color(0xFFE26A52)
-val ondaliraCoralDark = Color(0xFFF08A72)
+val ondaliraSkyLight = Color(0xFF0277BD)
+val ondaliraSkyDark = Color(0xFF81D4FA)
 val ondaliraBlueLight = ondaliraTealLight
 val ondaliraBlueDark = ondaliraTealDark
 val ondaliraMintDark = Color(0xFF8CD9A0)
@@ -57,12 +57,12 @@ val ondaliraObsidian = ondaliraDarkCanvas
 
 val primaryLight = ondaliraTealLight
 val secondaryLight = Color(0xFF4E6B7C)
-val tertiaryLight = ondaliraCoralLight
+val tertiaryLight = ondaliraSkyLight
 val backgroundLight = ondaliraLightCanvas
 
 val primaryDark = ondaliraTealDark
 val secondaryDark = Color(0xFF9AB2C0)
-val tertiaryDark = ondaliraCoralDark
+val tertiaryDark = ondaliraSkyDark
 val backgroundDark = ondaliraDarkCanvas
 
 // AMOLED true black surfaces.
@@ -87,8 +87,13 @@ fun ColorScheme.accentAmber(): Color =
 val ondaliraRatingAmber = Color(0xFFFFC107)
 
 // Semantic soft glass tints (used ONLY when Soft Optical Liquid Glass is active).
-val ondaliraSoftGlassLightFill = Color(0xC4FFFFFF)
-val ondaliraSoftGlassDarkFill = Color(0xA8122E40)
-val ondaliraSoftGlassGrayFill = Color(0xA82D3A45)
-val ondaliraSoftGlassLightRim = Color(0xD9FFFFFF)
-val ondaliraSoftGlassDarkRim = Color(0x45FFFFFF)
+// Glass is the SAME design in a different material: fills keep the solid cards' own
+// hue family (warm ivory on cream, deep navy-teal on navy, neutral slate on gray) at
+// ~62% opacity, so toggling glass changes translucency/rim/sheen only — never the
+// palette, geometry or layout. The rim is a restrained specular top edge, not a
+// bright white outline that redraws every card.
+val ondaliraSoftGlassLightFill = Color(0x8CFFF9EF) // 0.55 alpha: backdrop folds read through
+val ondaliraSoftGlassDarkFill = Color(0x8C12293B)
+val ondaliraSoftGlassGrayFill = Color(0x8C333D44)
+val ondaliraSoftGlassLightRim = Color(0xBFFFFFFF) // 0.75 alpha specular rim top (reference boards)
+val ondaliraSoftGlassDarkRim = Color(0x8CFFFFFF) // 0.55 alpha specular rim top

@@ -5,12 +5,14 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
+import app.gyrolet.mpvrx.presentation.components.AppBulletList
+import app.gyrolet.mpvrx.presentation.components.AppInfoCard
+import app.gyrolet.mpvrx.presentation.components.AppKeyValue
+import app.gyrolet.mpvrx.presentation.components.AppNotice
 import app.gyrolet.mpvrx.presentation.components.AppTextField as OutlinedTextField
+import app.gyrolet.mpvrx.ui.icons.Icons
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.*
 import okhttp3.OkHttpClient
@@ -43,25 +45,32 @@ internal fun CatalogPanel(
     busy = false
   }
   val current = catalog
-  OutlinedCard(Modifier.fillMaxWidth()) {
-    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-      Text("Publisher catalog", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+  AppInfoCard(
+    title = "Publisher Catalog",
+    subtitle = "Signed actions from a publisher you trust.",
+    icon = Icons.RoundedFilled.Language,
+  ) {
       if (current == null) {
-        Text("Use a public raw.githubusercontent.com URL. Confirm the publisher’s key fingerprint separately before connecting.",
-          style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        OutlinedTextField(url, { url = it.trim().take(512) }, enabled = !busy, singleLine = true, label = { Text("HTTPS catalog URL") })
-        OutlinedTextField(pin, { pin = it.trim().lowercase().replace(":", "") }, enabled = !busy, singleLine = true, label = { Text("Public key SHA-256 · hex") })
+        AppBulletList(
+          "Catalog URL" to "A public raw.githubusercontent.com address.",
+          "Before connecting" to "Confirm the publisher’s key fingerprint separately.",
+        )
+        OutlinedTextField(url, { url = it.trim().take(512) }, enabled = !busy, singleLine = true, label = { Text("HTTPS catalog URL") }, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(pin, { pin = it.trim().lowercase().replace(":", "") }, enabled = !busy, singleLine = true, label = { Text("Public key SHA-256 · hex") }, modifier = Modifier.fillMaxWidth())
       } else {
-        Text("Verified · Revision " + current.revision + " · " + current.actions.size + " actions",
-          style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-        SelectionContainer {
-          Text(url, style = MaterialTheme.typography.labelSmall, fontFamily = FontFamily.Monospace,
-            color = MaterialTheme.colorScheme.onSurfaceVariant, softWrap = true)
-        }
+        AppBulletList(
+          "Verified" to "Revision ${current.revision} · ${current.actions.size} actions.",
+        )
+        AppKeyValue("Catalog URL", url, monospace = true)
         PluginHashText("Publisher key (SHA-256)", current.signer)
       }
-      if (busy) LinearProgressIndicator()
-      if (message.isNotEmpty()) Text(message, style = MaterialTheme.typography.bodySmall)
+      if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+      if (message.isNotEmpty()) {
+        AppNotice(
+          message,
+          error = message.contains("invalid", true) || message.contains("rejected", true),
+        )
+      }
       Row {
         TextButton(enabled = !busy && SignedCatalog.validUrl(url) && pin.matches(Regex("[0-9a-f]{64}")), onClick = {
           busy = true
@@ -87,13 +96,18 @@ internal fun CatalogPanel(
             catch (_: Exception) { message = "Fetch rejected. Check the URL, trusted fingerprint, format and revision." }
             finally { busy = false }
           }
-        }) { Text(if (current == null) "Verify and cache" else "Refresh") }
+        }) { Text(if (current == null) "Verify and cache" else "Refresh", fontWeight = FontWeight.Bold) }
         TextButton(enabled = !busy, onClick = {
           prefs.edit().clear().apply()
           url = ""; pin = ""; catalog = null; message = "Cache cleared. Installed actions are unchanged."
-        }) { Text("Remove cache") }
+        }) {
+          Text(
+            "Remove cache",
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.error,
+          )
+        }
       }
-    }
   }
   current?.actions?.filter { a ->
     listOf(a.title, a.id, a.operation, a.label).any { it.contains(query.trim(), true) }

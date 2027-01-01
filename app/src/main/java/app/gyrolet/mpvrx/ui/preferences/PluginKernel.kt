@@ -118,6 +118,13 @@ internal object PluginPermissionBroker {
         "Permission denied: $id declared network.request but no usable allowedDomains in its manifest.",
       )
     }
+    if (permission in bundle.deniedPermissions) {
+      return Decision.Denied(
+        permission,
+        "Permission denied: you revoked '$permission' for $id in Plugins. " +
+          "Re-allow it under Individual Permissions to use it again.",
+      )
+    }
     if (!bundle.enabled) {
       return Decision.Denied(permission, "Permission denied: $id is disabled.")
     }

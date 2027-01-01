@@ -10,6 +10,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -19,6 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -195,9 +197,17 @@ object LocalMediaStudioScreen : ScrollableSettingsScreen {
             .fillMaxSize()
             .settingsScaffoldPadding(padding)
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 14.dp),
+            .padding(horizontal = SettingsLayout.horizontalMargin, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
       ) {
+        ToolHero(
+          icon = Icons.RoundedFilled.Movie,
+          title = "Local Media Studio",
+          summary = "Trim clips, extract audio, convert subtitles and build contact sheets on-device.",
+          category = "Media · Creator",
+          accentKey = "media studio video",
+          stats = listOf("Trim", "Subtitles", "Contact sheet", "Compress"),
+        )
         val glass = app.gyrolet.mpvrx.ui.theme.LocalSoftGlassActive.current
         Surface(
           shape = RoundedCornerShape(18.dp),
@@ -265,21 +275,21 @@ object LocalMediaStudioScreen : ScrollableSettingsScreen {
                 style = MaterialTheme.typography.bodySmall,
                 color = cs.onSurfaceVariant,
               )
-              OutlinedButton(shape = AppShapeScale.large, onClick = { pickMedia.launch(arrayOf("video/*", "audio/*")) }, modifier = Modifier.fillMaxWidth()) {
+              OutlinedButton(shape = RoundedCornerShape(50), onClick = { pickMedia.launch(arrayOf("video/*", "audio/*")) }, modifier = Modifier.fillMaxWidth()) {
                 Text(if (sourceUriString.isBlank()) "Pick video or audio file" else "Change source file")
               }
               Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 AppTextField(
                   value = startSecText,
                   onValueChange = { startSecText = it.filter(Char::isDigit).take(6) },
-                  label = { Text("Start (sec)") },
+                  label = { Text("Start (sec)", maxLines = 1, overflow = TextOverflow.Ellipsis, softWrap = false) },
                   singleLine = true,
                   modifier = Modifier.weight(1f),
                 )
                 AppTextField(
                   value = endSecText,
                   onValueChange = { endSecText = it.filter(Char::isDigit).take(6) },
-                  label = { Text("End (sec, 0=full)") },
+                  label = { Text("End (sec, 0=full)", maxLines = 1, overflow = TextOverflow.Ellipsis, softWrap = false) },
                   singleLine = true,
                   modifier = Modifier.weight(1f),
                 )
@@ -290,14 +300,14 @@ object LocalMediaStudioScreen : ScrollableSettingsScreen {
               ) {
                 FilterChip(
                   colors = OndaliraControls.filterColors(),
-                  shape = AppShapeScale.medium,
+                  shape = CircleShape,
                   selected = !audioOnly,
                   onClick = { audioOnly = false },
                   label = { Text("Video + Audio MP4", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 )
                 FilterChip(
                   colors = OndaliraControls.filterColors(),
-                  shape = AppShapeScale.medium,
+                  shape = CircleShape,
                   selected = audioOnly,
                   onClick = { audioOnly = true },
                   label = { Text("Audio Only M4A", maxLines = 1, overflow = TextOverflow.Ellipsis) },
@@ -305,7 +315,8 @@ object LocalMediaStudioScreen : ScrollableSettingsScreen {
                 Spacer(modifier = Modifier.width(8.dp))
               }
               Button(
-                shape = AppShapeScale.large,
+                shape = RoundedCornerShape(50),
+                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
                 onClick = {
                   val suffix = if (audioOnly) "m4a" else "mp4"
                   exportMedia.launch("ondalira_clip_${System.currentTimeMillis()}.$suffix")
@@ -328,7 +339,7 @@ object LocalMediaStudioScreen : ScrollableSettingsScreen {
                 SubtitleFormat.entries.forEach { fmt ->
                   FilterChip(
                     colors = OndaliraControls.filterColors(),
-                    shape = AppShapeScale.medium,
+                    shape = CircleShape,
                     selected = subFrom == fmt,
                     onClick = { subFrom = fmt },
                     label = { Text(fmt.extension.uppercase(), maxLines = 1, overflow = TextOverflow.Ellipsis) },
@@ -344,7 +355,7 @@ object LocalMediaStudioScreen : ScrollableSettingsScreen {
                 SubtitleFormat.entries.forEach { fmt ->
                   FilterChip(
                     colors = OndaliraControls.filterColors(),
-                    shape = AppShapeScale.medium,
+                    shape = CircleShape,
                     selected = subTo == fmt,
                     onClick = { subTo = fmt },
                     label = { Text(fmt.extension.uppercase(), maxLines = 1, overflow = TextOverflow.Ellipsis) },
@@ -355,27 +366,28 @@ object LocalMediaStudioScreen : ScrollableSettingsScreen {
               AppTextField(
                 value = subInput,
                 onValueChange = { subInput = it },
-                label = { Text("Input subtitles") },
+                label = { Text("Input subtitles", maxLines = 1, overflow = TextOverflow.Ellipsis, softWrap = false) },
                 minLines = 4,
                 maxLines = 8,
                 modifier = Modifier.fillMaxWidth(),
               )
               Button(
-                shape = AppShapeScale.large,
+                shape = RoundedCornerShape(50),
+                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
                 onClick = {
                   subOutput = LocalMediaStudioEngine.convertSubtitles(subInput, subFrom, subTo)
                   statusText = if (subOutput.isBlank()) "No valid cues parsed." else "Converted cleanly to ${subTo.extension.uppercase()}."
                 },
                 modifier = Modifier.fillMaxWidth(),
               ) {
-                Text("Convert Subtitles")
+                Text("Convert Subtitles", maxLines = 2, overflow = TextOverflow.Ellipsis)
               }
               if (subOutput.isNotBlank()) {
                 AppTextField(
                   value = subOutput,
                   onValueChange = {},
                   readOnly = true,
-                  label = { Text("Converted ${subTo.extension.uppercase()} output") },
+                  label = { Text("Converted ${subTo.extension.uppercase()} output", maxLines = 1, overflow = TextOverflow.Ellipsis, softWrap = false) },
                   minLines = 4,
                   maxLines = 8,
                   modifier = Modifier.fillMaxWidth(),
@@ -391,16 +403,17 @@ object LocalMediaStudioScreen : ScrollableSettingsScreen {
                 style = MaterialTheme.typography.bodySmall,
                 color = cs.onSurfaceVariant,
               )
-              OutlinedButton(shape = AppShapeScale.large, onClick = { pickMedia.launch(arrayOf("video/*")) }, modifier = Modifier.fillMaxWidth()) {
+              OutlinedButton(shape = RoundedCornerShape(50), onClick = { pickMedia.launch(arrayOf("video/*")) }, modifier = Modifier.fillMaxWidth()) {
                 Text(if (sourceUriString.isBlank()) "Pick video file" else "Change video file")
               }
               Button(
-                shape = AppShapeScale.large,
+                shape = RoundedCornerShape(50),
+                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
                 onClick = { exportContactSheet.launch("ondalira_sheet_${System.currentTimeMillis()}.png") },
                 enabled = sourceUriString.isNotBlank() && !busy,
                 modifier = Modifier.fillMaxWidth(),
               ) {
-                Text("Generate & Save PNG")
+                Text("Generate & Save PNG", maxLines = 2, overflow = TextOverflow.Ellipsis)
               }
             }
           }
@@ -410,7 +423,7 @@ object LocalMediaStudioScreen : ScrollableSettingsScreen {
               AppTextField(
                 value = estimateDurationMin,
                 onValueChange = { estimateDurationMin = it.filter(Char::isDigit).take(4) },
-                label = { Text("Video duration (minutes)") },
+                label = { Text("Video duration (minutes)", maxLines = 1, overflow = TextOverflow.Ellipsis, softWrap = false) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
               )
@@ -463,11 +476,12 @@ object LocalMediaStudioScreen : ScrollableSettingsScreen {
                 color = cs.primary,
                 fontWeight = FontWeight.Bold,
               )
-              OutlinedButton(shape = AppShapeScale.large, onClick = { pickMedia.launch(arrayOf("video/*", "audio/*")) }, modifier = Modifier.fillMaxWidth()) {
+              OutlinedButton(shape = RoundedCornerShape(50), onClick = { pickMedia.launch(arrayOf("video/*", "audio/*")) }, modifier = Modifier.fillMaxWidth()) {
                 Text(if (sourceUriString.isBlank()) "Pick source video to compress" else "Change source video")
               }
               Button(
-                shape = AppShapeScale.large,
+                shape = RoundedCornerShape(50),
+                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
                 onClick = {
                   val ext = if (selectedPreset == CompressionPreset.AUDIO_ONLY) "m4a" else "mp4"
                   exportCompressed.launch("ondalira_${selectedPreset.name.lowercase()}_${System.currentTimeMillis()}.$ext")
@@ -475,7 +489,7 @@ object LocalMediaStudioScreen : ScrollableSettingsScreen {
                 enabled = sourceUriString.isNotBlank() && !busy,
                 modifier = Modifier.fillMaxWidth(),
               ) {
-                Text("Compress & Export (${selectedPreset.label})")
+                Text("Compress & Export (${selectedPreset.label})", maxLines = 2, overflow = TextOverflow.Ellipsis)
               }
             }
           }
@@ -490,16 +504,20 @@ private fun StudioCard(
   title: String,
   content: @Composable () -> Unit,
 ) {
-  val cs = MaterialTheme.colorScheme
-  Surface(
-    shape = RoundedCornerShape(20.dp),
-    color = OndaliraSurface.cardColor(),
-    border = OndaliraSurface.cardBorder(),
-    modifier = Modifier.fillMaxWidth(),
-  ) {
-    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-      Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-      content()
+  // Each studio sub-tool carries its own emblem so Trim / Subtitles / Contact / Compress
+  // read as four distinct tools, not one generic form.
+  val (icon, subtitle) =
+    when {
+      title.startsWith("Lossless") ->
+        Icons.RoundedFilled.Movie to "Pick a clip, set start/end, export video or audio only."
+      title.startsWith("Subtitle") ->
+        Icons.RoundedFilled.Subtitles to "Convert between SRT, VTT, LRC and ASS cue formats."
+      title.startsWith("3x3") ->
+        Icons.RoundedFilled.GridView to "Export a 3x3 PNG frame grid from any video."
+      else ->
+        Icons.RoundedFilled.Tune to "Estimate output size and compress with a preset."
     }
+  ToolSectionCard(title = title, subtitle = subtitle, icon = icon, accentKey = "studio $title") {
+    content()
   }
 }

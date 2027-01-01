@@ -22,7 +22,9 @@ import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
+import kotlin.math.sign
 import kotlin.math.sin
+import kotlin.math.sqrt
 
 /**
  * Captures the audio FongMi's mpv decodes instead of the device's output mix. Unlike
@@ -33,10 +35,12 @@ import kotlin.math.sin
  * position the output is playing, so the visualizers keep time with what is heard.
  *
  * Captures keep the Visualizer's format, which [AudioSpectrumAnalyzer] is tuned for: the last
- * [CAPTURE_SIZE] samples mixed to mono, scaled to their peak as SCALING_MODE_NORMALIZED does and
- * stored as unsigned 8-bit values, with their FFT computed, scaled and packed as Visualizer::doFft
- * does, at the Visualizer's capture rate. While nothing is heard the captures are silent, as the
- * Visualizer's are.
+ * [CAPTURE_SIZE] samples mixed to mono and stored as unsigned 8-bit values, with their FFT
+ * computed, scaled and packed as Visualizer::doFft does, at the Visualizer's capture rate.
+ * The gain is FIXED, never normalised to each capture's peak: peak-normalising every 50 ms
+ * capture (the old SCALING_MODE_NORMALIZED behaviour) erased the music's dynamics, so a quiet
+ * verse and a loud drop reached the visualizers at exactly the same level and nothing could
+ * react to the beat. While nothing is heard the captures are silent, as the Visualizer's are.
  */
 internal class MpvPcmCapture : AudioCaptureSource {
   private var run: Run? = null
@@ -290,7 +294,8 @@ internal class MpvPcmCapture : AudioCaptureSource {
         for (sample in window) peak = maxOf(peak, abs(sample))
       }
       if (peak > SILENCE_PEAK && peak.isFinite()) {
-        val gain = NORMALIZED_PEAK / peak
+        // Fixed gain: loud passages stay loud, quiet passages stay quiet.
+        val gain = CAPTURE_GAIN
         for (i in 0 until CAPTURE_SIZE) {
           val value = ((window[i] * gain * 128f).roundToInt() + 128).coerceIn(0, 255)
           waveform[i] = value.toByte()
@@ -367,11 +372,14 @@ internal class MpvPcmCapture : AudioCaptureSource {
     private const val CAPTURE_BITS = 10
     private const val CAPTURE_INTERVAL_MS = 50L
 
-    // Visualizer::doFft returns the FFT at the scale of a 1024-sample capture.
-    private const val FFT_SCALE = 1024f / CAPTURE_SIZE
+    // Sqrt-compressed FFT bytes (see fftByte): a full-scale sine bin lands
+    // near byte 64, a 20x quieter one near 14 — dynamics survive, unlike
+    // doFft's halving, which mapped both to ~64 and flattened the bass.
+    private const val FFT_BYTE_SCALE = 2.83f
 
-    // SCALING_MODE_NORMALIZED raises every capture's loudest sample to this level.
-    private const val NORMALIZED_PEAK = 0.99f
+    // Fixed capture gain. Decoded samples are already -1..1; a touch over unity uses the
+    // 8-bit range well on loud material while quiet material stays proportionally quiet.
+    private const val CAPTURE_GAIN = 1.25f
 
     // Below the least significant bit of 16-bit audio: digital silence.
     private const val SILENCE_PEAK = 1f / 32768f
@@ -428,11 +436,19 @@ internal class MpvPcmCapture : AudioCaptureSource {
         else -> 0
       }
 
-    /** Rounds down, then halves until the value fits a byte, exactly as Visualizer::doFft does. */
+    /**
+     * Sqrt-compresses a DFT component into a byte. Visualizer::doFft instead
+     * halves until the value fits, which is a plateau: every loud bass bin
+     * came out ~64 whether the hit was soft or a drop, so bass energy could
+     * not rise on a beat. Sqrt keeps quiet bins visible and loud bins
+     * proportionally larger.
+     */
     private fun fftByte(value: Float): Byte {
-      var result = floor(value * FFT_SCALE).toInt()
-      while (result > Byte.MAX_VALUE || result < Byte.MIN_VALUE) result = result shr 1
-      return result.toByte()
+      if (!value.isFinite()) return 0
+      val compressed = sign(value) * sqrt(abs(value)) * FFT_BYTE_SCALE
+      return floor(compressed).toInt()
+        .coerceIn(Byte.MIN_VALUE.toInt(), Byte.MAX_VALUE.toInt())
+        .toByte()
     }
   }
 }

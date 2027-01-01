@@ -15,8 +15,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import app.gyrolet.mpvrx.presentation.components.AppBulletList
+import app.gyrolet.mpvrx.presentation.components.AppCodeBlock
+import app.gyrolet.mpvrx.presentation.components.AppKeyValue
+import app.gyrolet.mpvrx.presentation.components.AppNotice
+import app.gyrolet.mpvrx.presentation.components.AppSecondaryText
+import app.gyrolet.mpvrx.presentation.components.AppTagFlow
 import app.gyrolet.mpvrx.presentation.components.AppTextField as OutlinedTextField
 import app.gyrolet.mpvrx.ui.components.AppSlider
 import kotlinx.coroutines.*
@@ -219,30 +224,67 @@ internal fun ActionStudio(
       it != existing && (it.action.id == action.id || it.action.title.equals(action.title, true))
     }
     AlertDialog(onDismissRequest = { review = null }, title = { Text("Review action") },
-      text = { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(action.title, style = MaterialTheme.typography.titleMedium)
-        SelectionContainer {
-          Text(fileInfo, style = MaterialTheme.typography.labelSmall, fontFamily = FontFamily.Monospace,
-            color = MaterialTheme.colorScheme.onSurfaceVariant, softWrap = true)
-        }
-        Text("API 1 · " + action.id + "\nPlayer → Chapters")
-        Text(if (action.writes) "Reads playback time and writes a bookmark on tap." else "Reads and displays playback time on tap.")
-        if (action.script) {
-          Text("JavaScript · Reads milliseconds only. Runs in Android System WebView’s isolated engine. Review the entire source before granting access.")
+      text = { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+          Text(action.title, style = app.gyrolet.mpvrx.ui.theme.OndaliraText.cardTitle, color = MaterialTheme.colorScheme.onSurface)
           SelectionContainer {
-            Text(action.source.orEmpty(), style = MaterialTheme.typography.labelSmall, fontFamily = FontFamily.Monospace, softWrap = true)
+            Text(fileInfo, style = app.gyrolet.mpvrx.ui.theme.OndaliraText.codeText,
+              color = MaterialTheme.colorScheme.onSurfaceVariant, softWrap = true)
           }
-        } else Text("Example · " + action.render(42000))
-        if (existing != null) {
-          Text("Replacing: " + existing.action.title + " · " + existing.action.operation)
-          if (existing.action == action) Text("Already installed")
-          if (!existing.action.script && action.script) Text("New capability · Run JavaScript", color = MaterialTheme.colorScheme.error)
-          if (!existing.action.writes && action.writes) Text("New permission: save bookmarks", color = MaterialTheme.colorScheme.error)
-          Text("The previous version will be available for rollback. Enable again after updating.")
         }
-        Text(if (publisher == null) "Unsigned · No network access. Installed disabled." else "Signed · Revision $version · Installed disabled")
-        if (blocked) Text("Publisher mismatch or revision already seen. Remove the installed action first to change publishers.", color = MaterialTheme.colorScheme.error)
-        if (conflict) Text("ID or title already installed. Choose another.", color = MaterialTheme.colorScheme.error)
+        AppTagFlow(listOf("API 1", action.id, "Player → Chapters"))
+        AppBulletList(
+          "On tap" to
+            if (action.writes) {
+              "Reads the playback time and writes a bookmark."
+            } else {
+              "Reads and displays the playback time."
+            },
+        )
+        if (action.script) {
+          AppNotice(
+            "JavaScript — reads milliseconds only and runs in the isolated " +
+              "sandbox engine. Review the entire source before granting access.",
+          )
+          AppCodeBlock(
+            title = "Action source",
+            code = action.source.orEmpty(),
+            language = "JavaScript",
+            maxHeight = 240.dp,
+          )
+        } else {
+          AppKeyValue("Example", action.render(42000))
+        }
+        if (existing != null) {
+          AppBulletList(
+            "Replacing" to "${existing.action.title} · ${existing.action.operation}.",
+            "Rollback" to "The previous version stays available. Enable again after updating.",
+          )
+          if (existing.action == action) AppNotice("Already installed — this is the same action.")
+          if (!existing.action.script && action.script) {
+            AppNotice("New capability: run JavaScript.", error = true)
+          }
+          if (!existing.action.writes && action.writes) {
+            AppNotice("New permission: save bookmarks.", error = true)
+          }
+        }
+        AppNotice(
+          if (publisher == null) {
+            "Unsigned · No network access. Installs disabled."
+          } else {
+            "Signed · Revision $version. Installs disabled."
+          },
+        )
+        if (blocked) {
+          AppNotice(
+            "Publisher mismatch, or this revision was already seen. Remove the " +
+              "installed action first to change publishers.",
+            error = true,
+          )
+        }
+        if (conflict) {
+          AppNotice("That ID or title is already installed. Choose another.", error = true)
+        }
       } },
       confirmButton = { TextButton(enabled = !blocked && !conflict && (existing != null || entries.size < 24) && existing?.action != action, onClick = {
         if (existing == null) {
@@ -305,9 +347,9 @@ internal fun ActionStudio(
       onClick = { editingId = null; open.launch(arrayOf("*/*")) },
     ) { Text("Action Package", maxLines = 1) }
   }
-  if (entries.size == 24) Text("Remove an action to free one of the 24 local slots.")
+  if (entries.size == 24) AppNotice("All 24 local slots are full. Remove an action to free one.")
   if (busy) LinearProgressIndicator()
-  if (status.isNotEmpty()) Text(status)
+  if (status.isNotEmpty()) AppNotice(status, error = status.contains("Could not"))
   var choosingFilter by remember { mutableStateOf(false) }
   Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -372,7 +414,7 @@ internal fun ActionStudio(
       fileInfo = "Verified publisher key · " + catalog.signer
       review = Json.encodeToString(action)
     }
-    Text("Offline examples · Tap to review permissions and source", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    AppSecondaryText("Offline examples — tap one to review its permissions and source.")
   }
   available.forEach { sample ->
     PluginCard(sample.title, "Ondalira · " + sample.operation, "Available", false) {
@@ -382,8 +424,13 @@ internal fun ActionStudio(
     }
   }
   if (filter != "Discover" && matches.isEmpty() && !showBuiltin && available.isEmpty()) {
-    Text(if (query.isBlank()) "No plugins in this view. Select All to browse." else "No matching plugins.",
-      style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    AppNotice(
+      if (query.isBlank()) {
+        "No plugins in this view. Select All to browse everything."
+      } else {
+        "No plugins match your search."
+      },
+    )
   }
   matches.forEach { entry ->
     val a = entry.action
@@ -401,31 +448,58 @@ internal fun ActionStudio(
     PluginDetails(a.title, if (entry.signer == null) "Local action  ·  API 1" else "Signed · Revision " + entry.revision, { details = null }) {
       entry.signer?.let {
         PluginHashText("Publisher key (SHA-256)", it)
-        Text("Exports are unsigned copies.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        AppSecondaryText("Exports are unsigned copies.")
       }
-      SelectionContainer {
-        Text(a.id, style = MaterialTheme.typography.labelSmall, fontFamily = FontFamily.Monospace,
-          color = MaterialTheme.colorScheme.onSurfaceVariant, softWrap = true)
+      AppKeyValue("Action ID", a.id, monospace = true)
+      Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(
+          "RUNS IN · PLAYER → CHAPTERS",
+          style = app.gyrolet.mpvrx.ui.theme.OndaliraText.eyebrow,
+          color = MaterialTheme.colorScheme.primary,
+        )
+        AppBulletList(
+          "On tap" to
+            if (a.writes) {
+              "Reads the playback time and saves a bookmark."
+            } else {
+              "Shows the elapsed time without writing to your library."
+            },
+        )
       }
-      Text("Player → Chapters", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-      Text(if (a.writes) "Reads playback time and saves a bookmark when you tap this action." else "Shows the elapsed time without writing to your library.")
-      entry.failure?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+      entry.failure?.let { AppNotice(it, error = true) }
       PluginAccess(entry.enabled, paused) {
         save(entries.map { if (it == entry) entry.copy(enabled = !entry.enabled, failure = null) else it })
         PluginActivityLog.record(context, a.id, if (!entry.enabled) "enabled" else "disabled", "Access toggled")
       }
       var sampleSeconds by rememberSaveable(a.id) { mutableIntStateOf(42) }
       Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerLowest) {
-        Column(Modifier.fillMaxWidth().padding(14.dp)) {
-          Text("Test with sample time", style = MaterialTheme.typography.labelLarge)
+        Column(
+          Modifier.fillMaxWidth().padding(16.dp),
+          verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+          Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+              "Test with Sample Time",
+              style = app.gyrolet.mpvrx.ui.theme.OndaliraText.cardTitleSmall,
+              color = MaterialTheme.colorScheme.onSurface,
+            )
+            Text(
+              "Preview only — nothing is saved.",
+              style = app.gyrolet.mpvrx.ui.theme.OndaliraText.cardMeta,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+          }
           AppSlider(value = sampleSeconds.toFloat(), onValueChange = { sampleSeconds = it.toInt() }, valueRange = 0f..600f)
           if (a.script) {
             var result by remember(a) { mutableStateOf("") }
             var running by remember(a) { mutableStateOf(false) }
             val testScope = rememberCoroutineScope()
-            SelectionContainer {
-              Text(a.source.orEmpty(), style = MaterialTheme.typography.labelSmall, fontFamily = FontFamily.Monospace, softWrap = true)
-            }
+            AppCodeBlock(
+              title = "Action source",
+              code = a.source.orEmpty(),
+              language = "JavaScript",
+              maxHeight = 200.dp,
+            )
             TextButton(enabled = !running && !paused, onClick = {
               running = true
               val ms = sampleSeconds * 1000L
@@ -436,9 +510,10 @@ internal fun ActionStudio(
                 finally { running = false }
               }
             }) { Text(if (running) "Running…" else "Run with " + sampleSeconds + "s") }
-            Text(result)
-          } else Text(a.render(sampleSeconds * 1000L), color = MaterialTheme.colorScheme.primary)
-          Text("Preview only. Nothing is saved.", style = MaterialTheme.typography.bodySmall)
+            if (result.isNotBlank()) AppNotice(result)
+          } else {
+            AppKeyValue("Preview", a.render(sampleSeconds * 1000L))
+          }
         }
       }
       if (!entry.enabled && !paused && entry.failure == null) {
@@ -446,7 +521,7 @@ internal fun ActionStudio(
         OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = {
           if (pending) ActionStore.revokeOnce(a) else ActionStore.grantOnce(a)
         }) { Text(if (pending) "Revoke single use" else "Allow once") }
-        Text("Expires after one tap in Chapters, pausing plugins or closing the app process.", style = MaterialTheme.typography.bodySmall)
+        AppSecondaryText("Expires after one tap in Chapters, when plugins are paused, or when the app process closes.")
       }
       FilterChip(colors = pluginChipColors(), selected = entry.pinned, onClick = {
         save(entries.map { if (it == entry) entry.copy(pinned = !entry.pinned) else it })

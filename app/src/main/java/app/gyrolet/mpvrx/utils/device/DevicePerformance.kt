@@ -15,9 +15,17 @@ object DevicePerformance {
   // Reported totals sit below the nominal size: 3 GB devices report about 2.8 GiB, 4 GB about 3.6.
   private const val LOW_END_TOTAL_MEMORY_BYTES = 3_200L * 1024L * 1024L
 
+  // 6 GB devices report about 5.5 GiB. They run glass, but a full-resolution backdrop
+  // capture plus blur/lens over a scrolling list is exactly where they drop frames, so
+  // Auto glass treats them as constrained (lighter radii, no vibrancy pass) instead of
+  // giving them the flagship effect chain.
+  private const val CONSTRAINED_TOTAL_MEMORY_BYTES = 6_400L * 1024L * 1024L
+
   @Volatile private var appContext: Context? = null
 
   @Volatile private var lowEnd: Boolean? = null
+
+  @Volatile private var constrained: Boolean? = null
 
   fun init(context: Context) {
     appContext = context.applicationContext
@@ -32,6 +40,32 @@ object DevicePerformance {
         lowEnd ?: detect(context).also { lowEnd = it }
       }
     }
+
+  /**
+   * Low-end, or a mid-range device (<=6 GB class) where live glass must use the lighter
+   * effect chain to stay smooth while scrolling. Explicit Full mode still wins.
+   */
+  val isConstrained: Boolean
+    get() {
+      constrained?.let { return it }
+      val context = appContext ?: return false
+      return synchronized(this) {
+        constrained ?: detectConstrained(context).also { constrained = it }
+      }
+    }
+
+  private fun detectConstrained(context: Context): Boolean =
+    runCatching {
+      if (isLowEnd) return@runCatching true
+      val activityManager = context.getSystemService(ActivityManager::class.java)
+      val totalMemory =
+        readTotalMemoryBytes()
+          ?: activityManager?.let { manager ->
+            ActivityManager.MemoryInfo().also(manager::getMemoryInfo).totalMem
+          }
+          ?: 0L
+      totalMemory in 1 until CONSTRAINED_TOTAL_MEMORY_BYTES
+    }.getOrDefault(false)
 
   private fun detect(context: Context): Boolean =
     runCatching {

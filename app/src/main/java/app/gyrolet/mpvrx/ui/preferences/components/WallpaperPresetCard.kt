@@ -52,7 +52,7 @@ import app.gyrolet.mpvrx.ui.theme.OndaliraSurface
 import app.gyrolet.mpvrx.ui.theme.appPressFeedback
 
 /**
- * Card in the same style as [ThemePreviewCard] (rounded 90x140 tile, selection ring + check badge,
+ * Card in the same style as [ThemePreviewCard] (rounded 104x164 tile, selection ring + check badge,
  * label underneath) whose tile content is supplied by the caller.
  */
 @Composable
@@ -70,13 +70,13 @@ fun WallpaperPresetCard(
     animationSpec = AppMotion.spatial(AppMotion.Effect.Color, snap()),
     label = "wallpaperSelectionOutline",
   )
-  val shape = RoundedCornerShape(12.dp)
+  val shape = RoundedCornerShape(16.dp)
   val glow = if (isSelected) selectionColor.copy(alpha = 0.3f) else Color.Black.copy(alpha = 0.2f)
 
   Column(
     modifier =
       modifier
-        .width(100.dp)
+        .width(114.dp)
         .appPressFeedback(interactionSource, pressedScale = 0.96f)
         .semantics { selected = isSelected }
         .tvFocusHighlight(shape, focusedScale = 1.05f)
@@ -86,7 +86,7 @@ fun WallpaperPresetCard(
     Box(
       modifier =
         Modifier
-          .size(width = 90.dp, height = 140.dp)
+          .size(width = 104.dp, height = 164.dp)
           .shadow(if (isSelected) 8.dp else 2.dp, shape, ambientColor = glow, spotColor = glow)
           .clip(shape)
           .background(OndaliraSurface.insetColor())
@@ -101,7 +101,7 @@ fun WallpaperPresetCard(
           Modifier
             .matchParentSize()
             .padding(if (isSelected) 3.dp else 1.dp)
-            .clip(RoundedCornerShape(if (isSelected) 9.dp else 11.dp)),
+            .clip(RoundedCornerShape(if (isSelected) 13.dp else 15.dp)),
         content = content,
       )
       if (isSelected) {
@@ -131,9 +131,8 @@ fun WallpaperPresetCard(
 
     Text(
       text = label,
-      style = MaterialTheme.typography.bodySmall,
-      fontSize = 11.sp,
-      fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+      style = MaterialTheme.typography.bodyMedium,
+      fontWeight = FontWeight.Bold,
       color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
       textAlign = TextAlign.Center,
       maxLines = 2,

@@ -15,7 +15,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -35,7 +34,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -43,7 +41,6 @@ import app.gyrolet.mpvrx.R
 import app.gyrolet.mpvrx.preferences.GesturePreferences
 import app.gyrolet.mpvrx.preferences.PlayerPreferences
 import app.gyrolet.mpvrx.preferences.preference.collectAsState
-import app.gyrolet.mpvrx.ui.player.CustomKeyCodes
 import app.gyrolet.mpvrx.ui.player.SingleActionGesture
 import app.gyrolet.mpvrx.ui.player.controls.components.sheets.toFixed
 import app.gyrolet.mpvrx.ui.preferences.components.SwitchPreference
@@ -603,21 +600,6 @@ object GesturePreferencesScreen : ScrollableSettingsScreen {
                 )
               }
 
-              val doubleTapKeyCodes =
-                listOf(
-                  CustomKeyCodes.DoubleTapLeft,
-                  CustomKeyCodes.DoubleTapCenter,
-                  CustomKeyCodes.DoubleTapRight,
-                ).map { it.keyCode }.toImmutableList()
-
-              PreferenceDivider()
-
-              ExpressivePreferenceItem {
-                InputConfKeysInfoBlock(
-                  infoText = stringResource(R.string.pref_gesture_double_tap_custom_info),
-                  keyCodes = doubleTapKeyCodes,
-                )
-              }
             }
           }
 
@@ -721,86 +703,10 @@ object GesturePreferencesScreen : ScrollableSettingsScreen {
                 )
               }
 
-              val mediaKeyCodes =
-                listOf(
-                  CustomKeyCodes.MediaPrevious,
-                  CustomKeyCodes.MediaPlay,
-                  CustomKeyCodes.MediaNext,
-                ).map { it.keyCode }.toImmutableList()
-
-              PreferenceDivider()
-
-              ExpressivePreferenceItem {
-                InputConfKeysInfoBlock(
-                  infoText = stringResource(R.string.pref_gesture_media_custom_info),
-                  keyCodes = mediaKeyCodes,
-                )
-              }
             }
           }
 
           // View Section removed - "Tap thumbnail to select" moved to Appearance Preferences
-        }
-      }
-    }
-  }
-}
-
-@Composable
-private fun InputConfKeysInfoBlock(
-  infoText: String,
-  keyCodes: List<String>,
-  modifier: Modifier = Modifier,
-) {
-  val cs = MaterialTheme.colorScheme
-  val blockShape = RoundedCornerShape(14.dp)
-  val chipShape = RoundedCornerShape(8.dp)
-  // infoText lines look like "Left: MBTN_LEFT_DBL" after an "input.conf keys:" header line.
-  // Render each pair once as a labelled chip instead of chips plus the same list repeated below.
-  val labelledCodes =
-    remember(infoText, keyCodes) {
-      val parsed =
-        infoText
-          .lines()
-          .mapNotNull { line ->
-            val label = line.substringBefore(":", "").trim()
-            val code = line.substringAfter(":", "").trim()
-            if (label.isNotEmpty() && code in keyCodes) label to code else null
-          }
-      parsed.ifEmpty { keyCodes.map { "" to it } }
-    }
-  Column(
-    modifier =
-      modifier
-        .fillMaxWidth()
-        .padding(horizontal = 16.dp, vertical = 12.dp)
-        .background(OndaliraSurface.cardColor(elevated = true), blockShape)
-        .border(0.8.dp, cs.outlineVariant.copy(alpha = 0.28f), blockShape)
-        .padding(horizontal = 14.dp, vertical = 12.dp),
-    verticalArrangement = Arrangement.spacedBy(8.dp),
-  ) {
-    Text(
-      text = "input.conf keys",
-      style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-      color = cs.onSurface,
-    )
-    FlowRow(
-      horizontalArrangement = Arrangement.spacedBy(6.dp),
-      verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-      labelledCodes.forEach { (label, code) ->
-        Box(
-          modifier =
-            Modifier
-              .background(OndaliraSurface.wellColor(), chipShape)
-              .border(0.75.dp, cs.outlineVariant.copy(alpha = 0.3f), chipShape)
-              .padding(horizontal = 8.dp, vertical = 4.dp),
-        ) {
-          Text(
-            text = if (label.isEmpty()) code else "$label \u00b7 $code",
-            style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
-            color = cs.onSurfaceVariant,
-          )
         }
       }
     }

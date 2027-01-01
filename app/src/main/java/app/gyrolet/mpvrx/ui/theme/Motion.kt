@@ -242,8 +242,9 @@ fun Modifier.appDialogEnter(reduceMotion: Boolean = AppMotion.shouldReduceMotion
     progress.animateTo(1f, tween(durationMillis = 220, easing = AppMotion.EnterEasing))
   }
   return graphicsLayer {
-    alpha = progress.value
-    scaleX = 0.94f + 0.06f * progress.value
+    // No alpha fade: mid-fade frames showed the page text through the dialog.
+    alpha = 1f
+    scaleX = 0.96f + 0.04f * progress.value
     scaleY = scaleX
   }
 }

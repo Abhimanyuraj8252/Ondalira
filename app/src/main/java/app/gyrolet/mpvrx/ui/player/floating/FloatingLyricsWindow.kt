@@ -66,6 +66,7 @@ internal class FloatingLyricsWindow(
   private val onTogglePlay: () -> Unit,
   private val onPrevious: () -> Unit,
   private val onNext: () -> Unit,
+  private val onToggleShuffle: () -> Unit,
   private val onSeek: (Long) -> Unit,
   private val onUnavailable: (RuntimeException) -> Unit,
 ) : FloatingPillHost {
@@ -187,7 +188,8 @@ internal class FloatingLyricsWindow(
     compose.setContent {
       MpvrxTheme(hostToasts = false) {
         val displayMode by preferences.lyricsTranslationDisplayMode.collectAsState()
-        FloatingLyricsPill(state, displayMode, this@FloatingLyricsWindow)
+        val progressStyle by preferences.musicProgressStyle.collectAsState()
+        FloatingLyricsPill(state, displayMode, progressStyle, this@FloatingLyricsWindow)
       }
     }
     root.addView(
@@ -330,7 +332,7 @@ internal class FloatingLyricsWindow(
     val maxSlots = ((displayHeight - 40f - 2f - 16f) / pitch).toInt().coerceIn(1, 3)
     val metrics =
       FloatingPillMetrics(
-        bubbleWidth = (displayWidth - 172f).coerceIn(40f, 226f).dp,
+        bubbleWidth = (displayWidth - 124f).coerceIn(40f, 226f).dp,
         rowPitch = pitch.dp,
         baseHeight = base.dp,
         maxSlots = maxSlots,
@@ -646,6 +648,13 @@ internal class FloatingLyricsWindow(
     if (canControl(generation) && state.model.canNext) {
       touch()
       onNext()
+    }
+  }
+
+  override fun toggleShuffle(generation: Long) {
+    if (canControl(generation) && state.model.canShuffle) {
+      touch()
+      onToggleShuffle()
     }
   }
 

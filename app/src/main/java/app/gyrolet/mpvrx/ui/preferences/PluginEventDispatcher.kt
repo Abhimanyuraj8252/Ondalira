@@ -514,7 +514,12 @@ internal class PluginEventDispatcher(
  * not an Activity — owns this bridge.
  */
 internal class PluginPlaybackEventBridge(context: Context) {
-  private val appContext = context.applicationContext ?: context
+  // runCatching, not `?:`: on a not-yet-attached ContextWrapper (e.g. a
+  // Service still in its constructor) getApplicationContext() itself throws
+  // NPE instead of returning null. Falling back to the wrapper is safe: it
+  // delegates to the base context once attach happens. Callers should still
+  // construct this after attach (MediaPlaybackService does, via lazy).
+  private val appContext = runCatching { context.applicationContext }.getOrNull() ?: context
   private val tracker = PluginPlaybackTransitionTracker()
   private var dispatcher: PluginEventDispatcher? = null
   private var jobs: List<Job> = emptyList()

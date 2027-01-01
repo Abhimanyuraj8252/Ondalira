@@ -9,6 +9,7 @@ import android.os.StatFs
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -21,6 +22,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -164,16 +166,42 @@ object SmartOfflinePlannerScreen : ScrollableSettingsScreen {
           modifier = Modifier.fillMaxSize().settingsScaffoldPadding(padding),
         ) {
           item {
+            ToolHero(
+              icon = Icons.RoundedFilled.Delete,
+              title = "Offline Planner",
+              summary = "Set a storage budget, see what is eating space and clean caches safely.",
+              category = "Storage",
+              accentKey = "storage cleanup",
+              modifier = Modifier.padding(horizontal = SettingsLayout.horizontalMargin, vertical = 10.dp),
+              stats = listOf("Budget ${budgetMb} MB", "Keep next $keepNextEpisodes episodes"),
+            )
+          }
+          item {
             Surface(
-              shape = RoundedCornerShape(22.dp),
+              shape = RoundedCornerShape(18.dp),
               color = OndaliraSurface.cardColor(),
               border = BorderStroke(1.dp, (if (overBudget) cs.error else cs.primary).copy(alpha = 0.45f)),
               modifier = Modifier.fillMaxWidth().padding(horizontal = SettingsLayout.horizontalMargin, vertical = 10.dp),
             ) {
-              Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+              Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                  Text("DEVICE STORAGE", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.ExtraBold, color = cs.primary)
-                  Text(if (isScanning) "Scanning…" else "${formatBytes(snapshot.freeBytes)} free", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                  Text(
+                    "DEVICE STORAGE",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = cs.primary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                  )
+                  Text(
+                    if (isScanning) "Scanning…" else "${formatBytes(snapshot.freeBytes)} free",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.End,
+                  )
                 }
                 LinearProgressIndicator(
                   progress = { usedFraction },
@@ -211,7 +239,7 @@ object SmartOfflinePlannerScreen : ScrollableSettingsScreen {
 
           item {
             PreferenceCard {
-              Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+              Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("Target Offline Budget: ${formatBytes(budgetBytes)}", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                 Row(
                   modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
@@ -220,7 +248,7 @@ object SmartOfflinePlannerScreen : ScrollableSettingsScreen {
                   listOf(512 to "512 MB", 1024 to "1 GB", 2048 to "2 GB", 5120 to "5 GB").forEach { (mb, label) ->
                     FilterChip(
                       colors = OndaliraControls.filterColors(),
-                      shape = AppShapeScale.medium,
+                      shape = CircleShape,
                       selected = budgetMb == mb,
                       onClick = {
                         budgetMb = mb
@@ -233,7 +261,7 @@ object SmartOfflinePlannerScreen : ScrollableSettingsScreen {
                   Spacer(modifier = Modifier.width(8.dp))
                 }
               }
-              Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+              Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(
                   modifier = Modifier.fillMaxWidth(),
                   verticalAlignment = Alignment.CenterVertically,
@@ -304,7 +332,7 @@ object SmartOfflinePlannerScreen : ScrollableSettingsScreen {
                 OutlinedButton(onClick = { refreshKey++ }, shape = RoundedCornerShape(50)) {
                   Icon(Icons.RoundedFilled.Refresh, null, Modifier.size(18.dp))
                   Spacer(Modifier.width(6.dp))
-                  Text("Rescan Storage")
+                  Text("Rescan Storage", maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
               }
             }
@@ -378,7 +406,7 @@ private fun CleanupActionRow(
   onClick: () -> Unit,
 ) {
   Row(
-    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(12.dp),
   ) {
@@ -390,6 +418,7 @@ private fun CleanupActionRow(
       onClick = onClick,
       enabled = enabled,
       shape = RoundedCornerShape(50),
+      contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
       colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
     ) {
       Text(buttonLabel)

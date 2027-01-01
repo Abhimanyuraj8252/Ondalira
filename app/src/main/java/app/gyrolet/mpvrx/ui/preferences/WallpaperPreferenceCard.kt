@@ -45,6 +45,7 @@ import app.gyrolet.mpvrx.ui.theme.OndaliraSurface
 import app.gyrolet.mpvrx.ui.theme.WallpaperPreset
 import app.gyrolet.mpvrx.ui.theme.createWallpaperPresetBitmap
 import app.gyrolet.mpvrx.ui.theme.loadWallpaperBitmap
+import app.gyrolet.mpvrx.ui.theme.isGradientWallpaperUri
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -79,6 +80,8 @@ internal fun WallpaperPreferenceCard(
   val currentName =
     when {
       isNone -> stringResource(R.string.wallpaper_preset_none)
+      isGradientWallpaperUri(wallpaperUri) ->
+        stringResource(R.string.wallpaper_preset_custom_gradient)
       preset != null -> stringResource(preset.labelRes)
       else -> stringResource(R.string.wallpaper_preset_custom)
     }
@@ -194,7 +197,7 @@ private fun loadWallpaperThumbnail(
   return scaled
 }
 
-private val presetThumbnails = LruCache<WallpaperPreset, ImageBitmap>(18)
+private val presetThumbnails = LruCache<WallpaperPreset, ImageBitmap>(56)
 private val presetRenderer = Dispatchers.Default.limitedParallelism(1)
 
 @Composable

@@ -1,3 +1,12 @@
+/*
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as published
+ * by the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ */
+
 package app.gyrolet.mpvrx.ui.player.visualizer
 
 import android.content.Context
@@ -39,6 +48,11 @@ internal abstract class VisualizerTextureView(
   init {
     isOpaque = false
     surfaceTextureListener = this
+  }
+
+  /** Draws one frame even in WHEN_DIRTY mode (touch wake while paused). */
+  fun requestRender() {
+    renderSession?.requestSingleFrame()
   }
 
   protected fun setRenderer(renderer: GLSurfaceView.Renderer) {
@@ -151,6 +165,10 @@ internal abstract class VisualizerTextureView(
         sizeChanged = true
         requestFrame()
       }
+    }
+
+    fun requestSingleFrame() {
+      handler.post { requestFrame() }
     }
 
     fun setRenderingEnabled(enabled: Boolean) {

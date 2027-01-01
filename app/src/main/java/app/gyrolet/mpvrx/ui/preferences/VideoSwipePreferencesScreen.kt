@@ -1,3 +1,12 @@
+/*
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as published
+ * by the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ */
+
 package app.gyrolet.mpvrx.ui.preferences
 
 import app.gyrolet.mpvrx.ui.theme.OndaliraControls
@@ -35,16 +44,13 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -53,7 +59,6 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.gyrolet.mpvrx.R
 import app.gyrolet.mpvrx.preferences.BrowserPreferences
@@ -71,8 +76,6 @@ import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.preferences.components.SwitchPreference
 import app.gyrolet.mpvrx.ui.theme.AppConnectedShapeTokens
 import app.gyrolet.mpvrx.ui.theme.AppMotion
-import app.gyrolet.mpvrx.ui.theme.ConnectedLayout
-import app.gyrolet.mpvrx.ui.theme.rememberConnectedShape
 import app.gyrolet.mpvrx.ui.utils.LocalBackStack
 import app.gyrolet.mpvrx.ui.utils.popSafely
 import app.gyrolet.mpvrx.ui.utils.rememberAdjustmentHaptics
@@ -324,9 +327,9 @@ private fun SwipeDirectionPreference(
         Text(stringResource(R.string.pref_video_swipe_change))
       }
     }
-    Spacer(Modifier.height(16.dp))
+    Spacer(Modifier.height(12.dp))
     SwipeActionPreview(right, action, effectiveZonePercent, isAudio)
-    Spacer(Modifier.height(16.dp))
+    Spacer(Modifier.height(12.dp))
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
       Text(zoneLabel, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
       if (zoneEnabled && configuredZonePercent != BrowserPreferences.DEFAULT_VIDEO_SWIPE_ZONE_PERCENT) {
@@ -370,7 +373,8 @@ private fun SwipeDirectionPreference(
           stateDescription = zoneValue
         },
       valueRange = zoneRange.first.toFloat()..zoneRange.last.toFloat(),
-      steps = zoneSteps,
+      // Continuous track: 40+ tick dots read as a red comb in the recording.
+      steps = 0,
       enabled = zoneEnabled,
     )
   }
@@ -395,75 +399,75 @@ private fun SwipeActionPreview(
     label = "swipePreviewColor",
   )
   val zoneColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.20f)
-  Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))) {
-    Text(
-      text = stringResource(R.string.pref_video_swipe_zone_percent, zonePercent),
+  // One compact, real-looking row preview. The old skeleton bars plus a
+  // repeated "Swipe zone: 25%" strip duplicated the slider label below.
+  Box(
+    Modifier
+      .fillMaxWidth()
+      .height(68.dp)
+      .clip(RoundedCornerShape(16.dp))
+      .background(background)
+      .clearAndSetSemantics { },
+  ) {
+    Crossfade(
+      targetState = action,
+      animationSpec = AppMotion.spatial(AppMotion.Effect.Alpha, snap()),
       modifier =
         Modifier
-          .fillMaxWidth()
-          .background(OndaliraSurface.cardColor(elevated = true))
-          .drawBehind {
-            val zoneWidth = size.width * zonePercent / 100f
-            drawRect(
-              color = zoneColor,
-              topLeft = Offset(if (right) 0f else size.width - zoneWidth, 0f),
-              size = Size(zoneWidth, size.height),
-            )
-          }.padding(horizontal = 12.dp, vertical = 8.dp),
-      style = MaterialTheme.typography.labelLarge,
-      color = MaterialTheme.colorScheme.onSurface,
-      textAlign = if (right) TextAlign.Left else TextAlign.Right,
-    )
-    Box(
-      Modifier
-        .fillMaxWidth()
-        .height(88.dp)
-        .background(background)
-        .clearAndSetSemantics { },
+          .align(if (right) AbsoluteAlignment.CenterLeft else AbsoluteAlignment.CenterRight)
+          .width(64.dp),
+      label = "swipePreviewAction",
+    ) { previewAction ->
+      Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        Icon(previewAction.icon(), null, tint = previewAction.contentColor(), modifier = Modifier.size(26.dp))
+      }
+    }
+    Row(
+      modifier =
+        Modifier
+          .fillMaxSize()
+          .graphicsLayer { translationX = offset }
+          .background(OndaliraSurface.insetColor())
+          .padding(horizontal = 14.dp, vertical = 10.dp),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-      Crossfade(
-        targetState = action,
-        animationSpec = AppMotion.spatial(AppMotion.Effect.Alpha, snap()),
-        modifier =
-          Modifier
-            .align(if (right) AbsoluteAlignment.CenterLeft else AbsoluteAlignment.CenterRight)
-            .width(76.dp),
-        label = "swipePreviewAction",
-      ) { previewAction ->
-        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-          Icon(previewAction.icon(), null, tint = previewAction.contentColor(), modifier = Modifier.size(28.dp))
-        }
-      }
-      Row(
-        modifier =
-          Modifier
-            .fillMaxSize()
-            .graphicsLayer { translationX = offset }
-            .background(OndaliraSurface.insetColor())
-            .padding(16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
+      Box(
+        Modifier.size(44.dp).background(OndaliraSurface.wellColor(), RoundedCornerShape(12.dp)),
+        contentAlignment = Alignment.Center,
       ) {
-        Box(
-          Modifier.size(48.dp).background(OndaliraSurface.wellColor(), RoundedCornerShape(6.dp)),
-          contentAlignment = Alignment.Center,
-        ) {
-          Icon(
-            if (isAudio) Icons.RoundedFilled.Audiotrack else Icons.RoundedFilled.PlayArrow,
-            null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-          )
-        }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-          Box(Modifier.fillMaxWidth(0.85f).height(8.dp).background(MaterialTheme.colorScheme.outlineVariant))
-          Box(
-            Modifier
-              .fillMaxWidth(0.55f)
-              .height(6.dp)
-              .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
-          )
-        }
+        Icon(
+          if (isAudio) Icons.RoundedFilled.Audiotrack else Icons.RoundedFilled.PlayArrow,
+          null,
+          tint = MaterialTheme.colorScheme.primary,
+        )
       }
+      Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(
+          if (isAudio) "Song title" else "Video title",
+          style = MaterialTheme.typography.titleSmall,
+          fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+          color = MaterialTheme.colorScheme.onSurface,
+          maxLines = 1,
+        )
+        Text(
+          stringResource(action.labelRes(null)),
+          style = MaterialTheme.typography.bodySmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+          maxLines = 1,
+          overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+        )
+      }
+    }
+    // Zone shading on the preview itself (no separate label strip).
+    if (zonePercent > 0) {
+      Box(
+        Modifier
+          .align(if (right) AbsoluteAlignment.CenterLeft else AbsoluteAlignment.CenterRight)
+          .fillMaxWidth(zonePercent / 100f)
+          .height(68.dp)
+          .background(zoneColor),
+      )
     }
   }
 }

@@ -4,12 +4,14 @@
 
 package app.gyrolet.mpvrx.ui.preferences
 
+import android.graphics.Typeface
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -38,9 +40,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.gyrolet.mpvrx.R
 import app.gyrolet.mpvrx.domain.fonts.GoogleFontFamily
 import app.gyrolet.mpvrx.domain.fonts.GoogleFontsRepository
@@ -51,6 +54,8 @@ import app.gyrolet.mpvrx.presentation.components.AppPickerSheet
 import app.gyrolet.mpvrx.presentation.components.PlayerSheetSearchField
 import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
+import app.gyrolet.mpvrx.ui.theme.AppFontChoice
+import app.gyrolet.mpvrx.ui.theme.OndaliraText
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -65,7 +70,22 @@ internal fun GoogleFontsSheet(
 ) {
   val repository = koinInject<GoogleFontsRepository>()
   val selectedFamily by preferences.googleFontFamily.collectAsState()
-  val useSystemFont by preferences.useSystemFont.collectAsState()
+  val appFontChoice by preferences.appFontChoice.collectAsState()
+
+  // Selecting applies immediately and keeps the sheet open: the preview card
+  // and the app behind the sheet are the live preview. Legacy mirrors stay in
+  // sync for subtitles/backups; appFontChoice is the remembered choice.
+  fun selectChoice(choice: AppFontChoice) {
+    preferences.appFontChoice.set(choice)
+    preferences.useSystemFont.set(choice == AppFontChoice.System)
+    preferences.googleFontFamily.set("")
+  }
+
+  fun selectDownloaded(family: String) {
+    preferences.appFontChoice.set(AppFontChoice.Downloaded)
+    preferences.googleFontFamily.set(family)
+    preferences.useSystemFont.set(false)
+  }
   val scope = rememberCoroutineScope()
   var searchQuery by rememberSaveable { mutableStateOf("") }
   var catalog by remember { mutableStateOf<List<GoogleFontFamily>>(emptyList()) }
@@ -89,7 +109,7 @@ internal fun GoogleFontsSheet(
             scope.launch {
               withContext(Dispatchers.IO) { repository.uninstall(font.appFamily) }
               if (preferences.googleFontFamily.get() == font.appFamily) {
-                preferences.googleFontFamily.set("")
+                selectChoice(AppFontChoice.Rounded)
               }
               preferences.googleFontRevision.set(preferences.googleFontRevision.get() + 1)
               installedFonts =
@@ -129,100 +149,150 @@ internal fun GoogleFontsSheet(
 
   val installedSet = remember(installedFonts) { installedFonts.mapTo(mutableSetOf(), InstalledGoogleFont::appFamily) }
   val catalogByFamily = remember(catalog) { catalog.associateBy(GoogleFontFamily::family) }
+  // One search field at the top filters every section — built-in choices,
+  // downloaded fonts and the Google catalog — so typing a name jumps
+  // straight to it instead of scrolling past sections that cannot match.
+  val query = searchQuery.trim()
+  val searching = query.isNotBlank()
+  val choiceLabels =
+    AppFontChoice.selectable.map { choice ->
+      choice to (stringResource(choice.titleRes) to stringResource(choice.subtitleRes))
+    }
+  val filteredChoices =
+    if (!searching) {
+      choiceLabels
+    } else {
+      choiceLabels.filter { (_, labels) ->
+        labels.first.contains(query, ignoreCase = true) ||
+          labels.second.contains(query, ignoreCase = true)
+      }
+    }
+  val filteredInstalled =
+    if (!searching) {
+      installedFonts
+    } else {
+      installedFonts.filter { font ->
+        font.family.contains(query, ignoreCase = true) ||
+          catalogByFamily[font.appFamily]?.category?.contains(query, ignoreCase = true) == true
+      }
+    }
   val filteredFonts =
-    remember(catalog, searchQuery, installedSet) {
+    remember(catalog, query, installedSet) {
       catalog.filter { font ->
         font.family != BUILT_IN_FONT_FAMILY &&
           font.family !in installedSet &&
           (
-            searchQuery.isBlank() ||
-              font.family.contains(searchQuery, ignoreCase = true) ||
-              font.category.contains(searchQuery, ignoreCase = true)
+            query.isBlank() ||
+              font.family.contains(query, ignoreCase = true) ||
+              font.category.contains(query, ignoreCase = true)
           )
       }
     }
+  val noMatches =
+    searching && filteredChoices.isEmpty() && filteredInstalled.isEmpty() &&
+      filteredFonts.isEmpty() && !isLoading
 
   AppPickerSheet(
     onDismissRequest = onDismiss,
-    title = stringResource(R.string.app_font_google_fonts_title),
-    subtitle = stringResource(R.string.app_font_attribution),
+    title = stringResource(R.string.pref_appearance_app_font_title),
+    subtitle = stringResource(R.string.pref_appearance_app_font_summary_search),
     scrollContent = false,
+    // Full-height sheet: the font list gets every pixel the compact preview
+    // and search field leave, so many fonts are visible at once.
+    fixedHeight = true,
     actions = {
       TextButton(onClick = onDismiss) {
-        Text(stringResource(R.string.generic_cancel))
+        Text(stringResource(R.string.ui_done))
       }
     },
   ) {
-    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
-      FontSectionLabel(stringResource(R.string.app_font_section_app_fonts))
-      AppFontRow(
-        title = stringResource(R.string.app_font_google_sans_flex),
-        subtitle = stringResource(R.string.app_font_built_in),
-        selected = !useSystemFont && selectedFamily.isBlank(),
-        onClick = {
-          preferences.googleFontFamily.set("")
-          preferences.useSystemFont.set(false)
-          onDismiss()
-        },
+    Column(modifier = Modifier.fillMaxWidth().fillMaxHeight().padding(horizontal = 4.dp)) {
+      // Pinned compact live preview + search; the list scrolls under them.
+      FontLivePreview()
+      Spacer(Modifier.height(8.dp))
+      PlayerSheetSearchField(
+        query = searchQuery,
+        onQueryChange = { searchQuery = it },
+        placeholder = stringResource(R.string.app_font_search_hint),
       )
-      Spacer(Modifier.height(4.dp))
-      AppFontRow(
-        title = stringResource(R.string.pref_appearance_system_font_title),
-        subtitle = stringResource(R.string.pref_appearance_system_font_summary),
-        selected = useSystemFont,
-        onClick = {
-          preferences.useSystemFont.set(true)
-          onDismiss()
-        },
-      )
-      HorizontalDivider(modifier = Modifier.padding(vertical = 10.dp))
+      Spacer(Modifier.height(6.dp))
 
       LazyColumn(
-        modifier = Modifier.fillMaxWidth().heightIn(max = 460.dp),
+        modifier = Modifier.fillMaxWidth().weight(1f),
         contentPadding = PaddingValues(bottom = 8.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
       ) {
-        item(key = "downloaded-label") {
-          FontSectionLabel(stringResource(R.string.app_font_section_downloaded))
+        if (filteredChoices.isNotEmpty()) {
+          item(key = "app-fonts-label") {
+            FontSectionLabel(stringResource(R.string.app_font_section_app_fonts))
+          }
+          // Built-in cuts + Android generic families: every device, no download.
+          // Each row is typeset in its own candidate font as an instant preview.
+          items(filteredChoices, key = { "choice:${it.first.name}" }, contentType = { "font" }) { (choice, labels) ->
+            AppFontRow(
+              title = labels.first,
+              subtitle = labels.second,
+              selected = appFontChoice == choice,
+              previewFamily = choice.fontFamily(),
+              onClick = { selectChoice(choice) },
+            )
+          }
         }
-        if (installedFonts.isEmpty()) {
+        if (!searching || filteredInstalled.isNotEmpty()) {
+          item(key = "downloaded-divider") {
+            HorizontalDivider(modifier = Modifier.padding(vertical = 6.dp))
+          }
+          item(key = "downloaded-label") {
+            FontSectionLabel(stringResource(R.string.app_font_section_downloaded))
+          }
+        }
+        if (installedFonts.isEmpty() && !searching) {
           item(key = "no-downloads") {
             Text(
               text = stringResource(R.string.app_font_no_downloaded),
               style = MaterialTheme.typography.bodySmall,
-              color = MaterialTheme.colorScheme.outline,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
               modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp),
             )
           }
         } else {
-          items(installedFonts, key = { font -> "installed:${font.appFamily}" }, contentType = { "font" }) { font ->
+          items(filteredInstalled, key = { font -> "installed:${font.appFamily}" }, contentType = { "font" }) { font ->
             AppFontRow(
               title = font.family,
               subtitle = catalogByFamily[font.appFamily]?.category ?: stringResource(R.string.app_font_downloaded),
-              selected = !useSystemFont && selectedFamily == font.appFamily,
+              selected =
+                appFontChoice == AppFontChoice.Downloaded && selectedFamily == font.appFamily,
               enabled = downloadingFamily == null,
-              onClick = {
-                preferences.googleFontFamily.set(font.appFamily)
-                preferences.useSystemFont.set(false)
-                onDismiss()
-              },
+              previewFamily =
+                remember(font.appFamily) {
+                  repository
+                    .fontFile(font.appFamily)
+                    ?.let { file ->
+                      runCatching { FontFamily(Typeface.createFromFile(file)) }.getOrNull()
+                    }
+                },
+              onClick = { selectDownloaded(font.appFamily) },
               onDelete = { pendingDeletion = font },
             )
           }
         }
-        item(key = "browse-divider") {
-          HorizontalDivider(modifier = Modifier.padding(vertical = 10.dp))
+        if (!searching || filteredFonts.isNotEmpty() || isLoading || catalogFailed) {
+          item(key = "browse-divider") {
+            HorizontalDivider(modifier = Modifier.padding(vertical = 6.dp))
+          }
+          item(key = "browse-label") {
+            FontSectionLabel(stringResource(R.string.app_font_section_browse))
+          }
         }
-        item(key = "browse-label") {
-          FontSectionLabel(stringResource(R.string.app_font_section_browse))
-        }
-        item(key = "search") {
-          PlayerSheetSearchField(
-            query = searchQuery,
-            onQueryChange = { searchQuery = it },
-            placeholder = stringResource(R.string.generic_search),
-            modifier = Modifier.padding(bottom = 10.dp),
-          )
+        if (noMatches) {
+          item(key = "no-matches") {
+            Text(
+              text = stringResource(R.string.ui_no_results_found),
+              style = MaterialTheme.typography.bodyLarge,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+              modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 28.dp),
+            )
+          }
         }
         when {
           isLoading -> {
@@ -253,11 +323,11 @@ internal fun GoogleFontsSheet(
               }
             }
           }
-          filteredFonts.isEmpty() -> {
+          filteredFonts.isEmpty() && !searching -> {
             item(key = "empty") {
               Text(
                 text = stringResource(R.string.ui_no_results_found),
-                color = MaterialTheme.colorScheme.outline,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 28.dp),
               )
             }
@@ -267,7 +337,8 @@ internal fun GoogleFontsSheet(
               AppFontRow(
                 title = font.family,
                 subtitle = font.category,
-                selected = !useSystemFont && selectedFamily == font.family,
+                selected =
+                  appFontChoice == AppFontChoice.Downloaded && selectedFamily == font.family,
                 downloading = downloadingFamily == font.family,
                 enabled = downloadingFamily == null,
                 onClick = {
@@ -276,14 +347,12 @@ internal fun GoogleFontsSheet(
                   scope.launch {
                     repository.install(font.family).fold(
                       onSuccess = {
-                        preferences.googleFontFamily.set(font.family)
+                        selectDownloaded(font.family)
                         preferences.googleFontRevision.set(preferences.googleFontRevision.get() + 1)
-                        preferences.useSystemFont.set(false)
                         installedFonts =
                           withContext(Dispatchers.IO) {
                             repository.installedFonts(font.family)
                           }
-                        onDismiss()
                       },
                       onFailure = { downloadFailedFamily = font.family },
                     )
@@ -311,12 +380,79 @@ internal fun GoogleFontsSheet(
 @Composable
 private fun FontSectionLabel(text: String) {
   Text(
-    text = text,
-    style = MaterialTheme.typography.labelLarge,
+    text = text.uppercase(),
+    style = OndaliraText.eyebrow,
     color = MaterialTheme.colorScheme.primary,
-    fontWeight = FontWeight.SemiBold,
     modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
   )
+}
+
+/**
+ * The live preview: the exact semantic hierarchy used across the app (page
+ * title, card title, meta line, chip) in the currently applied font and
+ * the current light/dark/glass colors. Selecting a row re-typesets this card
+ * and the whole app behind the sheet instantly.
+ */
+@Composable
+private fun FontLivePreview() {
+  // Compact by design: the preview proves the font (page title, card title,
+  // meta, chip — the app's real hierarchy) in ~96dp so the list below keeps
+  // most of the sheet and many fonts stay visible at once.
+  Surface(
+    shape = RoundedCornerShape(20.dp),
+    color = MaterialTheme.colorScheme.surfaceContainer,
+    modifier = Modifier.fillMaxWidth(),
+  ) {
+    Row(
+      modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+      verticalAlignment = Alignment.CenterVertically,
+    ) {
+      Column(
+        modifier = Modifier.weight(1f),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+      ) {
+        Text(
+          text = stringResource(R.string.app_font_preview_title).uppercase(),
+          style = OndaliraText.eyebrow,
+          color = MaterialTheme.colorScheme.primary,
+          maxLines = 1,
+        )
+        Text(
+          text = stringResource(R.string.app_font_preview_page),
+          style = OndaliraText.pageTitle.copy(fontSize = 24.sp, lineHeight = 28.sp),
+          color = MaterialTheme.colorScheme.onSurface,
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+          text = stringResource(R.string.app_font_preview_card),
+          style = OndaliraText.cardTitle,
+          color = MaterialTheme.colorScheme.onSurface,
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+          text = stringResource(R.string.app_font_preview_meta),
+          style = OndaliraText.cardMeta,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
+        )
+      }
+      Spacer(Modifier.width(10.dp))
+      Surface(
+        shape = RoundedCornerShape(50),
+        color = MaterialTheme.colorScheme.primaryContainer,
+      ) {
+        Text(
+          text = stringResource(R.string.app_font_preview_chip),
+          style = OndaliraText.chipLabel,
+          color = MaterialTheme.colorScheme.onPrimaryContainer,
+          modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+        )
+      }
+    }
+  }
 }
 
 @Composable
@@ -328,6 +464,7 @@ private fun AppFontRow(
   modifier: Modifier = Modifier,
   downloading: Boolean = false,
   enabled: Boolean = true,
+  previewFamily: FontFamily? = null,
   onDelete: (() -> Unit)? = null,
 ) {
   Surface(
@@ -340,10 +477,12 @@ private fun AppFontRow(
       } else {
         MaterialTheme.colorScheme.surfaceContainerLow
       },
-    modifier = modifier.fillMaxWidth().heightIn(min = 64.dp),
+    // Dense but readable: ~54dp rows so 6-8 fonts share the screen, with the
+    // font name itself large and clear in its own candidate face.
+    modifier = modifier.fillMaxWidth().heightIn(min = 54.dp),
   ) {
     Row(
-      modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
+      modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 5.dp),
       verticalAlignment = Alignment.CenterVertically,
     ) {
       if (downloading) {
@@ -355,22 +494,37 @@ private fun AppFontRow(
       }
       Spacer(Modifier.width(4.dp))
       Column(modifier = Modifier.weight(1f)) {
+        // The candidate font typesets its own row: what you see is the choice.
         Text(
           text = title,
-          style = MaterialTheme.typography.bodyMedium,
-          fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+          style =
+            OndaliraText.cardTitle.copy(fontSize = 19.sp, lineHeight = 23.sp),
+          fontFamily = previewFamily,
+          color = MaterialTheme.colorScheme.onSurface,
           maxLines = 1,
           overflow = TextOverflow.Ellipsis,
         )
         if (subtitle.isNotBlank()) {
           Text(
             text = subtitle,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.outline,
-            maxLines = 2,
+            style = OndaliraText.cardMeta.copy(fontSize = 12.5.sp, lineHeight = 15.sp),
+            fontFamily = previewFamily,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
             overflow = TextOverflow.Ellipsis,
           )
         }
+      }
+      if (previewFamily != null) {
+        Text(
+          text = stringResource(R.string.app_font_sample),
+          style =
+            MaterialTheme.typography.titleMedium.copy(fontSize = 15.sp, lineHeight = 18.sp),
+          fontFamily = previewFamily,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+          maxLines = 1,
+          modifier = Modifier.padding(horizontal = 6.dp),
+        )
       }
       if (onDelete != null) {
         IconButton(onClick = onDelete, enabled = enabled) {

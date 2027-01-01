@@ -65,7 +65,7 @@ internal class AudioReactiveSmoother {
         highMid = approach(current.highMid, target.highMid, dt, 0.080f, 0.26f),
         treble = approach(current.treble, target.treble, dt, 0.090f, 0.28f),
         centroid = approach(current.centroid, target.centroid, dt, 0.250f, 0.38f),
-        beat = approach(current.beat, target.beat, dt, 0.020f, 0.14f),
+        beat = approach(current.beat, target.beat, dt, 0.012f, 0.11f),
         spectralFlux = approach(current.spectralFlux, target.spectralFlux, dt, 0.025f, 0.16f),
       )
     return current

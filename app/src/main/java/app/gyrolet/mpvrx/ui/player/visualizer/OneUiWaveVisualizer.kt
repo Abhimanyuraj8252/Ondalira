@@ -147,7 +147,7 @@ internal fun WaveVisualizerOverlay(
         outputVolume +=
           (volumeTarget - outputVolume) * min(1f, dt * 8f)
         beatPulse *= exp(-6f * dt)
-        val beatActive = features.beat >= 0.5f
+        val beatActive = features.beat >= 0.38f // graded envelope: soft hits count too
         if (beatActive && !beatWasActive) {
           beatPulse = 1f
           lowPhase += 0.10f * outputVolume

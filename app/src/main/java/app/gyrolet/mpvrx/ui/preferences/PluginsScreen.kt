@@ -13,6 +13,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -50,11 +51,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import app.gyrolet.mpvrx.BuildConfig
 import app.gyrolet.mpvrx.R
 import app.gyrolet.mpvrx.preferences.AdvancedPreferences
@@ -62,6 +61,13 @@ import app.gyrolet.mpvrx.preferences.AppearancePreferences
 import app.gyrolet.mpvrx.preferences.preference.collectAsState
 import app.gyrolet.mpvrx.presentation.components.AppAlertDialog as AlertDialog
 import app.gyrolet.mpvrx.presentation.components.AppDialogTextButton as TextButton
+import app.gyrolet.mpvrx.presentation.components.AppBulletList
+import app.gyrolet.mpvrx.presentation.components.AppCodeBlock
+import app.gyrolet.mpvrx.presentation.components.AppKeyValue
+import app.gyrolet.mpvrx.presentation.components.AppNotice
+import app.gyrolet.mpvrx.presentation.components.AppSectionHeader
+import app.gyrolet.mpvrx.presentation.components.AppSecondaryText
+import app.gyrolet.mpvrx.presentation.components.AppTagFlow
 import app.gyrolet.mpvrx.presentation.components.AppTextField
 import app.gyrolet.mpvrx.ui.components.AppToast
 import app.gyrolet.mpvrx.ui.components.IconSwitch
@@ -208,7 +214,7 @@ object PluginsScreen : ScrollableSettingsScreen {
         // JSON in a script-named file falls through to API 1 below.
         val api1 = runCatching { ActionPackage.read(bytes) }.getOrNull()
         if (api1 != null) {
-          pendingApi1Action = api1 to "$origin · ${bytes.size} bytes\nSHA-256 · $digest"
+          pendingApi1Action = api1 to "$origin · ${bytes.size} bytes\nSHA-256 · ${digest.chunked(8).joinToString(" ")}"
           failed = false
           return
         }
@@ -224,7 +230,7 @@ object PluginsScreen : ScrollableSettingsScreen {
         staged.delete()
         val api1 = runCatching { ActionPackage.read(bytes) }.getOrNull()
         if (api1 != null) {
-          pendingApi1Action = api1 to "$origin · ${bytes.size} bytes\nSHA-256 · $digest"
+          pendingApi1Action = api1 to "$origin · ${bytes.size} bytes\nSHA-256 · ${digest.chunked(8).joinToString(" ")}"
           failed = false
           return
         }
@@ -398,11 +404,11 @@ object PluginsScreen : ScrollableSettingsScreen {
         onDismissRequest = { urlDialogOpen = false },
         title = { Text("Import Plugin from URL") },
         text = {
-          Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(
-              "Enter a clean HTTPS raw.githubusercontent.com URL ending in .vqp, .json, .lua, .js, or .mjs. Redirects are blocked and packages always install disabled for review.",
-              style = MaterialTheme.typography.bodySmall,
-              color = cs.onSurfaceVariant,
+          Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            AppBulletList(
+              "Source" to "A clean HTTPS raw.githubusercontent.com URL.",
+              "File types" to ".vqp, .json, .lua, .js or .mjs.",
+              "Safety" to "Redirects are blocked, and packages always install disabled for your review.",
             )
             AppTextField(
               value = urlInput,
@@ -449,26 +455,28 @@ object PluginsScreen : ScrollableSettingsScreen {
         scrollableBody = true,
         title = { Text("Review API 1 Plugin") },
         text = {
-          Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(action.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            SelectionContainer {
-              Text(info, style = MaterialTheme.typography.labelSmall, fontFamily = FontFamily.Monospace, color = cs.onSurfaceVariant, softWrap = true)
-            }
-            Text("Operation: ${action.operation}  ·  ID: ${action.id}", style = MaterialTheme.typography.bodySmall)
-            if (action.script) {
-              Text(
-                "Runs inside AndroidX JavaScriptSandbox (32 MiB heap · 750 ms timeout). Review source before enabling:",
-                style = MaterialTheme.typography.bodySmall,
-                color = cs.primary,
-              )
-              Surface(shape = RoundedCornerShape(12.dp), color = cs.surfaceContainerHigh, modifier = Modifier.fillMaxWidth()) {
-                SelectionContainer {
-                  Text(action.source.orEmpty(), style = MaterialTheme.typography.labelSmall, fontFamily = FontFamily.Monospace, softWrap = true,
-                    modifier = Modifier.padding(10.dp).heightIn(max = 200.dp).verticalScroll(rememberScrollState()))
-                }
+          Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+              Text(action.title, style = app.gyrolet.mpvrx.ui.theme.OndaliraText.cardTitle, color = cs.onSurface)
+              SelectionContainer {
+                Text(info, style = app.gyrolet.mpvrx.ui.theme.OndaliraText.codeText, color = cs.onSurfaceVariant, softWrap = true)
               }
             }
-            Text("Installs DISABLED by default. No silent activation.", style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
+            AppKeyValue("Operation", action.operation)
+            AppKeyValue("ID", action.id, monospace = true)
+            if (action.script) {
+              AppNotice(
+                "Runs inside AndroidX JavaScriptSandbox — 32 MiB heap, 750 ms timeout. " +
+                  "Review the source before enabling.",
+              )
+              AppCodeBlock(
+                title = "Action source",
+                code = action.source.orEmpty(),
+                language = "JavaScript",
+                maxHeight = 220.dp,
+              )
+            }
+            AppNotice("Installs disabled by default. No silent activation.")
           }
         },
         confirmButton = {
@@ -509,34 +517,59 @@ object PluginsScreen : ScrollableSettingsScreen {
         scrollableBody = true,
         title = { Text("Review Plugin Bundle") },
         text = {
-          Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(m.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            Text("${m.id}  ·  v${m.version}  ·  ${m.runtime}", style = MaterialTheme.typography.labelSmall, color = cs.primary)
-            if (!BundleActions.supported(m)) {
-              PluginImportOnlyBadge()
+          Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+              Text(m.name, style = app.gyrolet.mpvrx.ui.theme.OndaliraText.cardTitle, color = cs.onSurface)
               Text(
-                "This bundle can be imported and inspected, but Ondalira will not execute it: its runtime or requested permissions have no in-app execution support.",
-                style = MaterialTheme.typography.bodySmall,
-                color = cs.error,
+                "${m.id}  ·  v${m.version}  ·  ${m.runtime}",
+                style = app.gyrolet.mpvrx.ui.theme.OndaliraText.cardMeta,
+                color = cs.primary,
               )
             }
-            Text("Source: ${candidate.bundle.sourceLabel}  ·  ${candidate.bundle.sizeBytes} bytes", style = MaterialTheme.typography.bodySmall)
+            if (!BundleActions.supported(m)) {
+              PluginImportOnlyBadge()
+              AppNotice(
+                "This bundle can be imported and inspected, but Ondalira will not " +
+                  "execute it: its runtime or requested permissions have no in-app " +
+                  "execution support.",
+                error = true,
+              )
+            }
+            AppKeyValue("Source", candidate.bundle.sourceLabel)
+            AppKeyValue("Size", "${candidate.bundle.sizeBytes} bytes")
             PluginHashText("SHA-256", candidate.bundle.sha256)
-            Text("Files (${candidate.bundle.files.size}): ${candidate.bundle.files.joinToString()}", style = MaterialTheme.typography.bodySmall)
-            Text(
-              "Requested Permissions (${m.permissions.size}): ${if (m.permissions.isEmpty()) "None" else m.permissions.joinToString()}",
-              style = MaterialTheme.typography.bodySmall,
-              color = cs.onSurface,
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+              Text(
+                "FILES (${candidate.bundle.files.size})",
+                style = app.gyrolet.mpvrx.ui.theme.OndaliraText.eyebrow,
+                color = cs.onSurfaceVariant,
+              )
+              AppTagFlow(candidate.bundle.files)
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+              Text(
+                "REQUESTED PERMISSIONS (${m.permissions.size})",
+                style = app.gyrolet.mpvrx.ui.theme.OndaliraText.eyebrow,
+                color = cs.onSurfaceVariant,
+              )
+              AppTagFlow(m.permissions.ifEmpty { listOf("None") })
+            }
             if (m.allowedDomains.isNotEmpty()) {
-              Text("Allowed Domains: ${m.allowedDomains.joinToString()}", style = MaterialTheme.typography.bodySmall)
+              Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                Text(
+                  "ALLOWED DOMAINS",
+                  style = app.gyrolet.mpvrx.ui.theme.OndaliraText.eyebrow,
+                  color = cs.onSurfaceVariant,
+                )
+                AppTagFlow(m.allowedDomains)
+              }
             }
             if (existingBundle != null && consentDiff != null) {
-              Text(
+              AppNotice(
                 when {
                   installPlan.samePackage ->
-                    "Already installed: v${existingBundle.manifest.version} (identical package). " +
-                      "Reinstalling changes nothing."
+                    "Already installed: v${existingBundle.manifest.version} (identical " +
+                      "package). Reinstalling changes nothing."
                   consentDiff.isDowngrade ->
                     "Downgrade: v${consentDiff.fromVersion} → v${consentDiff.toVersion}. " +
                       "It will install disabled; the current version is kept for rollback."
@@ -544,56 +577,54 @@ object PluginsScreen : ScrollableSettingsScreen {
                     "Update: v${consentDiff.fromVersion} → v${consentDiff.toVersion}. " +
                       "The current version is kept — you can roll back from the plugin details."
                 },
-                style = MaterialTheme.typography.bodySmall,
-                color = if (consentDiff.isDowngrade) cs.error else cs.primary,
+                error = consentDiff.isDowngrade,
               )
               if (consentDiff.addedPermissions.isNotEmpty()) {
-                Text(
-                  "NEW permissions in this update: ${consentDiff.addedPermissions.joinToString()}. " +
-                    "They are not granted automatically — the plugin stays disabled until you allow it again.",
-                  style = MaterialTheme.typography.bodySmall,
-                  color = cs.error,
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                  AppNotice(
+                    "New permissions in this update. They are not granted " +
+                      "automatically — the plugin stays disabled until you allow it again.",
+                    error = true,
+                  )
+                  AppTagFlow(consentDiff.addedPermissions)
+                }
               }
               if (consentDiff.addedDomains.isNotEmpty()) {
-                Text(
-                  "NEW network domains in this update: ${consentDiff.addedDomains.joinToString()}. " +
-                    "Consent is required again before the plugin can run.",
-                  style = MaterialTheme.typography.bodySmall,
-                  color = cs.error,
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                  AppNotice(
+                    "New network domains in this update. Consent is required " +
+                      "again before the plugin can run.",
+                    error = true,
+                  )
+                  AppTagFlow(consentDiff.addedDomains)
+                }
               }
               if (consentDiff.removedPermissions.isNotEmpty()) {
-                Text(
-                  "Permissions removed by this update: ${consentDiff.removedPermissions.joinToString()}",
-                  style = MaterialTheme.typography.bodySmall,
-                  color = cs.onSurfaceVariant,
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                  Text(
+                    "PERMISSIONS REMOVED BY THIS UPDATE",
+                    style = app.gyrolet.mpvrx.ui.theme.OndaliraText.eyebrow,
+                    color = cs.onSurfaceVariant,
+                  )
+                  AppTagFlow(consentDiff.removedPermissions)
+                }
               }
             }
-            Text("Entry Preview (${m.entry}):", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
-            Surface(shape = RoundedCornerShape(12.dp), color = cs.surfaceContainerHigh, modifier = Modifier.fillMaxWidth()) {
-              SelectionContainer {
-                Text(
-                  candidate.bundle.entryPreview,
-                  style = MaterialTheme.typography.labelSmall,
-                  fontFamily = FontFamily.Monospace,
-                  softWrap = true,
-                  modifier = Modifier.padding(10.dp).heightIn(max = 200.dp).verticalScroll(rememberScrollState()),
-                )
-              }
-            }
-            Text(
+            AppCodeBlock(
+              title = "Entry preview",
+              code = candidate.bundle.entryPreview,
+              language = m.entry,
+              maxHeight = 220.dp,
+            )
+            AppNotice(
               when {
-                existingBundle == null -> "Installs DISABLED with permissions set to Deny."
+                existingBundle == null -> "Installs disabled, with permissions set to Deny."
                 installPlan.samePackage -> "Identical package: enabled state and permissions stay as they are."
                 installPlan.pendingConsent.isNotEmpty() ->
-                  "Updates DISABLED with permissions set to Deny until you consent to the new items above."
+                  "Updates disabled, with permissions set to Deny, until you consent to the new items above."
                 installPlan.enabled -> "No new permissions: it stays enabled with your existing grant."
                 else -> "No new permissions: your existing grant state is kept."
               },
-              style = MaterialTheme.typography.labelSmall,
-              color = cs.onSurfaceVariant,
             )
           }
         },
@@ -658,21 +689,23 @@ object PluginsScreen : ScrollableSettingsScreen {
         scrollableBody = true,
         title = { Text("Import Legacy mpv Script") },
         text = {
-          Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(candidate.fileName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            Text("Source: ${candidate.origin}  ·  ${candidate.bytes.size} bytes", style = MaterialTheme.typography.bodySmall)
+          Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(candidate.fileName, style = app.gyrolet.mpvrx.ui.theme.OndaliraText.cardTitle, color = cs.onSurface)
+            AppKeyValue("Source", candidate.origin)
+            AppKeyValue("Size", "${candidate.bytes.size} bytes")
             PluginHashText("SHA-256", candidate.sha256)
-            Text(
-              "Trust warning: Legacy mpv Lua/JS scripts run inside libmpv outside the Ondalira JS sandbox. Only import scripts you trust and enable them separately in Developer → Legacy Scripts.",
-              style = MaterialTheme.typography.bodySmall,
-              color = cs.error,
+            AppNotice(
+              "Trust warning: legacy mpv Lua/JS scripts run inside libmpv, outside " +
+                "the Ondalira JS sandbox. Only import scripts you trust, and enable " +
+                "them separately in Developer → Legacy Scripts.",
+              error = true,
             )
-            Surface(shape = RoundedCornerShape(12.dp), color = cs.surfaceContainerHigh, modifier = Modifier.fillMaxWidth()) {
-              SelectionContainer {
-                Text(candidate.sourcePreview, style = MaterialTheme.typography.labelSmall, fontFamily = FontFamily.Monospace, softWrap = true,
-                  modifier = Modifier.padding(10.dp).heightIn(max = 200.dp).verticalScroll(rememberScrollState()))
-              }
-            }
+            AppCodeBlock(
+              title = "Script preview",
+              code = candidate.sourcePreview,
+              language = candidate.fileName.substringAfterLast('.', "script"),
+              maxHeight = 220.dp,
+            )
           }
         },
         confirmButton = {
@@ -776,11 +809,212 @@ object PluginsScreen : ScrollableSettingsScreen {
           .fillMaxSize()
           .settingsScaffoldPadding(padding)
           .verticalScroll(rememberScrollState())
-          .padding(horizontal = 16.dp, vertical = 14.dp),
+          .padding(horizontal = SettingsLayout.horizontalMargin, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
       ) {
         val glass = app.gyrolet.mpvrx.ui.theme.LocalSoftGlassActive.current
-        // Ref #4 4-column segmented icon+label bar: Installed | Discover | Dev | Recovery
+        // ── 1 · Create a plugin (compact: header, steps pill, actions) ──
+        // Was a tall card with three long step paragraphs; the detail lives
+        // in the Plugin guide and Studio, so the card only needs the shape
+        // of the flow and the three actions, arranged tight.
+        Surface(
+          shape = RoundedCornerShape(20.dp),
+          color = cs.primaryContainer,
+          contentColor = cs.onPrimaryContainer,
+          modifier = Modifier.fillMaxWidth(),
+        ) {
+          Column(
+            Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+          ) {
+            Row(
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+              Surface(
+                shape = androidx.compose.foundation.shape.CircleShape,
+                color = cs.primary,
+                contentColor = cs.onPrimary,
+                modifier = Modifier.size(40.dp),
+              ) {
+                Box(contentAlignment = Alignment.Center) {
+                  Icon(
+                    Icons.RoundedFilled.Add,
+                    contentDescription = null,
+                    modifier = Modifier.size(21.dp),
+                  )
+                }
+              }
+              Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                Text(
+                  "Create a plugin",
+                  style = app.gyrolet.mpvrx.ui.theme.OndaliraText.cardTitle,
+                  maxLines = 1,
+                  softWrap = false,
+                  overflow = TextOverflow.Visible,
+                )
+                Text(
+                  "Your own button, card or dialog anywhere in the app. No code needed.",
+                  style = app.gyrolet.mpvrx.ui.theme.OndaliraText.rowSummary,
+                  color = cs.onPrimaryContainer.copy(alpha = 0.88f),
+                )
+              }
+            }
+            // The whole flow in one pill: 1 Pick a place · 2 Design · 3 Install
+            Surface(
+              shape = androidx.compose.foundation.shape.CircleShape,
+              color = cs.surface.copy(alpha = 0.55f),
+              contentColor = cs.onSurface,
+              modifier = Modifier.fillMaxWidth(),
+            ) {
+              Row(
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically,
+              ) {
+                listOf("Pick a place", "Design it", "Install").forEachIndexed { index, step ->
+                  if (index > 0) {
+                    Text(
+                      "\u00b7",
+                      style = MaterialTheme.typography.labelLarge,
+                      fontWeight = FontWeight.ExtraBold,
+                      color = cs.onSurfaceVariant,
+                    )
+                  }
+                  Row(
+                    modifier = Modifier.weight(step.length + 4f),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically,
+                  ) {
+                    Text(
+                      "${index + 1} ",
+                      style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+                      fontWeight = FontWeight.ExtraBold,
+                      color = cs.primary,
+                      maxLines = 1,
+                      softWrap = false,
+                    )
+                    Text(
+                      step,
+                      style = MaterialTheme.typography.labelLarge,
+                      fontWeight = FontWeight.Bold,
+                      maxLines = 1,
+                      softWrap = false,
+                      overflow = TextOverflow.Visible,
+                    )
+                  }
+                }
+              }
+            }
+            Button(
+              onClick = { stack.navigateTo(PluginStudioScreen()) },
+              modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            ) {
+              Text(
+                "Create plugin in Plugin Studio",
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Visible,
+              )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+              // Unequal weights + tighter padding: "Browse extension IDs" was
+              // truncating to "Browse extens..." in an equal half.
+              FilledTonalButton(
+                onClick = { stack.navigateTo(ExtensionCatalogScreen) },
+                modifier = Modifier.weight(1.35f).heightIn(min = 44.dp),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+              ) {
+                Text(
+                  "Browse extension IDs",
+                  style = MaterialTheme.typography.labelLarge,
+                  fontWeight = FontWeight.Bold,
+                  maxLines = 1,
+                  softWrap = false,
+                  overflow = TextOverflow.Visible,
+                )
+              }
+              FilledTonalButton(
+                onClick = { guideOpen = true },
+                modifier = Modifier.weight(1f).heightIn(min = 44.dp),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+              ) {
+                Text(
+                  "Plugin guide",
+                  style = MaterialTheme.typography.labelLarge,
+                  fontWeight = FontWeight.Bold,
+                  maxLines = 1,
+                  softWrap = false,
+                  overflow = TextOverflow.Visible,
+                )
+              }
+            }
+          }
+        }
+
+        // ── 2 · Developer tools (one row each, one line on what it does) ──
+        AppSectionHeader(
+          "Developer tools",
+          subtitle = "Build, inspect and understand plugins.",
+          modifier = Modifier.padding(top = 8.dp),
+        )
+        Surface(
+          onClick = { stack.navigateTo(DeveloperModeScreen) },
+          shape = RoundedCornerShape(20.dp),
+          color = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardColor(elevated = true, glass = glass),
+          border = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardBorder(glass = glass),
+          modifier = Modifier.fillMaxWidth(),
+        ) {
+          Row(
+            Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+          ) {
+            Icon(Icons.RoundedFilled.Code, contentDescription = null, modifier = Modifier.size(24.dp), tint = cs.primary)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+              Text("Developer Mode", style = app.gyrolet.mpvrx.ui.theme.OndaliraText.cardTitle, color = cs.onSurface)
+              Text(
+                "Inspector, Plugin Studio, extension IDs and diagnostics in one place.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = cs.onSurfaceVariant,
+              )
+            }
+            Icon(Icons.RoundedFilled.ChevronRight, contentDescription = null, modifier = Modifier.size(24.dp), tint = cs.onSurfaceVariant)
+          }
+        }
+        Surface(
+          onClick = { stack.navigateTo(ExtensionInfoScreen) },
+          shape = RoundedCornerShape(20.dp),
+          color = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardColor(elevated = true, glass = glass),
+          border = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardBorder(glass = glass),
+          modifier = Modifier.fillMaxWidth(),
+        ) {
+          Row(
+            Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+          ) {
+            Icon(Icons.RoundedFilled.MenuBook, contentDescription = null, modifier = Modifier.size(24.dp), tint = cs.primary)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+              Text("Plugin Developer Guide", style = app.gyrolet.mpvrx.ui.theme.OndaliraText.cardTitle, color = cs.onSurface)
+              Text(
+                "Formats, permissions, events and security rules, explained simply.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = cs.onSurfaceVariant,
+              )
+            }
+            Icon(Icons.RoundedFilled.ChevronRight, contentDescription = null, modifier = Modifier.size(24.dp), tint = cs.onSurfaceVariant)
+          }
+        }
+
+        // ── 3 · My Plugins (installed, discover/import, legacy, recovery) ──
+        AppSectionHeader(
+          "My Plugins",
+          subtitle = "Installed plugins, importing new ones, legacy scripts and recovery.",
+          modifier = Modifier.padding(top = 8.dp),
+        )
+
+        // Segmented tabs: My Plugins | Discover | Developer | Recovery
         Surface(
           shape = RoundedCornerShape(18.dp),
           color = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardColor(elevated = false, glass = glass),
@@ -792,7 +1026,7 @@ object PluginsScreen : ScrollableSettingsScreen {
             horizontalArrangement = Arrangement.spacedBy(4.dp),
           ) {
             listOf(
-              "Installed" to Icons.RoundedFilled.CheckCircle,
+              "My Plugins" to Icons.RoundedFilled.CheckCircle,
               "Discover" to Icons.RoundedFilled.FileDownload,
               "Developer" to Icons.RoundedFilled.Code,
               "Recovery" to Icons.RoundedFilled.Settings,
@@ -814,7 +1048,7 @@ object PluginsScreen : ScrollableSettingsScreen {
                   Text(
                     text = label,
                     style = MaterialTheme.typography.labelSmall,
-                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                    fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                   )
@@ -824,51 +1058,6 @@ object PluginsScreen : ScrollableSettingsScreen {
           }
         }
 
-        // Compact 1-line platform strip with 1-tap Developer Guide button
-        Row(
-          modifier = Modifier.fillMaxWidth(),
-          verticalAlignment = Alignment.CenterVertically,
-          horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-          Text(
-            "Sandboxed JS · V2 .vqp · Legacy scripts",
-            style = MaterialTheme.typography.bodySmall,
-            color = cs.onSurfaceVariant,
-            modifier = Modifier.weight(1f),
-          )
-          Surface(
-            onClick = { guideOpen = true },
-            shape = androidx.compose.foundation.shape.CircleShape,
-            color = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardColor(elevated = true, glass = glass),
-            border = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardBorder(selected = false, glass = glass),
-          ) {
-            Row(
-              modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-              verticalAlignment = Alignment.CenterVertically,
-              horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-              Icon(Icons.RoundedFilled.Info, null, Modifier.size(14.dp), tint = cs.primary)
-              Text("Guide", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, color = cs.primary)
-            }
-          }
-        }
-
-        // Extension platform entries: Studio (no-code/low-code/code),
-        // full extension-point catalog, and the developer guide page.
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-          Button(
-            onClick = { stack.navigateTo(PluginStudioScreen()) },
-            modifier = Modifier.weight(1f),
-          ) { Text("Plugin Studio", maxLines = 1) }
-          FilledTonalButton(
-            onClick = { stack.navigateTo(ExtensionCatalogScreen) },
-            modifier = Modifier.weight(1f),
-          ) { Text("All Extension IDs", maxLines = 1) }
-          FilledTonalButton(
-            onClick = { stack.navigateTo(ExtensionInfoScreen) },
-            modifier = Modifier.weight(1f),
-          ) { Text("Dev Guide", maxLines = 1) }
-        }
         PluginContributionHost("plugins.top")
         // User placement: pin/move/reorder/hide plugin UI elements (reversible).
         PluginUiPlacementManager()
@@ -890,7 +1079,7 @@ object PluginsScreen : ScrollableSettingsScreen {
                 horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
               ) {
                 Icon(Icons.RoundedFilled.FileDownload, null, Modifier.size(17.dp), tint = cs.primary)
-                Text("Import Plugin", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = cs.onSurface)
+                Text("Import from file", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = cs.onSurface)
               }
             }
             Surface(
@@ -912,7 +1101,7 @@ object PluginsScreen : ScrollableSettingsScreen {
                 horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
               ) {
                 Icon(Icons.RoundedFilled.Language, null, Modifier.size(17.dp), tint = cs.tertiary)
-                Text("From URL", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = cs.onSurface)
+                Text("Import from URL", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = cs.onSurface)
               }
             }
           }
@@ -920,19 +1109,7 @@ object PluginsScreen : ScrollableSettingsScreen {
 
         if (busy) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
         if (statusMessage.isNotBlank()) {
-          Surface(
-            shape = RoundedCornerShape(14.dp),
-            color = if (failed) cs.errorContainer.copy(alpha = 0.35f) else cs.surfaceContainerHigh,
-            border = BorderStroke(0.8.dp, if (failed) cs.error.copy(alpha = 0.45f) else cs.outlineVariant.copy(alpha = 0.28f)),
-            modifier = Modifier.fillMaxWidth(),
-          ) {
-            Text(
-              statusMessage,
-              style = MaterialTheme.typography.bodySmall,
-              color = if (failed) cs.error else cs.onSurface,
-              modifier = Modifier.padding(12.dp),
-            )
-          }
+          AppNotice(statusMessage, error = failed)
         }
 
         when (activeTab) {
@@ -985,8 +1162,23 @@ object PluginsScreen : ScrollableSettingsScreen {
               }
             }
 
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
-              Text("Show shortcut in folder toolbar", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+            Row(
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(12.dp),
+              modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 6.dp),
+            ) {
+              Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                  "Show shortcut in folder toolbar",
+                  style = app.gyrolet.mpvrx.ui.theme.OndaliraText.rowTitle,
+                  color = cs.onSurface,
+                )
+                Text(
+                  "Quick access to Plugins from the folder screen.",
+                  style = app.gyrolet.mpvrx.ui.theme.OndaliraText.rowSummary,
+                  color = cs.onSurfaceVariant,
+                )
+              }
               IconSwitch(checked = shortcut, onCheckedChange = { appearance.showPluginsShortcut.set(it) })
             }
           }
@@ -997,33 +1189,72 @@ object PluginsScreen : ScrollableSettingsScreen {
             CatalogPanel(query, api1Entries) { action, catalog ->
               pendingApi1Action = action to "Verified publisher · ${catalog.signer}\nRevision ${catalog.revision}"
             }
-            PluginGroup("Install Requirements & Contract") {
-              Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("• API 1 Action (.vqp / .json, no fixed size cap): Runs sandboxed in JavaScriptSandbox.", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
-                Text("• V2 Bundle (.vqp / .zip, no fixed size cap): Requires manifest.json + entry module (js-module, lua-restricted, theme-json, recipe-json, wasm). Executable binaries (.so/.dex/.apk/.jar/.sh) are strictly blocked.", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
-                Text("• Legacy Scripts (.lua / .js / .mjs, no fixed size cap): Saved to scripts/ for explicit activation in Developer → Legacy Scripts.", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+            PluginGroup(
+              "Install Requirements & Contract",
+              subtitle = "What each package type needs before it can run.",
+            ) {
+              Column(modifier = Modifier.padding(16.dp)) {
+                AppBulletList(
+                  "API 1 Action" to
+                    ".vqp / .json, no fixed size cap. Runs sandboxed in JavaScriptSandbox.",
+                  "V2 Bundle" to
+                    ".vqp / .zip, no fixed size cap. Needs manifest.json + an entry module " +
+                    "(js-module, lua-restricted, theme-json, recipe-json or wasm). " +
+                    "Executable binaries (.so / .dex / .apk / .jar / .sh) are strictly blocked.",
+                  "Legacy Scripts" to
+                    ".lua / .js / .mjs, no fixed size cap. Saved to scripts/ and activated " +
+                    "only by you, in Developer → Legacy Scripts.",
+                )
               }
             }
           }
 
           // ── TAB 2: DEVELOPER & LEGACY SCRIPTS ──────────────────────────
           2 -> {
-            PluginGroup("Legacy mpv Scripts & Config (Separate Trust Zone)") {
+            PluginGroup(
+              "Legacy mpv Scripts & Config",
+              subtitle = "Separate trust zone — these run outside the plugin sandbox.",
+            ) {
               PluginRow("Lua & JS Scripts Manager", Icons.RoundedFilled.Code) { stack.navigateTo(LuaScriptsScreen) }
-              HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+              HorizontalDivider(
+                Modifier.padding(start = 64.dp, end = 16.dp),
+                color = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.dividerColor(),
+              )
               PluginRow("Script Editor", Icons.RoundedFilled.Edit) { stack.navigateTo(LuaScriptEditorScreen(scriptName = null)) }
-              HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+              HorizontalDivider(
+                Modifier.padding(start = 64.dp, end = 16.dp),
+                color = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.dividerColor(),
+              )
               PluginRow("mpv.conf Editor", Icons.RoundedFilled.Settings) { stack.navigateTo(ConfigEditorScreen(ConfigEditorScreen.ConfigType.MPV_CONF)) }
-              HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+              HorizontalDivider(
+                Modifier.padding(start = 64.dp, end = 16.dp),
+                color = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.dividerColor(),
+              )
               PluginRow("input.conf Editor", Icons.RoundedFilled.Settings) { stack.navigateTo(ConfigEditorScreen(ConfigEditorScreen.ConfigType.INPUT_CONF)) }
             }
-            PluginGroup("Runtime Compatibility Matrix (Host API 1)") {
-              Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("• API 1 JavaScript Sandbox: Supported (AndroidX JavaScriptSandbox, 32 MiB heap, 750 ms deadline)", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
-                Text("• Signed Action Catalogs: Supported (RSA-3072 SHA256withRSA, pinned SHA-256 fingerprint, anti-downgrade)", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
-                Text("• V2 Bundles: bookmark recipes and sandboxed js-module actions/events (player.more/player.panel in the More sheet, player.chapters in Chapters; mediated network.request gated by manifest allowedDomains). Archive validation (zip-slip, bomb, collision, binary payload rejection)", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
-                Text("• Legacy mpv Lua / JS: Supported (outside sandbox — explicit user enable required)", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
-                Text("• TypeScript / Lua-SDK / WASM / AIDL Companion: Starter SDK contracts only under sdk/samples/ — import/contract only, not executed in-app (legacy mpv Lua above is the separate Developer trust zone)", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+            PluginGroup(
+              "Runtime Compatibility Matrix",
+              subtitle = "Host API 1 — what actually executes, and what is contract-only.",
+            ) {
+              Column(modifier = Modifier.padding(16.dp)) {
+                AppBulletList(
+                  "API 1 JavaScript Sandbox · Supported" to
+                    "AndroidX JavaScriptSandbox, 32 MiB heap, 750 ms deadline.",
+                  "Signed Action Catalogs · Supported" to
+                    "RSA-3072 (SHA256withRSA), pinned SHA-256 fingerprint, anti-downgrade.",
+                  "V2 Bundles · Supported" to
+                    "Bookmark recipes and sandboxed js-module actions/events — " +
+                    "player.more / player.panel in the More sheet, player.chapters in " +
+                    "Chapters. Network requests are host-mediated and gated by the " +
+                    "manifest allowedDomains. Archives are validated for zip-slip, " +
+                    "bombs, collisions and binary payloads.",
+                  "Legacy mpv Lua / JS · Supported" to
+                    "Outside the sandbox — explicit user enable required.",
+                  "TypeScript / Lua-SDK / WASM / AIDL · Contract only" to
+                    "Starter SDK contracts under sdk/samples/. Import/contract only, " +
+                    "not executed in-app; legacy mpv Lua above is the separate " +
+                    "Developer trust zone.",
+                )
               }
             }
           }
@@ -1039,18 +1270,24 @@ object PluginsScreen : ScrollableSettingsScreen {
               border = BorderStroke(0.85.dp, cs.outlineVariant.copy(alpha = 0.28f)),
               modifier = Modifier.fillMaxWidth(),
             ) {
-              Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Safe Mode & Emergency Controls", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                Text(
-                  if (paused) {
-                    "Safe Mode is ON: every plugin is paused and the stock UI is restored. " +
-                      "Nothing was deleted or un-granted — exit Safe Mode to resume exactly as before."
-                  } else {
-                    "Pause every extension and restore the stock UI without deleting packages or " +
-                      "changing enabled/grant state. Temporary single-use grants are revoked."
-                  },
-                  style = MaterialTheme.typography.bodySmall,
-                  color = if (paused) cs.error else cs.onSurfaceVariant,
+              Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                  Text(
+                    "Safe Mode & Emergency Controls",
+                    style = app.gyrolet.mpvrx.ui.theme.OndaliraText.cardTitle,
+                    color = cs.onSurface,
+                  )
+                  Text(
+                    if (paused) "Safe Mode is ON — every plugin is paused." else "Pause everything, keep everything.",
+                    style = app.gyrolet.mpvrx.ui.theme.OndaliraText.cardMeta,
+                    color = if (paused) cs.error else cs.onSurfaceVariant,
+                  )
+                }
+                AppBulletList(
+                  "Stock UI restored" to "Every extension pauses and the original interface returns.",
+                  "Nothing deleted" to "Packages and enabled/grant state stay exactly as they were.",
+                  "Single-use grants revoked" to "Temporary one-time permissions are cancelled.",
+                  "Fully reversible" to "Exit Safe Mode to resume exactly as before.",
                 )
                 Button(
                   onClick = {
@@ -1090,16 +1327,19 @@ object PluginsScreen : ScrollableSettingsScreen {
               }
             }
 
-            PluginGroup("Quarantined Plugins (${quarantinedApi1.size + quarantinedV2.size})") {
+            PluginGroup(
+              "Quarantined Plugins (${quarantinedApi1.size + quarantinedV2.size})",
+              subtitle = "Stopped automatically after repeated failures.",
+            ) {
               Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (quarantinedApi1.isEmpty() && quarantinedV2.isEmpty()) {
-                  Text("Zero quarantined plugins — everything healthy.", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+                  AppSecondaryText("Zero quarantined plugins — everything is healthy.")
                 } else {
                   quarantinedApi1.forEach { entry ->
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                      Column(modifier = Modifier.weight(1f)) {
-                        Text(entry.action.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-                        Text(entry.failure.orEmpty(), style = MaterialTheme.typography.bodySmall, color = cs.error)
+                      Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(entry.action.title, style = app.gyrolet.mpvrx.ui.theme.OndaliraText.rowTitle, color = cs.onSurface)
+                        Text(entry.failure.orEmpty(), style = app.gyrolet.mpvrx.ui.theme.OndaliraText.rowSummary, color = cs.error)
                       }
                       TextButton(onClick = {
                         ActionStore.save(context, ActionStore.all(context).filterNot { it.action.id == entry.action.id })
@@ -1110,11 +1350,11 @@ object PluginsScreen : ScrollableSettingsScreen {
                   }
                   quarantinedV2.forEach { b ->
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                      Column(modifier = Modifier.weight(1f)) {
-                        Text(b.manifest.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                      Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(b.manifest.name, style = app.gyrolet.mpvrx.ui.theme.OndaliraText.rowTitle, color = cs.onSurface)
                         Text(
                           "${b.lastError ?: "Exceeded failure threshold"} (${b.failureCount} failure(s))",
-                          style = MaterialTheme.typography.bodySmall,
+                          style = app.gyrolet.mpvrx.ui.theme.OndaliraText.rowSummary,
                           color = cs.error,
                         )
                       }
@@ -1143,14 +1383,17 @@ object PluginsScreen : ScrollableSettingsScreen {
               }
             }
 
-            PluginGroup("Plugin Backup & Restore") {
-              Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                  "Back up the plugin list and each plugin's settings to a JSON file. Packages themselves " +
-                    "are identified by checksum and re-imported separately. Restoring applies settings and " +
-                    "reinstalls API 1 actions disabled — it never enables a plugin or grants a permission.",
-                  style = MaterialTheme.typography.bodySmall,
-                  color = cs.onSurfaceVariant,
+            PluginGroup(
+              "Plugin Backup & Restore",
+              subtitle = "Your plugin list and settings, in one JSON file.",
+            ) {
+              Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                AppBulletList(
+                  "What is saved" to "The plugin list and each plugin's own settings.",
+                  "Packages stay separate" to "Identified by checksum and re-imported on their own.",
+                  "Restore is safe" to
+                    "Settings are applied and API 1 actions reinstall disabled — " +
+                    "restoring never enables a plugin or grants a permission.",
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                   Button(
@@ -1167,20 +1410,42 @@ object PluginsScreen : ScrollableSettingsScreen {
               }
             }
 
-            PluginGroup("Activity Log (${logs.size})") {
-              Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            PluginGroup(
+              "Activity Log (${logs.size})",
+              subtitle = "Latest plugin events, newest first.",
+            ) {
+              Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (logs.isEmpty()) {
-                  Text("No plugin events recorded yet.", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+                  AppSecondaryText("No plugin events recorded yet.")
                 } else {
                   val fmt = remember { SimpleDateFormat("HH:mm:ss", Locale.US) }
                   logs.take(30).forEach { ev ->
-                    Text(
-                      "[${fmt.format(Date(ev.timestampMs))}] ${ev.pluginId} · ${ev.action}: ${ev.detail}",
-                      style = MaterialTheme.typography.bodySmall,
-                      fontFamily = FontFamily.Monospace,
-                      maxLines = 2,
-                      overflow = TextOverflow.Ellipsis,
-                    )
+                    Row(
+                      horizontalArrangement = Arrangement.spacedBy(10.dp),
+                      modifier = Modifier.fillMaxWidth(),
+                    ) {
+                      Text(
+                        fmt.format(Date(ev.timestampMs)),
+                        style = app.gyrolet.mpvrx.ui.theme.OndaliraText.codeText,
+                        color = cs.primary,
+                      )
+                      Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                        Text(
+                          "${ev.pluginId} · ${ev.action}",
+                          style = app.gyrolet.mpvrx.ui.theme.OndaliraText.cardMeta,
+                          color = cs.onSurface,
+                          maxLines = 1,
+                          overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                          ev.detail,
+                          style = app.gyrolet.mpvrx.ui.theme.OndaliraText.rowSummary,
+                          color = cs.onSurfaceVariant,
+                          maxLines = 2,
+                          overflow = TextOverflow.Ellipsis,
+                        )
+                      }
+                    }
                   }
                   OutlinedButton(
                     onClick = {
@@ -1203,24 +1468,29 @@ object PluginsScreen : ScrollableSettingsScreen {
             dismiss = { selectedBundle = null },
           ) {
             val executable = BundleActions.supported(b.manifest)
-            Text(
-              if (executable) "Player → Chapters · " + b.manifest.actions.joinToString(" · ") { it.title }
-              else "Inspection only · This runtime or permission set cannot run in Chapters.",
-            )
-            if (b.pendingConsent.isNotEmpty()) {
-              Surface(
-                shape = RoundedCornerShape(14.dp),
-                color = cs.errorContainer.copy(alpha = 0.35f),
-                border = BorderStroke(0.8.dp, cs.error.copy(alpha = 0.45f)),
-                modifier = Modifier.fillMaxWidth(),
-              ) {
+            if (executable) {
+              Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
-                  "An update added items you have not consented to yet: ${b.pendingConsent.joinToString()}. " +
-                    "The plugin stays disabled until you choose a grant below.",
-                  style = MaterialTheme.typography.bodySmall,
-                  color = cs.error,
-                  modifier = Modifier.padding(12.dp),
+                  "RUNS IN · PLAYER → CHAPTERS",
+                  style = app.gyrolet.mpvrx.ui.theme.OndaliraText.eyebrow,
+                  color = cs.primary,
                 )
+                AppTagFlow(b.manifest.actions.map { it.title }, monospace = false)
+              }
+            } else {
+              AppNotice(
+                "Inspection only — this runtime or permission set cannot run in Chapters.",
+                error = true,
+              )
+            }
+            if (b.pendingConsent.isNotEmpty()) {
+              Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                AppNotice(
+                  "An update added items you have not consented to yet. " +
+                    "The plugin stays disabled until you choose a grant below.",
+                  error = true,
+                )
+                AppTagFlow(b.pendingConsent)
               }
             }
             if (PluginWatchdog.isQuarantined(b)) {
@@ -1233,11 +1503,12 @@ object PluginsScreen : ScrollableSettingsScreen {
                 Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                   Text(
                     "Quarantined after ${b.failureCount} consecutive failures" +
-                      (b.lastError?.let { ": $it" } ?: ".") +
-                      " Reset the failure record, then allow it again to re-activate.",
-                    style = MaterialTheme.typography.bodySmall,
+                      (b.lastError?.let { ": $it" } ?: "."),
+                    style = app.gyrolet.mpvrx.ui.theme.OndaliraText.secondaryText,
+                    fontWeight = FontWeight.SemiBold,
                     color = cs.error,
                   )
+                  AppSecondaryText("Reset the failure record, then allow it again to re-activate.")
                   TextButton(onClick = {
                     PluginBundleV2Store.resetQuarantine(context, b.manifest.id)
                       .onSuccess { next ->
@@ -1256,14 +1527,16 @@ object PluginsScreen : ScrollableSettingsScreen {
               }
             }
             b.previous?.let { previous ->
-              PluginGroup("Previous Version") {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                  Text(
-                    "v${previous.manifest.version} is kept from the last update. Rolling back restores it " +
-                      "disabled with permissions denied; the current v${b.manifest.version} is kept in its " +
-                      "place, so you can roll forward again the same way.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = cs.onSurfaceVariant,
+              PluginGroup(
+                "Previous Version",
+                subtitle = "v${previous.manifest.version} is kept from the last update.",
+              ) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                  AppBulletList(
+                    "Rolling back" to "Restores v${previous.manifest.version} disabled, with permissions denied.",
+                    "Nothing is lost" to
+                      "The current v${b.manifest.version} is kept in its place, so you can " +
+                      "roll forward again the same way.",
                   )
                   OutlinedButton(
                     onClick = {
@@ -1292,7 +1565,10 @@ object PluginsScreen : ScrollableSettingsScreen {
                 }
               }
             }
-            PluginGroup("Permission Grant Scope") {
+            PluginGroup(
+              "Permission Grant Scope",
+              subtitle = "How long this plugin keeps the permissions it declared.",
+            ) {
               Row(
                 modifier = Modifier.horizontalScroll(rememberScrollState()).padding(12.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -1347,8 +1623,80 @@ object PluginsScreen : ScrollableSettingsScreen {
                 }
               }
             }
+            if (b.manifest.permissions.isNotEmpty()) {
+              PluginGroup(
+                "Individual Permissions",
+                subtitle =
+                  "Turn any single permission off; the plugin keeps the rest. " +
+                    "Turning off player.read or ui.action hides its UI and " +
+                    "stops it running until you turn it back on.",
+              ) {
+                Column(
+                  modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                  verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                  b.manifest.permissions.forEach { permission ->
+                    val allowed = permission !in b.deniedPermissions
+                    Row(
+                      verticalAlignment = Alignment.CenterVertically,
+                      modifier = Modifier.fillMaxWidth(),
+                    ) {
+                      Column(Modifier.weight(1f)) {
+                        Text(
+                          permission,
+                          style = app.gyrolet.mpvrx.ui.theme.OndaliraText.rowTitle,
+                          color = cs.onSurface,
+                        )
+                        Text(
+                          if (allowed) "Allowed" else "Revoked by you",
+                          style = app.gyrolet.mpvrx.ui.theme.OndaliraText.rowSummary,
+                          color = if (allowed) cs.onSurfaceVariant else cs.error,
+                        )
+                      }
+                      IconSwitch(
+                        checked = allowed,
+                        onCheckedChange = { next ->
+                          val updated = bundles.map {
+                            if (it.manifest.id == b.manifest.id) {
+                              it.copy(
+                                deniedPermissions =
+                                  if (next) {
+                                    it.deniedPermissions - permission
+                                  } else {
+                                    (it.deniedPermissions + permission).distinct()
+                                  },
+                              )
+                            } else {
+                              it
+                            }
+                          }
+                          PluginBundleV2Store.saveAll(context, updated)
+                          bundles = updated
+                          selectedBundle =
+                            updated.firstOrNull { it.manifest.id == b.manifest.id }
+                          PluginActivityLog.record(
+                            context,
+                            b.manifest.id,
+                            if (next) "permission_allowed" else "permission_revoked",
+                            permission,
+                          )
+                          logsVersion++
+                          failed = false
+                          statusMessage =
+                            if (next) {
+                              "'$permission' allowed for '${b.manifest.name}'."
+                            } else {
+                              "'$permission' revoked for '${b.manifest.name}'."
+                            }
+                        },
+                      )
+                    }
+                  }
+                }
+              }
+            }
             if (b.manifest.settings.isNotEmpty()) {
-              PluginGroup("Plugin Settings") {
+              PluginGroup("Plugin Settings", subtitle = "This plugin's own options.") {
                 var settingsVersion by remember(b.manifest.id) { mutableIntStateOf(0) }
                 val values = remember(b.manifest.id, settingsVersion) {
                   PluginSettingsStore.read(context.filesDir, b.manifest)
@@ -1358,10 +1706,10 @@ object PluginsScreen : ScrollableSettingsScreen {
                   verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                   if ("settings.own" !in b.manifest.permissions) {
-                    Text(
-                      "This plugin declares settings without the settings.own permission; values are read-only.",
-                      style = MaterialTheme.typography.bodySmall,
-                      color = cs.error,
+                    AppNotice(
+                      "This plugin declares settings without the settings.own " +
+                        "permission, so these values are read-only.",
+                      error = true,
                     )
                   }
                   b.manifest.settings.forEach { spec ->
@@ -1371,7 +1719,7 @@ object PluginsScreen : ScrollableSettingsScreen {
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier.fillMaxWidth(),
                       ) {
-                        Text(spec.title, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                        Text(spec.title, Modifier.weight(1f), style = app.gyrolet.mpvrx.ui.theme.OndaliraText.rowTitle, color = cs.onSurface)
                         IconSwitch(
                           checked = value == "true",
                           enabled = "settings.own" in b.manifest.permissions,
@@ -1425,26 +1773,39 @@ object PluginsScreen : ScrollableSettingsScreen {
                 }
               }
             }
-            PluginGroup("Manifest & Integrity") {
-              Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("Source: ${b.sourceLabel}", style = MaterialTheme.typography.bodySmall)
-                Text("Host API: ${b.manifest.hostApi.min}..${b.manifest.hostApi.max}", style = MaterialTheme.typography.bodySmall)
-                Text("Files: ${b.files.joinToString()}", style = MaterialTheme.typography.bodySmall)
-                Text("Permissions: ${b.manifest.permissions.ifEmpty { listOf("None") }.joinToString()}", style = MaterialTheme.typography.bodySmall)
+            PluginGroup(
+              "Manifest & Integrity",
+              subtitle = "Exactly what was installed, and its checksum.",
+            ) {
+              Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
+                AppKeyValue("Source", b.sourceLabel)
+                AppKeyValue("Host API", "${b.manifest.hostApi.min} – ${b.manifest.hostApi.max}")
+                AppKeyValue("Entry", b.manifest.entry, monospace = true)
+                Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                  Text(
+                    "FILES",
+                    style = app.gyrolet.mpvrx.ui.theme.OndaliraText.eyebrow,
+                    color = cs.onSurfaceVariant,
+                  )
+                  AppTagFlow(b.files)
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                  Text(
+                    "PERMISSIONS",
+                    style = app.gyrolet.mpvrx.ui.theme.OndaliraText.eyebrow,
+                    color = cs.onSurfaceVariant,
+                  )
+                  AppTagFlow(b.manifest.permissions.ifEmpty { listOf("None") })
+                }
                 PluginHashText("SHA-256", b.sha256)
               }
             }
-            PluginGroup("Entry Preview (${b.manifest.entry})") {
-              SelectionContainer {
-                Text(
-                  b.entryPreview,
-                  style = MaterialTheme.typography.labelSmall,
-                  fontFamily = FontFamily.Monospace,
-                  softWrap = true,
-                  modifier = Modifier.padding(14.dp).heightIn(max = 220.dp).verticalScroll(rememberScrollState()),
-                )
-              }
-            }
+            AppCodeBlock(
+              title = "Entry preview",
+              code = b.entryPreview,
+              language = b.manifest.entry,
+              maxHeight = 260.dp,
+            )
             PluginRow("Uninstall bundle & delete data", Icons.RoundedFilled.Delete, destructive = true) {
               bundles = PluginBundleV2Store.uninstall(context, b.manifest.id, deleteData = true)
               logsVersion++
@@ -1463,11 +1824,7 @@ object PluginsScreen : ScrollableSettingsScreen {
               builtinDetails = false
             },
           ) {
-            Text(
-              "Save the current playback time as a bookmark from Player → Chapters.",
-              style = MaterialTheme.typography.bodyMedium,
-              color = cs.onSurfaceVariant,
-            )
+            AppSecondaryText("Save the current playback time as a bookmark from Player → Chapters.")
             if (recipeError) Text(stringResource(R.string.ond_recipe_error), color = cs.error)
             if (state == 0) {
               Button(shape = AppShapeScale.large, modifier = Modifier.fillMaxWidth(), enabled = !busy, onClick = { changeQuickScene(1) }) {
@@ -1477,10 +1834,13 @@ object PluginsScreen : ScrollableSettingsScreen {
               PluginAccess(state == 2, paused) { changeQuickScene(if (state == 2) 1 else 2) }
               PluginGroup("Bookmark preset") {
                 Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-                  Text("Preview at 00:42", style = MaterialTheme.typography.labelMedium, color = cs.onSurfaceVariant)
-                  Text(recipe.bookmarkTitle(42000), style = MaterialTheme.typography.titleMedium, color = cs.primary)
+                  Text("PREVIEW AT 00:42", style = app.gyrolet.mpvrx.ui.theme.OndaliraText.eyebrow, color = cs.onSurfaceVariant)
+                  Text(recipe.bookmarkTitle(42000), style = app.gyrolet.mpvrx.ui.theme.OndaliraText.cardTitle, color = cs.primary)
                 }
-                HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                HorizontalDivider(
+                  Modifier.padding(horizontal = 16.dp),
+                  color = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.dividerColor(),
+                )
                 PluginRow("Edit label", Icons.RoundedFilled.Edit, !recipeBusy) {
                   recipeLabel = recipe.label
                   recipeEditor = true
@@ -1501,16 +1861,8 @@ object PluginsScreen : ScrollableSettingsScreen {
                   Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
                   verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                  Text("Native action · No scripts", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
-                  SelectionContainer {
-                    Text(
-                      "dev.ondalira.samples.quickscene",
-                      style = MaterialTheme.typography.labelSmall,
-                      fontFamily = FontFamily.Monospace,
-                      color = cs.onSurfaceVariant,
-                      softWrap = true,
-                    )
-                  }
+                  AppTagFlow(listOf("Native action", "No scripts"), monospace = false)
+                  AppKeyValue("Package ID", "dev.ondalira.samples.quickscene", monospace = true)
                   PluginHashText("Local package checksum (SHA-256)", QuickScene.HASH)
                 }
               }
@@ -1549,8 +1901,7 @@ private fun PluginGuideDialog(onDismiss: () -> Unit) {
     title = {
       Text(
         "Ondalira Plugin Developer Guide",
-        style = MaterialTheme.typography.titleLarge,
-        fontWeight = FontWeight.Bold,
+        style = app.gyrolet.mpvrx.ui.theme.OndaliraText.pageTitle,
         color = cs.onSurface,
       )
     },
@@ -1632,19 +1983,9 @@ private fun GuideSectionCard(
     border = BorderStroke(0.75.dp, cs.outlineVariant.copy(alpha = 0.25f)),
     modifier = Modifier.fillMaxWidth(),
   ) {
-    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-      Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = cs.onSurface)
-      items.forEach { line ->
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-          Text("•", style = MaterialTheme.typography.bodySmall, color = cs.primary)
-          Text(
-            line,
-            style = MaterialTheme.typography.bodySmall.copy(lineHeight = 18.sp),
-            color = cs.onSurfaceVariant,
-            modifier = Modifier.weight(1f),
-          )
-        }
-      }
+    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
+      Text(title, style = app.gyrolet.mpvrx.ui.theme.OndaliraText.cardTitle, color = cs.onSurface)
+      app.gyrolet.mpvrx.presentation.components.AppBulletTextList(items)
     }
   }
 }

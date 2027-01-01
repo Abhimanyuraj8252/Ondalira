@@ -6,6 +6,7 @@ import app.gyrolet.mpvrx.ui.theme.AppShapeScale
 import android.content.Context
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -291,17 +292,25 @@ object UserProfilesScreen : ScrollableSettingsScreen {
             .fillMaxSize()
             .settingsScaffoldPadding(padding)
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 14.dp),
+            .padding(horizontal = SettingsLayout.horizontalMargin, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
       ) {
+        ToolHero(
+          icon = Icons.RoundedFilled.AccountCircle,
+          title = "Profiles & Guest Mode",
+          summary = "Separate viewing profiles for family, kids and history-free guest sessions.",
+          category = "Power · Privacy",
+          accentKey = "profiles person",
+          stats = listOf("Active: ${active.displayName}"),
+        )
         // Active Profile Privacy Boundary Summary
         Surface(
-          shape = RoundedCornerShape(22.dp),
+          shape = RoundedCornerShape(18.dp),
           color = OndaliraSurface.cardColor(),
           border = BorderStroke(0.9.dp, cs.primary.copy(alpha = 0.35f)),
           modifier = Modifier.fillMaxWidth(),
         ) {
-          Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+          Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(
               "ACTIVE PRIVACY BOUNDARIES",
               style = MaterialTheme.typography.labelSmall,
@@ -325,13 +334,13 @@ object UserProfilesScreen : ScrollableSettingsScreen {
         }
 
         Surface(
-          shape = RoundedCornerShape(20.dp),
+          shape = RoundedCornerShape(18.dp),
           color = OndaliraSurface.cardColor(),
           border = OndaliraSurface.cardBorder(),
           modifier = Modifier.fillMaxWidth(),
         ) {
           Row(
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
           ) {
@@ -353,12 +362,12 @@ object UserProfilesScreen : ScrollableSettingsScreen {
 
         // Kids Safe Folder Allow-List
         Surface(
-          shape = RoundedCornerShape(20.dp),
+          shape = RoundedCornerShape(18.dp),
           color = OndaliraSurface.cardColor(),
           border = OndaliraSurface.cardBorder(),
           modifier = Modifier.fillMaxWidth(),
         ) {
-          Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+          Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(
               modifier = Modifier.fillMaxWidth(),
               verticalAlignment = Alignment.CenterVertically,
@@ -383,7 +392,7 @@ object UserProfilesScreen : ScrollableSettingsScreen {
               value = folderInput,
               onValueChange = { folderInput = it.take(180) },
               singleLine = true,
-              label = { Text("Folder name or path") },
+              label = { Text("Folder name or path", maxLines = 1, overflow = TextOverflow.Ellipsis, softWrap = false) },
               modifier = Modifier.fillMaxWidth(),
             )
             Button(
@@ -396,9 +405,10 @@ object UserProfilesScreen : ScrollableSettingsScreen {
               },
               enabled = folderInput.isNotBlank(),
               shape = RoundedCornerShape(50),
+              contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
               modifier = Modifier.fillMaxWidth(),
             ) {
-              Text("Add Allowed Folder")
+              Text("Add Allowed Folder", maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
             kidsFolders.sorted().forEach { rule ->
               Surface(
@@ -432,12 +442,12 @@ object UserProfilesScreen : ScrollableSettingsScreen {
         AppUserProfile.entries.forEach { profile ->
           val isActive = active == profile
           Surface(
-            shape = RoundedCornerShape(20.dp),
+            shape = RoundedCornerShape(18.dp),
             color = if (isActive) cs.surfaceContainerHigh else cs.surfaceContainer,
             border = BorderStroke(0.9.dp, if (isActive) cs.primary.copy(alpha = 0.65f) else cs.outlineVariant.copy(alpha = 0.28f)),
             modifier = Modifier.fillMaxWidth(),
           ) {
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
               Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text(profile.displayName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 if (profile.historyFree) {
@@ -448,12 +458,13 @@ object UserProfilesScreen : ScrollableSettingsScreen {
               }
               Text(profile.summary, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
               if (isActive) {
-                OutlinedButton(shape = AppShapeScale.large, onClick = {}, enabled = false, modifier = Modifier.fillMaxWidth()) {
-                  Text("Active Profile")
+                OutlinedButton(shape = RoundedCornerShape(50), onClick = {}, enabled = false, modifier = Modifier.fillMaxWidth()) {
+                  Text("Active Profile", maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
               } else {
                 Button(
-                  shape = AppShapeScale.large,
+                  shape = RoundedCornerShape(50),
+                  contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
                   onClick = {
                     if (pinProtected) {
                       changingLock = false
@@ -464,7 +475,7 @@ object UserProfilesScreen : ScrollableSettingsScreen {
                   },
                   modifier = Modifier.fillMaxWidth(),
                 ) {
-                  Text("Switch to ${profile.displayName}")
+                  Text("Switch to ${profile.displayName}", maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
               }
             }

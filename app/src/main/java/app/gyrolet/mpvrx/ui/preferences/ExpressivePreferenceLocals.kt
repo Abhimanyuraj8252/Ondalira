@@ -7,10 +7,8 @@ package app.gyrolet.mpvrx.ui.preferences
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import me.zhanghai.compose.preference.ProvidePreferenceLocals
 import me.zhanghai.compose.preference.preferenceTheme
 
@@ -27,7 +25,6 @@ internal fun ProvideExpressivePreferenceLocals(
   content: @Composable () -> Unit,
 ) {
   val colors = MaterialTheme.colorScheme
-  val typography = MaterialTheme.typography
   ProvidePreferenceLocals(
     theme =
       preferenceTheme(
@@ -41,23 +38,24 @@ internal fun ProvideExpressivePreferenceLocals(
         // Matches PreferenceSectionHeader exactly so library categories and hand-built
         // section headers read as one hierarchy (quiet onSurface, not accent-coloured).
         categoryColor = colors.onSurface,
-        categoryTextStyle =
-          typography.titleSmall.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 0.1.sp),
+        categoryTextStyle = app.gyrolet.mpvrx.ui.theme.OndaliraText.sectionHeader,
         padding =
           PaddingValues(
             horizontal = SettingsLayout.rowHorizontalPadding,
             vertical = SettingsLayout.rowVerticalPadding,
           ),
         horizontalSpacing = horizontalSpacing,
-        verticalSpacing = 3.dp,
+        verticalSpacing = 4.dp,
         iconContainerMinWidth = 40.dp,
         iconColor = colors.onSurfaceVariant,
         titleColor = colors.onSurface,
-        // Same title weight as SwitchPreference (bodyLargeEmphasized) so switch, list and
-        // slider rows in one card do not alternate between Medium and SemiBold titles.
-        titleTextStyle = typography.bodyLargeEmphasized,
+        // Extra-bold row titles, clean muted summaries — the shared
+        // OndaliraText hierarchy, identical to the root category rows and
+        // SwitchPreference so switch, list and slider rows in one card
+        // never alternate title weights or summary sizes.
+        titleTextStyle = app.gyrolet.mpvrx.ui.theme.OndaliraText.rowTitle,
         summaryColor = colors.onSurfaceVariant,
-        summaryTextStyle = typography.bodyMedium,
+        summaryTextStyle = app.gyrolet.mpvrx.ui.theme.OndaliraText.rowSummary,
         dividerHeight = 14.dp,
       ),
     content = content,

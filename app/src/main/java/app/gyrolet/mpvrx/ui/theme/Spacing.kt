@@ -17,6 +17,13 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
+/**
+ * One spacing grid for every page, matched to the reference boards: 14dp page edge,
+ * 12dp between cards/sections on a page, 16dp card interior, 8dp inside rows/chips.
+ * Pages must take their margins from here (or SettingsLayout, which mirrors these
+ * values) instead of inventing per-screen padding, so opening any page lands on the
+ * same vertical grid.
+ */
 @Immutable
 data class Spacing(
   val extraSmall: Dp = 4.dp,
@@ -27,6 +34,14 @@ data class Spacing(
   val larger: Dp = 32.dp,
   val extraLarge: Dp = 48.dp,
   val largest: Dp = 64.dp,
+  /** Page edge margin (boards sit ~14dp from the screen edge). */
+  val pageMargin: Dp = 14.dp,
+  /** Gap between stacked cards / sections on a page. */
+  val pageGap: Dp = 12.dp,
+  /** Interior padding of a page card. */
+  val cardPadding: Dp = 16.dp,
+  /** Bottom clearance so the last card never hides behind the floating nav. */
+  val pageBottom: Dp = 32.dp,
 )
 
 @Suppress("CompositionLocalAllowlist")

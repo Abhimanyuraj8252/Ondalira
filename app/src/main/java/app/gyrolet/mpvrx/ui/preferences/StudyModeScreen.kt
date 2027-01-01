@@ -8,6 +8,7 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -37,6 +38,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -163,16 +165,24 @@ object StudyModeScreen : ScrollableSettingsScreen {
             .fillMaxSize()
             .settingsScaffoldPadding(padding)
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 14.dp),
+            .padding(horizontal = SettingsLayout.horizontalMargin, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
       ) {
+        ToolHero(
+          icon = Icons.RoundedFilled.Translate,
+          title = "Study Mode",
+          summary = "Loop sentences, slow the ramp and collect vocabulary while you watch.",
+          category = "Media · Learning",
+          accentKey = "study translate",
+          stats = listOf(if (config.enabled) "Study mode on" else "Study mode off", "${vocab.size} phrases saved"),
+        )
         Surface(
-          shape = RoundedCornerShape(20.dp),
+          shape = RoundedCornerShape(18.dp),
           color = OndaliraSurface.cardColor(),
           border = OndaliraSurface.cardBorder(),
           modifier = Modifier.fillMaxWidth(),
         ) {
-          Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+          Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
               Column(modifier = Modifier.weight(1f)) {
                 Text("Enable Study Mode", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
@@ -272,30 +282,31 @@ object StudyModeScreen : ScrollableSettingsScreen {
         }
 
         Surface(
-          shape = RoundedCornerShape(20.dp),
+          shape = RoundedCornerShape(18.dp),
           color = OndaliraSurface.cardColor(),
           border = OndaliraSurface.cardBorder(),
           modifier = Modifier.fillMaxWidth(),
         ) {
-          Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+          Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("Vocabulary & Phrase Deck (${vocab.size})", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             AppTextField(
               value = phraseInput,
               onValueChange = { phraseInput = it.take(160) },
-              label = { Text("Dialogue phrase / word") },
+              label = { Text("Dialogue phrase / word", maxLines = 1, overflow = TextOverflow.Ellipsis, softWrap = false) },
               singleLine = true,
               modifier = Modifier.fillMaxWidth(),
             )
             AppTextField(
               value = meaningInput,
               onValueChange = { meaningInput = it.take(200) },
-              label = { Text("Meaning / translation") },
+              label = { Text("Meaning / translation", maxLines = 1, overflow = TextOverflow.Ellipsis, softWrap = false) },
               singleLine = true,
               modifier = Modifier.fillMaxWidth(),
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
               Button(
-                shape = AppShapeScale.large,
+                shape = RoundedCornerShape(50),
+                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
                 onClick = {
                   val next =
                     listOf(
@@ -313,15 +324,16 @@ object StudyModeScreen : ScrollableSettingsScreen {
                 enabled = phraseInput.isNotBlank() && meaningInput.isNotBlank(),
                 modifier = Modifier.weight(1f),
               ) {
-                Text("Add Card")
+                Text("Add Card", maxLines = 2, overflow = TextOverflow.Ellipsis)
               }
               OutlinedButton(
-                shape = AppShapeScale.large,
+                shape = RoundedCornerShape(50),
+                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
                 onClick = { exportMd.launch("ondalira_vocab.md") },
                 enabled = vocab.isNotEmpty(),
                 modifier = Modifier.weight(1f),
               ) {
-                Text("Export .md")
+                Text("Export .md", maxLines = 2, overflow = TextOverflow.Ellipsis)
               }
             }
             if (exportStatus.isNotBlank()) {
@@ -344,7 +356,7 @@ object StudyModeScreen : ScrollableSettingsScreen {
                     vocab = next
                     StudyModeStore.saveVocab(context, next)
                   }) {
-                    Text("Remove")
+                    Text("Remove", maxLines = 2, overflow = TextOverflow.Ellipsis)
                   }
                 }
               }

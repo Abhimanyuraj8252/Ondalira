@@ -24,6 +24,7 @@ internal class ParticleFeedbackRenderer(
   palette: VisualizerPalette,
   reducedMotion: Boolean,
   private val interaction: VisualizerInteraction,
+  private val touch: VisualizerTouch? = null,
 ) : VsyncRenderer {
   private val audioSmoother = AudioReactiveSmoother()
   private val voice = VoiceMotion()
@@ -97,6 +98,15 @@ internal class ParticleFeedbackRenderer(
   private var uSimHighMid = -1
   private var uSimTreble = -1
   private var uSimPointer = -1
+  private var uSimPointerVel = -1
+  private var uSimBurst = -1
+
+  // Tap-burst shockwave consumed from the shared touch state by serial.
+  private var lastBurstSerial = 0
+  private var burstCenterX = 0f
+  private var burstCenterY = 0f
+  private var burstStrength = 0f
+  private var burstRadius = 0f
   private var uSimMotion = -1
   private var uSimBeat = -1
   private var uSimEnergy = -1
@@ -236,7 +246,24 @@ internal class ParticleFeedbackRenderer(
     updatePaletteIfNeeded()
     updateAudioAnalysis(dtSeconds, elapsedSeconds)
     interaction.advance(dtSeconds)
+    touch?.advance()
     val aspect = viewportWidth.toFloat() / viewportHeight.toFloat()
+    // A fresh tap becomes an expanding shockwave ring in the sim shader.
+    touch?.let { t ->
+      if (t.burstSerial != lastBurstSerial) {
+        lastBurstSerial = t.burstSerial
+        burstCenterX = (t.burstX * 2f - 1f) * aspect
+        burstCenterY = 1f - t.burstY * 2f
+        burstStrength = 1f
+        burstRadius = 0.04f
+      }
+    }
+    if (burstStrength > 0.001f) {
+      burstRadius += dtSeconds * 1.9f
+      burstStrength *= exp(-dtSeconds * 3.4f)
+    } else {
+      burstStrength = 0f
+    }
 
     GLES30.glBindVertexArray(pointVao)
     GLES30.glDisable(GLES30.GL_BLEND)
@@ -252,6 +279,14 @@ internal class ParticleFeedbackRenderer(
     GLES30.glUniform1f(uSimTime, elapsedSeconds)
     GLES30.glUniform1f(uSimDt, dtSeconds)
     GLES30.glUniform3f(uSimPointer, interaction.x * aspect, interaction.y, interaction.strength)
+    // Drag velocity carries nearby particles with the hand (fling included,
+    // since the shared state keeps gliding after release).
+    GLES30.glUniform2f(
+      uSimPointerVel,
+      (touch?.velocityX ?: 0f).coerceIn(-2f, 2f) * aspect,
+      -(touch?.velocityY ?: 0f).coerceIn(-2f, 2f),
+    )
+    GLES30.glUniform4f(uSimBurst, burstCenterX, burstCenterY, burstStrength, burstRadius)
     GLES30.glUniform1f(uSimMotion, if (reducedMotionEnabled) 0.2f else 1f)
     GLES30.glUniform1f(uSimSubBass, subBassSmoothed)
     GLES30.glUniform1f(uSimBass, bassSmoothed)
@@ -351,14 +386,16 @@ internal class ParticleFeedbackRenderer(
     voice.advance(sourceAudio, dt, active = sourceAudio.active)
 
     if (sourceAudio.active) {
-      val subBassTarget = (audio.subBass * 1.5f).coerceAtMost(1f)
-      val bassTarget = (audio.bass * 1.6f).coerceAtMost(1f)
-      val lowMidTarget = (audio.lowMid * 1.7f).coerceAtMost(1f)
-      val midTarget = (audio.mid * 1.8f).coerceAtMost(1f)
-      val highMidTarget = (audio.highMid * 2.0f).coerceAtMost(1f)
-      val highTarget = (audio.treble * 2.2f).coerceAtMost(1f)
-      val energyTarget = (audio.energy * 1.4f).coerceAtMost(1f)
-      val fluxTarget = (audio.spectralFlux * 1.8f).coerceAtMost(1f)
+      // Gains kept below saturation: the old 1.5-2.2x multipliers clamped
+      // almost everything to 1, so quiet and loud looked identical.
+      val subBassTarget = (audio.subBass * 1.30f).coerceAtMost(1f)
+      val bassTarget = (audio.bass * 1.35f).coerceAtMost(1f)
+      val lowMidTarget = (audio.lowMid * 1.45f).coerceAtMost(1f)
+      val midTarget = (audio.mid * 1.55f).coerceAtMost(1f)
+      val highMidTarget = (audio.highMid * 1.70f).coerceAtMost(1f)
+      val highTarget = (audio.treble * 1.90f).coerceAtMost(1f)
+      val energyTarget = (audio.energy * 1.20f).coerceAtMost(1f)
+      val fluxTarget = (audio.spectralFlux * 1.20f).coerceAtMost(1f)
 
       subBassSmoothed = smoothVal(subBassSmoothed, subBassTarget, dt, 26f, 7f)
       bassSmoothed = smoothVal(bassSmoothed, bassTarget, dt, 24f, 6f)
@@ -372,23 +409,26 @@ internal class ParticleFeedbackRenderer(
       // The analyzer is the sole beat authority; the local debounce only edge-detects the ~50ms
       // FFT window during which the shared beat flag stays high.
       val nowNanos = System.nanoTime()
-      if (sourceAudio.scaledBeat() > 0.5f && (nowNanos - lastBeatNanos) > 160_000_000L) {
-        beatSmoothed = 1f
+      // Graded beat envelope: soft hits land softer than drops.
+      if (sourceAudio.scaledBeat() > 0.38f && (nowNanos - lastBeatNanos) > 150_000_000L) {
+        beatSmoothed = maxOf(beatSmoothed, sourceAudio.scaledBeat().coerceIn(0f, 1f))
         lastBeatNanos = nowNanos
       }
     } else {
       // Fluid continuous fallback motion when audio features are starting up
-      subBassSmoothed = 0.10f + 0.05f * kotlin.math.sin(nowSec * 0.7f)
-      bassSmoothed = 0.12f + 0.06f * kotlin.math.sin(nowSec * 0.8f)
-      lowMidSmoothed = 0.10f + 0.05f * kotlin.math.cos(nowSec * 0.95f)
-      midSmoothed = 0.09f + 0.04f * kotlin.math.cos(nowSec * 1.1f)
-      highMidSmoothed = 0.07f + 0.035f * kotlin.math.sin(nowSec * 1.25f)
-      highSmoothed = 0.06f + 0.03f * kotlin.math.sin(nowSec * 1.4f)
-      energySmoothed = 0.12f + 0.05f * kotlin.math.sin(nowSec * 0.6f)
-      fluxSmoothed = 0.04f + 0.02f * kotlin.math.cos(nowSec * 1.6f)
+      // No capture: near-still, not a fake performance. The scene wakes with
+      // real audio (and still answers touch through the shader uniforms).
+      subBassSmoothed = 0.05f + 0.015f * kotlin.math.sin(nowSec * 0.7f)
+      bassSmoothed = 0.06f + 0.018f * kotlin.math.sin(nowSec * 0.8f)
+      lowMidSmoothed = 0.05f + 0.015f * kotlin.math.cos(nowSec * 0.95f)
+      midSmoothed = 0.045f + 0.012f * kotlin.math.cos(nowSec * 1.1f)
+      highMidSmoothed = 0.035f + 0.010f * kotlin.math.sin(nowSec * 1.25f)
+      highSmoothed = 0.03f + 0.009f * kotlin.math.sin(nowSec * 1.4f)
+      energySmoothed = 0.06f + 0.015f * kotlin.math.sin(nowSec * 0.6f)
+      fluxSmoothed = 0.02f + 0.006f * kotlin.math.cos(nowSec * 1.6f)
     }
 
-    beatSmoothed *= exp(-dt * 5.5f)
+    beatSmoothed *= exp(-dt * 4.2f)
   }
 
   private fun smoothVal(
@@ -483,6 +523,8 @@ internal class ParticleFeedbackRenderer(
     uSimHighMid = GLES30.glGetUniformLocation(pSim, "uHighMid")
     uSimTreble = GLES30.glGetUniformLocation(pSim, "uTreble")
     uSimPointer = GLES30.glGetUniformLocation(pSim, "uPointer")
+    uSimPointerVel = GLES30.glGetUniformLocation(pSim, "uPointerVel")
+    uSimBurst = GLES30.glGetUniformLocation(pSim, "uBurst")
     uSimMotion = GLES30.glGetUniformLocation(pSim, "uMotion")
     uSimBeat = GLES30.glGetUniformLocation(pSim, "uBeat")
     uSimEnergy = GLES30.glGetUniformLocation(pSim, "uEnergy")

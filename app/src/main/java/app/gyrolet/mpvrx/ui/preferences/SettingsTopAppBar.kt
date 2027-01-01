@@ -11,13 +11,9 @@ import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ScaffoldDefaults
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -26,19 +22,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import app.gyrolet.mpvrx.R
 import app.gyrolet.mpvrx.presentation.Screen
 import app.gyrolet.mpvrx.ui.browser.LocalNavigationBarHeight
-import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
+import app.gyrolet.mpvrx.ui.theme.AlternatingHeadingText
 import app.gyrolet.mpvrx.ui.theme.LocalAppWallpaperActive
-import app.gyrolet.mpvrx.ui.theme.LocalEmphasizedTypography
 import app.gyrolet.mpvrx.ui.theme.LocalSoftGlassActive
-import app.gyrolet.mpvrx.ui.theme.OndaliraSurface
 import app.gyrolet.mpvrx.ui.theme.ondaliraHeader
 import app.gyrolet.mpvrx.ui.utils.LocalBackStack
 import app.gyrolet.mpvrx.ui.utils.LocalShowSettingsBackArrow
@@ -103,58 +95,45 @@ internal fun SettingsTopAppBar(
         scrolledContainerColor = if (wallpaper || glass) Color.Transparent else cs.surfaceContainerLow,
       ),
     title = {
-      Text(
+      // Alternating word colors when the user turned them on; plain otherwise.
+      AlternatingHeadingText(
         modifier = titleModifier,
         text = title,
         maxLines = 2,
         overflow = TextOverflow.Ellipsis,
-        style = LocalEmphasizedTypography.current.titleLarge.copy(fontWeight = FontWeight.Bold, letterSpacing = (-0.2).sp),
+        style = app.gyrolet.mpvrx.ui.theme.OndaliraText.pageTitle,
         color = cs.onSurface,
       )
     },
     navigationIcon = {
       if (onClose == null && LocalShowSettingsBackArrow.current) {
-        IconButton(onClick = onBack) {
-          Icon(
-            Icons.RoundedFilled.ArrowBack,
-            contentDescription = stringResource(R.string.back),
-            modifier = Modifier.size(22.dp),
-            tint = cs.onSurface,
-          )
-        }
+        // Same glass-circle chip as Home/Preferences root chrome.
+        app.gyrolet.mpvrx.ui.browser.components.BrowserTopBarActionButton(
+          icon = Icons.RoundedFilled.ArrowBack,
+          contentDescription = stringResource(R.string.back),
+          onClick = onBack,
+          modifier = Modifier.padding(start = 4.dp),
+        )
       }
     },
     actions = {
       extraActions()
       val stack = LocalBackStack.current
       if (onClose == null && stack.lastOrNull() != SettingsSearchScreen && LocalShowSettingsBackArrow.current) {
-        IconButton(onClick = { stack.navigateTo(SettingsSearchScreen) }) {
-          Surface(
-            shape = if (glass) CircleShape else MaterialTheme.shapes.medium,
-            border = OndaliraSurface.cardBorder(),
-            color = OndaliraSurface.actionChipColor(glass),
-            modifier = Modifier.size(36.dp),
-          ) {
-            androidx.compose.foundation.layout.Box(contentAlignment = androidx.compose.ui.Alignment.Center) {
-              Icon(
-                Icons.RoundedFilled.Search,
-                contentDescription = stringResource(R.string.settings_search_title),
-                modifier = Modifier.size(18.dp),
-                tint = cs.onSurfaceVariant,
-              )
-            }
-          }
-        }
+        app.gyrolet.mpvrx.ui.browser.components.BrowserTopBarActionButton(
+          icon = Icons.RoundedFilled.Search,
+          contentDescription = stringResource(R.string.settings_search_title),
+          onClick = { stack.navigateTo(SettingsSearchScreen) },
+          modifier = Modifier.padding(end = 4.dp),
+        )
       }
       if (onClose != null) {
-        IconButton(onClick = onClose) {
-          Icon(
-            Icons.RoundedFilled.Close,
-            contentDescription = stringResource(R.string.ui_close),
-            modifier = Modifier.size(22.dp),
-            tint = cs.onSurface,
-          )
-        }
+        app.gyrolet.mpvrx.ui.browser.components.BrowserTopBarActionButton(
+          icon = Icons.RoundedFilled.Close,
+          contentDescription = stringResource(R.string.ui_close),
+          onClick = onClose,
+          modifier = Modifier.padding(end = 4.dp),
+        )
       }
     },
     windowInsets = windowInsets,

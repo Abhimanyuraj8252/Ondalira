@@ -14,6 +14,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -24,6 +25,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -449,13 +451,23 @@ object LocalSharingScreen : ScrollableSettingsScreen {
           modifier = Modifier.fillMaxSize().settingsScaffoldPadding(padding),
         ) {
           item {
+            ToolHero(
+              icon = Icons.RoundedFilled.Share,
+              title = "Local Sharing",
+              summary = "Share exact files over your own Wi-Fi with a PIN — nothing leaves your network.",
+              category = "Streaming · LAN",
+              accentKey = "share wifi",
+              modifier = Modifier.padding(horizontal = SettingsLayout.horizontalMargin, vertical = 10.dp),
+            )
+          }
+          item {
             Surface(
-              shape = RoundedCornerShape(22.dp),
+              shape = RoundedCornerShape(18.dp),
               color = OndaliraSurface.cardColor(),
               border = BorderStroke(1.dp, (if (running) cs.primary else cs.outlineVariant).copy(alpha = 0.5f)),
               modifier = Modifier.fillMaxWidth().padding(horizontal = SettingsLayout.horizontalMargin, vertical = 10.dp),
             ) {
-              Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+              Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
                   if (running) "ACTIVE SESSION" else "OFFLINE / REVOKED",
                   style = MaterialTheme.typography.labelMedium,
@@ -475,15 +487,19 @@ object LocalSharingScreen : ScrollableSettingsScreen {
                   Text("Scan once and enter this PIN on the receiving device. Use trusted Wi-Fi only. HTTP transfers are unencrypted.")
                   Text(
                     text = "PIN: ${pairingPin.chunked(3).joinToString(" ")}",
-                    fontFamily = FontFamily.Monospace,
-                    fontSize = 26.sp,
-                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.headlineSmall.copy(fontFamily = FontFamily.Monospace),
+                    fontWeight = FontWeight.ExtraBold,
                     color = cs.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    softWrap = false,
                   )
                   Text(
                     text = shareUrl,
                     style = MaterialTheme.typography.bodySmall,
                     color = cs.primary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                   )
                   Text(
                     text = if (expiresAt == 0L) "No expiry · Stops only when you revoke." else "Expires in ~${((expiresAt - System.currentTimeMillis()).coerceAtLeast(0L) / 60_000L) + 1} min.",
@@ -517,6 +533,7 @@ object LocalSharingScreen : ScrollableSettingsScreen {
                         AppToast.makeText(context, "Share link copied", AppToast.LENGTH_SHORT).show()
                       },
                       shape = RoundedCornerShape(50),
+                      contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
                       modifier = Modifier.weight(1f),
                     ) { Text(androidx.compose.ui.res.stringResource(app.gyrolet.mpvrx.R.string.ond_action_copy_link)) }
                     Button(
@@ -529,6 +546,7 @@ object LocalSharingScreen : ScrollableSettingsScreen {
                         AppToast.makeText(context, "Session revoked — old link blocked", AppToast.LENGTH_SHORT).show()
                       },
                       shape = RoundedCornerShape(50),
+                      contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
                       colors = ButtonDefaults.buttonColors(containerColor = cs.error),
                       modifier = Modifier.weight(1f),
                     ) { Text(androidx.compose.ui.res.stringResource(app.gyrolet.mpvrx.R.string.ond_action_revoke_stop)) }
@@ -556,6 +574,7 @@ object LocalSharingScreen : ScrollableSettingsScreen {
                 OutlinedButton(
                   onClick = { picker.launch(arrayOf("video/*", "audio/*", "*/*")) },
                   shape = RoundedCornerShape(50),
+                  contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
                   modifier = Modifier.weight(1f),
                 ) {
                   Icon(Icons.RoundedFilled.Add, null, Modifier.size(18.dp))
@@ -566,6 +585,7 @@ object LocalSharingScreen : ScrollableSettingsScreen {
                   onClick = { showSecurityWarning = true },
                   enabled = selected.isNotEmpty() && !running,
                   shape = RoundedCornerShape(50),
+                  contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
                   modifier = Modifier.weight(1f),
                 ) { Text(androidx.compose.ui.res.stringResource(app.gyrolet.mpvrx.R.string.ond_action_start_sharing)) }
               }
@@ -609,7 +629,7 @@ object LocalSharingScreen : ScrollableSettingsScreen {
                 listOf(15 to "15 min", 60 to "1 hour", 120 to "2 hours").forEach { (mins, label) ->
                   FilterChip(
                     colors = OndaliraControls.filterColors(),
-                    shape = AppShapeScale.medium,
+                    shape = CircleShape,
                     selected = expiryMinutes == mins,
                     enabled = !running,
                     onClick = { expiryMinutes = mins },

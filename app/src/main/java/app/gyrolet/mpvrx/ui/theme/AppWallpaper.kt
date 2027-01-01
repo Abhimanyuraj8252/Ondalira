@@ -37,10 +37,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -66,24 +68,82 @@ import java.util.concurrent.TimeUnit
 
 val LocalAppWallpaperActive = compositionLocalOf { false }
 
+/**
+ * True only for a real wallpaper or animated backdrop (not the theme-derived
+ * optical folds). Glass fills firm up over real art so card text stays clear;
+ * over the optical backdrop the designed translucency is untouched.
+ */
+val LocalRealWallpaperActive = compositionLocalOf { false }
+
 // Only the background is captured here; content and glass consumers remain outside this layer.
 internal val LocalAppBackgroundBackdrop = staticCompositionLocalOf<Backdrop?> { null }
 
-/** True when the light theme is showing a dark wallpaper, so text placed directly on it must be light. */
+/**
+ * Kept for call-site compatibility. Text no longer flips light over a dark
+ * wallpaper: the readability scrim (see [wallpaperScrimColor]) now washes every
+ * wallpaper toward the theme background strongly enough that the normal theme
+ * ink — the same ink that is clear with no wallpaper — stays clear on top of
+ * any wallpaper, in light, dark, gray and glass alike. Flipping only the text
+ * that remembered to ask left every other label unreadable.
+ */
 val LocalLightTextOnWallpaper = compositionLocalOf { false }
 
-/** Use for text/icons drawn directly on the wallpaper (not inside cards, chips or bars). */
+/** Text/icons drawn directly on the wallpaper keep their theme color; the scrim guarantees contrast. */
 @Composable
 @androidx.compose.runtime.ReadOnlyComposable
 fun Color.onWallpaper(): Color =
   if (LocalLightTextOnWallpaper.current) lerp(this, Color.White, 0.9f).copy(alpha = this.alpha) else this
 
-private const val LIGHT_TEXT_LUMINANCE_THRESHOLD = 0.55f
-
 enum class WallpaperScaleMode {
   Fit,
   Fill,
 }
+
+/**
+ * A user-built gradient wallpaper, stored like a preset as a tiny reference:
+ * `gradient:AARRGGBB,AARRGGBB[,...]` (2-5 stops from the shared custom
+ * gradient builder). Rendered to a bitmap on load, so the scrim, blur,
+ * alpha, zoom and wallpaper-color extraction all work exactly as they do
+ * for preset and image wallpapers — text over it stays readable.
+ */
+const val GRADIENT_WALLPAPER_PREFIX = "gradient:"
+
+fun gradientWallpaperUri(stops: List<Color>): String =
+  GRADIENT_WALLPAPER_PREFIX + serializeAccentGradientColors(stops)
+
+fun isGradientWallpaperUri(uri: String): Boolean =
+  uri.startsWith(GRADIENT_WALLPAPER_PREFIX, ignoreCase = true)
+
+fun parseGradientWallpaperUri(uri: String): List<Color>? {
+  if (!isGradientWallpaperUri(uri)) return null
+  val stops = parseAccentGradientColors(uri.substring(GRADIENT_WALLPAPER_PREFIX.length))
+  return stops.takeIf { isValidGradientStops(it) }
+}
+
+/** Diagonal gradient bitmap for a custom gradient wallpaper. */
+fun createGradientWallpaperBitmap(
+  stops: List<Color>,
+  width: Int,
+  height: Int,
+): Bitmap {
+  val bitmap = Bitmap.createBitmap(width.coerceAtLeast(2), height.coerceAtLeast(2), Bitmap.Config.ARGB_8888)
+  val paint =
+    android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+      shader =
+        android.graphics.LinearGradient(
+          0f,
+          0f,
+          width.toFloat(),
+          height.toFloat(),
+          stops.map { it.copy(alpha = 1f).toArgb() }.toIntArray(),
+          null,
+          android.graphics.Shader.TileMode.CLAMP,
+        )
+    }
+  android.graphics.Canvas(bitmap).drawRect(0f, 0f, width.toFloat(), height.toFloat(), paint)
+  return bitmap
+}
+
 
 @Composable
 fun AppWallpaperHost(content: @Composable () -> Unit) {
@@ -143,12 +203,9 @@ fun AppWallpaperHost(content: @Composable () -> Unit) {
     activeBackground.type != BackgroundType.NONE && (!wallpaperActive || activeBackground.overWallpaper)
   val isLightTheme = MaterialTheme.colorScheme.background.luminance() >= 0.5f
   val showOpticalBackdrop = liquidGlassEnabled && !wallpaperActive && !animationShown
-  val wallpaperLuminance =
-    produceState(initialValue = 0.4f, wallpaper) {
-      value = if (wallpaper == null) 0.4f else withContext(Dispatchers.Default) { wallpaper.estimateLuminance() }
-    }.value
-  // Light theme + dark wallpaper: show the wallpaper untouched and turn text drawn on it light.
-  val lightTextOnWallpaper = wallpaperActive && isLightTheme && wallpaperLuminance < LIGHT_TEXT_LUMINANCE_THRESHOLD
+  // No light-text flip: the scrim below makes the effective background match
+  // the theme background on every wallpaper, so theme ink reads everywhere.
+  val lightTextOnWallpaper = false
 
   Box(
     modifier = Modifier.fillMaxSize(),
@@ -168,6 +225,16 @@ fun AppWallpaperHost(content: @Composable () -> Unit) {
             },
           ),
     ) {
+      if (showOpticalBackdrop) {
+        // Same readability rule as the wallpaper scrim, gentler: the optical
+        // folds are theme-derived, but text sits directly on them too.
+        Box(
+          modifier =
+            Modifier.fillMaxSize().background(
+              MaterialTheme.colorScheme.background.copy(alpha = if (isLightTheme) 0.28f else 0.24f),
+            ),
+        )
+      }
       // Fade the wallpaper in together with the content so the launch hands off from the splash
       // as one crossfade instead of the wallpaper hard-cutting in before the content. Saving a new
       // wallpaper crossfades old -> new instead of popping when the new bitmap finishes decoding.
@@ -190,7 +257,7 @@ fun AppWallpaperHost(content: @Composable () -> Unit) {
               modifier = Modifier.fillMaxSize(),
             )
             Box(
-              modifier = Modifier.fillMaxSize().background(rememberWallpaperScrimColor(bitmap)),
+              modifier = Modifier.fillMaxSize().background(rememberWallpaperScrimBrush(bitmap)),
             )
           }
         }
@@ -202,15 +269,32 @@ fun AppWallpaperHost(content: @Composable () -> Unit) {
             parallax = activeBackground.parallax,
             paused = BackdropGate.covers > 0,
           )
+          // Animated backdrops get the same readability wash as a wallpaper:
+          // screens go transparent for them, so text sits directly on the art.
+          Box(
+            modifier =
+              Modifier.fillMaxSize().background(
+                MaterialTheme.colorScheme.background.copy(alpha = if (isLightTheme) 0.62f else 0.58f),
+              ),
+          )
         }
       }
     }
     CompositionLocalProvider(
       LocalAppWallpaperActive provides (wallpaperActive || animationShown || showOpticalBackdrop),
+      LocalRealWallpaperActive provides (wallpaperActive || animationShown),
       LocalAppBackgroundBackdrop provides backgroundBackdrop,
       LocalLightTextOnWallpaper provides lightTextOnWallpaper,
     ) {
-      Box(modifier = Modifier.fillMaxSize().graphicsLayer { alpha = contentAlpha }) {
+      // Only layer while fading in: a permanent full-screen graphicsLayer forces the
+      // whole UI through an extra compositing pass on every scroll frame.
+      val fadingIn by remember { androidx.compose.runtime.derivedStateOf { contentAlpha < 1f } }
+      Box(
+        modifier =
+          Modifier.fillMaxSize().then(
+            if (fadingIn) Modifier.graphicsLayer { alpha = contentAlpha } else Modifier,
+          ),
+      ) {
         content()
       }
     }
@@ -275,60 +359,106 @@ fun WallpaperImage(
 private const val MAX_WALLPAPER_BLUR_DP = 40f
 
 /**
- * Scrim laid over the wallpaper so text stays readable. It is tinted with the theme background
- * (not flat white/black, which looked milky/grey) and its strength follows how bright the
- * wallpaper actually is: dark wallpapers get a stronger wash in light mode, bright wallpapers a
- * stronger dim in dark mode.
+ * Readability scrim laid over EVERY wallpaper, on every page (Home, Music,
+ * Tools, Network, settings — they all share this host). It is the theme
+ * background color itself, washed over the art strongly enough that the
+ * effective background behind text always lands close to the plain theme
+ * background — the background the theme ink is already guaranteed readable
+ * on with no wallpaper. That is the whole trick: text never has to adapt to
+ * the wallpaper, because the wallpaper is brought to the text.
+ *
+ * Strength follows the wallpaper automatically:
+ * - the further the wallpaper's brightness is from the theme (dark art in
+ *   light mode, bright art in dark/gray mode), the stronger the wash;
+ * - busy, high-contrast art (large luminance spread) gets an extra boost,
+ *   because detail edges behind glyphs hurt reading even at a safe average.
+ *
+ * Even the worst single pixel (pure black detail in light mode, pure white
+ * detail in dark/gray mode) keeps theme ink above 4.5:1 — verified by
+ * ContrastDerivationTest across every brightness — while 10–32% of the art
+ * still shows through and glass cards add their own fill on top.
+ * One flat color fill — no blur, no per-frame cost.
  */
 fun wallpaperScrimColor(
   background: Color,
   wallpaperLuminance: Float,
+  wallpaperLuminanceSpread: Float = 0f,
 ): Color {
   val lum = wallpaperLuminance.coerceIn(0f, 1f)
-  return if (background.luminance() < 0.5f) {
-    Color.Black.copy(alpha = 0.16f + 0.30f * lum)
-  } else {
-    if (lum < LIGHT_TEXT_LUMINANCE_THRESHOLD) {
-      // Dark wallpaper in light theme: keep it as it really is (no milky wash); text turns light instead.
-      Color.Transparent
+  val busyBoost = (wallpaperLuminanceSpread.coerceIn(0f, 0.5f) * 0.35f).coerceAtMost(0.10f)
+  val alpha =
+    if (background.luminance() >= 0.5f) {
+      // Light theme, dark ink: dark wallpaper needs the strongest light wash.
+      0.68f + 0.20f * (1f - lum) + busyBoost
     } else {
-      // Bright wallpaper: only a gentle wash so dark text stays readable.
-      lerp(background, Color.White, 0.35f).copy(alpha = 0.10f + 0.20f * lum)
+      // Dark/gray/AMOLED theme, light ink: bright wallpaper needs the strongest dim.
+      0.68f + 0.20f * lum + busyBoost
     }
+  return background.copy(alpha = alpha.coerceIn(0.68f, 0.90f))
+}
+
+/**
+ * The scrim as a gentle vertical gradient: the proven [wallpaperScrimColor] strength through
+ * the middle (never weaker, so the contrast guarantee holds everywhere), firmer at the very
+ * top and bottom where headers, the navigation pill and the mini player sit. One gradient
+ * fill — no blur, no per-frame cost — and the art keeps its depth instead of looking flat-washed.
+ */
+@Composable
+fun rememberWallpaperScrimBrush(bitmap: Bitmap?): Brush {
+  val base = rememberWallpaperScrimColor(bitmap)
+  return remember(base) {
+    val edge = base.copy(alpha = (base.alpha + 0.06f).coerceAtMost(0.92f))
+    Brush.verticalGradient(
+      0f to edge,
+      0.16f to base,
+      0.84f to base,
+      1f to edge,
+    )
   }
 }
 
 @Composable
 fun rememberWallpaperScrimColor(bitmap: Bitmap?): Color {
   val background = MaterialTheme.colorScheme.background
-  val luminance =
-    produceState(initialValue = 0.4f, bitmap) {
+  val stats =
+    produceState(initialValue = WallpaperLuminanceStats(mean = 0.4f, spread = 0.15f), bitmap) {
       value =
         if (bitmap == null) {
-          0.4f
+          WallpaperLuminanceStats(mean = 0.4f, spread = 0.15f)
         } else {
-          withContext(Dispatchers.Default) { bitmap.estimateLuminance() }
+          withContext(Dispatchers.Default) { bitmap.estimateLuminanceStats() }
         }
     }.value
-  return remember(background, luminance) { wallpaperScrimColor(background, luminance) }
+  return remember(background, stats) { wallpaperScrimColor(background, stats.mean, stats.spread) }
 }
 
-private fun Bitmap.estimateLuminance(): Float =
+internal data class WallpaperLuminanceStats(
+  val mean: Float,
+  /** Standard deviation of luminance: how busy/contrasty the art is. */
+  val spread: Float,
+)
+
+private fun Bitmap.estimateLuminanceStats(): WallpaperLuminanceStats =
   runCatching {
-    if (isRecycled) return@runCatching 0.4f
-    val small = Bitmap.createScaledBitmap(this, 16, 16, true)
-    val pixels = IntArray(16 * 16)
-    small.getPixels(pixels, 0, 16, 0, 0, 16, 16)
+    if (isRecycled) return@runCatching WallpaperLuminanceStats(mean = 0.4f, spread = 0.15f)
+    val small = Bitmap.createScaledBitmap(this, 24, 24, true)
+    val pixels = IntArray(24 * 24)
+    small.getPixels(pixels, 0, 24, 0, 0, 24, 24)
     if (small !== this) small.recycle()
     var sum = 0f
+    var sumSquares = 0f
     for (px in pixels) {
       val r = ((px shr 16) and 0xFF) / 255f
       val g = ((px shr 8) and 0xFF) / 255f
       val b = (px and 0xFF) / 255f
-      sum += 0.2126f * r + 0.7152f * g + 0.0722f * b
+      val lum = 0.2126f * r + 0.7152f * g + 0.0722f * b
+      sum += lum
+      sumSquares += lum * lum
     }
-    sum / pixels.size
-  }.getOrDefault(0.4f)
+    val mean = sum / pixels.size
+    val variance = (sumSquares / pixels.size - mean * mean).coerceAtLeast(0f)
+    WallpaperLuminanceStats(mean = mean, spread = kotlin.math.sqrt(variance))
+  }.getOrDefault(WallpaperLuminanceStats(mean = 0.4f, spread = 0.15f))
 
 /**
  * Real window size in portrait orientation, so code-drawn presets are rendered at the device's
@@ -365,8 +495,11 @@ suspend fun saveWallpaperCopy(
   sourceUri: String,
 ): String =
   withContext(Dispatchers.IO) {
-    // Presets are drawn in code, so only the tiny "preset:<id>" reference is stored.
-    if (WallpaperPreset.isPresetUri(sourceUri)) return@withContext sourceUri
+    // Presets and custom gradients are drawn in code, so only the tiny
+    // "preset:<id>" / "gradient:<stops>" reference is stored.
+    if (WallpaperPreset.isPresetUri(sourceUri) || isGradientWallpaperUri(sourceUri)) {
+      return@withContext sourceUri
+    }
     val bitmap =
       requireNotNull(loadWallpaperBitmap(context, sourceUri)) {
         context.getString(app.gyrolet.mpvrx.R.string.wallpaper_save_failed)
@@ -394,6 +527,15 @@ fun loadWallpaperBitmap(
   maxDimension: Int = MAX_WALLPAPER_DIMENSION_PX,
 ): Bitmap? =
   runCatching {
+    parseGradientWallpaperUri(wallpaperUri)?.let { stops ->
+      val (gradientW, gradientH) = presetTargetSize(context)
+      val scale = minOf(1f, maxDimension.toFloat() / maxOf(gradientW, gradientH))
+      return@runCatching createGradientWallpaperBitmap(
+        stops,
+        (gradientW * scale).toInt().coerceAtLeast(2),
+        (gradientH * scale).toInt().coerceAtLeast(2),
+      )
+    }
     WallpaperPreset.fromUri(wallpaperUri)?.let {
       val (presetW, presetH) = presetTargetSize(context)
       val scale = minOf(1f, maxDimension.toFloat() / maxOf(presetW, presetH))
@@ -509,20 +651,10 @@ suspend fun downloadWallpaperFromLink(
     }
   }
 
-/** Same rule the host uses; lets the settings preview match the real screen. */
+/**
+ * Same rule the host uses; lets the settings preview match the real screen.
+ * Always false now: the readability scrim keeps theme ink clear on every
+ * wallpaper, so text never flips light (see [wallpaperScrimColor]).
+ */
 @Composable
-fun rememberLightTextOnWallpaper(bitmap: Bitmap?): Boolean {
-  val isLightTheme = MaterialTheme.colorScheme.background.luminance() >= 0.5f
-  val luminance =
-    produceState(initialValue = 0.4f, bitmap) {
-      value =
-        if (bitmap == null ||
-          bitmap.isRecycled
-        ) {
-          0.4f
-        } else {
-          withContext(Dispatchers.Default) { bitmap.estimateLuminance() }
-        }
-    }.value
-  return bitmap != null && isLightTheme && luminance < LIGHT_TEXT_LUMINANCE_THRESHOLD
-}
+fun rememberLightTextOnWallpaper(bitmap: Bitmap?): Boolean = false

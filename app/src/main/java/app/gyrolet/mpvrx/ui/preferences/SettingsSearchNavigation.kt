@@ -114,11 +114,15 @@ private val settingsSearchListAnchors: Map<Screen, List<SettingsSearchListAnchor
         SettingsSearchListAnchor(titleRes = R.string.pref_layout_bottom_right_controls, itemIndex = 1),
         SettingsSearchListAnchor(titleRes = R.string.pref_layout_bottom_left_controls, itemIndex = 1),
         SettingsSearchListAnchor(titleRes = R.string.pref_layout_portrait_bottom_controls, itemIndex = 3),
+        SettingsSearchListAnchor(titleRes = R.string.pref_layout_portrait_top_controls, itemIndex = 3),
+        SettingsSearchListAnchor(titleRes = R.string.pref_layout_controls_drawer, itemIndex = 4),
+        SettingsSearchListAnchor(titleRes = R.string.pref_persistent_status_title, itemIndex = 6),
+        SettingsSearchListAnchor(titleRes = R.string.video_progress_style_title, itemIndex = 8),
         SettingsSearchListAnchor(
           titleRes = R.string.pref_appearance_force_dark_player_buttons_background_title,
-          itemIndex = 7,
+          itemIndex = 11,
         ),
-        SettingsSearchListAnchor(titleRes = R.string.pref_player_display_hide_player_control_time, itemIndex = 7),
+        SettingsSearchListAnchor(titleRes = R.string.pref_player_display_hide_player_control_time, itemIndex = 11),
       ),
     PlayerPreferencesScreen to
       listOf(
@@ -230,6 +234,7 @@ private val settingsSearchListAnchors: Map<Screen, List<SettingsSearchListAnchor
         SettingsSearchListAnchor(titleRes = R.string.pref_audio_drc_title, itemIndex = 7),
         SettingsSearchListAnchor(titleRes = R.string.pref_audio_channels, itemIndex = 7),
         SettingsSearchListAnchor(titleRes = R.string.pref_audio_volume_boost_cap, itemIndex = 7),
+        SettingsSearchListAnchor(titleRes = R.string.pref_lyrics_sync_setup_title, itemIndex = 9),
         SettingsSearchListAnchor(titleRes = R.string.pref_lyrics_auto_fetch_online, itemIndex = 9),
         SettingsSearchListAnchor(titleRes = R.string.pref_lyrics_estimated_word_animation, itemIndex = 9),
         SettingsSearchListAnchor(titleRes = R.string.pref_floating_lyrics_title, itemIndex = 9),

@@ -12,7 +12,10 @@ import kotlinx.serialization.Serializable
  *
  * How a plugin uses an ID:
  *  - UI_POINT: manifest `contributions: [{point, type, title, ...}]` renders
- *    a dynamic UI element at that point (button/text/toggle/slider/card/list/dialog).
+ *    a dynamic UI element at that point (see [PluginContributionTypes]:
+ *    button/text/toggle/slider/card/list/dialog/input/progress/divider and
+ *    the row/column/grid layout containers plus `page`, a full-screen
+ *    custom page/tool surface the plugin designs from nested children).
  *  - ACTION_SLOT: manifest `actions: [{id, slot, title}]` renders a button
  *    in that player sheet.
  *  - EVENT: manifest action with the event id + `events.subscribe`; the host
@@ -42,57 +45,78 @@ internal object ExtensionPointRegistry {
       ExtensionPoint(
         "home.top", "Home top", ExtensionPointKind.UI_POINT,
         "Home / folder list, below the top bar",
-        "Render your own button, text, toggle, slider, card, list or dialog at the top of Home; colors are yours.",
+        "Render your own designed UI (button/text/toggle/slider/card/list/dialog/input/progress/divider, row/column/grid layouts, or a full-screen page/tool) at the top of Home; colors are yours.",
         "manifest contributions[] with point=\"home.top\"",
         listOf("ui.action"),
       ),
       ExtensionPoint(
         "settings.top", "Settings top", ExtensionPointKind.UI_POINT,
         "Settings screen, below the Plugins banner",
-        "Render your own button, text, toggle, slider, card, list or dialog at the top of Settings.",
+        "Render your own designed UI (button/text/toggle/slider/card/list/dialog/input/progress/divider, row/column/grid layouts, or a full-screen page/tool) at the top of Settings.",
         "manifest contributions[] with point=\"settings.top\"",
         listOf("ui.action"),
       ),
       ExtensionPoint(
         "profile.top", "Profile top", ExtensionPointKind.UI_POINT,
         "Profile screen, top section",
-        "Render your own button, text, toggle, slider, card, list or dialog on the Profile screen.",
+        "Render your own designed UI (button/text/toggle/slider/card/list/dialog/input/progress/divider, row/column/grid layouts, or a full-screen page/tool) on the Profile screen.",
         "manifest contributions[] with point=\"profile.top\"",
         listOf("ui.action"),
       ),
       ExtensionPoint(
         "tools.top", "Tools top", ExtensionPointKind.UI_POINT,
         "Tools hub screen, top section",
-        "Render your own button, text, toggle, slider, card, list or dialog in the Tools hub.",
+        "Render your own designed UI (button/text/toggle/slider/card/list/dialog/input/progress/divider, row/column/grid layouts, or a full-screen page/tool) in the Tools hub.",
         "manifest contributions[] with point=\"tools.top\"",
         listOf("ui.action"),
       ),
       ExtensionPoint(
         "plugins.top", "Plugins top", ExtensionPointKind.UI_POINT,
         "Plugins screen, top section",
-        "Render your own button, text, toggle, slider, card, list or dialog on the Plugins screen.",
+        "Render your own designed UI (button/text/toggle/slider/card/list/dialog/input/progress/divider, row/column/grid layouts, or a full-screen page/tool) on the Plugins screen.",
         "manifest contributions[] with point=\"plugins.top\"",
         listOf("ui.action"),
       ),
       ExtensionPoint(
         "downloads.top", "Downloads top", ExtensionPointKind.UI_POINT,
         "Downloads screen, top section",
-        "Render your own button, text, toggle, slider, card, list or dialog on the Downloads screen.",
+        "Render your own designed UI (button/text/toggle/slider/card/list/dialog/input/progress/divider, row/column/grid layouts, or a full-screen page/tool) on the Downloads screen.",
         "manifest contributions[] with point=\"downloads.top\"",
         listOf("ui.action"),
       ),
       ExtensionPoint(
         "playlists.top", "Playlists top", ExtensionPointKind.UI_POINT,
         "Playlists screen, top section",
-        "Render your own button, text, toggle, slider, card, list or dialog on the Playlists screen.",
+        "Render your own designed UI (button/text/toggle/slider/card/list/dialog/input/progress/divider, row/column/grid layouts, or a full-screen page/tool) on the Playlists screen.",
         "manifest contributions[] with point=\"playlists.top\"",
         listOf("ui.action"),
       ),
       ExtensionPoint(
         "recents.top", "Recents top", ExtensionPointKind.UI_POINT,
         "Recently played screen, top section",
-        "Render your own button, text, toggle, slider, card, list or dialog on Recently Played.",
+        "Render your own designed UI (button/text/toggle/slider/card/list/dialog/input/progress/divider, row/column/grid layouts, or a full-screen page/tool) on Recently Played.",
         "manifest contributions[] with point=\"recents.top\"",
+        listOf("ui.action"),
+      ),
+      ExtensionPoint(
+        "music.top", "Music top", ExtensionPointKind.UI_POINT,
+        "Music library, above the song/album/artist tabs content",
+        "Render your own designed UI (button/text/toggle/slider/card/list/dialog/input/progress/divider, row/column/grid layouts, or a full-screen page/tool) at the top of the Music library.",
+        "manifest contributions[] with point=\"music.top\"",
+        listOf("ui.action"),
+      ),
+      ExtensionPoint(
+        "library.top", "Library top", ExtensionPointKind.UI_POINT,
+        "Media library (all videos/audio), below the mode bar",
+        "Render your own designed UI (button/text/toggle/slider/card/list/dialog/input/progress/divider, row/column/grid layouts, or a full-screen page/tool) at the top of the media library.",
+        "manifest contributions[] with point=\"library.top\"",
+        listOf("ui.action"),
+      ),
+      ExtensionPoint(
+        "network.top", "Network top", ExtensionPointKind.UI_POINT,
+        "Network streaming screen, top section",
+        "Render your own designed UI (button/text/toggle/slider/card/list/dialog/input/progress/divider, row/column/grid layouts, or a full-screen page/tool) at the top of Network streaming.",
+        "manifest contributions[] with point=\"network.top\"",
         listOf("ui.action"),
       ),
       // ── Player action slots ──
@@ -349,21 +373,64 @@ internal object ExtensionPointRegistry {
  * BundleActions.execute path.
  */
 internal object PluginContributionTypes {
-  val ALL = setOf("button", "text", "toggle", "slider", "card", "list", "dialog")
+  val ALL =
+    setOf(
+      "button", "text", "toggle", "slider", "card", "list", "dialog",
+      "input", "progress", "divider", "row", "column", "grid", "page",
+    )
   /** Types that must name a declared manifest action. */
-  val INTERACTIVE = setOf("button", "toggle", "slider", "list", "dialog")
+  val INTERACTIVE = setOf("button", "toggle", "slider", "list", "dialog", "input")
+  /**
+   * Types whose [PluginContribution.children] form a designed layout.
+   * `page` renders as an entry button at its point and opens a full-screen
+   * surface holding its children — the plugin's own page/tool UI. It is a
+   * host-rendered surface, not a navigation route/tab (see docs).
+   */
+  val CONTAINERS = setOf("card", "dialog", "row", "column", "grid", "page")
+  /** Types allowed only at the top level (never nested inside a container). */
+  val TOP_LEVEL_ONLY = setOf("dialog", "page")
+  /**
+   * Live data bindings for text/progress elements, evaluated host-side
+   * against the real playback session (no plugin code runs): the bound
+   * value replaces the element's static text (text) or drives the bar
+   * fraction (progress, playback.position only).
+   */
+  val BINDINGS =
+    setOf("", "media.title", "playback.state", "playback.position", "playback.percent")
   /** Visibility rules evaluated host-side against live playback state. */
   val VISIBILITY = setOf("always", "playing", "paused", "hasMedia", "noMedia")
-  const val MAX_DEPTH = 3
-  const val MAX_CHILDREN = 12
+  /** Text alignment values for [PluginContribution.align]. */
+  val ALIGN = setOf("start", "center", "end")
+  const val MAX_DEPTH = 5
+  const val MAX_CHILDREN = 24
   const val MAX_ITEMS = 50
+  const val MAX_COLUMNS = 4
+
+  /** One-line catalog description per type; keys must cover [ALL] exactly. */
+  val DESCRIPTIONS: Map<String, String> =
+    linkedMapOf(
+      "button" to "Tappable button; tap runs actionId.",
+      "text" to "Title + body text block in your colors.",
+      "toggle" to "On/off switch; value persists and is passed to actionId.",
+      "slider" to "Numeric slider (minValue..maxValue); value passed to actionId.",
+      "card" to "Surface with title, text, bullet items and nested children.",
+      "list" to "Tappable rows from items; tapped row text passed to actionId.",
+      "dialog" to "Button opening a confirmation dialog (top level only).",
+      "input" to "Text field + submit button; typed text passed to actionId and persisted.",
+      "progress" to "Progress bar showing initialValue within minValue..maxValue.",
+      "divider" to "Horizontal separator line (title may be empty text).",
+      "row" to "Horizontal layout container for children (spacingDp gap).",
+      "column" to "Vertical layout container for children (spacingDp gap).",
+      "grid" to "Grid layout container for children (columns 1..4).",
+      "page" to "Entry button opening your own full-screen page/tool built from children (top level only).",
+    )
 }
 
 @Serializable
 data class PluginContribution(
   /** Extension point ID from ExtensionPointRegistry.uiPoints. */
   val point: String,
-  /** button | text | toggle | slider | card | list | dialog */
+  /** One of PluginContributionTypes.ALL. */
   val type: String = "button",
   val title: String,
   val text: String = "",
@@ -389,10 +456,28 @@ data class PluginContribution(
   /** Rows for list, bullet lines for card/dialog. Tapping a list row runs
    * [actionId] with the row text stored as the ui value. */
   val items: List<String> = emptyList(),
-  /** Nested components rendered inside a card (bounded depth/count). */
+  /** Nested components rendered inside a container/page (bounded depth/count). */
   val children: List<PluginContribution> = emptyList(),
   /** always | playing | paused | hasMedia | noMedia */
   val visibility: String = "always",
   /** Confirm-button label for dialog; empty = "OK". */
   val confirmLabel: String = "",
+  /** Placeholder hint for input; empty = none. */
+  val placeholder: String = "",
+  /** Corner radius in dp for surfaces/buttons; 0 = host default. */
+  val cornerRadiusDp: Int = 0,
+  /** Inner padding in dp for surfaces/containers; 0 = host default. */
+  val paddingDp: Int = 0,
+  /** Gap between children in dp for row/column/grid/page; 0 = host default. */
+  val spacingDp: Int = 0,
+  /** Column count for grid (1..4); ignored by other types. */
+  val columns: Int = 2,
+  /** start | center | end — text/content alignment where applicable. */
+  val align: String = "start",
+  /**
+   * Live data binding (PluginContributionTypes.BINDINGS), text/progress
+   * only: media.title | playback.state | playback.position |
+   * playback.percent. Empty = static title/text/initialValue.
+   */
+  val bind: String = "",
 )

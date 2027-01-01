@@ -446,14 +446,37 @@ object DecoderPreferencesScreen : ScrollableSettingsScreen {
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
               ) {
-                Text(
-                  text =
-                    androidx.compose.ui.res.stringResource(
-                      app.gyrolet.mpvrx.R.string.ui_anime4k_shaders_options,
-                    ),
-                  style = MaterialTheme.typography.bodyLargeEmphasized,
-                  color = MaterialTheme.colorScheme.onSurface,
-                )
+                // Collapsed header still shows what is set inside, so an
+                // enabled effect is never hidden behind the chevron.
+                val anime4kQualitySummary by preferences.anime4kQuality.collectAsState()
+                val anime4kEffectsOn =
+                  listOf(
+                    preferences.anime4kIn4k.collectAsState().value,
+                    preferences.anime4kDarken.collectAsState().value,
+                    preferences.anime4kThin.collectAsState().value,
+                    preferences.anime4kDeblur.collectAsState().value,
+                  ).count { it }
+                Column(modifier = Modifier.weight(1f)) {
+                  Text(
+                    text =
+                      androidx.compose.ui.res.stringResource(
+                        app.gyrolet.mpvrx.R.string.ui_anime4k_shaders_options,
+                      ),
+                    style = MaterialTheme.typography.bodyLargeEmphasized,
+                    color = MaterialTheme.colorScheme.onSurface,
+                  )
+                  Text(
+                    text =
+                      androidx.compose.ui.res.stringResource(
+                        app.gyrolet.mpvrx.R.string.ond_anime4k_summary,
+                        androidx.compose.ui.res.stringResource(anime4kQualitySummary.titleRes),
+                        anime4kEffectsOn,
+                        4,
+                      ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                  )
+                }
                 Icon(
                   Icons.RoundedFilled.KeyboardArrowDown,
                   contentDescription = if (anime4kExpanded) "Collapse" else "Expand",

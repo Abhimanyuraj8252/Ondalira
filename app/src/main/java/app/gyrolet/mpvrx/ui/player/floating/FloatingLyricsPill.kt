@@ -24,10 +24,18 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
@@ -58,14 +66,11 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PathOperation
-import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.TransformOrigin
@@ -97,6 +102,7 @@ import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.platform.LocalLocaleList
@@ -107,16 +113,20 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.core.graphics.ColorUtils
 import app.gyrolet.mpvrx.R
+import app.gyrolet.mpvrx.data.artwork.MotionArtworkMatching
 import app.gyrolet.mpvrx.domain.lyrics.SyncedLine
 import app.gyrolet.mpvrx.preferences.LyricsTranslationDisplayMode
+import app.gyrolet.mpvrx.preferences.MusicProgressStyle
 import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
+import app.gyrolet.mpvrx.ui.player.controls.components.FloatingMusicProgress
 import app.gyrolet.mpvrx.ui.player.controls.components.LyricWordSpan
 import app.gyrolet.mpvrx.ui.player.controls.components.drawLyricFill
 import app.gyrolet.mpvrx.ui.player.controls.components.hasRtlDirection
@@ -150,15 +160,21 @@ internal data class FloatingPillMetrics(
 
   fun bodyHeight(slots: Float): Dp = maxOf(Cover, BubbleTop + bubbleHeight(slots))
 
-  fun barY(slots: Float): Dp = Margin + bodyHeight(slots) + 16.dp
+  /** Top of the expanded controls row, below the cover/lyrics card. */
+  fun controlsY(slots: Float): Dp = Margin + bodyHeight(slots) + ControlsGap
+
+  /** Top of the expanded progress panel, below the controls row. */
+  fun progressY(slots: Float): Dp = controlsY(slots) + ControlsHeight + ProgressGap
+
+  /** Centre of the styled progress bar inside its panel. */
+  fun barY(slots: Float): Dp = progressY(slots) + BarHeight / 2
 
   fun width(shape: FloatingPillShape): Dp =
     Margin * 2 + Cover +
       if (shape == FloatingPillShape.COVER) {
         0.dp
       } else {
-        Gap + bubbleWidth +
-          if (shape == FloatingPillShape.OPEN) ButtonExtra else 0.dp
+        Gap + bubbleWidth
       }
 
   fun height(
@@ -178,8 +194,18 @@ internal data class FloatingPillMetrics(
     val Cover = 62.dp
     val Gap = 10.dp
     val BubbleTop = 2.dp
-    val ButtonExtra = 48.dp
-    val BarArea = 40.dp
+
+    /** Artwork circle, inset inside the cover slot so it never leaves the card. */
+    val Artwork = 54.dp
+    // Expanded, everything lives on the one card: tight rows inside it,
+    // with real padding at the card's foot instead of gaps between bars.
+    val ControlsGap = 4.dp
+    val ControlsHeight = 50.dp
+    val ProgressGap = 2.dp
+    val BarHeight = 36.dp
+    val TimesHeight = 18.dp
+    val BottomPad = 10.dp
+    val BarArea = ControlsGap + ControlsHeight + ProgressGap + BarHeight + TimesHeight + BottomPad
     val SeekReach = 22.dp
   }
 }
@@ -218,6 +244,8 @@ internal interface FloatingPillHost {
 
   fun next(generation: Long)
 
+  fun toggleShuffle(generation: Long)
+
   fun seekTo(
     position: Long,
     generation: Long,
@@ -230,28 +258,35 @@ internal interface FloatingPillHost {
   fun dismiss(permanently: Boolean)
 }
 
+/**
+ * One surface, readable on any wallpaper: a deep charcoal card carrying only
+ * a whisper of the artwork's colour. Painting the whole card the artwork's
+ * saturated pink or blue (the old look) made buttons, progress and times
+ * fight the fill; here the ink is always near-white at full contrast and
+ * the artwork colour survives as the progress/active accent, lightened
+ * until it reads clearly on the card.
+ */
 private data class PillColors(
   val bubble: Color,
   val ink: Color,
+  val accent: Color,
 ) {
   companion object {
-    fun from(accent: Int?): PillColors {
-      var fill = accent ?: 0xFFE8EEF1.toInt()
-      val dark = 0xFF0D0D0E.toInt()
-      val useDark =
-        ColorUtils.calculateContrast(dark, fill) >= ColorUtils.calculateContrast(android.graphics.Color.WHITE, fill)
-      val ink = if (useDark) dark else android.graphics.Color.WHITE
-      repeat(12) {
-        if (ColorUtils.calculateContrast(ink, fill) < 4.5) {
-          fill =
-            ColorUtils.blendARGB(
-              fill,
-              if (useDark) android.graphics.Color.WHITE else android.graphics.Color.BLACK,
-              0.1f,
-            )
+    fun from(artworkAccent: Int?): PillColors {
+      val charcoal = 0xFF141519.toInt()
+      val fill =
+        if (artworkAccent == null) {
+          charcoal
+        } else {
+          ColorUtils.blendARGB(artworkAccent, charcoal, 0.84f)
+        }
+      var accent = artworkAccent ?: android.graphics.Color.WHITE
+      repeat(16) {
+        if (ColorUtils.calculateContrast(accent, fill) < 3.4) {
+          accent = ColorUtils.blendARGB(accent, android.graphics.Color.WHITE, 0.14f)
         }
       }
-      return PillColors(Color(fill), Color(ink))
+      return PillColors(Color(fill), Color(0xFFF8F8FA), Color(accent))
     }
   }
 }
@@ -260,6 +295,7 @@ private data class PillColors(
 internal fun FloatingLyricsPill(
   state: FloatingPillState,
   displayMode: LyricsTranslationDisplayMode,
+  progressStyle: MusicProgressStyle,
   host: FloatingPillHost,
 ) {
   val reduced = AppMotion.shouldReduceMotion()
@@ -288,6 +324,12 @@ internal fun FloatingLyricsPill(
       pillScript(model, displayMode)
     }
   val slots = script.slots.coerceAtMost(metrics.maxSlots)
+  // Open, the card keeps the song's current lyric line under the title
+  // (one extra row) instead of hiding lyrics until it collapses again.
+  // No synced lines, no extra row and no empty space.
+  val hasLyrics = model.lines.any { it.line.isNotBlank() }
+  val lyricRow = state.expanded && hasLyrics && metrics.maxSlots >= 3
+  val displaySlots = if (lyricRow) 3 else slots
   val shape =
     when {
       state.tucked -> FloatingPillShape.COVER
@@ -305,8 +347,8 @@ internal fun FloatingLyricsPill(
       appearance.animateTo(1f, spring(dampingRatio = 0.55f, stiffness = 380f))
     }
   }
-  LaunchedEffect(shape, slots, metrics, reduced) {
-    host.reserveFrame(shape, slots)
+  LaunchedEffect(shape, displaySlots, metrics, reduced) {
+    host.reserveFrame(shape, displaySlots)
     if (!reduced && appearance.value < 0.5f) delay(90)
     coroutineScope {
       launch {
@@ -335,12 +377,12 @@ internal fun FloatingLyricsPill(
       }
       launch {
         rows.animateTo(
-          slots.toFloat(),
+          displaySlots.toFloat(),
           if (reduced) snap() else spring(dampingRatio = 0.85f, stiffness = 320f),
         )
       }
     }
-    host.fitFrame(shape, slots)
+    host.fitFrame(shape, displaySlots)
   }
   val scrub = remember(model.generation) { mutableFloatStateOf(-1f) }
   LaunchedEffect(model.canSeek) { if (!model.canSeek) scrub.floatValue = -1f }
@@ -353,6 +395,7 @@ internal fun FloatingLyricsPill(
   val target = remember(model.artworkAccent) { PillColors.from(model.artworkAccent) }
   val bubble = animateColorAsState(target.bubble, if (reduced) snap() else tween(700), label = "floatingBubbleColor")
   val ink = animateColorAsState(target.ink, if (reduced) snap() else tween(700), label = "floatingInkColor")
+  val accent = animateColorAsState(target.accent, if (reduced) snap() else tween(700), label = "floatingAccentColor")
   var pressed by remember { mutableStateOf(false) }
   val press =
     animateFloatAsState(
@@ -378,8 +421,9 @@ internal fun FloatingLyricsPill(
   val offLabel = stringResource(R.string.floating_lyrics_turn_off)
   val previousLabel = stringResource(R.string.pref_gesture_media_previous)
   val nextLabel = stringResource(R.string.pref_gesture_media_next)
+  val shuffleLabel = stringResource(R.string.btn_label_shuffle)
   Box(Modifier.fillMaxSize()) {
-    PillPlayButton(state, host, bubble.value, ink.value, end, expansion, reduced)
+    PillCard(metrics, bubble.value, ink.value, end, rows, tuck, expansion)
     Box(
       Modifier
         .pillPosition(end, { FloatingPillMetrics.Margin.toPx() }, { FloatingPillMetrics.Margin.toPx() })
@@ -389,10 +433,10 @@ internal fun FloatingLyricsPill(
           scaleY = scaleX
           alpha = coverAlpha()
           compositingStrategy = CompositingStrategy.ModulateAlpha
-        }.pillShadow(31.dp, 12.dp, { 4.dp + 5.dp * lift.value }, { 0.28f + 0.1f * lift.value })
+        }
         .semantics {
           role = Role.Button
-          contentDescription = model.title
+          contentDescription = MotionArtworkMatching.cleanTitle(model.title)
           onClick(expandLabel) {
             host.toggleExpanded()
             true
@@ -443,6 +487,14 @@ internal fun FloatingLyricsPill(
                   },
                 )
               }
+              if (model.canShuffle) {
+                add(
+                  CustomAccessibilityAction(shuffleLabel) {
+                    host.toggleShuffle(model.generation)
+                    true
+                  },
+                )
+              }
             }
         }.pointerInput(host) {
           detectTapGestures(
@@ -465,30 +517,49 @@ internal fun FloatingLyricsPill(
           )
         },
     ) {
-      Box(Modifier.fillMaxSize().clip(CircleShape).background(Color(0xFF55585C)), contentAlignment = Alignment.Center) {
-        val artwork = model.artwork
-        if (artwork != null && !artwork.isRecycled) {
-          Image(
-            bitmap = remember(artwork) { artwork.asImageBitmap() },
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize(),
+      Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Box(
+          Modifier
+            .size(FloatingPillMetrics.Artwork)
+            .clip(CircleShape)
+            .background(
+              Brush.verticalGradient(listOf(accent.value.copy(alpha = 0.55f), Color(0xFF23242A))),
+            ).border(1.dp, ink.value.copy(alpha = 0.28f), CircleShape),
+          contentAlignment = Alignment.Center,
+        ) {
+          val artwork = model.artwork
+          if (artwork != null && !artwork.isRecycled) {
+            Image(
+              bitmap = remember(artwork) { artwork.asImageBitmap() },
+              contentDescription = null,
+              contentScale = ContentScale.Crop,
+              modifier = Modifier.fillMaxSize(),
+            )
+          } else {
+            Icon(Icons.RoundedFilled.Audiotrack, null, modifier = Modifier.size(26.dp), tint = Color.White)
+          }
+          // A soft top sheen so the artwork reads as a polished disc,
+          // clipped to the circle — nothing spills past the card.
+          Box(
+            Modifier
+              .fillMaxSize()
+              .background(
+                Brush.verticalGradient(
+                  listOf(Color.White.copy(alpha = 0.14f), Color.Transparent),
+                  0f,
+                  with(LocalDensity.current) { 30.dp.toPx() },
+                ),
+              ),
           )
-        } else {
-          Icon(Icons.RoundedFilled.Audiotrack, null, modifier = Modifier.size(28.dp), tint = Color.White)
         }
       }
     }
-    PillProgress(state, metrics, expansion, rows, coverScale, coverAlpha, scrub)
-    PillTimes(state, metrics, expansion, rows, scrub)
+    PillProgress(state, metrics, expansion, rows, coverScale, coverAlpha, scrub, ink.value, accent.value)
     Box(
       Modifier
         .pillPosition(
           end,
-          {
-            (FloatingPillMetrics.Margin + FloatingPillMetrics.Cover + FloatingPillMetrics.Gap).toPx() +
-              FloatingPillMetrics.ButtonExtra.toPx() * expansion.value
-          },
+          { (FloatingPillMetrics.Margin + FloatingPillMetrics.Cover + FloatingPillMetrics.Gap).toPx() },
           { (FloatingPillMetrics.Margin + FloatingPillMetrics.BubbleTop).toPx() },
         ).layout { measurable, _ ->
           val width = metrics.bubbleWidth.roundToPx()
@@ -498,20 +569,21 @@ internal fun FloatingLyricsPill(
         }.graphicsLayer {
           scaleX = (1f - 0.72f * tuck.value).coerceAtLeast(0.01f)
           scaleY = scaleX
-          alpha = (1f - tuck.value * 1.6f).coerceIn(0f, 1f)
+          // Expanded, the card shows title/artist instead of the lyric rows.
+          alpha = (1f - tuck.value * 1.6f).coerceIn(0f, 1f) * (1f - expansion.value)
           translationX = (if (end) 1f else -1f) * 18.dp.toPx() * tuck.value
           transformOrigin =
             TransformOrigin(if (end) 1f else 0f, (metrics.baseHeight.toPx() * 0.64f / size.height).coerceIn(0f, 1f))
           compositingStrategy = CompositingStrategy.ModulateAlpha
-        }.pillShadow(18.dp, 14.dp, { 5.dp }, { 0.2f })
-        .drawWithCache {
-          val path =
-            speechBubblePath(size, 18.dp.toPx(), 8.dp.toPx(), 13.dp.toPx(), metrics.baseHeight.toPx() * 0.64f, end)
-          onDrawBehind { drawPath(path, bubble.value) }
         },
     ) {
       PillLyricRows(state, script, metrics, bubble.value, ink.value, host, reduced)
     }
+    PillTitleArtist(state, metrics, ink.value, end, rows, expansion, lyricRow, host)
+    PillCurrentLyric(state, metrics, ink.value, accent.value, end, rows, expansion, displayMode, reduced, host)
+    PillControls(state, metrics, host, bubble.value, ink.value, accent.value, end, rows, expansion, reduced)
+    PillStyledProgress(state, metrics, progressStyle, bubble.value, ink.value, accent.value, end, rows, expansion, scrub)
+    PillTimes(state, metrics, expansion, rows, scrub, ink.value)
     PillSeekTouch(state, metrics, host, rows, scrub)
   }
 }
@@ -562,37 +634,281 @@ private fun Modifier.pillShadow(
   }
 }
 
-private fun speechBubblePath(
-  size: Size,
-  radius: Float,
-  width: Float,
-  height: Float,
-  y: Float,
-  end: Boolean,
-): Path {
-  val body = Path().apply { addRoundRect(RoundRect(0f, 0f, size.width, size.height, CornerRadius(radius))) }
-
-  fun side(x: Float): Float = if (end) size.width - x else x
-  val tail =
-    Path().apply {
-      moveTo(side(2f), y - height / 2)
-      quadraticTo(side(-width * 0.55f), y - height * 0.1f, side(-width), y + height * 0.08f)
-      quadraticTo(side(-width * 0.4f), y + height * 0.4f, side(2f), y + height / 2)
-      close()
-    }
-  return Path().apply { op(body, tail, PathOperation.Union) }
-}
-
+/**
+ * The one and only surface: cover, title/artist or lyrics, controls,
+ * progress and times all sit on this card. Expanding grows the card itself
+ * to take the controls and progress in — there are no separate stacked
+ * bars with wallpaper showing between them. Tucking shrinks it back to
+ * just the cover.
+ */
 @Composable
-private fun PillPlayButton(
-  state: FloatingPillState,
-  host: FloatingPillHost,
+private fun PillCard(
+  metrics: FloatingPillMetrics,
   bubble: Color,
   ink: Color,
   end: Boolean,
+  rows: Animatable<Float, AnimationVector1D>,
+  tuck: Animatable<Float, AnimationVector1D>,
+  expansion: Animatable<Float, AnimationVector1D>,
+) {
+  Box(
+    Modifier
+      .pillPosition(end, { FloatingPillMetrics.Margin.toPx() }, { FloatingPillMetrics.Margin.toPx() })
+      .layout { measurable, _ ->
+        val full = FloatingPillMetrics.Cover + FloatingPillMetrics.Gap + metrics.bubbleWidth
+        val width = FloatingPillMetrics.Cover + (full - FloatingPillMetrics.Cover) * (1f - tuck.value)
+        val height = metrics.bodyHeight(rows.value) + FloatingPillMetrics.BarArea * expansion.value
+        val content = measurable.measure(Constraints.fixed(width.roundToPx().coerceAtLeast(1), height.roundToPx()))
+        layout(content.width, content.height) { content.place(0, 0) }
+      }.pillShadow(28.dp, 16.dp, { 6.dp }, { 0.34f })
+      .drawWithContent {
+        val open = expansion.value.coerceIn(0f, 1f)
+        val radius = (24.dp + 4.dp * open + 7.dp * tuck.value).toPx()
+        drawRoundRect(bubble, cornerRadius = CornerRadius(radius))
+        drawRoundRect(
+          Brush.verticalGradient(
+            listOf(Color.White.copy(alpha = 0.09f), Color.Transparent),
+            0f,
+            size.height * 0.5f,
+          ),
+          cornerRadius = CornerRadius(radius),
+        )
+        drawRoundRect(
+          ink.copy(alpha = 0.18f),
+          topLeft = Offset(0.5.dp.toPx(), 0.5.dp.toPx()),
+          size = Size(size.width - 1.dp.toPx(), size.height - 1.dp.toPx()),
+          cornerRadius = CornerRadius(radius),
+          style = Stroke(1.dp.toPx()),
+        )
+        // One hairline under the header, only while open, so the rows read
+        // as one card with sections — not as separate bars.
+        if (open > 0.01f) {
+          val y = metrics.bodyHeight(rows.value).toPx() + 2.dp.toPx()
+          drawLine(
+            ink.copy(alpha = 0.10f * open),
+            Offset(16.dp.toPx(), y),
+            Offset(size.width - 16.dp.toPx(), y),
+            strokeWidth = 1.dp.toPx(),
+          )
+        }
+        drawContent()
+      },
+  )
+}
+
+/** Expanded, the card names the song clearly: one ellipsised line each, never clipped mid-word. */
+@Composable
+private fun PillTitleArtist(
+  state: FloatingPillState,
+  metrics: FloatingPillMetrics,
+  ink: Color,
+  end: Boolean,
+  rows: Animatable<Float, AnimationVector1D>,
+  expansion: Animatable<Float, AnimationVector1D>,
+  lyricRow: Boolean,
+  host: FloatingPillHost,
+) {
+  val text by remember(state) {
+    derivedStateOf { MotionArtworkMatching.cleanTitle(state.model.title) to state.model.artist }
+  }
+  val font = LocalAppFontFamily.current
+  Box(
+    Modifier
+      .pillPosition(
+        end,
+        { (FloatingPillMetrics.Margin + FloatingPillMetrics.Cover + FloatingPillMetrics.Gap).toPx() },
+        { (FloatingPillMetrics.Margin + FloatingPillMetrics.BubbleTop).toPx() },
+      ).layout { measurable, _ ->
+        val width = metrics.bubbleWidth.roundToPx()
+        val height = metrics.bubbleHeight(rows.value).roundToPx().coerceAtLeast(1)
+        val content = measurable.measure(Constraints.fixed(width, height))
+        layout(width, height) { content.place(0, 0) }
+      }.graphicsLayer {
+        alpha = expansion.value.coerceIn(0f, 1f)
+        translationY = (1f - alpha) * 6.dp.toPx()
+      }.then(
+        // Open, tapping the song's name goes straight to the player —
+        // the same place long-pressing the cover goes, nothing sudden.
+        // Closed, no touch handler at all, so lyric-row taps still seek.
+        if (state.expanded) {
+          Modifier.pointerInput(host) {
+            detectTapGestures(onTap = { host.openPlayer() })
+          }
+        } else {
+          Modifier
+        },
+      ),
+  ) {
+    Column(
+      Modifier
+        .fillMaxSize()
+        .padding(horizontal = 14.dp)
+        .padding(top = if (lyricRow) 7.dp else 0.dp),
+      // With the lyric line below, the name sits at the top of the header;
+      // without lyrics it stays centred beside the artwork.
+      verticalArrangement = if (lyricRow) Arrangement.Top else Arrangement.Center,
+    ) {
+      BasicText(
+        text = text.first,
+        style =
+          TextStyle(
+            fontFamily = font,
+            fontWeight = FontWeight.Bold,
+            fontSize = 15.sp,
+            lineHeight = 19.sp,
+            letterSpacing = (-0.03).em,
+            color = ink,
+          ),
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+      )
+      if (text.second.isNotBlank()) {
+        BasicText(
+          text = text.second,
+          style =
+            TextStyle(
+              fontFamily = font,
+              fontWeight = FontWeight.SemiBold,
+              fontSize = 13.sp,
+              lineHeight = 17.sp,
+              letterSpacing = (-0.03).em,
+              color = ink.copy(alpha = 0.78f),
+            ),
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
+          modifier = Modifier.padding(top = 2.dp),
+        )
+      }
+    }
+  }
+}
+
+/**
+ * The open card's live lyric line, under the title. It reads the existing
+ * synced-lyrics state (same lines, same offset the controller already
+ * applied to lineIndex) — no second engine. The derived state only
+ * changes when the line itself changes, so a playing song redraws this
+ * row once per line, never per frame; paused, the line simply stays.
+ * Before the first line, the coming line shows dimmed instead of a gap.
+ */
+@Composable
+private fun PillCurrentLyric(
+  state: FloatingPillState,
+  metrics: FloatingPillMetrics,
+  ink: Color,
+  accent: Color,
+  end: Boolean,
+  rows: Animatable<Float, AnimationVector1D>,
+  expansion: Animatable<Float, AnimationVector1D>,
+  displayMode: LyricsTranslationDisplayMode,
+  reduced: Boolean,
+  host: FloatingPillHost,
+) {
+  if (!state.expanded && expansion.value <= 0.01f) return
+  val current by remember(state, displayMode) {
+    derivedStateOf {
+      val model = state.model
+      val lines = model.lines
+      if (lines.none { it.line.isNotBlank() }) {
+        null
+      } else {
+        val index = model.lineIndex
+        val waiting = index < 0
+        val line =
+          when {
+            waiting -> lines.first { it.line.isNotBlank() }
+            else -> lines.getOrNull(index) ?: lines.last { it.line.isNotBlank() }
+          }
+        val text =
+          if (displayMode == LyricsTranslationDisplayMode.Replace) {
+            line.translation?.takeIf { it.isNotBlank() } ?: line.line
+          } else {
+            line.line
+          }
+        (text.ifBlank { "♪" }) to waiting
+      }
+    }
+  }
+  val shown = current ?: return
+  val font = LocalAppFontFamily.current
+  Box(
+    Modifier
+      .pillPosition(
+        end,
+        { (FloatingPillMetrics.Margin + FloatingPillMetrics.Cover + FloatingPillMetrics.Gap).toPx() },
+        { (FloatingPillMetrics.Margin + metrics.bodyHeight(rows.value) - 27.dp).toPx() },
+      ).layout { measurable, _ ->
+        val width = metrics.bubbleWidth.roundToPx()
+        val height = 24.dp.roundToPx()
+        val content = measurable.measure(Constraints.fixed(width, height))
+        layout(width, height) { content.place(0, 0) }
+      }.graphicsLayer {
+        alpha = expansion.value.coerceIn(0f, 1f)
+      }.then(
+        if (state.expanded) {
+          Modifier.pointerInput(host) {
+            detectTapGestures(onTap = { host.openPlayer() })
+          }
+        } else {
+          Modifier
+        },
+      ),
+  ) {
+    Row(
+      Modifier.fillMaxSize().padding(horizontal = 14.dp),
+      verticalAlignment = Alignment.CenterVertically,
+    ) {
+      Box(
+        Modifier
+          .size(width = 3.dp, height = 15.dp)
+          .clip(RoundedCornerShape(2.dp))
+          .background(accent.copy(alpha = if (shown.second) 0.45f else 1f)),
+      )
+      Crossfade(
+        targetState = shown,
+        animationSpec = if (reduced) snap() else tween(260),
+        label = "floatingCurrentLyric",
+        modifier = Modifier.padding(start = 8.dp),
+      ) { (text, waiting) ->
+        BasicText(
+          text = text,
+          style =
+            TextStyle(
+              fontFamily = font,
+              fontWeight = FontWeight.SemiBold,
+              fontSize = 14.sp,
+              lineHeight = 18.sp,
+              letterSpacing = (-0.02).em,
+              color = ink.copy(alpha = if (waiting) 0.5f else 0.95f),
+            ),
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
+        )
+      }
+    }
+  }
+}
+
+/**
+ * Expanded transport row: shuffle toggle, previous, play/pause, next. Shuffle
+ * only flips the queue's existing shuffle flag, so next follows the shuffled
+ * order while previous walks back through what already played; off, both step
+ * straight through the queue.
+ */
+@Composable
+private fun PillControls(
+  state: FloatingPillState,
+  metrics: FloatingPillMetrics,
+  host: FloatingPillHost,
+  bubble: Color,
+  ink: Color,
+  accent: Color,
+  end: Boolean,
+  rows: Animatable<Float, AnimationVector1D>,
   expansion: Animatable<Float, AnimationVector1D>,
   reduced: Boolean,
 ) {
+  if (!state.expanded && expansion.value <= 0.01f) return
   val model by remember(state) {
     derivedStateOf {
       state.model.copy(
@@ -610,50 +926,172 @@ private fun PillPlayButton(
       if (reduced) snap() else spring(dampingRatio = 0.55f, stiffness = 520f),
       label = "floatingPlayGlyph",
     )
+  val shuffleLabel = stringResource(R.string.btn_label_shuffle)
+  val previousLabel = stringResource(R.string.pref_gesture_media_previous)
+  val nextLabel = stringResource(R.string.pref_gesture_media_next)
+  val playLabel = stringResource(if (model.paused) R.string.ui_play else R.string.audiobook_pause)
+  Box(
+    Modifier
+      .pillPosition(end, { FloatingPillMetrics.Margin.toPx() }, { metrics.controlsY(rows.value).toPx() })
+      .layout { measurable, _ ->
+        val width = (FloatingPillMetrics.Cover + FloatingPillMetrics.Gap + metrics.bubbleWidth).roundToPx()
+        val height = FloatingPillMetrics.ControlsHeight.roundToPx()
+        val content = measurable.measure(Constraints.fixed(width, height))
+        layout(width, height) { content.place(0, 0) }
+      }.graphicsLayer {
+        val shown = ((expansion.value - 0.25f) / 0.75f).coerceIn(0f, 1f)
+        alpha = shown
+        translationY = (1f - shown) * 10.dp.toPx()
+        scaleX = 0.96f + 0.04f * shown
+        scaleY = scaleX
+      },
+    // No background, border or shadow of its own: the row sits directly
+    // on the one card, which already grew to hold it.
+  ) {
+    Row(
+      Modifier.fillMaxSize().padding(horizontal = 10.dp),
+      verticalAlignment = Alignment.CenterVertically,
+    ) {
+      PillControlButton(
+        label = shuffleLabel,
+        enabled = model.canControl && model.canShuffle,
+        active = model.shuffleEnabled,
+        emphasized = false,
+        toggle = model.shuffleEnabled,
+        expanded = state.expanded,
+        ink = ink,
+        bubble = bubble,
+        accent = accent,
+        reduced = reduced,
+        onTap = { host.toggleShuffle(model.generation) },
+        modifier = Modifier.weight(1f),
+      ) { tint ->
+        Icon(
+          if (model.shuffleEnabled) Icons.RoundedFilled.ShuffleOn else Icons.RoundedFilled.Shuffle,
+          null,
+          tint = tint,
+          modifier = Modifier.size(21.dp),
+        )
+      }
+      PillControlButton(
+        label = previousLabel,
+        enabled = model.canControl && model.canPrevious,
+        active = false,
+        emphasized = false,
+        toggle = null,
+        expanded = state.expanded,
+        ink = ink,
+        bubble = bubble,
+        accent = accent,
+        reduced = reduced,
+        onTap = { host.previous(model.generation) },
+        modifier = Modifier.weight(1f),
+      ) { tint ->
+        Icon(Icons.RoundedFilled.SkipPrevious, null, tint = tint, modifier = Modifier.size(25.dp))
+      }
+      PillControlButton(
+        label = playLabel,
+        enabled = model.canControl,
+        active = false,
+        emphasized = true,
+        toggle = null,
+        expanded = state.expanded,
+        ink = ink,
+        bubble = bubble,
+        accent = accent,
+        reduced = reduced,
+        onTap = { host.togglePlay(model.generation) },
+        modifier = Modifier.weight(1f),
+      ) { tint ->
+        Box(contentAlignment = Alignment.Center) {
+          Icon(
+            Icons.RoundedFilled.PlayArrow,
+            null,
+            tint = tint,
+            modifier =
+              Modifier.size(26.dp).graphicsLayer {
+                val shown = 1f - playing.value
+                alpha = shown.coerceIn(0f, 1f)
+                scaleX = 0.5f + 0.5f * shown
+                scaleY = scaleX
+              },
+          )
+          Icon(
+            Icons.RoundedFilled.Pause,
+            null,
+            tint = tint,
+            modifier =
+              Modifier.size(26.dp).graphicsLayer {
+                alpha = playing.value.coerceIn(0f, 1f)
+                scaleX = 0.5f + 0.5f * playing.value
+                scaleY = scaleX
+              },
+          )
+        }
+      }
+      PillControlButton(
+        label = nextLabel,
+        enabled = model.canControl && model.canNext,
+        active = false,
+        emphasized = false,
+        toggle = null,
+        expanded = state.expanded,
+        ink = ink,
+        bubble = bubble,
+        accent = accent,
+        reduced = reduced,
+        onTap = { host.next(model.generation) },
+        modifier = Modifier.weight(1f),
+      ) { tint ->
+        Icon(Icons.RoundedFilled.SkipNext, null, tint = tint, modifier = Modifier.size(25.dp))
+      }
+    }
+  }
+}
+
+@Composable
+private fun PillControlButton(
+  label: String,
+  enabled: Boolean,
+  active: Boolean,
+  emphasized: Boolean,
+  toggle: Boolean?,
+  expanded: Boolean,
+  ink: Color,
+  bubble: Color,
+  accent: Color,
+  reduced: Boolean,
+  onTap: () -> Unit,
+  modifier: Modifier = Modifier,
+  content: @Composable (Color) -> Unit,
+) {
   val haptic = LocalHapticFeedback.current
   var pressed by remember { mutableStateOf(false) }
   val press =
     animateFloatAsState(
-      if (pressed) 0.82f else 1f,
+      if (pressed) 0.84f else 1f,
       if (reduced) snap() else spring(dampingRatio = 0.6f, stiffness = 700f),
-      label = "floatingPlayPress",
+      label = "floatingControlPress",
     )
+  val filled = emphasized || active
   Box(
-    Modifier
-      .pillPosition(end, {
-        (FloatingPillMetrics.Margin + FloatingPillMetrics.Cover / 2).toPx()
-      }, { FloatingPillMetrics.Margin.toPx() })
-      .layout { measurable, _ ->
-        val width =
-          (FloatingPillMetrics.Cover / 2).roundToPx() +
-            (FloatingPillMetrics.ButtonExtra.toPx() * expansion.value).roundToInt()
-        val height = FloatingPillMetrics.Cover.roundToPx()
-        val child = measurable.measure(Constraints.fixed(width.coerceAtLeast(1), height))
-        layout(width, height) { child.place(0, 0) }
-      }.graphicsLayer { alpha = (expansion.value * 4f).coerceIn(0f, 1f) }
-      .pillShadow(16.dp, 12.dp, { 4.dp }, { 0.18f * expansion.value })
-      .background(bubble, RoundedCornerShape(16.dp)),
-  )
-  val interactive = state.expanded && model.canControl
-  val label = stringResource(if (model.paused) R.string.ui_play else R.string.audiobook_pause)
-  Box(
-    Modifier
-      .pillPosition(end, {
-        (FloatingPillMetrics.Margin + FloatingPillMetrics.Cover).toPx()
-      }, { FloatingPillMetrics.Margin.toPx() })
-      .size(FloatingPillMetrics.ButtonExtra, FloatingPillMetrics.Cover)
+    modifier
+      .fillMaxHeight()
       .clearAndSetSemantics {
-        if (state.expanded) {
+        if (expanded) {
           role = Role.Button
           contentDescription = label
-          if (!model.canControl) disabled()
+          if (toggle != null) {
+            toggleableState = if (toggle) ToggleableState.On else ToggleableState.Off
+          }
+          if (!enabled) disabled()
           onClick {
-            if (model.canControl) host.togglePlay(model.generation)
-            model.canControl
+            if (enabled) onTap()
+            enabled
           }
         }
-      }.pointerInput(host, model.generation, interactive) {
-        if (interactive) {
+      }.pointerInput(expanded, enabled, label) {
+        if (expanded && enabled) {
           detectTapGestures(
             onPress = {
               pressed = true
@@ -665,41 +1103,81 @@ private fun PillPlayButton(
             },
             onTap = {
               haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-              host.togglePlay(model.generation)
+              onTap()
             },
           )
         }
-      }.graphicsLayer {
-        val shown = ((expansion.value - 0.35f) / 0.65f).coerceIn(0f, 1f)
-        alpha = shown * if (model.canControl) 1f else 0.38f
-        scaleX = (0.6f + 0.4f * shown) * press.value
-        scaleY = scaleX
-        translationX = (if (end) 1f else -1f) * FloatingPillMetrics.ButtonExtra.toPx() / 2 * (1f - expansion.value)
       },
     contentAlignment = Alignment.Center,
   ) {
-    Icon(
-      Icons.RoundedFilled.PlayArrow,
-      null,
-      tint = ink,
-      modifier =
-        Modifier.size(26.dp).graphicsLayer {
-          val shown = 1f - playing.value
-          alpha = shown.coerceIn(0f, 1f)
-          scaleX = 0.5f + 0.5f * shown
+    Box(
+      Modifier
+        .size(if (emphasized) 46.dp else 42.dp)
+        .graphicsLayer {
+          scaleX = press.value
           scaleY = scaleX
-        },
-    )
-    Icon(
-      Icons.RoundedFilled.Pause,
-      null,
-      tint = ink,
-      modifier =
-        Modifier.size(26.dp).graphicsLayer {
-          alpha = playing.value.coerceIn(0f, 1f)
-          scaleX = 0.5f + 0.5f * playing.value
-          scaleY = scaleX
-        },
+          alpha = if (enabled) 1f else 0.45f
+        }.clip(CircleShape)
+        .background(
+          when {
+            emphasized -> ink
+            active -> accent
+            else -> ink.copy(alpha = 0.10f)
+          },
+        ),
+      contentAlignment = Alignment.Center,
+    ) {
+      content(if (filled) bubble else ink)
+    }
+  }
+}
+
+/**
+ * The expanded progress panel draws the exact style picked in the audio
+ * player (same drawing code), not a plain line; the ring-to-bar morph above
+ * hands over to it as expansion completes.
+ */
+@Composable
+private fun PillStyledProgress(
+  state: FloatingPillState,
+  metrics: FloatingPillMetrics,
+  style: MusicProgressStyle,
+  bubble: Color,
+  ink: Color,
+  accent: Color,
+  end: Boolean,
+  rows: Animatable<Float, AnimationVector1D>,
+  expansion: Animatable<Float, AnimationVector1D>,
+  scrub: MutableFloatState,
+) {
+  if (!state.expanded && expansion.value <= 0.01f) return
+  val model = state.model
+  val progress =
+    scrub.floatValue.takeIf { it >= 0f }
+      ?: if (model.durationMs > 0) (model.positionMs.toFloat() / model.durationMs).coerceIn(0f, 1f) else 0f
+  Box(
+    Modifier
+      .pillPosition(end, { FloatingPillMetrics.Margin.toPx() }, { metrics.progressY(rows.value).toPx() })
+      .layout { measurable, _ ->
+        val width = (FloatingPillMetrics.Cover + FloatingPillMetrics.Gap + metrics.bubbleWidth).roundToPx()
+        val height = (FloatingPillMetrics.BarHeight + FloatingPillMetrics.TimesHeight).roundToPx()
+        val content = measurable.measure(Constraints.fixed(width, height))
+        layout(width, height) { content.place(0, 0) }
+      }.graphicsLayer {
+        alpha = ((expansion.value - 0.65f) / 0.35f).coerceIn(0f, 1f)
+      },
+    // Directly on the card, in colours checked against it: the picked
+    // style stays, but its played part can never vanish into the fill.
+  ) {
+    FloatingMusicProgress(
+      style = style,
+      progress = progress,
+      trackSeed = model.title.hashCode(),
+      isDragging = scrub.floatValue >= 0f,
+      modifier = Modifier.fillMaxWidth().height(FloatingPillMetrics.BarHeight),
+      played = accent,
+      unplayed = ink.copy(alpha = 0.30f),
+      onPlayed = bubble,
     )
   }
 }
@@ -713,6 +1191,8 @@ private fun PillProgress(
   coverScale: () -> Float,
   coverAlpha: () -> Float,
   scrub: MutableFloatState,
+  ink: Color,
+  accent: Color,
 ) {
   val reduced = AppMotion.shouldReduceMotion()
   val grab =
@@ -733,26 +1213,18 @@ private fun PillProgress(
       val cover = FloatingPillMetrics.Cover.toPx()
       val center =
         Offset(if (state.dockEnd) size.width - margin - cover / 2 else margin + cover / 2, margin + cover / 2)
-      val radius = (cover / 2 - 5.dp.toPx()) * coverScale()
-      val left = margin + 2.dp.toPx()
-      val right = size.width - margin - 2.dp.toPx()
+      val radius = (cover / 2 - 1.5.dp.toPx()) * coverScale()
+      val left = margin + 12.dp.toPx()
+      val right = size.width - margin - 12.dp.toPx()
       val y = metrics.barY(rows.value).toPx()
-      val stroke = 2.5.dp.toPx() + 1.5.dp.toPx() * t
+      val stroke = 2.5.dp.toPx() + 1.5.dp.toPx() * t + 1.5.dp.toPx() * grab.value
       val progress =
         scrub.floatValue.takeIf { it >= 0f }
           ?: if (model.durationMs > 0) (model.positionMs.toFloat() / model.durationMs).coerceIn(0f, 1f) else 0f
-      val trackColor = lerp(Color.Black.copy(alpha = 0.2f), Color.White.copy(alpha = 0.42f), t)
-      val head = Color.White.copy(alpha = shown)
-      val shade = ((t - 0.85f) / 0.15f).coerceIn(0f, 1f)
-      if (shade > 0f) {
-        drawLine(
-          Color.Black.copy(alpha = 0.22f * shade),
-          Offset(left, y),
-          Offset(right, y),
-          stroke + 3.dp.toPx() * grab.value + 3.dp.toPx(),
-          StrokeCap.Round,
-        )
-      }
+      // On the charcoal card the ring/track is pale ink and the played
+      // part the artwork accent — both readable at a glance.
+      val trackColor = ink.copy(alpha = 0.30f)
+      val head = lerp(ink, accent, t).copy(alpha = shown)
       when {
         t <= 0.001f -> {
           drawCircle(trackColor.copy(alpha = trackColor.alpha * shown), radius, center, style = Stroke(stroke))
@@ -768,13 +1240,8 @@ private fun PillProgress(
             )
           }
         }
-        t >= 0.999f -> {
-          val thickness = stroke + 3.dp.toPx() * grab.value
-          val x = left + (right - left) * progress
-          drawLine(trackColor, Offset(left, y), Offset(right, y), thickness, StrokeCap.Round)
-          if (progress > 0f) drawLine(head, Offset(left, y), Offset(x, y), thickness, StrokeCap.Round)
-          if (grab.value > 0.01f) drawCircle(head, 7.dp.toPx() * grab.value, Offset(x, y))
-        }
+        // Fully open, PillStyledProgress draws the picked audio-player style.
+        t >= 0.999f -> Unit
         else -> {
           ringPath(track, 1f, center, radius, left, right, y, t)
           ringPath(played, progress, center, radius, left, right, y, t)
@@ -828,6 +1295,7 @@ private fun PillTimes(
   expansion: Animatable<Float, AnimationVector1D>,
   rows: Animatable<Float, AnimationVector1D>,
   scrub: MutableFloatState,
+  ink: Color,
 ) {
   if (!state.expanded && expansion.value <= 0.01f) return
   val model = state.model
@@ -835,10 +1303,10 @@ private fun PillTimes(
   val style =
     TextStyle(
       fontFamily = LocalAppFontFamily.current,
-      fontWeight = FontWeight.SemiBold,
-      fontSize = 11.sp,
-      color = Color.White.copy(alpha = 0.86f),
-      shadow = Shadow(Color.Black.copy(alpha = 0.5f), Offset(0f, 1f), 5f),
+      fontWeight = FontWeight.Bold,
+      fontSize = 12.sp,
+      fontFeatureSettings = "tnum",
+      color = ink.copy(alpha = 0.85f),
     )
   for (right in listOf(false, true)) {
     BasicText(
@@ -848,10 +1316,10 @@ private fun PillTimes(
         Modifier
           .pillPosition(
             right,
-            { FloatingPillMetrics.Margin.toPx() },
-            { metrics.barY(rows.value).toPx() + 12.dp.toPx() },
+            { (FloatingPillMetrics.Margin + 14.dp).toPx() },
+            { (metrics.progressY(rows.value) + FloatingPillMetrics.BarHeight + 1.dp).toPx() },
           ).graphicsLayer {
-            alpha = ((expansion.value - 0.5f) / 0.5f).coerceIn(0f, 1f)
+            alpha = ((expansion.value - 0.65f) / 0.35f).coerceIn(0f, 1f)
             translationY = (1f - alpha) * 6.dp.toPx()
           },
     )
@@ -892,7 +1360,7 @@ private fun PillSeekTouch(
       }.pointerInput(host, model.generation, model.canSeek) {
         awaitEachGesture {
           val down = awaitFirstDown()
-          val left = (FloatingPillMetrics.Margin + 2.dp).toPx()
+          val left = (FloatingPillMetrics.Margin + 12.dp).toPx()
           val span = (size.width - left * 2).coerceAtLeast(1f)
 
           fun at(x: Float): Float = ((x - left) / span).coerceIn(0f, 1f)
@@ -1050,7 +1518,7 @@ private fun pillScript(
     }
   }
   val info = rows.size
-  rows += PillRow(model.title)
+  rows += PillRow(MotionArtworkMatching.cleanTitle(model.title))
   rows += PillRow(model.errorMessage ?: model.artist, small = true)
   if (stops.isEmpty()) {
     stops += PillStop(0, info)
@@ -1087,12 +1555,16 @@ private fun PillLyricRows(
   val resolver = LocalFontFamilyResolver.current
   val font = LocalAppFontFamily.current
   val localeList = LocalLocaleList.current
-  val prepared by produceState<PreparedScript?>(null, script, density, font, direction, localeList) {
+  val prepared by produceState<PreparedScript?>(null, script, metrics.bubbleWidth, density, font, direction, localeList) {
     value =
       withContext(Dispatchers.Default) {
         val measurer = TextMeasurer(resolver, localeList, density, direction, cacheSize = 0)
+        val slotWidth = with(density) { (metrics.bubbleWidth - 28.dp).toPx() }.toInt().coerceAtLeast(1)
         val rows =
           script.rows.map { row ->
+            // Lyric rows slide, so they measure full width; title/artist rows
+            // ellipsise cleanly inside the card instead of being cut off.
+            val ellipsise = row.line == null && !row.dots
             val layout =
               measurer.measure(
                 if (row.dots) "..." else row.text,
@@ -1103,9 +1575,10 @@ private fun PillLyricRows(
                   lineHeight = if (row.small) 17.sp else 19.sp,
                   letterSpacing = (-0.03).em,
                 ),
-                overflow = TextOverflow.Clip,
+                overflow = if (ellipsise) TextOverflow.Ellipsis else TextOverflow.Clip,
                 softWrap = false,
                 maxLines = 1,
+                constraints = if (ellipsise) Constraints(maxWidth = slotWidth) else Constraints(),
               )
             val spans = lyricWordSpans(row.text, row.line?.words.orEmpty(), row.endMs)
             PreparedRow(row, layout, spans)
@@ -1378,7 +1851,7 @@ private fun PillLyricRow(
           val x = (if (endAligned != appRtl) slotWidth - 28.dp.toPx() else 0f) - textStart()
           for (index in 0..2) {
             drawCircle(
-              lerp(ink.copy(alpha = 0.42f), ink, (amount - index).coerceIn(0f, 1f)),
+              lerp(ink.copy(alpha = 0.52f), ink, (amount - index).coerceIn(0f, 1f)),
               radius,
               Offset(x + radius + index * 11.dp.toPx(), size.height / 2),
               alpha = dots.value,
@@ -1387,10 +1860,10 @@ private fun PillLyricRow(
         }
         if (row.dots || dots.value >= 0.999f) return@drawWithContent
         if (swept) {
-          drawLyricFill(layout, head.floatValue, rtl, ink, ink.copy(alpha = 0.42f))
+          drawLyricFill(layout, head.floatValue, rtl, ink, ink.copy(alpha = 0.52f))
         } else {
-          val active = ink.copy(alpha = if (row.small) 0.58f else 1f)
-          drawText(layout, color = lerp(active, ink.copy(alpha = 0.42f), wait.value), alpha = 1f - dots.value)
+          val active = ink.copy(alpha = if (row.small) 0.74f else 1f)
+          drawText(layout, color = lerp(active, ink.copy(alpha = 0.52f), wait.value), alpha = 1f - dots.value)
         }
       },
   )

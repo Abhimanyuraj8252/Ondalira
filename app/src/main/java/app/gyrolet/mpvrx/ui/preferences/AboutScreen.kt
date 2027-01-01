@@ -9,80 +9,125 @@
 
 package app.gyrolet.mpvrx.ui.preferences
 
-import app.gyrolet.mpvrx.ui.theme.OndaliraControls
-import app.gyrolet.mpvrx.ui.theme.AppShapeScale
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import android.app.ActivityManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.os.Build
-import android.widget.ImageView
+import android.util.Base64
+import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.gyrolet.mpvrx.BuildConfig
 import app.gyrolet.mpvrx.R
 import app.gyrolet.mpvrx.domain.update.UpdateManager
 import app.gyrolet.mpvrx.presentation.crash.CrashActivity.Companion.collectDeviceInfo
+import app.gyrolet.mpvrx.ui.icons.AppIcon
 import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.preferences.components.SwitchPreference
+import app.gyrolet.mpvrx.ui.theme.AppShapeScale
+import app.gyrolet.mpvrx.ui.theme.OndaliraControls
+import app.gyrolet.mpvrx.ui.theme.OndaliraSurface
+import app.gyrolet.mpvrx.ui.theme.ondaliraGlassSheen
 import app.gyrolet.mpvrx.ui.update.UpdateViewModel
 import app.gyrolet.mpvrx.ui.utils.LocalBackStack
 import app.gyrolet.mpvrx.ui.utils.navigateTo
 import app.gyrolet.mpvrx.ui.utils.popSafely
 import app.gyrolet.mpvrx.utils.clipboard.SafeClipboard
-import kotlinx.serialization.Serializable
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
 import java.util.Locale
-import app.gyrolet.mpvrx.ui.theme.OndaliraSurface
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
 
+/**
+ * About — the developer's showcase page.
+ *
+ * Soft Optical Glass reference styling: a layered-gradient hero identity card, a
+ * centred developer showcase stage (portrait, verified name, twin CTAs), then calm,
+ * clearly separated sections (Legal, Updates, Device) built from grouped 24dp cards
+ * with gradient icon chips, bold titles, quiet subtitles and chevrons.
+ * Every color comes from the theme / [OndaliraSurface] tokens and every text style
+ * from the app type scale, so the page stays premium in light, dark, gray and
+ * Liquid Glass modes without a single hardcoded color or font size.
+ */
 @Serializable
 object AboutScreen : ScrollableSettingsScreen {
   @Suppress("DEPRECATION")
-  @OptIn(ExperimentalMaterial3Api::class)
+  @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
   @Composable
   override fun Content() {
     val context = LocalContext.current
     val backstack = LocalBackStack.current
+    val cs = MaterialTheme.colorScheme
     // A binder call to the package manager, and the installed version cannot change while this shows.
     val versionName =
       remember(context) {
@@ -94,46 +139,160 @@ object AboutScreen : ScrollableSettingsScreen {
     val buildType = BuildConfig.BUILD_TYPE
     val githubRepoUrl = stringResource(R.string.github_repo_url)
     val privacyPolicyUrl = stringResource(R.string.privacy_policy_url)
+    val author = stringResource(R.string.ond_author)
     val settingsScrollState = rememberScrollState()
+    val palette = OndaliraSurface.folderPalette
 
-    var panel by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
+    fun openLink(url: String) {
+      try {
+        context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
+      } catch (_: android.content.ActivityNotFoundException) {
+        Toast.makeText(context, "No browser available", Toast.LENGTH_SHORT).show()
+      }
+    }
+
+    var panel by rememberSaveable { mutableStateOf("") }
     if (panel.isNotEmpty()) {
-      androidx.activity.compose.BackHandler { panel = "" }
-      Scaffold(containerColor = OndaliraControls.pageColor(), topBar = { SettingsTopAppBar(panel, { panel = "" }) }) { inset ->
-        Column(Modifier.settingsScaffoldPadding(inset).verticalScroll(rememberScrollState())
-          .padding(settingsContentPadding()).padding(horizontal = 16.dp, vertical = 12.dp),
-          verticalArrangement = Arrangement.spacedBy(12.dp)) {
+      BackHandler { panel = "" }
+      Scaffold(
+        containerColor = OndaliraControls.pageColor(),
+        topBar = { SettingsTopAppBar(panel, { panel = "" }) },
+      ) { inset ->
+        Column(
+          Modifier
+            .settingsScaffoldPadding(inset)
+            .verticalScroll(rememberScrollState())
+            .padding(settingsContentPadding())
+            .padding(top = 12.dp, bottom = 32.dp),
+          verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+          AboutGroupCard(elevated = true, showcase = true) {
+            Row(
+              Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 20.dp),
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+              AboutIconChip(
+                if (panel == "Legal") Icons.RoundedFilled.Security else Icons.RoundedFilled.Smartphone,
+                if (panel == "Legal") palette[5] else palette[1],
+              )
+              Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(
+                  panel,
+                  style = MaterialTheme.typography.headlineSmall,
+                  fontWeight = FontWeight.ExtraBold,
+                  color = cs.onSurface,
+                )
+                Text(
+                  if (panel == "Legal") {
+                    "Trademark, source license and credits"
+                  } else {
+                    "Android, decoder and playback versions"
+                  },
+                  style = MaterialTheme.typography.bodyMedium,
+                  color = cs.onSurfaceVariant,
+                )
+              }
+            }
+          }
           if (panel == "Legal") {
-            val policy = remember { context.resources.openRawResource(R.raw.trademark).bufferedReader().use { it.readText() } }
-            val sections = remember(policy) { policy.trim().split(Regex("(?m)^#{1,2} ")).filter { it.isNotBlank() } }
+            val policy =
+              remember {
+                context.resources.openRawResource(R.raw.trademark).bufferedReader().use { it.readText() }
+              }
+            val sections =
+              remember(policy) {
+                policy.trim().split(Regex("(?m)^#{1,2} ")).filter { it.isNotBlank() }
+              }
             sections.forEachIndexed { index, section ->
-              Surface(shape = MaterialTheme.shapes.large, color = OndaliraSurface.cardColor()) {
-                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+              AboutGroupCard(elevated = index == 0) {
+                Column(
+                  Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 18.dp),
+                  verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
                   Text(
                     section.substringBefore('\n').trim(),
-                    style = if (index == 0) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.primary,
+                    style =
+                      if (index == 0) {
+                        MaterialTheme.typography.headlineSmall
+                      } else {
+                        MaterialTheme.typography.titleMedium
+                      },
+                    fontWeight = FontWeight.ExtraBold,
+                    color = if (index == 0) cs.onSurface else cs.primary,
                   )
-                  com.mikepenz.markdown.m3.Markdown(content = section.substringAfter('\n', "").trim(), modifier = Modifier.fillMaxWidth())
+                  com.mikepenz.markdown.m3.Markdown(
+                    content = section.substringAfter('\n', "").trim(),
+                    modifier = Modifier.fillMaxWidth(),
+                  )
                 }
               }
             }
-            Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.secondaryContainer) {
-              Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Open source", style = MaterialTheme.typography.titleLarge)
-                Text("AGPL-3.0-or-later · Based on mpvRx by Ritesh Pandit and contributors")
-                Button(shape = AppShapeScale.large, onClick = { backstack.navigateTo(LibrariesScreen) }) { Text("Third-party licenses") }
+            AboutGroupCard(elevated = true) {
+              Column(
+                Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 18.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+              ) {
+                Row(
+                  verticalAlignment = Alignment.CenterVertically,
+                  horizontalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                  AboutIconChip(Icons.RoundedFilled.Favorite, palette[4])
+                  Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                      "Open source",
+                      style = MaterialTheme.typography.titleMedium,
+                      fontWeight = FontWeight.ExtraBold,
+                      color = cs.onSurface,
+                    )
+                    Text(
+                      "AGPL-3.0-or-later · Modified by Abhimanyu Raj, 2026 · Based on mpvRx by Ritesh Pandit and contributors",
+                      style = MaterialTheme.typography.bodyMedium,
+                      color = cs.onSurfaceVariant,
+                    )
+                  }
+                }
+                Spacer(Modifier.height(4.dp))
+                AboutPrimaryButton("Third-party licenses", Icons.RoundedFilled.MenuBook) {
+                  backstack.navigateTo(LibrariesScreen)
+                }
               }
             }
           } else {
-            val info = remember { collectDeviceInfo(includeFongMiFfmpegSuffix = !BuildConfig.IS_PLAY_STORE_BUILD) }
-            Surface(shape = MaterialTheme.shapes.large, color = OndaliraSurface.cardColor()) {
-              Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                info.lines().filter { it.isNotBlank() }.forEach { line ->
-                  Text(line.substringBefore(':'), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-                  if (':' in line) Text(line.substringAfter(':').trim())
+            val info =
+              remember {
+                collectDeviceInfo(includeFongMiFfmpegSuffix = !BuildConfig.IS_PLAY_STORE_BUILD)
+              }
+            AboutGroupCard {
+              Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+                info.lines().filter { it.isNotBlank() }.forEachIndexed { index, line ->
+                  if (index > 0) AboutRowDivider()
+                  Column(
+                    Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 11.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                  ) {
+                    Text(
+                      line.substringBefore(':').trim().uppercase(),
+                      style = MaterialTheme.typography.labelSmall,
+                      fontWeight = FontWeight.ExtraBold,
+                      letterSpacing = 1.1.sp,
+                      color = cs.primary,
+                    )
+                    if (':' in line) {
+                      Text(
+                        line.substringAfter(':').trim(),
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = cs.onSurface,
+                      )
+                    }
+                  }
                 }
-                Button(shape = AppShapeScale.large, onClick = { SafeClipboard.copyPlainText(context, "Device info", info) }) { Text("Copy device info") }
+              }
+            }
+            Box(Modifier.padding(horizontal = 16.dp)) {
+              AboutPrimaryButton("Copy device info", Icons.RoundedFilled.ContentCopy) {
+                SafeClipboard.copyPlainText(context, "Device info", info)
               }
             }
           }
@@ -159,95 +318,382 @@ object AboutScreen : ScrollableSettingsScreen {
         )
       },
     ) { paddingValues ->
-      val cs = MaterialTheme.colorScheme
       Column(
         modifier =
           Modifier
             .settingsScaffoldPadding(paddingValues)
             .verticalScroll(settingsScrollState)
-            .padding(settingsContentPadding()),
+            .padding(settingsContentPadding())
+            .padding(top = 16.dp, bottom = 40.dp),
       ) {
-        Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-          Surface(
-            shape = RoundedCornerShape(20.dp),
-            color = OndaliraSurface.insetColor(),
-            border =
-              BorderStroke(
-                1.dp,
-                Brush.horizontalGradient(
+        // ── App hero ──────────────────────────────────────────────────────────
+        val heroShape = AppShapeScale.extraExtraLarge
+        Surface(
+          modifier =
+            Modifier
+              .padding(horizontal = 16.dp)
+              .fillMaxWidth()
+              .shadow(
+                elevation = 22.dp,
+                shape = heroShape,
+                clip = false,
+                ambientColor = cs.primary.copy(alpha = 0.38f),
+                spotColor = cs.primary.copy(alpha = 0.38f),
+              )
+              .ondaliraGlassSheen(heroShape),
+          shape = heroShape,
+          color = OndaliraSurface.cardColor(elevated = true),
+          border =
+            BorderStroke(
+              1.2.dp,
+              Brush.horizontalGradient(
+                listOf(
+                  cs.primary.copy(alpha = 0.70f),
+                  cs.secondary.copy(alpha = 0.48f),
+                  cs.tertiary.copy(alpha = 0.38f),
+                  cs.primary.copy(alpha = 0.55f),
+                ),
+              ),
+            ),
+        ) {
+          Box(
+            Modifier
+              .fillMaxWidth()
+              .clip(heroShape)
+              .background(
+                Brush.linearGradient(
                   listOf(
-                    cs.primary.copy(alpha = 0.6f),
-                    cs.secondary.copy(alpha = 0.45f),
-                    cs.tertiary.copy(alpha = 0.25f),
+                    cs.primary.copy(alpha = 0.22f),
+                    cs.secondary.copy(alpha = 0.11f),
+                    cs.tertiary.copy(alpha = 0.06f),
+                    Color.Transparent,
                   ),
                 ),
               ),
           ) {
-            Row(
+            // Layered optical glows behind the identity, kept inside the card:
+            // three soft colour pools so light, dark, gray and glass all get
+            // depth without any hardcoded colour.
+            Box(
               Modifier
+                .align(Alignment.TopEnd)
+                .offset(x = 64.dp, y = (-78).dp)
+                .size(200.dp)
+                .clip(CircleShape)
+                .background(cs.secondary.copy(alpha = 0.16f)),
+            )
+            Box(
+              Modifier
+                .align(Alignment.BottomStart)
+                .offset(x = (-76).dp, y = 84.dp)
+                .size(188.dp)
+                .clip(CircleShape)
+                .background(cs.tertiary.copy(alpha = 0.13f)),
+            )
+            Box(
+              Modifier
+                .align(Alignment.TopCenter)
+                .offset(y = (-118).dp)
+                .size(220.dp)
+                .clip(CircleShape)
+                .background(cs.primary.copy(alpha = 0.12f)),
+            )
+            // Specular hairline along the top edge.
+            Box(
+              Modifier
+                .align(Alignment.TopCenter)
                 .fillMaxWidth()
+                .height(1.dp)
                 .background(
                   Brush.horizontalGradient(
                     listOf(
-                      cs.primary.copy(alpha = 0.14f),
-                      cs.secondary.copy(alpha = 0.08f),
+                      Color.Transparent,
+                      cs.onSurface.copy(alpha = 0.22f),
                       Color.Transparent,
                     ),
                   ),
-                )
-                .padding(20.dp),
-              verticalAlignment = Alignment.CenterVertically,
-              horizontalArrangement = Arrangement.spacedBy(16.dp),
+                ),
+            )
+            Column(
+              Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 30.dp),
+              horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-              AndroidView(modifier = Modifier.size(72.dp), factory = { ctx ->
-                ImageView(ctx).apply { setImageResource(R.drawable.ondalira_dragon) }
-              })
-              Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                  "Ondalira",
-                  style = MaterialTheme.typography.headlineMedium,
-                  fontWeight = FontWeight.Bold,
-                  color = cs.onSurface,
-                )
-                Text(
-                  stringResource(R.string.ond_author),
-                  style = MaterialTheme.typography.titleSmall,
-                  color = cs.onSurfaceVariant,
-                )
-                Surface(
-                  shape = RoundedCornerShape(8.dp),
-                  color = cs.primary.copy(alpha = 0.14f),
-                  border = androidx.compose.foundation.BorderStroke(0.75.dp, cs.primary.copy(alpha = 0.4f)),
+              AboutEyebrow("OPEN SOURCE  ·  PREMIUM PLAYER")
+              Spacer(Modifier.height(22.dp))
+              // Logo in a double optical ring: sweep-gradient rim, card-tone
+              // inner ring, soft coloured shadow. The logo itself is untouched.
+              Box(
+                Modifier
+                  .size(142.dp)
+                  .shadow(
+                    elevation = 20.dp,
+                    shape = CircleShape,
+                    clip = false,
+                    ambientColor = cs.primary.copy(alpha = 0.50f),
+                    spotColor = cs.primary.copy(alpha = 0.50f),
+                  )
+                  .clip(CircleShape)
+                  .background(
+                    Brush.sweepGradient(
+                      listOf(cs.primary, cs.secondary, cs.tertiary, cs.primary),
+                    ),
+                  )
+                  .padding(3.dp),
+              ) {
+                Box(
+                  Modifier
+                    .fillMaxSize()
+                    .clip(CircleShape)
+                    .background(OndaliraSurface.cardColor(elevated = true))
+                    .border(1.dp, cs.onSurface.copy(alpha = 0.10f), CircleShape),
+                  contentAlignment = Alignment.Center,
                 ) {
-                  Text(
-                    "v$versionName · $buildType",
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = cs.primary,
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                  app.gyrolet.mpvrx.presentation.components.OndaliraLogo(
+                    size = 112.dp,
+                    contentDescription = "Ondalira logo",
                   )
                 }
               }
+              Spacer(Modifier.height(20.dp))
+              Text(
+                "Ondalira",
+                style = MaterialTheme.typography.headlineLarge,
+                fontWeight = FontWeight.ExtraBold,
+                letterSpacing = (-0.5).sp,
+                color = cs.onSurface,
+                textAlign = TextAlign.Center,
+              )
+              Spacer(Modifier.height(8.dp))
+              Text(
+                "Cinema-grade video. Beautiful music.\nOne player, crafted in the open.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = cs.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+              )
+              Spacer(Modifier.height(20.dp))
+              AboutOrnament()
+              Spacer(Modifier.height(20.dp))
+              // Inset glass info strip: version / build / license at a glance.
+              Row(
+                Modifier
+                  .fillMaxWidth()
+                  .clip(AppShapeScale.large)
+                  .background(OndaliraSurface.insetColor())
+                  .border(
+                    1.dp,
+                    Brush.horizontalGradient(
+                      listOf(
+                        cs.primary.copy(alpha = 0.35f),
+                        cs.outlineVariant.copy(alpha = 0.45f),
+                        cs.tertiary.copy(alpha = 0.30f),
+                      ),
+                    ),
+                    AppShapeScale.large,
+                  )
+                  .padding(horizontal = 8.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+              ) {
+                AboutInfoColumn("VERSION", "v$versionName", Modifier.weight(1f)) {
+                  SafeClipboard.copyPlainText(context, "Ondalira version", "Ondalira v$versionName")
+                  Toast.makeText(context, "Version copied", Toast.LENGTH_SHORT).show()
+                }
+                AboutInfoDivider()
+                AboutInfoColumn(
+                  "BUILD",
+                  buildType.replaceFirstChar { it.uppercase() },
+                  Modifier.weight(1f),
+                )
+                AboutInfoDivider()
+                AboutInfoColumn("LICENSE", "AGPL-3.0", Modifier.weight(1f))
+              }
+              Spacer(Modifier.height(18.dp))
+              FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+              ) {
+                AboutFeatureChip(Icons.RoundedFilled.Movie, "Video", palette[1])
+                AboutFeatureChip(Icons.RoundedFilled.Audiotrack, "Music", palette[4])
+                AboutFeatureChip(Icons.RoundedFilled.Subtitles, "Subtitles", palette[3])
+                AboutFeatureChip(Icons.RoundedFilled.AutoAwesome, "Plugins", palette[5])
+              }
             }
           }
-          fun openLink(url: String) {
-            try {
-              context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
-            } catch (_: android.content.ActivityNotFoundException) {
-              android.widget.Toast.makeText(context, "No browser available", android.widget.Toast.LENGTH_SHORT).show()
-            }
-          }
-          AboutLink("Legal", "Trademark policy and source license") { panel = "Legal" }
-          AboutLink("Libraries", "Components and licenses") { backstack.navigateTo(LibrariesScreen) }
-          AboutLink("Privacy policy", "Read on GitHub") { openLink(privacyPolicyUrl) }
-          AboutLink("GitHub", "Abhimanyuraj8252 / Ondalira") { openLink(githubRepoUrl) }
-          AboutLink("Device info", "Android and playback versions") { panel = "Device info" }
         }
-        // Updates Section (only show if update feature is enabled)
+
+        // ── Developer ─────────────────────────────────────────────────────────
+        // The showcase card of the whole app: centred portrait over a layered
+        // gradient stage, verified name, handle, bio and twin calls to action,
+        // then the organised link rows underneath.
+        AboutSectionHeader("Developer", "The person behind Ondalira")
+        AboutGroupCard(elevated = true, showcase = true) {
+          Column(Modifier.fillMaxWidth()) {
+            Box(
+              Modifier
+                .fillMaxWidth()
+                .background(
+                  Brush.linearGradient(
+                    listOf(
+                      cs.primary.copy(alpha = 0.24f),
+                      cs.secondary.copy(alpha = 0.13f),
+                      cs.tertiary.copy(alpha = 0.07f),
+                      Color.Transparent,
+                    ),
+                  ),
+                ),
+            ) {
+              Box(
+                Modifier
+                  .align(Alignment.TopEnd)
+                  .offset(x = 58.dp, y = (-70).dp)
+                  .size(184.dp)
+                  .clip(CircleShape)
+                  .background(cs.secondary.copy(alpha = 0.16f)),
+              )
+              Box(
+                Modifier
+                  .align(Alignment.BottomStart)
+                  .offset(x = (-66).dp, y = 76.dp)
+                  .size(172.dp)
+                  .clip(CircleShape)
+                  .background(cs.tertiary.copy(alpha = 0.13f)),
+              )
+              Box(
+                Modifier
+                  .align(Alignment.TopCenter)
+                  .fillMaxWidth()
+                  .height(1.dp)
+                  .background(
+                    Brush.horizontalGradient(
+                      listOf(
+                        Color.Transparent,
+                        cs.onSurface.copy(alpha = 0.22f),
+                        Color.Transparent,
+                      ),
+                    ),
+                  ),
+              )
+              Column(
+                Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 28.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+              ) {
+                AboutEyebrow("CREATOR  ·  LEAD DEVELOPER")
+                Spacer(Modifier.height(20.dp))
+                DeveloperAvatar(author = author, size = 126.dp) {
+                  openLink(DEVELOPER_GITHUB_PROFILE_URL)
+                }
+                Spacer(Modifier.height(18.dp))
+                Row(
+                  verticalAlignment = Alignment.CenterVertically,
+                  horizontalArrangement = Arrangement.spacedBy(7.dp),
+                ) {
+                  Text(
+                    author,
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = (-0.4).sp,
+                    color = cs.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                  )
+                  Icon(
+                    Icons.RoundedFilled.Verified,
+                    contentDescription = "Verified developer",
+                    tint = cs.primary,
+                    modifier = Modifier.size(25.dp),
+                  )
+                }
+                Spacer(Modifier.height(5.dp))
+                Text(
+                  "@$DEVELOPER_GITHUB_USERNAME",
+                  style = MaterialTheme.typography.labelLarge,
+                  fontWeight = FontWeight.ExtraBold,
+                  letterSpacing = 0.4.sp,
+                  color = cs.primary,
+                  modifier =
+                    Modifier
+                      .clip(AppShapeScale.full)
+                      .clickable { openLink(DEVELOPER_GITHUB_PROFILE_URL) }
+                      .padding(horizontal = 10.dp, vertical = 4.dp),
+                )
+                Spacer(Modifier.height(10.dp))
+                Text(
+                  "Building Ondalira in the open — a fast,\nbeautiful player made for everyone.",
+                  style = MaterialTheme.typography.bodyMedium,
+                  color = cs.onSurfaceVariant,
+                  textAlign = TextAlign.Center,
+                )
+                Spacer(Modifier.height(22.dp))
+                Row(
+                  Modifier.fillMaxWidth(),
+                  horizontalArrangement = Arrangement.spacedBy(10.dp),
+                  verticalAlignment = Alignment.CenterVertically,
+                ) {
+                  AboutPrimaryButton(
+                    "GitHub profile",
+                    Icons.RoundedFilled.Code,
+                    Modifier.weight(1.25f),
+                  ) { openLink(DEVELOPER_GITHUB_PROFILE_URL) }
+                  AboutSecondaryButton(
+                    "Repository",
+                    Icons.RoundedFilled.Star,
+                    Modifier.weight(1f),
+                  ) { openLink(githubRepoUrl) }
+                }
+              }
+            }
+            HorizontalDivider(
+              color = cs.outlineVariant.copy(alpha = 0.35f),
+            )
+            Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+              AboutRow(
+                icon = Icons.RoundedFilled.Code,
+                accent = palette[2],
+                title = "GitHub",
+                subtitle = "Abhimanyuraj8252 / Ondalira · source, issues & releases",
+              ) { openLink(githubRepoUrl) }
+              AboutRowDivider()
+              AboutRow(
+                icon = Icons.RoundedFilled.Favorite,
+                accent = palette[4],
+                title = "Built in the open",
+                subtitle = "Free and open source under AGPL-3.0-or-later",
+              ) { panel = "Legal" }
+            }
+          }
+        }
+
+        // ── Legal ─────────────────────────────────────────────────────────────
+        AboutSectionHeader("Legal", "Licenses, trademark & your privacy")
+        AboutGroupCard {
+          Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+            AboutRow(
+              icon = Icons.RoundedFilled.Security,
+              accent = palette[5],
+              title = "Legal",
+              subtitle = "Trademark policy and source license",
+            ) { panel = "Legal" }
+            AboutRowDivider()
+            AboutRow(
+              icon = Icons.RoundedFilled.Lock,
+              accent = palette[0],
+              title = "Privacy policy",
+              subtitle = "How your data is handled · read on GitHub",
+            ) { openLink(privacyPolicyUrl) }
+            AboutRowDivider()
+            AboutRow(
+              icon = Icons.RoundedFilled.MenuBook,
+              accent = palette[3],
+              title = "Libraries",
+              subtitle = "Open-source components and their licenses",
+            ) { backstack.navigateTo(LibrariesScreen) }
+          }
+        }
+
+        // ── Updates ───────────────────────────────────────────────────────────
         if (BuildConfig.ENABLE_UPDATE_FEATURE && updateViewModel != null) {
-          PreferenceSectionHeader(
-            position = PreferenceSectionPosition.Middle,
-            title = stringResource(R.string.pref_section_updates),
+          AboutSectionHeader(
+            stringResource(R.string.pref_section_updates),
+            "Stay on the latest Ondalira",
           )
           PreferenceCard {
             val isAutoUpdateEnabled by updateViewModel.isAutoUpdateEnabled.collectAsState()
@@ -276,8 +722,7 @@ object AboutScreen : ScrollableSettingsScreen {
                 modifier = Modifier.settingsSearchTarget(R.string.ui_auto_check_for_updates),
               )
             }
-
-            if (!usesCiUpdates && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+            if (!usesCiUpdates && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
               PreferenceDivider()
               SwitchPreference(
                 value = isAutoInstallEnabled,
@@ -287,48 +732,34 @@ object AboutScreen : ScrollableSettingsScreen {
                 modifier = Modifier.settingsSearchTarget(R.string.update_auto_install),
               )
             }
-
             PreferenceDivider()
-
-            Column(
-              modifier =
-                Modifier.padding(
-                  horizontal = SettingsLayout.rowHorizontalPadding,
-                  vertical = SettingsLayout.rowVerticalPadding,
-                ),
+            Box(
+              Modifier.padding(
+                horizontal = SettingsLayout.rowHorizontalPadding,
+                vertical = 14.dp,
+              ),
             ) {
-              Button(
-                onClick = { updateViewModel.checkForUpdate(manual = true) },
-                modifier = Modifier.fillMaxWidth().height(50.dp),
-                shape = RoundedCornerShape(12.dp),
-                colors =
-                  ButtonDefaults.buttonColors(
-                    containerColor = cs.secondaryContainer,
-                    contentColor = cs.onSecondaryContainer,
-                  ),
-                elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp),
-              ) {
-                Icon(Icons.RoundedFilled.Update, null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text(
-                  androidx.compose.ui.res.stringResource(
-                    app.gyrolet.mpvrx.R.string.ui_check_for_updates_now,
-                  ),
-                  fontWeight = FontWeight.SemiBold,
-                )
-              }
+              AboutPrimaryButton(
+                stringResource(R.string.ui_check_for_updates_now),
+                Icons.RoundedFilled.Update,
+              ) { updateViewModel.checkForUpdate(manual = true) }
             }
           }
-
-          Spacer(Modifier.height(8.dp))
         }
 
-        // System Stats Section
-        PreferenceSectionHeader(
-          position = PreferenceSectionPosition.Last,
-          title = stringResource(R.string.pref_section_system),
-        )
-
+        // ── Device ────────────────────────────────────────────────────────────
+        AboutSectionHeader("Device", "This phone and its playback engine")
+        AboutGroupCard {
+          Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+            AboutRow(
+              icon = Icons.RoundedFilled.Smartphone,
+              accent = palette[1],
+              title = "Device info",
+              subtitle = "Android, decoder and playback versions",
+            ) { panel = "Device info" }
+          }
+        }
+        Spacer(Modifier.height(12.dp))
         val systemStats = remember { collectSystemStats(context) }
         PreferenceCard {
           systemStats.forEachIndexed { index, (label, value) ->
@@ -337,8 +768,830 @@ object AboutScreen : ScrollableSettingsScreen {
           }
         }
 
-        Spacer(Modifier.height(12.dp))
+        // ── Footer ────────────────────────────────────────────────────────────
+        Spacer(Modifier.height(34.dp))
+        Column(
+          Modifier.fillMaxWidth().padding(horizontal = 24.dp),
+          horizontalAlignment = Alignment.CenterHorizontally,
+          verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+          AboutOrnament()
+          Spacer(Modifier.height(6.dp))
+          Box(
+            Modifier
+              .size(58.dp)
+              .clip(CircleShape)
+              .background(OndaliraSurface.softAccentPillColor(cs.primary))
+              .border(1.dp, cs.primary.copy(alpha = 0.35f), CircleShape),
+            contentAlignment = Alignment.Center,
+          ) {
+            app.gyrolet.mpvrx.presentation.components.OndaliraLogo(size = 44.dp)
+          }
+          Text(
+            "Ondalira v$versionName · Made by $author",
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.ExtraBold,
+            color = cs.onSurface,
+            textAlign = TextAlign.Center,
+          )
+          Text(
+            "OPEN SOURCE  ·  AGPL-3.0-OR-LATER",
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 1.4.sp,
+            color = cs.onSurfaceVariant.copy(alpha = 0.80f),
+            textAlign = TextAlign.Center,
+          )
+        }
       }
+    }
+  }
+}
+
+/** Bold section heading: gradient bar, strong title, quiet subtitle, fading rule. */
+@Composable
+private fun AboutSectionHeader(
+  title: String,
+  subtitle: String? = null,
+) {
+  val cs = MaterialTheme.colorScheme
+  Row(
+    Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 32.dp, bottom = 13.dp),
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(13.dp),
+  ) {
+    Box(
+      Modifier
+        .width(5.dp)
+        .height(42.dp)
+        .clip(AppShapeScale.full)
+        .background(
+          Brush.verticalGradient(listOf(cs.primary, cs.secondary, cs.tertiary)),
+        ),
+    )
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+      Text(
+        title,
+        modifier = Modifier.semantics { heading() },
+        style = MaterialTheme.typography.titleLarge,
+        fontWeight = FontWeight.ExtraBold,
+        letterSpacing = (-0.3).sp,
+        color = cs.onSurface,
+      )
+      if (subtitle != null) {
+        Text(
+          subtitle,
+          style = MaterialTheme.typography.bodySmall,
+          fontWeight = FontWeight.Medium,
+          color = cs.onSurfaceVariant,
+        )
+      }
+    }
+    Box(
+      Modifier
+        .weight(1f)
+        .height(1.dp)
+        .background(
+          Brush.horizontalGradient(
+            listOf(cs.outlineVariant.copy(alpha = 0.55f), Color.Transparent),
+          ),
+        ),
+    )
+  }
+}
+
+/** Letterspaced eyebrow pill that crowns the hero and the developer stage. */
+@Composable
+private fun AboutEyebrow(label: String) {
+  val cs = MaterialTheme.colorScheme
+  Row(
+    Modifier
+      .clip(AppShapeScale.full)
+      .background(OndaliraSurface.softAccentPillColor(cs.primary))
+      .border(
+        1.dp,
+        Brush.horizontalGradient(
+          listOf(cs.primary.copy(alpha = 0.55f), cs.secondary.copy(alpha = 0.40f)),
+        ),
+        AppShapeScale.full,
+      )
+      .padding(horizontal = 14.dp, vertical = 7.dp),
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(8.dp),
+  ) {
+    Box(
+      Modifier
+        .size(7.dp)
+        .clip(CircleShape)
+        .background(Brush.linearGradient(listOf(cs.primary, cs.secondary))),
+    )
+    Text(
+      label,
+      style = MaterialTheme.typography.labelSmall,
+      fontWeight = FontWeight.ExtraBold,
+      letterSpacing = 1.6.sp,
+      color = lerp(cs.primary, cs.onSurface, 0.25f),
+      maxLines = 1,
+    )
+  }
+}
+
+/** Hairline — diamond — hairline ornament between identity and details. */
+@Composable
+private fun AboutOrnament() {
+  val cs = MaterialTheme.colorScheme
+  Row(
+    Modifier.fillMaxWidth().padding(horizontal = 34.dp),
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(10.dp),
+  ) {
+    Box(
+      Modifier
+        .weight(1f)
+        .height(1.dp)
+        .background(
+          Brush.horizontalGradient(listOf(Color.Transparent, cs.primary.copy(alpha = 0.55f))),
+        ),
+    )
+    Box(
+      Modifier
+        .size(7.dp)
+        .clip(RoundedCornerShape(2.dp))
+        .background(Brush.linearGradient(listOf(cs.primary, cs.secondary))),
+    )
+    Box(
+      Modifier
+        .weight(1f)
+        .height(1.dp)
+        .background(
+          Brush.horizontalGradient(listOf(cs.secondary.copy(alpha = 0.55f), Color.Transparent)),
+        ),
+    )
+  }
+}
+
+/** One cell of the hero info strip: tiny letterspaced label over a bold value. */
+@Composable
+private fun AboutInfoColumn(
+  label: String,
+  value: String,
+  modifier: Modifier = Modifier,
+  onClick: (() -> Unit)? = null,
+) {
+  val cs = MaterialTheme.colorScheme
+  Column(
+    modifier
+      .clip(AppShapeScale.medium)
+      .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+      .padding(horizontal = 4.dp, vertical = 4.dp),
+    horizontalAlignment = Alignment.CenterHorizontally,
+    verticalArrangement = Arrangement.spacedBy(3.dp),
+  ) {
+    Text(
+      label,
+      style = MaterialTheme.typography.labelSmall,
+      fontWeight = FontWeight.ExtraBold,
+      letterSpacing = 1.3.sp,
+      color = cs.onSurfaceVariant,
+      maxLines = 1,
+    )
+    Text(
+      value,
+      style = MaterialTheme.typography.titleSmall,
+      fontWeight = FontWeight.ExtraBold,
+      color = cs.onSurface,
+      maxLines = 1,
+      overflow = TextOverflow.Ellipsis,
+    )
+  }
+}
+
+@Composable
+private fun AboutInfoDivider() {
+  Box(
+    Modifier
+      .width(1.dp)
+      .height(38.dp)
+      .background(
+        Brush.verticalGradient(
+          listOf(
+            Color.Transparent,
+            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.60f),
+            Color.Transparent,
+          ),
+        ),
+      ),
+  )
+}
+
+/**
+ * Grouped 24dp card on the shared surface tokens (solid or Liquid Glass).
+ * [showcase] cards (hero-adjacent panels, the developer stage) get a gradient
+ * rim and a deeper coloured shadow; every card carries a faint top-light wash
+ * so the face reads as a material, not a flat fill, in all modes.
+ */
+@Composable
+private fun AboutGroupCard(
+  elevated: Boolean = false,
+  showcase: Boolean = false,
+  content: @Composable () -> Unit,
+) {
+  val cs = MaterialTheme.colorScheme
+  val shape = AppShapeScale.largeIncreased
+  Surface(
+    modifier =
+      Modifier
+        .padding(horizontal = 16.dp)
+        .fillMaxWidth()
+        .shadow(
+          elevation = if (showcase) 18.dp else 10.dp,
+          shape = shape,
+          clip = false,
+          ambientColor = cs.primary.copy(alpha = if (showcase) 0.32f else 0.16f),
+          spotColor = cs.primary.copy(alpha = if (showcase) 0.32f else 0.16f),
+        )
+        .ondaliraGlassSheen(shape),
+    shape = shape,
+    color = OndaliraSurface.cardColor(elevated = elevated),
+    border =
+      if (showcase) {
+        BorderStroke(
+          1.2.dp,
+          Brush.horizontalGradient(
+            listOf(
+              cs.primary.copy(alpha = 0.65f),
+              cs.secondary.copy(alpha = 0.45f),
+              cs.tertiary.copy(alpha = 0.35f),
+              cs.primary.copy(alpha = 0.50f),
+            ),
+          ),
+        )
+      } else {
+        OndaliraSurface.cardBorder()
+      },
+  ) {
+    Box(
+      Modifier
+        .fillMaxWidth()
+        .clip(shape)
+        .background(
+          Brush.verticalGradient(
+            0f to cs.onSurface.copy(alpha = 0.045f),
+            0.22f to Color.Transparent,
+            1f to Color.Transparent,
+          ),
+        ),
+    ) {
+      content()
+    }
+  }
+}
+
+private const val DEVELOPER_GITHUB_USERNAME = "Abhimanyuraj8252"
+private const val DEVELOPER_GITHUB_PROFILE_URL = "https://github.com/$DEVELOPER_GITHUB_USERNAME"
+
+/**
+ * GitHub serves the account's current profile picture at this stable URL and
+ * redirects it to the avatar CDN, so the About photo follows the GitHub
+ * profile automatically — changing the picture on GitHub is all it takes,
+ * no app update needed. `size=256` asks GitHub for a small rendition.
+ */
+private const val DEVELOPER_AVATAR_URL =
+  "https://github.com/$DEVELOPER_GITHUB_USERNAME.png?size=256"
+
+/** How long a downloaded avatar is trusted before GitHub is asked again. */
+private const val DEVELOPER_AVATAR_REFRESH_MS = 24L * 60 * 60 * 1000
+
+private const val DEVELOPER_AVATAR_CACHE_FILE = "developer_avatar.img"
+private const val DEVELOPER_AVATAR_PREFS = "about_developer_avatar"
+private const val DEVELOPER_AVATAR_ETAG_KEY = "etag"
+
+/** Sanity cap so a broken/hostile response can never fill the cache. */
+private const val DEVELOPER_AVATAR_MAX_BYTES = 2 * 1024 * 1024
+
+/**
+ * The bundled fallback photo, stored as a base64 *text* asset instead of a
+ * binary drawable: the repository is pushed through a text-only snapshot, so
+ * a binary `developer_photo.jpg` would never reach GitHub and CI would break
+ * on the missing resource. Decoding this asset keeps the exact same photo
+ * available offline with no manual upload. To change the photo, replace this
+ * file with `base64 -w 76` output of the new JPEG.
+ */
+private const val DEVELOPER_PHOTO_ASSET = "developer_photo.jpg.b64"
+
+/**
+ * Process-wide cache of the decoded bundled photo, so the base64 + JPEG
+ * decode happens at most once per process however often About is opened.
+ * The bitmap is down-sampled to ~512px (see [decodeAvatarBytes]), so holding
+ * it for the process lifetime costs well under a megabyte.
+ */
+@Volatile private var bundledDeveloperPhotoCache: Bitmap? = null
+
+/**
+ * The developer's photo in a premium gradient ring with a small GitHub badge.
+ *
+ * The bundled photo (decoded from [DEVELOPER_PHOTO_ASSET]) shows as soon as
+ * its one-time decode finishes — instantly on later visits, from
+ * [bundledDeveloperPhotoCache] — and stays as the offline/failure fallback;
+ * the live GitHub avatar crossfades in over it once [loadDeveloperAvatar]
+ * returns (from disk cache, or freshly synced). Tapping opens the GitHub
+ * profile.
+ */
+@Composable
+private fun DeveloperAvatar(
+  author: String,
+  size: Dp = 76.dp,
+  onClick: () -> Unit,
+) {
+  val cs = MaterialTheme.colorScheme
+  val context = LocalContext.current
+  // Seed from the process cache so repeat visits show the photo instantly,
+  // with no decode on the composition thread.
+  var bundledPhoto by remember { mutableStateOf(bundledDeveloperPhotoCache) }
+  var syncedAvatar by remember { mutableStateOf<Bitmap?>(null) }
+  LaunchedEffect(Unit) {
+    if (bundledPhoto == null) bundledPhoto = loadBundledDeveloperPhoto(context)
+  }
+  LaunchedEffect(Unit) { syncedAvatar = loadDeveloperAvatar(context) }
+
+  val badgeSize = if (size > 100.dp) 37.dp else 24.dp
+  Box(Modifier.size(size)) {
+    Box(
+      Modifier
+        .fillMaxSize()
+        .shadow(
+          elevation = 20.dp,
+          shape = CircleShape,
+          clip = false,
+          ambientColor = cs.primary.copy(alpha = 0.52f),
+          spotColor = cs.primary.copy(alpha = 0.52f),
+        )
+        .clip(CircleShape)
+        .background(
+          Brush.sweepGradient(
+            listOf(cs.primary, cs.secondary, cs.tertiary, cs.primary),
+          ),
+        )
+        .clickable(onClick = onClick)
+        .padding(if (size > 100.dp) 4.dp else 3.dp),
+    ) {
+      Box(
+        Modifier
+          .fillMaxSize()
+          .clip(CircleShape)
+          .background(OndaliraSurface.cardColor(elevated = true))
+          .padding(2.5.dp),
+      ) {
+        // Synced GitHub avatar wins; the bundled photo is the fallback
+        // until it arrives, and whenever sync is offline/failing.
+        Crossfade(
+          targetState = syncedAvatar ?: bundledPhoto,
+          animationSpec = tween(durationMillis = 450),
+          label = "developerAvatar",
+        ) { avatar ->
+          if (avatar != null) {
+            Image(
+              bitmap = avatar.asImageBitmap(),
+              contentDescription = "$author photo",
+              contentScale = ContentScale.Crop,
+              modifier = Modifier.fillMaxSize().clip(CircleShape),
+            )
+          } else {
+            // Only while the bundled photo's first decode is still running
+            // (or if it ever failed): keep the ring's inner surface.
+            Box(
+              Modifier
+                .fillMaxSize()
+                .clip(CircleShape)
+                .background(OndaliraSurface.cardColor(elevated = true)),
+            )
+          }
+        }
+      }
+    }
+    // GitHub badge: signals the photo is synced from the GitHub profile.
+    Box(
+      Modifier
+        .align(Alignment.BottomEnd)
+        .size(badgeSize)
+        .shadow(elevation = 6.dp, shape = CircleShape, clip = false)
+        .clip(CircleShape)
+        .background(OndaliraSurface.cardColor(elevated = true))
+        .border(1.dp, cs.primary.copy(alpha = 0.40f), CircleShape),
+      contentAlignment = Alignment.Center,
+    ) {
+      Image(
+        painter = painterResource(R.drawable.ic_github),
+        contentDescription = null,
+        colorFilter = ColorFilter.tint(cs.onSurface),
+        modifier = Modifier.size(if (size > 100.dp) 21.dp else 14.dp),
+      )
+    }
+  }
+}
+
+/**
+ * Decodes the bundled fallback photo from [DEVELOPER_PHOTO_ASSET] off the
+ * main thread, at most once per process (see [bundledDeveloperPhotoCache]).
+ * The JPEG is down-sampled to ~512px by [decodeAvatarBytes] — the avatar is
+ * shown at 126dp at most, so a larger bitmap would only waste memory on
+ * low-end devices. Returns null only if the asset is missing/corrupt, in
+ * which case the ring simply stays empty until the GitHub sync lands.
+ */
+private suspend fun loadBundledDeveloperPhoto(context: Context): Bitmap? {
+  bundledDeveloperPhotoCache?.let {
+    return it
+  }
+  return withContext(Dispatchers.IO) {
+    // Re-check inside IO: a concurrent About visit may have filled it.
+    bundledDeveloperPhotoCache?.let {
+      return@withContext it
+    }
+    try {
+      val encoded =
+        context.assets.open(DEVELOPER_PHOTO_ASSET).bufferedReader().use { it.readText() }
+      val bytes = Base64.decode(encoded, Base64.DEFAULT)
+      decodeAvatarBytes(bytes)?.also { bundledDeveloperPhotoCache = it }
+    } catch (e: CancellationException) {
+      throw e
+    } catch (_: Exception) {
+      null
+    }
+  }
+}
+
+/**
+ * Returns the developer's current GitHub avatar, or null to keep the bundled
+ * photo. Cache policy, so the picture is neither re-downloaded on every visit
+ * nor stuck stale after a profile change:
+ *
+ * 1. A cached copy younger than [DEVELOPER_AVATAR_REFRESH_MS] (24h) is shown
+ *    with no network request at all.
+ * 2. An older copy is revalidated with `If-None-Match`: GitHub answers 304
+ *    when the picture is unchanged (a few hundred bytes, cache clock resets),
+ *    or 200 with the new picture, which replaces the cache atomically.
+ * 3. Offline / any failure keeps showing the cached copy if one exists,
+ *    otherwise the bundled photo; the cache clock is only advanced on a
+ *    successful check, so the next About visit retries the sync.
+ */
+private suspend fun loadDeveloperAvatar(context: Context): Bitmap? =
+  withContext(Dispatchers.IO) {
+    val cacheFile = File(context.cacheDir, DEVELOPER_AVATAR_CACHE_FILE)
+    val cached = if (cacheFile.isFile) decodeAvatarFile(cacheFile) else null
+    if (cached != null &&
+      System.currentTimeMillis() - cacheFile.lastModified() < DEVELOPER_AVATAR_REFRESH_MS
+    ) {
+      return@withContext cached
+    }
+
+    val prefs = context.getSharedPreferences(DEVELOPER_AVATAR_PREFS, Context.MODE_PRIVATE)
+    var connection: HttpURLConnection? = null
+    try {
+      connection =
+        (URL(DEVELOPER_AVATAR_URL).openConnection() as HttpURLConnection).apply {
+          connectTimeout = 8_000
+          readTimeout = 8_000
+          setRequestProperty("User-Agent", "Ondalira-About")
+          if (cached != null) {
+            prefs.getString(DEVELOPER_AVATAR_ETAG_KEY, null)?.let {
+              setRequestProperty("If-None-Match", it)
+            }
+          }
+        }
+      when (connection.responseCode) {
+        HttpURLConnection.HTTP_NOT_MODIFIED -> {
+          cacheFile.setLastModified(System.currentTimeMillis())
+          cached
+        }
+        HttpURLConnection.HTTP_OK -> {
+          val bytes = connection.inputStream.use { it.readBytes() }
+          val bitmap = if (bytes.size in 1..DEVELOPER_AVATAR_MAX_BYTES) {
+            decodeAvatarBytes(bytes)
+          } else {
+            null
+          }
+          if (bitmap == null) {
+            cached
+          } else {
+            // Write beside the cache and rename, so an interrupted download
+            // can never leave a half-written picture behind.
+            val tempFile = File(context.cacheDir, "$DEVELOPER_AVATAR_CACHE_FILE.tmp")
+            tempFile.writeBytes(bytes)
+            if (!tempFile.renameTo(cacheFile)) {
+              tempFile.copyTo(cacheFile, overwrite = true)
+              tempFile.delete()
+            }
+            cacheFile.setLastModified(System.currentTimeMillis())
+            prefs.edit()
+              .putString(DEVELOPER_AVATAR_ETAG_KEY, connection.getHeaderField("ETag"))
+              .apply()
+            bitmap
+          }
+        }
+        else -> cached
+      }
+    } catch (e: CancellationException) {
+      throw e
+    } catch (_: Exception) {
+      cached
+    } finally {
+      connection?.disconnect()
+    }
+  }
+
+/** Decodes [file] down-sampled to at most ~512px, or null if unreadable. */
+private fun decodeAvatarFile(file: File): Bitmap? =
+  try {
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeFile(file.absolutePath, bounds)
+    BitmapFactory.decodeFile(
+      file.absolutePath,
+      BitmapFactory.Options().apply { inSampleSize = avatarSampleSize(bounds) },
+    )
+  } catch (_: Exception) {
+    null
+  }
+
+/** Decodes [bytes] down-sampled to at most ~512px, or null if not an image. */
+private fun decodeAvatarBytes(bytes: ByteArray): Bitmap? =
+  try {
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
+      null
+    } else {
+      BitmapFactory.decodeByteArray(
+        bytes,
+        0,
+        bytes.size,
+        BitmapFactory.Options().apply { inSampleSize = avatarSampleSize(bounds) },
+      )
+    }
+  } catch (_: Exception) {
+    null
+  }
+
+private fun avatarSampleSize(bounds: BitmapFactory.Options): Int {
+  var sampleSize = 1
+  while (maxOf(bounds.outWidth, bounds.outHeight) / (sampleSize * 2) >= 512) {
+    sampleSize *= 2
+  }
+  return sampleSize
+}
+
+@Composable
+private fun AboutIconChip(
+  icon: AppIcon,
+  accent: Color,
+) {
+  val cs = MaterialTheme.colorScheme
+  val shape = RoundedCornerShape(16.dp)
+  Box(
+    Modifier
+      .size(50.dp)
+      .shadow(
+        elevation = 7.dp,
+        shape = shape,
+        clip = false,
+        ambientColor = accent.copy(alpha = 0.35f),
+        spotColor = accent.copy(alpha = 0.35f),
+      )
+      .clip(shape)
+      .background(
+        Brush.linearGradient(
+          listOf(
+            OndaliraSurface.softAccentPillColor(accent),
+            accent.copy(alpha = 0.24f),
+          ),
+        ),
+      )
+      .border(
+        1.dp,
+        Brush.linearGradient(
+          listOf(accent.copy(alpha = 0.55f), accent.copy(alpha = 0.22f)),
+        ),
+        shape,
+      ),
+    contentAlignment = Alignment.Center,
+  ) {
+    Icon(
+      icon,
+      contentDescription = null,
+      tint = lerp(accent, cs.onSurface, 0.16f),
+      modifier = Modifier.size(24.dp),
+    )
+  }
+}
+
+/** One organized row: gradient icon chip, bold title, quiet subtitle, chevron. */
+@Composable
+private fun AboutRow(
+  icon: AppIcon,
+  accent: Color,
+  title: String,
+  subtitle: String,
+  onClick: () -> Unit,
+) {
+  val cs = MaterialTheme.colorScheme
+  Surface(
+    onClick = onClick,
+    shape = RoundedCornerShape(20.dp),
+    color = Color.Transparent,
+    modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp),
+  ) {
+    Row(
+      Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 14.dp),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(15.dp),
+    ) {
+      AboutIconChip(icon, accent)
+      Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(
+          title,
+          style = MaterialTheme.typography.titleMedium,
+          fontWeight = FontWeight.Bold,
+          color = cs.onSurface,
+        )
+        Text(
+          subtitle,
+          style = MaterialTheme.typography.bodySmall,
+          fontWeight = FontWeight.Medium,
+          color = cs.onSurfaceVariant,
+        )
+      }
+      Box(
+        Modifier
+          .size(34.dp)
+          .clip(CircleShape)
+          .background(OndaliraSurface.softAccentPillColor(accent))
+          .border(1.dp, accent.copy(alpha = 0.30f), CircleShape),
+        contentAlignment = Alignment.Center,
+      ) {
+        Icon(
+          Icons.RoundedFilled.ChevronRight,
+          contentDescription = null,
+          tint = lerp(accent, cs.onSurface, 0.25f),
+          modifier = Modifier.size(19.dp),
+        )
+      }
+    }
+  }
+}
+
+@Composable
+private fun AboutRowDivider() {
+  HorizontalDivider(
+    modifier = Modifier.padding(start = 89.dp, end = 18.dp),
+    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
+  )
+}
+
+/** Feature chip: tinted gradient face, coloured icon, bold label. */
+@Composable
+private fun AboutFeatureChip(
+  icon: AppIcon,
+  label: String,
+  accent: Color,
+) {
+  val cs = MaterialTheme.colorScheme
+  Row(
+    Modifier
+      .shadow(
+        elevation = 5.dp,
+        shape = AppShapeScale.full,
+        clip = false,
+        ambientColor = accent.copy(alpha = 0.28f),
+        spotColor = accent.copy(alpha = 0.28f),
+      )
+      .clip(AppShapeScale.full)
+      .background(
+        Brush.linearGradient(
+          listOf(OndaliraSurface.softAccentPillColor(accent), accent.copy(alpha = 0.16f)),
+        ),
+      )
+      .border(
+        1.dp,
+        Brush.horizontalGradient(
+          listOf(accent.copy(alpha = 0.50f), accent.copy(alpha = 0.24f)),
+        ),
+        AppShapeScale.full,
+      )
+      .padding(horizontal = 14.dp, vertical = 8.dp),
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(7.dp),
+  ) {
+    Icon(
+      icon,
+      contentDescription = null,
+      tint = lerp(accent, cs.onSurface, 0.15f),
+      modifier = Modifier.size(17.dp),
+    )
+    Text(
+      label,
+      style = MaterialTheme.typography.labelMedium,
+      fontWeight = FontWeight.ExtraBold,
+      color = cs.onSurface,
+    )
+  }
+}
+
+/** Full-width gradient pill primary action, matching the reference boards' CTA. */
+@Composable
+private fun AboutPrimaryButton(
+  label: String,
+  icon: AppIcon,
+  modifier: Modifier = Modifier.fillMaxWidth(),
+  onClick: () -> Unit,
+) {
+  val cs = MaterialTheme.colorScheme
+  Surface(
+    onClick = onClick,
+    shape = AppShapeScale.full,
+    color = Color.Transparent,
+    modifier =
+      modifier
+        .height(56.dp)
+        .shadow(
+          elevation = 14.dp,
+          shape = AppShapeScale.full,
+          clip = false,
+          ambientColor = cs.primary.copy(alpha = 0.48f),
+          spotColor = cs.primary.copy(alpha = 0.48f),
+        ),
+  ) {
+    Row(
+      Modifier
+        .fillMaxSize()
+        .clip(AppShapeScale.full)
+        .background(
+          Brush.horizontalGradient(
+            listOf(cs.primary, lerp(cs.primary, cs.secondary, 0.55f), cs.secondary),
+          ),
+        )
+        .border(
+          1.dp,
+          Brush.verticalGradient(
+            listOf(cs.onPrimary.copy(alpha = 0.35f), Color.Transparent),
+          ),
+          AppShapeScale.full,
+        )
+        .padding(horizontal = 16.dp),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.Center,
+    ) {
+      Icon(icon, contentDescription = null, tint = cs.onPrimary, modifier = Modifier.size(20.dp))
+      Spacer(Modifier.width(9.dp))
+      Text(
+        label,
+        style = MaterialTheme.typography.titleSmall,
+        fontWeight = FontWeight.ExtraBold,
+        letterSpacing = 0.2.sp,
+        color = cs.onPrimary,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+      )
+    }
+  }
+}
+
+/** Outlined glass companion to [AboutPrimaryButton] for paired actions. */
+@Composable
+private fun AboutSecondaryButton(
+  label: String,
+  icon: AppIcon,
+  modifier: Modifier = Modifier.fillMaxWidth(),
+  onClick: () -> Unit,
+) {
+  val cs = MaterialTheme.colorScheme
+  Surface(
+    onClick = onClick,
+    shape = AppShapeScale.full,
+    color = OndaliraSurface.insetColor(),
+    border =
+      BorderStroke(
+        1.2.dp,
+        Brush.horizontalGradient(
+          listOf(cs.primary.copy(alpha = 0.60f), cs.secondary.copy(alpha = 0.40f)),
+        ),
+      ),
+    modifier = modifier.height(56.dp).ondaliraGlassSheen(AppShapeScale.full),
+  ) {
+    Row(
+      Modifier.fillMaxSize().padding(horizontal = 16.dp),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.Center,
+    ) {
+      Icon(icon, contentDescription = null, tint = cs.primary, modifier = Modifier.size(20.dp))
+      Spacer(Modifier.width(9.dp))
+      Text(
+        label,
+        style = MaterialTheme.typography.titleSmall,
+        fontWeight = FontWeight.ExtraBold,
+        letterSpacing = 0.2.sp,
+        color = cs.onSurface,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+      )
     }
   }
 }
@@ -348,27 +1601,30 @@ private fun SystemStatRow(
   label: String,
   value: String,
 ) {
+  val cs = MaterialTheme.colorScheme
   Row(
     modifier =
       Modifier
         .fillMaxWidth()
-        .padding(horizontal = 16.dp, vertical = 12.dp),
-    horizontalArrangement = Arrangement.SpaceBetween,
+        .padding(horizontal = 20.dp, vertical = 14.dp),
+    horizontalArrangement = Arrangement.spacedBy(16.dp),
     verticalAlignment = Alignment.CenterVertically,
   ) {
     Text(
-      text = label,
-      style = MaterialTheme.typography.bodyMedium,
-      fontWeight = FontWeight.SemiBold,
-      color = MaterialTheme.colorScheme.onSurfaceVariant,
-      modifier = Modifier.weight(1f).padding(end = 8.dp),
+      text = label.uppercase(),
+      style = MaterialTheme.typography.labelMedium,
+      fontWeight = FontWeight.ExtraBold,
+      letterSpacing = 0.9.sp,
+      color = cs.onSurfaceVariant,
+      modifier = Modifier.weight(1f),
     )
     Text(
       text = value,
       style = MaterialTheme.typography.bodyMedium,
-      fontWeight = FontWeight.Medium,
-      color = MaterialTheme.colorScheme.onSurface,
-      modifier = Modifier.weight(1.4f),
+      fontWeight = FontWeight.Bold,
+      color = cs.onSurface,
+      textAlign = TextAlign.End,
+      modifier = Modifier.weight(1.3f),
     )
   }
 }
@@ -748,6 +2004,20 @@ internal val OPEN_SOURCE_LIBRARIES =
       url = "https://github.com/Riteshp2001/mpvlibAndroid",
     ),
     OpenSourceLibrary(
+      name = "FFmpeg",
+      artifact = "libavcodec / libavformat / libavutil (via libmpv)",
+      descriptionRes = R.string.oss_ffmpeg_description,
+      license = "LGPL-2.1-or-later / GPL-2.0-or-later",
+      url = "https://ffmpeg.org/",
+    ),
+    OpenSourceLibrary(
+      name = "libplacebo",
+      artifact = "libplacebo (via libmpv)",
+      descriptionRes = R.string.oss_libplacebo_description,
+      license = "LGPL-2.1-or-later",
+      url = "https://code.videolan.org/videolan/libplacebo",
+    ),
+    OpenSourceLibrary(
       name = "QuickJS-NG",
       artifact = "app/src/main/cpp/third_party/quickjs",
       descriptionRes = R.string.oss_quickjs_ng_description,
@@ -817,30 +2087,3 @@ internal val OPEN_SOURCE_LIBRARIES =
       else -> true
     }
   }.sortedBy { library -> library.name.lowercase(Locale.ROOT) }
-
-@Composable
-private fun AboutLink(label: String, detail: String, action: () -> Unit) {
-  val cs = MaterialTheme.colorScheme
-  Surface(
-    onClick = action,
-    shape = RoundedCornerShape(14.dp),
-    color = OndaliraSurface.insetColor(),
-      border = OndaliraSurface.cardBorder(),
-    ) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-      Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(label, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-        Text(detail, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
-      }
-      Surface(
-        shape = CircleShape,
-        color = cs.primary.copy(alpha = 0.12f),
-        modifier = Modifier.size(34.dp),
-      ) {
-        Box(contentAlignment = Alignment.Center) {
-          Icon(Icons.RoundedFilled.ArrowForward, contentDescription = null, tint = cs.primary, modifier = Modifier.size(18.dp))
-        }
-      }
-    }
-  }
-}

@@ -60,10 +60,11 @@ import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.theme.LocalAppWallpaperActive
 import app.gyrolet.mpvrx.ui.theme.LocalLightTextOnWallpaper
+import app.gyrolet.mpvrx.ui.theme.LocalRealWallpaperActive
 import app.gyrolet.mpvrx.ui.theme.WallpaperImage
 import app.gyrolet.mpvrx.ui.theme.WallpaperScaleMode
 import app.gyrolet.mpvrx.ui.theme.rememberLightTextOnWallpaper
-import app.gyrolet.mpvrx.ui.theme.rememberWallpaperScrimColor
+import app.gyrolet.mpvrx.ui.theme.rememberWallpaperScrimBrush
 import app.gyrolet.mpvrx.ui.theme.wallpaperAwareBackgroundColor
 import app.gyrolet.mpvrx.ui.utils.calculateResponsiveGridSpans
 import org.koin.compose.koinInject
@@ -114,6 +115,7 @@ internal fun WallpaperHomePreviewDialog(
     val lightTextOnWallpaper = rememberLightTextOnWallpaper(bitmap)
     CompositionLocalProvider(
       LocalAppWallpaperActive provides (bitmap != null),
+      LocalRealWallpaperActive provides (bitmap != null),
       LocalLightTextOnWallpaper provides lightTextOnWallpaper,
     ) {
       Box(modifier = Modifier.fillMaxSize().background(colors.background)) {
@@ -133,7 +135,7 @@ internal fun WallpaperHomePreviewDialog(
             modifier =
               Modifier
                 .fillMaxSize()
-                .background(rememberWallpaperScrimColor(bitmap)),
+                .background(rememberWallpaperScrimBrush(bitmap)),
           )
         }
 

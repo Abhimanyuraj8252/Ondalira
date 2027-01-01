@@ -12,6 +12,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -23,6 +24,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -316,38 +318,51 @@ object PodcastLibraryScreen : ScrollableSettingsScreen {
           modifier = Modifier.fillMaxSize().settingsScaffoldPadding(padding),
         ) {
           item {
+            ToolHero(
+              icon = Icons.RoundedFilled.Mic,
+              title = "Podcasts & Lectures",
+              summary = "Subscribe to RSS feeds, keep episodes offline and pick up right where you left off.",
+              category = "Media · Audio",
+              accentKey = "podcast music",
+              modifier = Modifier.padding(horizontal = SettingsLayout.horizontalMargin, vertical = 10.dp),
+              stats = listOf("${feeds.size} feeds", "${feeds.sumOf { it.episodes.size }} episodes", "${feeds.sumOf { f -> f.episodes.count { it.localPath.isNotBlank() } }} offline"),
+            )
+          }
+          item {
             Surface(
-              shape = RoundedCornerShape(22.dp),
+              shape = RoundedCornerShape(18.dp),
               color = OndaliraSurface.cardColor(),
               border = BorderStroke(1.dp, cs.primary.copy(alpha = 0.42f)),
               modifier = Modifier.fillMaxWidth().padding(horizontal = SettingsLayout.horizontalMargin, vertical = 10.dp),
             ) {
-              Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+              Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("ADD RSS OR OPML FEED", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.ExtraBold, color = cs.primary)
                 AppTextField(
                   value = feedUrlInput,
                   onValueChange = { feedUrlInput = it },
                   modifier = Modifier.fillMaxWidth(),
                   singleLine = true,
-                  placeholder = { Text("https://example.com/feed.xml") },
+                  placeholder = { Text("https://example.com/feed.xml", maxLines = 1, overflow = TextOverflow.Ellipsis, softWrap = false) },
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                   Button(
                     onClick = { addFeedUrl(feedUrlInput) },
                     enabled = !isLoading && feedUrlInput.isNotBlank(),
                     shape = RoundedCornerShape(50),
+                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
                     modifier = Modifier.weight(1f),
                   ) {
                     if (isLoading) {
                       CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = cs.onPrimary)
                       Spacer(Modifier.width(6.dp))
                     }
-                    Text("Subscribe")
+                    Text("Subscribe", maxLines = 2, overflow = TextOverflow.Ellipsis)
                   }
                   OutlinedButton(
                     onClick = { opmlLauncher.launch(arrayOf("text/xml", "application/xml", "text/x-opml", "*/*")) },
                     enabled = !isLoading,
                     shape = RoundedCornerShape(50),
+                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
                     modifier = Modifier.weight(1f),
                   ) { Text("Import OPML") }
                 }
@@ -365,12 +380,12 @@ object PodcastLibraryScreen : ScrollableSettingsScreen {
               val skippedCount = plan.sumOf { it.skippedDueToBudget }
               val estBytes = plan.sumOf { it.estimatedTotalBytes }
               Surface(
-                shape = RoundedCornerShape(20.dp),
+                shape = RoundedCornerShape(18.dp),
                 color = OndaliraSurface.cardColor(),
                 border = OndaliraSurface.cardBorder(),
                 modifier = Modifier.fillMaxWidth().padding(horizontal = SettingsLayout.horizontalMargin, vertical = 6.dp),
               ) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                   Text("AUTO-REFRESH & RETENTION BUDGET", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = cs.primary)
                   Row(
                     modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
@@ -379,7 +394,7 @@ object PodcastLibraryScreen : ScrollableSettingsScreen {
                     PodcastRefreshSchedule.entries.forEach { option ->
                       FilterChip(
                         colors = OndaliraControls.filterColors(),
-                        shape = AppShapeScale.medium,
+                        shape = CircleShape,
                         selected = refreshSchedule == option,
                         onClick = {
                           refreshSchedule = option
@@ -437,9 +452,10 @@ object PodcastLibraryScreen : ScrollableSettingsScreen {
                       },
                       enabled = queuedCount > 0,
                       shape = RoundedCornerShape(50),
+                      contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
                       modifier = Modifier.weight(1f),
                     ) {
-                      Text("Queue Planned ($queuedCount)")
+                      Text("Queue Planned ($queuedCount)", maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
                     OutlinedButton(
                       onClick = {
@@ -448,9 +464,10 @@ object PodcastLibraryScreen : ScrollableSettingsScreen {
                       },
                       enabled = queuedCount > 0,
                       shape = RoundedCornerShape(50),
+                      contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
                       modifier = Modifier.weight(1f),
                     ) {
-                      Text("Review Batch")
+                      Text("Review Batch", maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
                   }
                   Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
@@ -487,15 +504,17 @@ object PodcastLibraryScreen : ScrollableSettingsScreen {
                         }
                       },
                       shape = RoundedCornerShape(50),
+                      contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
                       modifier = Modifier.weight(1f),
                     ) { Text("Relink Offline") }
                     Button(
                       onClick = { feeds.forEach { f -> addFeedUrl(f.url) } },
                       enabled = !isLoading,
                       shape = RoundedCornerShape(50),
+                      contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
                       modifier = Modifier.weight(1f),
                     ) {
-                      Text("Refresh All")
+                      Text("Refresh All", maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
                   }
                 }
@@ -510,7 +529,7 @@ object PodcastLibraryScreen : ScrollableSettingsScreen {
                   "No podcast or lecture feeds yet. Add an RSS URL or import an OPML file — cached episodes stay browsable offline in airplane mode.",
                   style = MaterialTheme.typography.bodyMedium,
                   color = cs.onSurfaceVariant,
-                  modifier = Modifier.padding(16.dp),
+                  modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                 )
               }
             }
@@ -531,6 +550,9 @@ object PodcastLibraryScreen : ScrollableSettingsScreen {
                         "${feed.episodes.size} episodes · ${feed.episodes.count { it.played }} played · Keep ${feed.retainNextN}",
                         style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
                         color = cs.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
                       )
                       Row {
                         IconButton(onClick = { addFeedUrl(feed.url) }) { Icon(Icons.RoundedFilled.Refresh, "Refresh feed") }

@@ -30,7 +30,15 @@ class AudioFeatures {
 
   @Volatile var treble: Float = 0f
 
+  /**
+   * Graded beat/onset envelope 0..1: jumps to the hit's strength (soft hits land lower
+   * than a drop) and decays over ~150 ms in the analyzer, so a 30 fps renderer can never
+   * miss a hit that fell between two ticks. Not a 1/0 flag.
+   */
   @Volatile var beat: Float = 0f
+
+  /** 0..1 momentary loudness against a slow (seconds) peak: quiet parts read low. */
+  @Volatile var loudness: Float = 0f
 
   @Volatile var spectralFlux: Float = 0f
 
@@ -114,6 +122,8 @@ class AudioFeatures {
    */
   fun scaledBeat(): Float = beat * volumeScale
 
+  fun scaledLoudness(): Float = loudness * volumeScale
+
   /**
    * Returns the spectralFlux value scaled by [volumeScale].
    */
@@ -148,6 +158,7 @@ class AudioFeatures {
     highMid = 0f
     treble = 0f
     beat = 0f
+    loudness = 0f
     spectralFlux = 0f
     centroid = 0.35f
     voice = 0f
@@ -173,6 +184,7 @@ class AudioFeatures {
     highMid *= factor
     treble *= factor
     energy *= factor
+    loudness *= factor
     spectralFlux *= factor
     voice *= factor
     vocal *= factor

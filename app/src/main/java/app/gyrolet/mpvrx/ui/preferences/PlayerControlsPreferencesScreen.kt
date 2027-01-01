@@ -16,20 +16,20 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -40,7 +40,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -49,11 +48,10 @@ import app.gyrolet.mpvrx.preferences.AppearancePreferences
 import app.gyrolet.mpvrx.preferences.PlayerButton
 import app.gyrolet.mpvrx.preferences.PlayerClockFormat
 import app.gyrolet.mpvrx.preferences.PlayerPreferences
-import app.gyrolet.mpvrx.preferences.SeekbarStyle
 import app.gyrolet.mpvrx.preferences.preference.collectAsState
 import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
-import app.gyrolet.mpvrx.ui.player.controls.components.SeekbarStyleLivePreview
+import app.gyrolet.mpvrx.ui.player.controls.components.VideoProgressStylePreview
 import app.gyrolet.mpvrx.ui.preferences.components.AppSliderPreference
 import app.gyrolet.mpvrx.ui.preferences.components.PlayerButtonChip
 import app.gyrolet.mpvrx.ui.preferences.components.SwitchPreference
@@ -79,9 +77,23 @@ enum class ControlRegion(
   PORTRAIT_BOTTOM(R.string.pref_layout_portrait_bottom_controls),
 
   PORTRAIT_TOP(R.string.pref_layout_portrait_top_controls),
+
+  // One controls drawer for both orientations: a single list, edited once,
+  // shown the same in portrait and landscape.
+  DRAWER(R.string.pref_layout_controls_drawer),
+
+  // Restore-only aliases for saved navigation from before the drawer was
+  // unified; they edit the same one drawer list and are never offered.
+  LANDSCAPE_DRAWER(R.string.pref_layout_controls_drawer),
+  PORTRAIT_DRAWER(R.string.pref_layout_controls_drawer),
   ;
 
-  val isPortrait: Boolean get() = this == PORTRAIT_BOTTOM || this == PORTRAIT_TOP
+  val isPortrait: Boolean
+    get() = this == PORTRAIT_BOTTOM || this == PORTRAIT_TOP
+
+  /** The drawer region edits the controls-drawer options, not a button row. */
+  val isDrawer: Boolean
+    get() = this == DRAWER || this == LANDSCAPE_DRAWER || this == PORTRAIT_DRAWER
 }
 
 @Serializable
@@ -102,6 +114,7 @@ object PlayerControlsPreferencesScreen : ScrollableSettingsScreen {
     val bottomLState by appearancePrefs.bottomLeftControls.collectAsState()
     val portraitBottomState by appearancePrefs.portraitBottomControls.collectAsState()
     val portraitTopState by playerPrefs.portraitTopControls.collectAsState()
+    val drawerState by appearancePrefs.drawerControls.collectAsState()
 
     val topRightButtons =
       remember(topRState) {
@@ -127,6 +140,11 @@ object PlayerControlsPreferencesScreen : ScrollableSettingsScreen {
           bottomCsv = portraitBottomState,
           parse = appearancePrefs::parseButtons,
         )
+      }
+
+    val drawerButtons =
+      remember(drawerState) {
+        appearancePrefs.parseButtons(drawerState, mutableSetOf())
       }
 
     Scaffold(
@@ -235,6 +253,40 @@ object PlayerControlsPreferencesScreen : ScrollableSettingsScreen {
             }
           }
 
+          if (!television) {
+            // Controls Drawer: its own section, because there is only one
+            // drawer — the same list opens in portrait and landscape, so it
+            // is edited once here instead of once per orientation.
+            item {
+              PreferenceSectionHeader(
+                position = PreferenceSectionPosition.Middle,
+                title = stringResource(R.string.pref_section_controls_drawer),
+                modifier = Modifier.settingsSearchTarget(R.string.pref_layout_controls_drawer),
+              )
+            }
+
+            item {
+              PreferenceCard {
+                ExpressivePreferenceItem(standalone = true) {
+                  Column {
+                    PreferenceCategoryWithEditButton(
+                      modifier = Modifier.settingsSearchTarget(R.string.pref_layout_controls_drawer),
+                      title = stringResource(R.string.pref_layout_controls_drawer),
+                      onClick = { backstack.navigateTo(ControlLayoutEditorScreen(ControlRegion.DRAWER)) },
+                    )
+                    Text(
+                      text = stringResource(R.string.pref_layout_controls_drawer_shared_summary),
+                      style = MaterialTheme.typography.bodyMedium,
+                      color = MaterialTheme.colorScheme.onSurfaceVariant,
+                      modifier = Modifier.padding(horizontal = 16.dp),
+                    )
+                    DrawerControlsSummary(count = drawerButtons.size)
+                  }
+                }
+              }
+            }
+          }
+
           // Persistent in-video HUD controls, immediately after portrait layout controls.
           item {
             PreferenceSectionHeader(
@@ -261,63 +313,53 @@ object PlayerControlsPreferencesScreen : ScrollableSettingsScreen {
           }
 
           if (!television) {
-            // Seekbar Section
+            // Video progress bar style: one entry row showing the selected
+            // style with its real preview. The styles themselves live on
+            // their own page, so Player Layout stays short however many
+            // styles are added later.
             item {
               PreferenceSectionHeader(
                 position = PreferenceSectionPosition.Middle,
-                title = stringResource(R.string.pref_section_seekbar_style),
-                modifier = Modifier.settingsSearchTarget(R.string.pref_section_seekbar_style),
+                title = stringResource(R.string.video_progress_style_title),
+                modifier = Modifier.settingsSearchTarget(R.string.video_progress_style_title),
               )
             }
 
             item {
-              val seekbarStyle by appearancePrefs.seekbarStyle.collectAsState()
-              val useWavySeekbar by playerPrefs.useWavySeekbar.collectAsState()
+              val videoProgressStyle by appearancePrefs.videoProgressStyle.collectAsState()
 
-              Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Column(
-                  modifier =
-                    Modifier.fillMaxWidth().padding(
-                      horizontal = SettingsLayout.rowHorizontalPadding,
-                      vertical = SettingsLayout.rowVerticalPadding,
-                    ),
-                  verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                  Text(
-                    text = stringResource(R.string.pref_layout_preview),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                  )
-                  SeekbarStyleLivePreview(
-                    style = seekbarStyle,
-                    useWavySeekbar = useWavySeekbar,
-                    modifier = Modifier.fillMaxWidth(),
-                  )
-                }
-                PreferenceCard {
-                  SeekbarStyle.entries.forEach { style ->
-                    val isSelected = seekbarStyle == style
-                    // Every option is an independent Material Expressive tile:
-                    // OFF, selected, and a single available option have identical curvature.
-                    ExpressivePreferenceItem(selected = isSelected, standalone = true) {
-                      ListItem(
-                        trailingContent = {
-                          RadioButton(selected = isSelected, onClick = null)
-                        },
-                        colors =
-                          androidx.compose.material3.ListItemDefaults.colors(
-                            containerColor = androidx.compose.ui.graphics.Color.Transparent,
-                          ),
-                        modifier =
-                          Modifier.selectable(
-                            selected = isSelected,
-                            role = Role.RadioButton,
-                            onClick = { appearancePrefs.seekbarStyle.set(style) },
-                          ),
-                      ) {
-                        Text(style.name, style = MaterialTheme.typography.bodyLargeEmphasized)
+              PreferenceCard {
+                ExpressivePreferenceItem(standalone = true) {
+                  Column(
+                    modifier =
+                      Modifier
+                        .settingsSearchTarget(R.string.video_progress_style_title)
+                        .clickable { backstack.navigateTo(VideoProgressStylePreferencesScreen) }
+                        .padding(
+                          horizontal = SettingsLayout.rowHorizontalPadding,
+                          vertical = SettingsLayout.rowVerticalPadding,
+                        ),
+                  ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                      Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                          text = stringResource(videoProgressStyle.title),
+                          style = MaterialTheme.typography.bodyLargeEmphasized,
+                        )
+                        Text(
+                          text = stringResource(videoProgressStyle.summary),
+                          style = MaterialTheme.typography.bodySmall,
+                          color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                       }
+                      Icon(
+                        imageVector = Icons.RoundedFilled.ChevronRight,
+                        contentDescription = stringResource(R.string.video_progress_style_title),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                      )
                     }
+                    Spacer(Modifier.height(8.dp))
+                    VideoProgressStylePreview(style = videoProgressStyle)
                   }
                 }
               }
@@ -565,6 +607,16 @@ object PlayerControlsPreferencesScreen : ScrollableSettingsScreen {
         )
       }
     }
+  }
+
+  @Composable
+  private fun DrawerControlsSummary(count: Int) {
+    Text(
+      text = stringResource(R.string.pref_layout_drawer_controls_summary, count),
+      style = MaterialTheme.typography.bodyMedium,
+      color = MaterialTheme.colorScheme.onSurfaceVariant,
+      modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+    )
   }
 
   /**

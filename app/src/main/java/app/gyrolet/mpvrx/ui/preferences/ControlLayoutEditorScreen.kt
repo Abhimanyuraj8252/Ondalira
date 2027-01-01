@@ -13,6 +13,7 @@ import app.gyrolet.mpvrx.ui.theme.OndaliraControls
 import app.gyrolet.mpvrx.ui.theme.ondaliraHeader
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -32,6 +33,8 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -59,6 +62,7 @@ import app.gyrolet.mpvrx.preferences.AppearancePreferences
 import app.gyrolet.mpvrx.preferences.PlaybackControlsPlacement
 import app.gyrolet.mpvrx.preferences.PlayerButton
 import app.gyrolet.mpvrx.preferences.allPlayerButtons
+import app.gyrolet.mpvrx.preferences.getPlayerButtonLabel
 import app.gyrolet.mpvrx.preferences.preference.Preference
 import app.gyrolet.mpvrx.preferences.preference.collectAsState
 import app.gyrolet.mpvrx.presentation.Screen
@@ -98,6 +102,11 @@ data class ControlLayoutEditorScreen(
         ControlRegion.BOTTOM_LEFT -> preferences.bottomLeftControls
         ControlRegion.PORTRAIT_BOTTOM -> preferences.portraitBottomControls
         ControlRegion.PORTRAIT_TOP -> playerPreferences.portraitTopControls
+        // One drawer list for both orientations (legacy regions included).
+        ControlRegion.DRAWER,
+        ControlRegion.LANDSCAPE_DRAWER,
+        ControlRegion.PORTRAIT_DRAWER,
+        -> preferences.drawerControls
       }
     val selection by prefToEdit.collectAsState()
     val portraitTopState by playerPreferences.portraitTopControls.collectAsState()
@@ -133,6 +142,12 @@ data class ControlLayoutEditorScreen(
             // Portrait rows can swap buttons: tapping one that lives in the other
             // row moves it here instead of being disabled.
             ControlRegion.PORTRAIT_BOTTOM, ControlRegion.PORTRAIT_TOP -> emptyList()
+            // Drawer options are independent: an option may also live in a
+            // button row, so nothing is ever disabled here.
+            ControlRegion.DRAWER,
+            ControlRegion.LANDSCAPE_DRAWER,
+            ControlRegion.PORTRAIT_DRAWER,
+            -> emptyList()
           }
         preferences.parseButtons(otherRegions.joinToString(","), mutableSetOf()).toSet()
       }
@@ -192,6 +207,13 @@ data class ControlLayoutEditorScreen(
     var showResetDialog by rememberSaveable(region) { mutableStateOf(false) }
 
     fun updateSelectedButtons(change: (List<PlayerButton>) -> List<PlayerButton>) {
+      if (region.isDrawer) {
+        // Add, remove and reorder freely; order here is the drawer order.
+        val current = preferences.parseButtons(prefToEdit.get(), mutableSetOf())
+        val value = change(current).distinct().joinToString(",") { it.name }
+        if (prefToEdit.get() != value) prefToEdit.set(value)
+        return
+      }
       if (region.isPortrait) {
         // Materialise both rows on the first portrait edit so the legacy
         // derivation can never move a button the user just placed, and so a
@@ -225,7 +247,9 @@ data class ControlLayoutEditorScreen(
         title = stringResource(R.string.controls_reset_default_title),
         subtitle = stringResource(R.string.controls_reset_default_summary),
         onConfirm = {
-          if (region.isPortrait) {
+          if (region.isDrawer) {
+            updateSelectedButtons { preferences.parseButtons(prefToEdit.defaultValue(), mutableSetOf()) }
+          } else if (region.isPortrait || region.isDrawer) {
             val layout = app.gyrolet.mpvrx.ui.player.controls.PortraitControlLayout
             updateSelectedButtons {
               if (region == ControlRegion.PORTRAIT_TOP) layout.defaultTop else layout.defaultBottom
@@ -308,7 +332,20 @@ data class ControlLayoutEditorScreen(
           }
 
         val previewContent: @Composable (Modifier, Boolean) -> Unit = { modifier, collapsible ->
-          PlayerLayoutPreview(
+          if (region.isDrawer) {
+            DrawerLayoutPreview(
+              buttons = selectedButtons,
+              // The same list in both orientations; the preview simply
+              // follows the orientation the editor is currently in.
+              portrait =
+                configuration.orientation ==
+                  android.content.res.Configuration.ORIENTATION_PORTRAIT,
+              modifier = modifier,
+              expanded = !collapsible || portraitPreviewExpanded,
+              onExpandedChange =
+                if (collapsible) ({ portraitPreviewExpanded = !portraitPreviewExpanded }) else null,
+            )
+          } else PlayerLayoutPreview(
             region = region,
             topRightButtons = topRightButtons,
             bottomRightButtons = bottomRightButtons,
@@ -342,7 +379,7 @@ data class ControlLayoutEditorScreen(
                 previewContent(Modifier.fillMaxWidth().height(portraitPreviewHeight).padding(bottom = 8.dp), true)
               }
             }
-            item(key = "layout-preset", span = { GridItemSpan(maxLineSpan) }) {
+            if (!region.isDrawer) item(key = "layout-preset", span = { GridItemSpan(maxLineSpan) }) {
               androidx.compose.material3.Surface(
                 shape = MaterialTheme.shapes.large,
                 color = OndaliraSurface.insetColor(),
@@ -358,7 +395,7 @@ data class ControlLayoutEditorScreen(
                 )
               }
             }
-            item(key = "playback-placement", span = { GridItemSpan(maxLineSpan) }) {
+            if (!region.isDrawer) item(key = "playback-placement", span = { GridItemSpan(maxLineSpan) }) {
               androidx.compose.material3.Surface(
                 shape = MaterialTheme.shapes.large,
                 color = OndaliraSurface.insetColor(),
@@ -602,14 +639,17 @@ data class ControlLayoutEditorScreen(
               )
               editorContent(Modifier.weight(0.55f).fillMaxHeight(), null)
             }
-          } else if (region.isPortrait) {
+          } else if (region.isPortrait || region.isDrawer) {
             // A phone-shaped scene cannot remain readable in a short, fixed-height thumbnail.
             // On phones, let it scroll; on tablets, keep it at a compact, balanced height.
+            // Compact preview: a full phone-ratio scene filled the whole screen
+            // ("Too big") and pushed the editor controls out of reach.
             val expandedHeight =
               if (isTablet) {
-                350.dp
+                340.dp
               } else {
-                (maxWidth - 52.dp).coerceAtLeast(1.dp) / portraitPreviewRatio + 84.dp
+                ((maxWidth - 52.dp).coerceAtLeast(1.dp) / portraitPreviewRatio + 84.dp)
+                  .coerceAtMost(360.dp)
               }
             val portraitPreviewHeight =
               if (portraitPreviewExpanded) {
@@ -636,6 +676,124 @@ data class ControlLayoutEditorScreen(
 // ─────────────────────────────────────────────────────────────────────────────
 // UI Components
 // ─────────────────────────────────────────────────────────────────────────────
+
+/**
+ * Preview of the controls drawer exactly as the player shows it: the edited
+ * options as tiles, in the edited order, in the drawer's column count for
+ * this orientation. Labels wrap to two lines instead of being cut.
+ */
+@Composable
+private fun DrawerLayoutPreview(
+  buttons: List<PlayerButton>,
+  portrait: Boolean,
+  modifier: Modifier = Modifier,
+  expanded: Boolean = true,
+  onExpandedChange: (() -> Unit)? = null,
+) {
+  androidx.compose.material3.Surface(
+    modifier = modifier,
+    shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
+    color = OndaliraSurface.insetColor(),
+  ) {
+    Column(
+      modifier =
+        Modifier
+          .fillMaxSize()
+          .padding(horizontal = 14.dp, vertical = 10.dp),
+    ) {
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        Text(
+          text = stringResource(R.string.pref_layout_drawer_preview_title),
+          style = MaterialTheme.typography.titleSmall,
+          color = MaterialTheme.colorScheme.onSurface,
+          modifier = Modifier.weight(1f),
+        )
+        if (onExpandedChange != null) {
+          AppSymbolIcon(
+            imageVector =
+              if (expanded) Icons.RoundedFilled.ExpandLess else Icons.RoundedFilled.ExpandMore,
+            contentDescription = stringResource(R.string.pref_layout_preview),
+            tint = MaterialTheme.colorScheme.primary,
+            modifier =
+              Modifier
+                .clickable { onExpandedChange() }
+                .padding(6.dp)
+                .size(22.dp),
+          )
+        }
+      }
+      Text(
+        text = stringResource(R.string.pref_layout_controls_drawer_shared_summary),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+      )
+      if (expanded) {
+        val columns = if (portrait) 3 else 4
+        Column(
+          modifier =
+            Modifier
+              .fillMaxWidth()
+              .weight(1f)
+              .verticalScroll(rememberScrollState())
+              .padding(top = 8.dp),
+          verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+          if (buttons.isEmpty()) {
+            Text(
+              text = stringResource(R.string.ui_drop_zone_is_empty),
+              style = MaterialTheme.typography.bodyMedium,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+              modifier = Modifier.padding(vertical = 16.dp),
+            )
+          }
+          buttons.chunked(columns).forEach { rowButtons ->
+            Row(
+              modifier = Modifier.fillMaxWidth(),
+              horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+              rowButtons.forEach { button ->
+                androidx.compose.material3.Surface(
+                  modifier = Modifier.weight(1f),
+                  shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
+                  color = OndaliraSurface.cardColor(),
+                ) {
+                  Column(
+                    modifier =
+                      Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 4.dp, vertical = 8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                  ) {
+                    AppSymbolIcon(
+                      imageVector = button.icon,
+                      contentDescription = null,
+                      tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                      modifier = Modifier.size(22.dp),
+                    )
+                    Text(
+                      text = getPlayerButtonLabel(button),
+                      style = MaterialTheme.typography.labelSmall,
+                      color = MaterialTheme.colorScheme.onSurface,
+                      textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                      maxLines = 2,
+                    )
+                  }
+                }
+              }
+              repeat(columns - rowButtons.size) {
+                Spacer(Modifier.weight(1f))
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
 
 @Composable
 private fun IconsLegend() {

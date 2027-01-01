@@ -39,7 +39,7 @@ class AudioSpectrumAnalyzer(
   @Volatile private var vocalResetPending = true
 
   private companion object {
-    const val BEAT_DEBOUNCE_MS = 120L
+    const val BEAT_DEBOUNCE_MS = 150L
     const val ENERGY_WAVEFORM_WEIGHT = 0.35f
     const val ENERGY_FFT_WEIGHT = 0.65f
   }
@@ -51,6 +51,7 @@ class AudioSpectrumAnalyzer(
     return runCatching {
       features.markCaptureStarted()
       vocalResetPending = true
+      analysisResetPending = true
 
       val source = if (MpvPcmCapture.isSupported) MpvPcmCapture() else VisualizerManager(audioSessionId)
       source.start(
@@ -73,7 +74,15 @@ class AudioSpectrumAnalyzer(
 
   private val prevSpectrum = FloatArray(512)
   private var peakEnergyTracker = 0.25f
-  private var avgFluxTracker = 0.05f
+  private var rmsPeakTracker = 0.18f
+
+  // Beat/onset detection state (capture thread only; reset via [analysisResetPending]).
+  @Volatile private var analysisResetPending = true
+  private var bassMean = 0.25f
+  private var bassDeviation = 0.08f
+  private var prevBassEnergy = 0f
+  private var fluxMean = 0.01f
+  private var beatEnvelope = 0f
 
   /**
    * Processes live time-domain waveform byte arrays.
@@ -96,8 +105,18 @@ class AudioSpectrumAnalyzer(
       sumSq += windowedSample * windowedSample
     }
     val rms = sqrt(sumSq / count)
-    // Scale RMS with AGC tracker
-    val rmsBoosted = (rms / (peakEnergyTracker * 0.5f + 0.05f)).coerceIn(0f, 1f)
+    // Loudness against a SLOW peak (seconds): a quiet intro stays quiet and a drop
+    // still lands hard, while a quietly mastered track adapts over a few seconds.
+    // The old code divided by the FFT-magnitude tracker, a mismatched unit that
+    // flattened dynamics further.
+    rmsPeakTracker =
+      if (rms > rmsPeakTracker) {
+        rmsPeakTracker + (rms - rmsPeakTracker) * 0.10f
+      } else {
+        (rmsPeakTracker * 0.9985f).coerceAtLeast(0.05f)
+      }
+    val rmsBoosted = (rms / (rmsPeakTracker * 0.62f + 0.015f)).coerceIn(0f, 1f)
+    features.loudness = features.loudness * 0.35f + rmsBoosted * 0.65f
 
     // Atomically swap the waveform array so renderers see a consistent snapshot
     features.waveform = samples
@@ -140,6 +159,18 @@ class AudioSpectrumAnalyzer(
    */
   fun processFftData(fft: ByteArray) {
     if (fft.size < 8) return
+    if (analysisResetPending) {
+      analysisResetPending = false
+      prevSpectrum.fill(0f)
+      peakEnergyTracker = 0.25f
+      rmsPeakTracker = 0.18f
+      bassMean = 0.25f
+      bassDeviation = 0.08f
+      prevBassEnergy = 0f
+      fluxMean = 0.01f
+      beatEnvelope = 0f
+      lastBeatNanos = 0L
+    }
     val captureSize = fft.size
     val halfSize = captureSize / 2
     val nyquist = sampleRate / 2f
@@ -168,6 +199,7 @@ class AudioSpectrumAnalyzer(
     var weightedFreqSum = 0f
     var magSum = 0f
     var spectralFlux = 0f
+    var bassFlux = 0f
 
     val spectrumData = FloatArray(512)
     val logSpectrumData = FloatArray(64)
@@ -193,6 +225,9 @@ class AudioSpectrumAnalyzer(
       val diff = rawMag - prevSpectrum[k]
       if (diff > 0f) {
         spectralFlux += diff
+        // Kick/bass onsets live in the low bins; track them separately so a
+        // bright hi-hat alone does not read as a beat.
+        if (k < bassCutoffBin) bassFlux += diff
       }
       prevSpectrum[k] = rawMag
 
@@ -249,14 +284,16 @@ class AudioSpectrumAnalyzer(
       }
     }
 
-    // Adaptive peak energy tracking for Automatic Gain Control (AGC)
+    // Slow AGC (attack ~0.5 s, release ~30 s): adapts between tracks, never
+    // within a phrase, so quiet parts stay quiet and drops stay loud. The old
+    // fast tracker re-normalised every loud moment back to full scale.
     peakEnergyTracker =
       if (frameMaxMag > peakEnergyTracker) {
-        peakEnergyTracker * 0.7f + frameMaxMag * 0.3f
+        peakEnergyTracker + (frameMaxMag - peakEnergyTracker) * 0.10f
       } else {
-        (peakEnergyTracker * 0.995f).coerceAtLeast(0.15f)
+        (peakEnergyTracker * 0.9985f).coerceAtLeast(0.10f)
       }
-    val agcScale = 1.0f / peakEnergyTracker
+    val agcScale = (1.0f / peakEnergyTracker).coerceAtMost(7f)
 
     for (i in 0 until 64) {
       logSpectrumData[i] = (logSpectrumData[i] * agcScale).coerceIn(0f, 1f)
@@ -284,13 +321,42 @@ class AudioSpectrumAnalyzer(
         features.centroid
       }
 
-    // Adaptive Spectral Flux beat & onset detection
-    avgFluxTracker = avgFluxTracker * 0.92f + spectralFlux * 0.08f
+    // Beat/onset detection: bass-band energy rising sharply above its own
+    // recent average (kick), or a low-weighted spectral-flux spike (snare/
+    // drop transient). Strength is graded by how far the hit overshoots, so
+    // soft beats move the scene a little and drops move it a lot. Sustained
+    // loud bass alone no longer retriggers (the old `subBass > 0.45` did).
+    val bassEnergy = (subBass * 0.55f + bass * 0.45f).coerceIn(0f, 1f)
+    val bassRise = bassEnergy - prevBassEnergy
+    val fluxNorm = spectralFlux / halfSize.coerceAtLeast(1)
+    val bassFluxNorm = bassFlux / bassCutoffBin.coerceAtLeast(1)
+    val onsetFlux = bassFluxNorm * 1.6f + fluxNorm
+    val bassThreshold = bassMean + maxOf(0.09f, bassDeviation * 1.35f)
+    var beatStrength = 0f
+    if (bassEnergy > bassThreshold && bassRise > 0.045f) {
+      beatStrength =
+        maxOf(beatStrength, ((bassEnergy - bassThreshold) / 0.32f + bassRise * 1.1f))
+    }
+    if (onsetFlux > fluxMean * 1.9f + 0.010f && bassEnergy > 0.20f && bassRise > 0.02f) {
+      beatStrength =
+        maxOf(beatStrength, (onsetFlux - fluxMean) / (fluxMean * 2.2f + 0.030f) * 0.8f)
+    }
+    beatStrength = beatStrength.coerceIn(0f, 1f)
     val now = System.nanoTime()
     val beatMs = (now - lastBeatNanos) / 1_000_000L
-    val fluxThreshold = (avgFluxTracker * 1.35f + 0.12f).coerceAtLeast(0.18f)
-    val beatDetected = (spectralFlux > fluxThreshold || subBass > 0.45f) && beatMs > BEAT_DEBOUNCE_MS
-    if (beatDetected) lastBeatNanos = now
+    val beatDetected = beatStrength > 0.22f && beatMs > BEAT_DEBOUNCE_MS
+    if (beatDetected) {
+      lastBeatNanos = now
+      beatEnvelope = maxOf(beatEnvelope, 0.35f + 0.65f * beatStrength)
+    }
+    // Envelope decays ~150 ms so capped-fps renderers always see the hit.
+    beatEnvelope *= 0.72f
+    if (beatEnvelope < 0.01f) beatEnvelope = 0f
+    // Trackers learn after detection, slowly, so hits raise the bar a little.
+    bassDeviation = bassDeviation * 0.95f + kotlin.math.abs(bassEnergy - bassMean) * 0.05f
+    bassMean = bassMean * 0.96f + bassEnergy * 0.04f
+    fluxMean = fluxMean * 0.94f + onsetFlux * 0.06f
+    prevBassEnergy = maxOf(bassEnergy, prevBassEnergy * 0.80f)
 
     features.subBass = features.subBass * 0.2f + subBass * 0.8f
     features.bass = features.bass * 0.2f + bass * 0.8f
@@ -298,7 +364,9 @@ class AudioSpectrumAnalyzer(
     features.mid = features.mid * 0.2f + mid * 0.8f
     features.highMid = features.highMid * 0.2f + highMid * 0.8f
     features.treble = features.treble * 0.2f + treble * 0.8f
-    features.spectralFlux = features.spectralFlux * 0.3f + spectralFlux * 0.7f
+    // Normalised 0..1 flux (the old raw bin sum saturated every consumer).
+    features.spectralFlux =
+      features.spectralFlux * 0.3f + (onsetFlux * 5f).coerceIn(0f, 1f) * 0.7f
     features.centroid = features.centroid * 0.6f + centroid * 0.4f
 
     val currentWaveformEnergy = features.energy
@@ -309,7 +377,7 @@ class AudioSpectrumAnalyzer(
         fftEnergy
       }
 
-    features.beat = if (beatDetected) 1f else 0f
+    features.beat = beatEnvelope
     features.active = true
     features.markCaptureReceived()
   }
@@ -353,7 +421,9 @@ class VisualizerManager(
     val v = Visualizer(sessionId)
     try {
       v.captureSize = Visualizer.getCaptureSizeRange()[1]
-      v.scalingMode = Visualizer.SCALING_MODE_NORMALIZED
+      // AS_PLAYED keeps true dynamics; NORMALIZED peak-normalised every capture
+      // and erased the beat (quiet and loud arrived at the same level).
+      v.scalingMode = Visualizer.SCALING_MODE_AS_PLAYED
       v.enabled = false
       v.setDataCaptureListener(
         object : Visualizer.OnDataCaptureListener {

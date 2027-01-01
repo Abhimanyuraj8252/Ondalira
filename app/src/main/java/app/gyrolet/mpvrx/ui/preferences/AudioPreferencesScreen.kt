@@ -24,6 +24,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -49,6 +51,8 @@ import app.gyrolet.mpvrx.preferences.MusicSourceProvider
 import app.gyrolet.mpvrx.preferences.PlayerPreferences
 import app.gyrolet.mpvrx.preferences.preference.collectAsState
 import app.gyrolet.mpvrx.ui.browser.music.MusicTab
+import app.gyrolet.mpvrx.ui.preferences.components.AppPreference
+import app.gyrolet.mpvrx.ui.preferences.components.PreferenceAction
 import app.gyrolet.mpvrx.ui.preferences.components.SwitchPreference
 import app.gyrolet.mpvrx.ui.utils.LocalBackStack
 import app.gyrolet.mpvrx.ui.utils.currentMpvConfigOverrideOptions
@@ -889,6 +893,29 @@ object AudioPreferencesScreen : ScrollableSettingsScreen {
           }
           item {
             PreferenceCard {
+              // Entry point to the nine per-song sync tools, explained
+              // point by point; the tools themselves open from the
+              // playing song's Lyrics control row.
+              var showLyricsSyncSetupGuide by remember { mutableStateOf(false) }
+              AppPreference(
+                modifier = Modifier.settingsSearchTarget(R.string.pref_lyrics_sync_setup_title),
+                title = { Text(stringResource(R.string.pref_lyrics_sync_setup_title)) },
+                summary = {
+                  Text(
+                    stringResource(R.string.pref_lyrics_sync_setup_summary),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                  )
+                },
+                action = PreferenceAction.Dialog,
+                onClick = { showLyricsSyncSetupGuide = true },
+              )
+              if (showLyricsSyncSetupGuide) {
+                LyricsSyncSetupGuideDialog(
+                  onDismiss = { showLyricsSyncSetupGuide = false },
+                )
+              }
+
+              PreferenceDivider()
               val autoFetchLyricsOnline by preferences.lyricsAutoFetchOnline.collectAsState()
               SwitchPreference(
                 modifier = Modifier.settingsSearchTarget(R.string.pref_lyrics_auto_fetch_online),

@@ -17,6 +17,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -25,6 +26,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -41,6 +43,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -69,6 +72,7 @@ import app.gyrolet.mpvrx.ui.preferences.components.PreferenceAction
 import app.gyrolet.mpvrx.ui.preferences.components.RestartRequiredDialog
 import app.gyrolet.mpvrx.ui.preferences.components.SwitchPreference
 import app.gyrolet.mpvrx.ui.preferences.components.ThemePicker
+import app.gyrolet.mpvrx.ui.theme.AppFontChoice
 import app.gyrolet.mpvrx.ui.theme.CustomThemeDefinition
 import app.gyrolet.mpvrx.ui.theme.DarkMode
 import app.gyrolet.mpvrx.ui.theme.LocalSoftGlassActive
@@ -130,6 +134,8 @@ object AppearancePreferencesScreen : ScrollableSettingsScreen {
       if (searchTarget?.screen == AppearancePreferencesScreen) isThemeSectionExpanded = true
     }
     var isAppFontSheetOpen by rememberSaveable { mutableStateOf(false) }
+    var isTextColorSheetOpen by rememberSaveable { mutableStateOf(false) }
+    var isTextStyleSheetOpen by rememberSaveable { mutableStateOf(false) }
     val backgroundType by preferences.backgroundType.collectAsState()
     val storedThumbnailMode by browserPreferences.thumbnailMode.collectAsState()
     val thumbnailGenerator by browserPreferences.thumbnailGenerator.collectAsState()
@@ -246,6 +252,20 @@ object AppearancePreferencesScreen : ScrollableSettingsScreen {
       GoogleFontsSheet(
         preferences = preferences,
         onDismiss = { isAppFontSheetOpen = false },
+      )
+    }
+
+    if (isTextColorSheetOpen) {
+      TextColorSheet(
+        preferences = preferences,
+        onDismiss = { isTextColorSheetOpen = false },
+      )
+    }
+
+    if (isTextStyleSheetOpen) {
+      TextStyleSheet(
+        preferences = preferences,
+        onDismiss = { isTextStyleSheetOpen = false },
       )
     }
 
@@ -627,13 +647,15 @@ object AppearancePreferencesScreen : ScrollableSettingsScreen {
 
                     PreferenceDivider()
 
-                    val useSystemFont by preferences.useSystemFont.collectAsState()
+                    val appFontChoice by preferences.appFontChoice.collectAsState()
                     val googleFontFamily by preferences.googleFontFamily.collectAsState()
                     val activeFontName =
-                      when {
-                        useSystemFont -> stringResource(R.string.pref_appearance_system_font_title)
-                        googleFontFamily.isNotBlank() -> googleFontFamily
-                        else -> stringResource(R.string.app_font_google_sans_flex)
+                      if (appFontChoice == AppFontChoice.Downloaded &&
+                        googleFontFamily.isNotBlank()
+                      ) {
+                        googleFontFamily
+                      } else {
+                        stringResource(appFontChoice.titleRes)
                       }
                     ExpressivePreferenceItem {
                       Preference(
@@ -646,6 +668,104 @@ object AppearancePreferencesScreen : ScrollableSettingsScreen {
                           )
                         },
                         onClick = { isAppFontSheetOpen = true },
+                        action = PreferenceAction.Dialog,
+                      )
+                    }
+
+                    PreferenceDivider()
+
+                    val appTextColor by preferences.appTextColor.collectAsState()
+                    val appTextGradientEnabled by
+                      preferences.appTextGradientEnabled.collectAsState()
+                    val appTextGradientColors by
+                      preferences.appTextGradientColors.collectAsState()
+                    ExpressivePreferenceItem {
+                      Preference(
+                        modifier =
+                          Modifier.settingsSearchTarget(
+                            R.string.pref_appearance_text_color_title,
+                          ),
+                        icon = {
+                          Box(
+                            modifier =
+                              Modifier
+                                .size(28.dp)
+                                .clip(CircleShape)
+                                .then(
+                                  if (appTextGradientEnabled) {
+                                    Modifier.background(
+                                      androidx.compose.ui.graphics.Brush.horizontalGradient(
+                                        app.gyrolet.mpvrx.ui.theme
+                                          .parseAccentGradientColors(appTextGradientColors)
+                                          .ifEmpty {
+                                            listOf(Color(0xFF54E1E9), Color(0xFF7C4DFF))
+                                          },
+                                      ),
+                                    )
+                                  } else {
+                                    Modifier.background(
+                                      if (appTextColor != 0) {
+                                        Color(appTextColor)
+                                      } else {
+                                        MaterialTheme.colorScheme.onSurface
+                                      },
+                                    )
+                                  },
+                                ).border(
+                                  1.dp,
+                                  MaterialTheme.colorScheme.outlineVariant,
+                                  CircleShape,
+                                ),
+                          )
+                        },
+                        title = {
+                          Text(stringResource(R.string.pref_appearance_text_color_title))
+                        },
+                        summary = {
+                          Text(
+                            text =
+                              stringResource(
+                                if (appTextGradientEnabled) {
+                                  R.string.pref_appearance_text_color_summary_gradient
+                                } else if (appTextColor != 0) {
+                                  R.string.pref_appearance_text_color_summary_custom
+                                } else {
+                                  R.string.pref_appearance_text_color_summary_default
+                                },
+                              ),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                          )
+                        },
+                        onClick = { isTextColorSheetOpen = true },
+                        action = PreferenceAction.Dialog,
+                      )
+                    }
+
+                    PreferenceDivider()
+
+                    val appTextWeight by preferences.appTextWeight.collectAsState()
+                    val appLetterSpacing by preferences.appLetterSpacing.collectAsState()
+                    ExpressivePreferenceItem {
+                      Preference(
+                        modifier =
+                          Modifier.settingsSearchTarget(
+                            R.string.pref_appearance_text_style_title,
+                          ),
+                        title = {
+                          Text(stringResource(R.string.pref_appearance_text_style_title))
+                        },
+                        summary = {
+                          Text(
+                            text =
+                              stringResource(
+                                R.string.pref_appearance_text_style_summary,
+                                stringResource(appTextWeight.titleRes),
+                                stringResource(appLetterSpacing.titleRes),
+                              ),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                          )
+                        },
+                        onClick = { isTextStyleSheetOpen = true },
                         action = PreferenceAction.Dialog,
                       )
                     }
@@ -1224,18 +1344,10 @@ object AppearancePreferencesScreen : ScrollableSettingsScreen {
                 )
                 val legacyNavigationBar by preferences.legacyNavigationBar.collectAsState()
                 val progressiveNavigationBlur by preferences.progressiveNavigationBlur.collectAsState()
-                LaunchedEffect(legacyNavigationBar, progressiveNavigationBlur) {
-                  if (legacyNavigationBar && progressiveNavigationBlur) {
-                    preferences.progressiveNavigationBlur.set(false)
-                  }
-                }
                 SwitchPreference(
                   modifier = Modifier.settingsSearchTarget(R.string.legacy_navigation_bar_title),
                   value = legacyNavigationBar,
-                  onValueChange = { enabled ->
-                    preferences.legacyNavigationBar.set(enabled)
-                    if (enabled) preferences.progressiveNavigationBlur.set(false)
-                  },
+                  onValueChange = preferences.legacyNavigationBar::set,
                   title = { Text(stringResource(R.string.legacy_navigation_bar_title)) },
                   summary = {
                     Text(
@@ -1248,9 +1360,8 @@ object AppearancePreferencesScreen : ScrollableSettingsScreen {
                 )
                 SwitchPreference(
                   modifier = Modifier.settingsSearchTarget(R.string.progressive_navigation_blur_title),
-                  value = progressiveNavigationBlur && !legacyNavigationBar,
+                  value = progressiveNavigationBlur,
                   onValueChange = preferences.progressiveNavigationBlur::set,
-                  enabled = !legacyNavigationBar,
                   title = { Text(stringResource(R.string.progressive_navigation_blur_title)) },
                   summary = {
                     Text(
@@ -1264,9 +1375,8 @@ object AppearancePreferencesScreen : ScrollableSettingsScreen {
                 val connectedMiniPlayerNavigation by preferences.connectedMiniPlayerNavigation.collectAsState()
                 SwitchPreference(
                   modifier = Modifier.settingsSearchTarget(R.string.connected_mini_player_navigation_title),
-                  value = connectedMiniPlayerNavigation && !legacyNavigationBar,
+                  value = connectedMiniPlayerNavigation,
                   onValueChange = preferences.connectedMiniPlayerNavigation::set,
-                  enabled = !legacyNavigationBar,
                   title = { Text(stringResource(R.string.connected_mini_player_navigation_title)) },
                   summary = {
                     Text(

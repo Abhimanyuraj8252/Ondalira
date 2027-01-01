@@ -10,6 +10,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -485,6 +486,19 @@ object WatchInboxScreen : ScrollableSettingsScreen {
         item(key = "hero") {
         val glass = app.gyrolet.mpvrx.ui.theme.LocalSoftGlassActive.current
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+          ToolHero(
+            icon = Icons.RoundedFilled.VideoLibrary,
+            title = "Watch Inbox",
+            summary = "Resume unfinished videos, catch new arrivals and clear transfers from one inbox.",
+            category = "Media · Queue",
+            accentKey = "watch inbox video",
+            stats =
+              listOf(
+                "$totalPending pending",
+                "${inProgress.size} to resume",
+                "${attentionDownloads.size} transfers",
+              ),
+          )
           // Ref #4 clean action bar: Inbox | Templates | Clear
           Row(
             modifier = Modifier.fillMaxWidth(),
@@ -545,6 +559,7 @@ object WatchInboxScreen : ScrollableSettingsScreen {
                   fontWeight = FontWeight.SemiBold,
                   color = cs.error,
                   maxLines = 1,
+                  overflow = TextOverflow.Ellipsis,
                   softWrap = false,
                 )
               }
@@ -586,7 +601,7 @@ object WatchInboxScreen : ScrollableSettingsScreen {
           ).forEach { (label, count) ->
             FilterChip(
               colors = OndaliraControls.filterColors(),
-              shape = AppShapeScale.medium,
+              shape = CircleShape,
               selected = tab == label,
               onClick = { tab = label },
               label = { Text("$label ($count)", maxLines = 1, overflow = TextOverflow.Ellipsis) },
@@ -786,9 +801,10 @@ object WatchInboxScreen : ScrollableSettingsScreen {
             OutlinedButton(
               onClick = { recentsLimit += 50 },
               shape = RoundedCornerShape(50),
+              contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
               modifier = Modifier.fillMaxWidth(),
             ) {
-              Text("Load more items (showing up to $recentsLimit)")
+              Text("Load more items (showing up to $recentsLimit)", maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
           }
         }
@@ -814,7 +830,7 @@ object WatchInboxScreen : ScrollableSettingsScreen {
                 }) {
                   Icon(Icons.RoundedFilled.Refresh, null, Modifier.size(16.dp))
                   Spacer(Modifier.width(6.dp))
-                  Text("Restore $activeSnoozedCount snoozed")
+                  Text("Restore $activeSnoozedCount snoozed", maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
               }
               if (inboxState.mutedSources.isNotEmpty()) {
@@ -825,7 +841,7 @@ object WatchInboxScreen : ScrollableSettingsScreen {
                 }) {
                   Icon(Icons.RoundedFilled.Visibility, null, Modifier.size(16.dp))
                   Spacer(Modifier.width(6.dp))
-                  Text("Unmute ${inboxState.mutedSources.size}")
+                  Text("Unmute ${inboxState.mutedSources.size}", maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
               }
             }
@@ -925,7 +941,7 @@ private fun InboxSection(
         modifier = Modifier.fillMaxWidth(),
       ) {
         Row(
-          modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+          modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
           verticalAlignment = Alignment.CenterVertically,
           horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {

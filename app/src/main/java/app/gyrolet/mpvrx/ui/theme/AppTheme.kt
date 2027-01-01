@@ -48,12 +48,15 @@ data class CustomThemeDefinition(
       serializeOverrides(darkOverrides),
     ).joinToString("|")
 
-  fun lightColorScheme(): ColorScheme = baseLightColorScheme().withOverrides(lightOverrides)
+  // Overrides are free color choices, so text roles are contrast-corrected
+  // after them: any text color the user picks stays readable (see Readability.kt).
+  fun lightColorScheme(): ColorScheme =
+    baseLightColorScheme().withOverrides(lightOverrides).withReadableTextColors()
 
   fun darkColorScheme(amoledMode: Boolean = false): ColorScheme {
     val scheme = baseDarkColorScheme().withOverrides(darkOverrides)
     // AMOLED is a separate display option, so it wins over custom surface overrides.
-    return if (amoledMode) scheme.withAmoledSurfaces() else scheme
+    return (if (amoledMode) scheme.withAmoledSurfaces() else scheme).withReadableTextColors()
   }
 
   private fun baseLightColorScheme(): ColorScheme {
@@ -318,8 +321,8 @@ enum class AppTheme(
     primaryDark = Color(0xFF4FD3E8),
     secondaryLight = Color(0xFF4F6B7D),
     secondaryDark = Color(0xFF9AB4C5),
-    tertiaryLight = Color(0xFFE26A52),
-    tertiaryDark = Color(0xFFF08A72),
+    tertiaryLight = Color(0xFF0277BD),
+    tertiaryDark = Color(0xFF81D4FA),
     backgroundLight = Color(0xFFF6EFE3),
     backgroundDark = Color(0xFF07141D),
   ),

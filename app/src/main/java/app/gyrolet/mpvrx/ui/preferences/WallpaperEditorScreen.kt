@@ -42,6 +42,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
@@ -94,10 +95,15 @@ import app.gyrolet.mpvrx.ui.preferences.components.SwitchPreference
 import app.gyrolet.mpvrx.ui.preferences.components.WallpaperPresetCard
 import app.gyrolet.mpvrx.ui.theme.CustomThemeDefinition
 import app.gyrolet.mpvrx.ui.theme.WALLPAPER_DERIVED_THEME_NAME
+import app.gyrolet.mpvrx.ui.theme.WallpaperCategory
 import app.gyrolet.mpvrx.ui.theme.WallpaperImage
 import app.gyrolet.mpvrx.ui.theme.WallpaperPreset
 import app.gyrolet.mpvrx.ui.theme.WallpaperScaleMode
+import app.gyrolet.mpvrx.ui.theme.AccentGradientPresets
 import app.gyrolet.mpvrx.ui.theme.downloadWallpaperFromLink
+import app.gyrolet.mpvrx.ui.theme.gradientWallpaperUri
+import app.gyrolet.mpvrx.ui.theme.isGradientWallpaperUri
+import app.gyrolet.mpvrx.ui.theme.parseGradientWallpaperUri
 import app.gyrolet.mpvrx.ui.theme.extractThemeFromWallpaper
 import app.gyrolet.mpvrx.ui.theme.isWallpaperLink
 import app.gyrolet.mpvrx.ui.theme.loadWallpaperBitmap
@@ -166,7 +172,8 @@ data class WallpaperEditorScreen(
     var previewAspect by rememberSaveable(sourceUri) { mutableStateOf<Float?>(null) }
     var showHomePreview by rememberSaveable(sourceUri) { mutableStateOf(false) }
     var showLinkDialog by rememberSaveable(sourceUri) { mutableStateOf(false) }
-    // "" = no wallpaper, "preset:<id>" = code-drawn preset, anything else = user picked image.
+    // "" = no wallpaper, "preset:<id>" = code-drawn preset,
+    // "gradient:<stops>" = user-built gradient, anything else = user picked image.
     val selectedSourceSaver =
       remember {
         Saver<String, String>(
@@ -196,7 +203,12 @@ data class WallpaperEditorScreen(
     // Cached thumbnail (owned by WallpaperThumbnailCache, never recycled here) shown while the full bitmap loads.
     val placeholderBitmap = remember(selectedSource) { WallpaperThumbnailCache.peekBitmap(selectedSource) }
     val isNoneSelected = selectedSource.isBlank()
-    val isCustomSelected = selectedSource.isNotBlank() && !WallpaperPreset.isPresetUri(selectedSource)
+    val isGradientSelected = isGradientWallpaperUri(selectedSource)
+    val isCustomSelected =
+      selectedSource.isNotBlank() &&
+        !WallpaperPreset.isPresetUri(selectedSource) &&
+        !isGradientSelected
+    var isGradientBuilderOpen by rememberSaveable { mutableStateOf(false) }
     val customPicker =
       rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
@@ -214,21 +226,7 @@ data class WallpaperEditorScreen(
           scaleMode = WallpaperScaleMode.Fit
         }
       }
-    Scaffold(
-      containerColor = OndaliraControls.pageColor(),
-      topBar = {
-        TopAppBar(
-          modifier = androidx.compose.ui.Modifier.ondaliraHeader(),
-          title = { Text(stringResource(R.string.pref_appearance_custom_wallpaper_crop_title)) },
-          navigationIcon = {
-            IconButton(enabled = !isSaving, onClick = { backStack.popSafely() }) {
-              Icon(Icons.RoundedFilled.ArrowBack, contentDescription = null)
-            }
-          },
-          actions = {
-            TextButton(
-              enabled = (bitmap != null || isNoneSelected) && !isSaving,
-              onClick = {
+    val applyWallpaper: () -> Unit = {
                 isSaving = true
                 scope.launch {
                   try {
@@ -307,7 +305,39 @@ data class WallpaperEditorScreen(
                     isSaving = false
                   }
                 }
-              },
+    }
+    if (isGradientBuilderOpen) {
+      CustomGradientBuilderSheet(
+        preferences = preferences,
+        target = GradientBuilderTarget.Wallpaper,
+        initialStops =
+          parseGradientWallpaperUri(selectedSource) ?: AccentGradientPresets.first().second,
+        onApply = { built ->
+          selectedSource = gradientWallpaperUri(built)
+          zoom = 1f
+          offsetX = 0f
+          offsetY = 0f
+          scaleMode = WallpaperScaleMode.Fill
+        },
+        onDismiss = { isGradientBuilderOpen = false },
+      )
+    }
+
+    Scaffold(
+      containerColor = OndaliraControls.pageColor(),
+      topBar = {
+        TopAppBar(
+          modifier = androidx.compose.ui.Modifier.ondaliraHeader(),
+          title = { Text(stringResource(R.string.pref_appearance_custom_wallpaper_crop_title)) },
+          navigationIcon = {
+            IconButton(enabled = !isSaving, onClick = { backStack.popSafely() }) {
+              Icon(Icons.RoundedFilled.ArrowBack, contentDescription = null)
+            }
+          },
+          actions = {
+            TextButton(
+              enabled = (bitmap != null || isNoneSelected) && !isSaving,
+              onClick = applyWallpaper,
             ) {
               Text(stringResource(R.string.pref_appearance_custom_wallpaper_save))
             }
@@ -470,16 +500,48 @@ data class WallpaperEditorScreen(
           )
         }
         item {
-          Column {
+          val selectedPreset = WallpaperPreset.fromUri(selectedSource)
+          val selectedName =
+            when {
+              isNoneSelected -> stringResource(R.string.wallpaper_preset_none)
+              isGradientSelected -> stringResource(R.string.wallpaper_preset_custom_gradient)
+              selectedPreset != null -> stringResource(selectedPreset.labelRes)
+              else -> stringResource(R.string.wallpaper_preset_custom)
+            }
+          Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+          ) {
             Text(
-              text = stringResource(R.string.wallpaper_presets_label),
-              style = MaterialTheme.typography.labelMedium,
-              color = MaterialTheme.colorScheme.primary,
-              modifier = Modifier.padding(start = 4.dp, bottom = 8.dp),
+              text = selectedName,
+              style = MaterialTheme.typography.titleLarge,
+              fontWeight = FontWeight.Bold,
+              maxLines = 1,
+              overflow = TextOverflow.Ellipsis,
+              modifier = Modifier.weight(1f, fill = false),
             )
+            if (selectedPreset != null) {
+              Text(
+                text = stringResource(selectedPreset.category.labelRes),
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                maxLines = 1,
+                modifier =
+                  Modifier
+                    .background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(50))
+                    .padding(horizontal = 12.dp, vertical = 5.dp),
+              )
+            }
+          }
+        }
+        item {
+          Column {
+            WallpaperSectionHeader(stringResource(R.string.wallpaper_category_yours))
             LazyRow(
               modifier = Modifier.fillMaxWidth().tvFocusGroup(),
-              horizontalArrangement = Arrangement.spacedBy(4.dp),
+              horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
               item(key = "wallpaper_none") {
                 WallpaperPresetCard(
@@ -495,24 +557,9 @@ data class WallpaperEditorScreen(
                   Icon(
                     Icons.RoundedFilled.Block,
                     contentDescription = null,
-                    modifier = Modifier.align(Alignment.Center).size(32.dp),
+                    modifier = Modifier.align(Alignment.Center).size(36.dp),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                   )
-                }
-              }
-              items(WallpaperPreset.entries, key = { it.id }) { wallpaperPreset ->
-                WallpaperPresetCard(
-                  label = stringResource(wallpaperPreset.labelRes),
-                  isSelected = selectedSource == wallpaperPreset.uri,
-                  onClick = {
-                    selectedSource = wallpaperPreset.uri
-                    zoom = 1f
-                    offsetX = 0f
-                    offsetY = 0f
-                    scaleMode = WallpaperScaleMode.Fit
-                  },
-                ) {
-                  WallpaperPresetThumbnail(wallpaperPreset)
                 }
               }
               item(key = "wallpaper_custom") {
@@ -549,6 +596,7 @@ data class WallpaperEditorScreen(
                       Text(
                         text = stringResource(R.string.pref_appearance_custom_wallpaper_replace_action),
                         style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
                         color = Color.White,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -558,7 +606,7 @@ data class WallpaperEditorScreen(
                     Icon(
                       Icons.RoundedFilled.Add,
                       contentDescription = null,
-                      modifier = Modifier.align(Alignment.Center).size(34.dp),
+                      modifier = Modifier.align(Alignment.Center).size(38.dp),
                       tint = MaterialTheme.colorScheme.primary,
                     )
                   }
@@ -573,9 +621,58 @@ data class WallpaperEditorScreen(
                   Icon(
                     Icons.RoundedFilled.Link,
                     contentDescription = null,
-                    modifier = Modifier.align(Alignment.Center).size(34.dp),
+                    modifier = Modifier.align(Alignment.Center).size(38.dp),
                     tint = MaterialTheme.colorScheme.primary,
                   )
+                }
+              }
+              item(key = "wallpaper_custom_gradient") {
+                WallpaperPresetCard(
+                  label = stringResource(R.string.wallpaper_preset_custom_gradient),
+                  isSelected = isGradientSelected,
+                  onClick = { isGradientBuilderOpen = true },
+                ) {
+                  Box(
+                    modifier =
+                      Modifier
+                        .fillMaxSize()
+                        .background(
+                          androidx.compose.ui.graphics.Brush.linearGradient(
+                            parseGradientWallpaperUri(selectedSource)
+                              ?: AccentGradientPresets.first().second,
+                          ),
+                        ),
+                  )
+                }
+              }
+            }
+          }
+        }
+        WallpaperCategory.entries.forEach { category ->
+          item(key = "wallpaper_category_${category.name}") {
+            Column {
+              WallpaperSectionHeader(
+                title = stringResource(category.labelRes),
+                count = WallpaperPreset.byCategory(category).size,
+              )
+              LazyRow(
+                modifier = Modifier.fillMaxWidth().tvFocusGroup(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+              ) {
+                items(WallpaperPreset.byCategory(category), key = { it.id }) { wallpaperPreset ->
+                  WallpaperPresetCard(
+                    label = stringResource(wallpaperPreset.labelRes),
+                    isSelected = selectedSource == wallpaperPreset.uri,
+                    onClick = {
+                      selectedSource = wallpaperPreset.uri
+                      zoom = 1f
+                      offsetX = 0f
+                      offsetY = 0f
+                      scaleMode = WallpaperScaleMode.Fit
+                    },
+                  ) {
+                    WallpaperPresetThumbnail(wallpaperPreset)
+                  }
                 }
               }
             }
@@ -653,7 +750,8 @@ data class WallpaperEditorScreen(
         item {
           Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.End,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
           ) {
             OutlinedButton(
               shape = AppShapeScale.large,
@@ -671,6 +769,26 @@ data class WallpaperEditorScreen(
               Icon(Icons.RoundedFilled.Restore, contentDescription = null)
               Text(
                 text = stringResource(R.string.pref_appearance_custom_wallpaper_reset),
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(start = 8.dp),
+              )
+            }
+            Button(
+              shape = AppShapeScale.large,
+              enabled = (bitmap != null || isNoneSelected) && !isSaving,
+              onClick = applyWallpaper,
+              modifier =
+                Modifier
+                  .weight(1f)
+                  .height(52.dp)
+                  .tvFocusHighlight(RoundedCornerShape(12.dp), focusedScale = 1.03f),
+            ) {
+              Icon(Icons.RoundedFilled.Check, contentDescription = null)
+              Text(
+                text = stringResource(R.string.wallpaper_apply),
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(start = 8.dp),
               )
             }
@@ -703,6 +821,42 @@ data class WallpaperEditorScreen(
         blur = blur,
         alpha = alpha,
         onDismiss = { showHomePreview = false },
+      )
+    }
+  }
+}
+
+
+/** Bold category title with a count pill, in the reference boards' section style. */
+@Composable
+private fun WallpaperSectionHeader(
+  title: String,
+  count: Int? = null,
+) {
+  Row(
+    modifier = Modifier.fillMaxWidth().padding(start = 4.dp, top = 10.dp, bottom = 10.dp),
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(8.dp),
+  ) {
+    Text(
+      text = title,
+      style = MaterialTheme.typography.titleMedium,
+      fontWeight = FontWeight.Bold,
+      maxLines = 1,
+      overflow = TextOverflow.Ellipsis,
+      modifier = Modifier.weight(1f, fill = false),
+    )
+    if (count != null) {
+      Text(
+        text = count.toString(),
+        style = MaterialTheme.typography.labelLarge,
+        fontWeight = FontWeight.Bold,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 1,
+        modifier =
+          Modifier
+            .background(MaterialTheme.colorScheme.surfaceContainerHighest, RoundedCornerShape(50))
+            .padding(horizontal = 10.dp, vertical = 3.dp),
       )
     }
   }

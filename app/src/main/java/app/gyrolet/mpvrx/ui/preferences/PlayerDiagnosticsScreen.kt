@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.gyrolet.mpvrx.ui.preferences
 
+import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.theme.OndaliraControls
 import app.gyrolet.mpvrx.ui.theme.AppShapeScale
 import android.content.ClipData
@@ -13,8 +14,11 @@ import android.os.Environment
 import android.os.PowerManager
 import android.os.StatFs
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -32,7 +36,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -131,32 +137,58 @@ object PlayerDiagnosticsScreen : ScrollableSettingsScreen {
             .fillMaxSize()
             .settingsScaffoldPadding(padding)
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 14.dp),
+            .padding(horizontal = SettingsLayout.horizontalMargin, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
       ) {
-        Surface(
-          shape = RoundedCornerShape(20.dp),
-          color = OndaliraSurface.cardColor(),
-          border = OndaliraSurface.cardBorder(),
-          modifier = Modifier.fillMaxWidth(),
-        ) {
-          Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Live Engine & Hardware Telemetry", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-            rows.forEach { (k, v) ->
-              Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(k, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+        ToolHero(
+          icon = Icons.RoundedFilled.Info,
+          title = "Player Diagnostics",
+          summary = "Live decoder, codec, audio route and frame-drop telemetry from the engine.",
+          category = "Power · Health",
+          accentKey = "diagnostics engine",
+        )
+        ToolGroupedCard {
+          Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+          ) {
+            ToolEmblem(icon = Icons.RoundedFilled.Speed, accentKey = "diagnostics engine", size = 40.dp)
+            Text(
+              "Live Engine & Hardware Telemetry",
+              style = MaterialTheme.typography.titleSmall,
+              fontWeight = FontWeight.ExtraBold,
+              color = cs.onSurface,
+              modifier = Modifier.weight(1f),
+            )
+          }
+          rows.forEach { (k, v) ->
+            ToolRowDivider(inset = 64.dp)
+            Row(
+              modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+              horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(
+                  k,
+                  style = MaterialTheme.typography.bodySmall,
+                  color = cs.onSurfaceVariant,
+                  modifier = Modifier.weight(1f),
+                )
+                Spacer(Modifier.width(12.dp))
                 Text(
                   v,
                   style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace, fontFeatureSettings = "tnum"),
                   color = cs.onSurface,
+                  textAlign = androidx.compose.ui.text.style.TextAlign.End,
+                  modifier = Modifier.weight(1f),
                 )
-              }
             }
           }
         }
 
         Button(
-          shape = AppShapeScale.large,
+          shape = RoundedCornerShape(50),
+          contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
           onClick = {
             val report = rows.joinToString("\n") { (k, v) -> "$k: $v" }
             val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager

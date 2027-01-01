@@ -27,6 +27,7 @@ import androidx.compose.material.ripple.RippleAlpha
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalRippleConfiguration
 import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MaterialTheme
@@ -54,6 +55,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
@@ -301,7 +303,16 @@ fun MpvrxTheme(
   val accentGradientEnabled by preferences.accentGradientEnabled.collectAsState()
   val accentGradientColors by preferences.accentGradientColors.collectAsState()
   val liquidGlassMode by preferences.liquidGlassMode.collectAsState()
-  val useSystemFont by preferences.useSystemFont.collectAsState()
+  val appFontChoice by preferences.appFontChoice.collectAsState()
+  val appTextColor by preferences.appTextColor.collectAsState()
+  val appTextGradientEnabled by preferences.appTextGradientEnabled.collectAsState()
+  val appTextGradientColors by preferences.appTextGradientColors.collectAsState()
+  val highlightedTextColor by preferences.highlightedTextColor.collectAsState()
+  val highlightedTextSameAsNormal by preferences.highlightedTextSameAsNormal.collectAsState()
+  val alternatingTextEnabled by preferences.alternatingTextEnabled.collectAsState()
+  val alternatingTextColors by preferences.alternatingTextColors.collectAsState()
+  val appTextWeight by preferences.appTextWeight.collectAsState()
+  val appLetterSpacing by preferences.appLetterSpacing.collectAsState()
   val googleFontFamily by preferences.googleFontFamily.collectAsState()
   val googleFontRevision by preferences.googleFontRevision.collectAsState()
   val googleFontsRepository =
@@ -327,34 +338,44 @@ fun MpvrxTheme(
             }
         }
     }
-  // An explicitly downloaded font wins over the locale-based default (#1210): the locale
-  // check only guards the built-in rounded font, which lacks non-Latin glyphs. Glyphs the
-  // downloaded family does not cover fall back to the system font at render time.
+  // The remembered choice wins. Bundled cuts lack non-Latin glyphs, so a
+  // non-Latin locale still gets the system face for them; an explicitly
+  // downloaded font wins over that locale default (#1210) and generic
+  // families resolve through the platform fallback chain on every device.
+  val bundledBlockedByLocale = appFontChoice.isBundled && localeNeedsSystemFont
   val resolvedFontFamily =
     when {
-      useSystemFont -> FontFamily.SansSerif
-      downloadedFontFamily != null -> downloadedFontFamily
-      localeNeedsSystemFont -> FontFamily.SansSerif
-      else -> GoogleSansRounded
+      appFontChoice == AppFontChoice.Downloaded ->
+        downloadedFontFamily ?: GoogleSansRounded
+      bundledBlockedByLocale -> FontFamily.SansSerif
+      else -> appFontChoice.fontFamily()
     }
-  val typography =
-    remember(resolvedFontFamily, downloadedFontFamily, useSystemFont, localeNeedsSystemFont) {
-      if (useSystemFont || (localeNeedsSystemFont && downloadedFontFamily == null)) {
-        SystemTypography
-      } else {
-        typographyWithFontFamily(
-          fontFamily = resolvedFontFamily,
-          displayFontFamily =
-            if (downloadedFontFamily == null) {
-              GoogleSansRounded
-            } else {
-              resolvedFontFamily
-            },
-        )
-      }
+  val textStyleAdjustment =
+    remember(appTextWeight, appLetterSpacing) {
+      TextStyleAdjustment(appTextWeight.weightDelta, appLetterSpacing.deltaSp)
     }
-  val emphasizedTypography = remember(typography) { emphasizedTypography(typography) }
-
+  val baseTypography =
+    remember(appFontChoice, resolvedFontFamily, bundledBlockedByLocale, textStyleAdjustment) {
+      val unstyled =
+        if (bundledBlockedByLocale) {
+          SystemTypography
+        } else {
+          typographyWithFontFamily(
+            fontFamily = resolvedFontFamily,
+            displayFontFamily =
+              if (appFontChoice == AppFontChoice.Downloaded) {
+                resolvedFontFamily
+              } else {
+                appFontChoice.displayFontFamily()
+              },
+            sizeScale = appFontChoice.sizeScale,
+            tightTracking = appFontChoice.tightTracking,
+          )
+        }
+      // Weight/spacing choice shifts every style (emphasized twins too);
+      // OndaliraText tokens re-apply the same deltas via the local below.
+      unstyled.withTextStyling(textStyleAdjustment)
+    }
   val isGrayTheme = darkMode == DarkMode.Gray
   val useDarkTheme =
     when (darkMode) {
@@ -444,25 +465,148 @@ fun MpvrxTheme(
     remember(context, pluginThemeTokens, pluginBundleGeneration) {
       app.gyrolet.mpvrx.ui.preferences.PluginThemeStore.activeTokens(context)
     }
+  // The user's own text color wins over palette/plugin ink, then the same
+  // readability pass corrects its lightness (hue preserved) until it clears
+  // 4.5:1 on the surfaces it sits on — wallpaper scrims match the page
+  // background, so text over a wallpaper stays clear too. In gradient mode
+  // the scheme ink is the gradient's contrast-safe midpoint (body/meta
+  // text) and headings paint with the gradient brush via the typography
+  // below; stops are corrected per light/dark scheme, so the same pick
+  // stays readable in both.
+  val textGradientStops =
+    remember(appTextGradientEnabled, appTextGradientColors) {
+      if (appTextGradientEnabled) parseAccentGradientColors(appTextGradientColors) else emptyList()
+    }
+  fun ColorScheme.withUserTextInk(): ColorScheme {
+    val gradient =
+      textGradientOrNull(
+        textGradientStops,
+        listOf(background, surface, surfaceContainer, surfaceContainerHigh),
+      )
+    val inkArgb = gradient?.solid?.toArgb() ?: appTextColor
+    // Highlighted text is optional and independent: unset keeps the theme
+    // accent exactly as designed; "same as normal" follows the normal ink
+    // (gradient midpoint in gradient mode) for a single-color look.
+    val highlightedArgb =
+      resolveHighlightedTextArgb(
+        highlightedArgb = highlightedTextColor,
+        sameAsNormal = highlightedTextSameAsNormal,
+        normalInkArgb = inkArgb,
+        themeInkArgb = onSurface.toArgb(),
+      )
+    return if (inkArgb == 0 && highlightedArgb == 0 && activePluginTheme == null) {
+      this
+    } else {
+      withAppTextColor(inkArgb)
+        .withHighlightedTextColor(highlightedArgb)
+        .withReadableTextColors()
+    }
+  }
   val themedScheme =
-    remember(resolvedScheme, activePluginTheme) {
-      activePluginTheme?.let { resolvedScheme.withPluginThemeTokens(it) } ?: resolvedScheme
+    remember(
+      resolvedScheme,
+      activePluginTheme,
+      appTextColor,
+      textGradientStops,
+      highlightedTextColor,
+      highlightedTextSameAsNormal,
+    ) {
+      val base =
+        activePluginTheme?.let { resolvedScheme.withPluginThemeTokens(it) } ?: resolvedScheme
+      base.withUserTextInk()
     }
   val themedDark =
-    remember(resolvedDark, activePluginTheme) {
-      activePluginTheme?.let { resolvedDark.withPluginThemeTokens(it) } ?: resolvedDark
+    remember(
+      resolvedDark,
+      activePluginTheme,
+      appTextColor,
+      textGradientStops,
+      highlightedTextColor,
+      highlightedTextSameAsNormal,
+    ) {
+      val base =
+        activePluginTheme?.let { resolvedDark.withPluginThemeTokens(it) } ?: resolvedDark
+      base.withUserTextInk()
+    }
+  // Heading brush for the mode actually on screen, corrected against that
+  // mode's surfaces (the dark variant above only feeds previews).
+  val textGradientBrush =
+    remember(themedScheme, textGradientStops) {
+      textGradientOrNull(
+        textGradientStops,
+        listOf(
+          themedScheme.background,
+          themedScheme.surface,
+          themedScheme.surfaceContainer,
+          themedScheme.surfaceContainerHigh,
+        ),
+      )?.brush()
+    }
+  val typography =
+    remember(baseTypography, textGradientBrush) {
+      textGradientBrush?.let { baseTypography.withTextGradientBrush(it) } ?: baseTypography
+    }
+  // Alternating heading/list palette, corrected against the surfaces on
+  // screen (glass panels composite over the same background, so one
+  // correction covers solid and glass). Null keeps every heading plain.
+  val alternatingColors =
+    remember(themedScheme, alternatingTextEnabled, alternatingTextColors) {
+      if (!alternatingTextEnabled) {
+        null
+      } else {
+        alternatingTextColorsOrNull(
+          parseAccentGradientColors(alternatingTextColors),
+          listOf(
+            themedScheme.background,
+            themedScheme.surface,
+            themedScheme.surfaceContainer,
+            themedScheme.surfaceContainerHigh,
+          ),
+        )
+      }
+    }
+  val emphasizedTypography = remember(typography) { emphasizedTypography(typography) }
+
+  // Collect the 16 glass preference flows once here instead of in every glass surface
+  // (nav pill, mini player, editing bar, each player button used to collect its own
+  // copy, so any glass change recomposed all of them and each held its own settings
+  // instance). PlayerControls still overrides with its HDR-aware collection.
+  val glassSettings =
+    if (softGlassActive) {
+      app.gyrolet.mpvrx.ui.liquidglass.collectGlassSettings(hdrVideoOutput = false)
+    } else {
+      null
+    }
+  // Haze blur (popups, toasts, nav fallback) downsamples its input at Balanced/
+  // Performance instead of blurring a full-resolution capture.
+  val hazePerformanceMode =
+    remember {
+      val performance = app.gyrolet.mpvrx.utils.device.DevicePerformance
+      performance.init(context)
+      when {
+        performance.isLowEnd -> dev.chrisbanes.haze.HazePerformanceMode.Performance
+        performance.isConstrained -> dev.chrisbanes.haze.HazePerformanceMode.Balanced
+        else -> dev.chrisbanes.haze.HazePerformanceMode.Default
+      }
     }
 
   CompositionLocalProvider(
+    app.gyrolet.mpvrx.ui.liquidglass.LocalGlassSettings provides glassSettings,
+    dev.chrisbanes.haze.LocalHazePerformanceMode provides hazePerformanceMode,
     LocalSpacing provides Spacing(),
     LocalThemeTransitionState provides transitionState,
     LocalMotionPolicy provides rememberMotionPolicy(),
     LocalAppFontFamily provides resolvedFontFamily,
+    // Bare Text outside a Surface inherits the scheme ink (contrast-corrected
+    // for light/dark/gray/glass alike) instead of the platform black default.
+    LocalContentColor provides themedScheme.onBackground,
     LocalEmphasizedTypography provides emphasizedTypography,
     LocalDarkAppColorScheme provides themedDark,
     LocalIsGrayTheme provides isGrayTheme,
     LocalSoftGlassActive provides softGlassActive,
     LocalAccentGradient provides accentGradient,
+    LocalAlternatingTextColors provides alternatingColors,
+    LocalTextStyleAdjustment provides textStyleAdjustment,
   ) {
     ThemeTransitionContent {
       MaterialExpressiveTheme(
@@ -494,7 +638,7 @@ fun MpvrxTheme(
  * base palette ([resolveAppColorScheme]) -> brand/glass window palette -> accent
  * gradient. [MpvrxTheme] and the Appearance previews (theme picker cards, dark-mode
  * tiles) all resolve through here, so previews show the real accent — e.g. the
- * default Lavender theme displays coral (light) / cyan (dark) / mint (gray), not
+ * default Lavender theme displays reference blue (light) / cyan (dark) / mint (gray), not
  * the lavender primary stored in its palette. Returns the scheme plus the derived
  * gradient (null when the gradient accent is off or has too few usable stops).
  * Pure and cheap; callers remember it on the inputs above.
@@ -511,7 +655,7 @@ internal fun resolveDisplayedColorScheme(
 ): Pair<ColorScheme, AccentGradient?> {
   val dark = useDarkTheme || grayMode
   // Keep explicit custom and dynamic palettes intact. Default optical controls use
-  // cooler accents than the coral and cyan actions on opaque surfaces.
+  // Reference palette: warm-cream canvas with a blue accent in light mode.
   val useBrand = appTheme == AppTheme.Lavender && customTheme == null
   val base =
     resolveAppColorScheme(
@@ -539,24 +683,31 @@ internal fun resolveDisplayedColorScheme(
         surfaceTint = gradient.solid,
       )
     }
-  return scheme to gradient
+  // Whatever palette won above (preset, custom, dynamic, gray, glass), the
+  // displayed text colors clear 4.5:1 on their surfaces before anyone sees them.
+  return scheme.withReadableTextColors() to gradient
 }
 
 internal fun ColorScheme.windowPalette(brand: Boolean, glass: Boolean, dark: Boolean, gray: Boolean): ColorScheme {
+  // Glass never recolors the design: the accent is identical in solid and glass,
+  // only the surface material (alpha/rim/sheen/blur) changes.
   val accent = when {
     !brand -> primary
-    glass && dark -> Color(0xFF97DAFF)
-    glass -> Color(0xFF0064BB)
     gray -> Color(0xFF99DEB0)
     dark -> Color(0xFF54E1E9)
-    else -> Color(0xFFBC392C)
+    else -> Color(0xFF1565C0)
   }
-  val panel = when {
-    !glass -> surfaceContainer
-    !dark -> ondaliraSoftGlassLightFill
-    gray -> ondaliraSoftGlassGrayFill
-    else -> ondaliraSoftGlassDarkFill
-  }
+  // Glass panel = the solid card tone itself, translucent. Deriving it from the
+  // scheme (instead of fixed blue-grey fills) keeps custom/dynamic/gray palettes
+  // in their own hue family when glass is switched on.
+  val panel =
+    if (!glass) {
+      surfaceContainer
+    } else {
+      androidx.compose.ui.graphics
+        .lerp(surfaceContainer, surfaceContainerHigh, 0.5f)
+        .copy(alpha = 0.64f)
+    }
   val container = if (brand) androidx.compose.ui.graphics.lerp(surface, accent, if (dark) 0.24f else 0.14f) else primaryContainer
   return copy(
     primary = accent,
@@ -565,8 +716,15 @@ internal fun ColorScheme.windowPalette(brand: Boolean, glass: Boolean, dark: Boo
     onPrimaryContainer = container.accessibleContentColor(),
     surfaceTint = accent,
     surfaceContainer = panel,
-    surfaceContainerLow = if (glass) panel.copy(alpha = 0.72f) else surfaceContainerLow,
-    surfaceContainerHigh = if (glass) panel.copy(alpha = 0.86f) else surfaceContainerHigh,
+    // Glass: every container tier keeps its solid tone and only gains alpha, so
+    // the tonal ladder (inset < card < elevated < well) reads exactly as in solid
+    // mode while plain Material cards/wells/chips still show the backdrop through
+    // them. Solid mode keeps the original opaque tiers.
+    surfaceContainerLowest = if (glass) surfaceContainerLowest.copy(alpha = 0.50f) else surfaceContainerLowest,
+    surfaceContainerLow = if (glass) surfaceContainerLow.copy(alpha = 0.58f) else surfaceContainerLow,
+    surfaceContainerHigh = if (glass) surfaceContainerHigh.copy(alpha = 0.72f) else surfaceContainerHigh,
+    surfaceContainerHighest = if (glass) surfaceContainerHighest.copy(alpha = 0.80f) else surfaceContainerHighest,
+    surfaceVariant = if (glass) surfaceVariant.copy(alpha = 0.68f) else surfaceVariant,
   )
 }
 
@@ -719,6 +877,73 @@ internal fun ColorScheme.withPluginThemeTokens(
     onSurfaceVariant = inkMuted,
     surfaceContainer = androidx.compose.ui.graphics.lerp(pluginSurface, accent, 0.06f),
     surfaceContainerHigh = androidx.compose.ui.graphics.lerp(pluginSurface, accent, 0.10f),
+  )
+}
+
+/**
+ * Applies the user's picked text color ([argb], 0 = theme default) as the
+ * scheme ink. Muted text is the same hue stepped toward the background so
+ * the title/meta hierarchy survives; [withReadableTextColors] afterwards
+ * corrects both until they clear 4.5:1 on their surfaces, so any pick —
+ * white on the cream canvas, black on navy, yellow on white — stays
+ * readable with its hue intact. Container on-colors (chips, buttons) keep
+ * their designed pairing with their fills.
+ */
+internal fun ColorScheme.withAppTextColor(argb: Int): ColorScheme {
+  if (argb == 0) return this
+  val ink = Color(argb).copy(alpha = 1f)
+  val inkMuted = androidx.compose.ui.graphics.lerp(ink, background, 0.34f).copy(alpha = 1f)
+  return copy(
+    onBackground = ink,
+    onSurface = ink,
+    onSurfaceVariant = inkMuted,
+  )
+}
+
+/**
+ * Which color highlighted text uses: an explicit pick wins; "same as
+ * normal" follows the normal ink (theme ink when normal is default);
+ * otherwise 0 = keep the theme accent, untouched. Pure — unit-tested.
+ */
+internal fun resolveHighlightedTextArgb(
+  highlightedArgb: Int,
+  sameAsNormal: Boolean,
+  normalInkArgb: Int,
+  themeInkArgb: Int,
+): Int =
+  when {
+    highlightedArgb != 0 -> highlightedArgb
+    sameAsNormal -> if (normalInkArgb != 0) normalInkArgb else themeInkArgb
+    else -> 0
+  }
+
+/**
+ * Applies the user's highlighted-text color ([argb], 0 = theme accent) to
+ * the tokens selected/active/emphasized text actually uses app-wide:
+ * [ColorScheme.primary] (selected tabs/chips text, links, eyebrows, active
+ * rows and lyric line), the on-container colors (selected pill/chip/nav
+ * text) and [ColorScheme.inversePrimary]. Container fills become tints of
+ * the same hue (alpha preserved, so glass stays glass) and filled-button
+ * text re-pairs accessibly; [withReadableTextColors] afterwards corrects
+ * every one of them to the 4.5:1 text floor on its own surface, hue kept.
+ * Normal ink (onSurface family) is not touched here.
+ */
+internal fun ColorScheme.withHighlightedTextColor(argb: Int): ColorScheme {
+  if (argb == 0) return this
+  val highlight = Color(argb).copy(alpha = 1f)
+  fun tint(alpha: Float): Color =
+    androidx.compose.ui.graphics.lerp(background, highlight, 0.18f).copy(alpha = alpha)
+  return copy(
+    primary = highlight,
+    onPrimary = highlight.accessibleContentColor(),
+    primaryContainer = tint(primaryContainer.alpha),
+    onPrimaryContainer = highlight,
+    secondaryContainer = tint(secondaryContainer.alpha),
+    onSecondaryContainer = highlight,
+    tertiaryContainer = tint(tertiaryContainer.alpha),
+    onTertiaryContainer = highlight,
+    inversePrimary = highlight,
+    surfaceTint = highlight,
   )
 }
 

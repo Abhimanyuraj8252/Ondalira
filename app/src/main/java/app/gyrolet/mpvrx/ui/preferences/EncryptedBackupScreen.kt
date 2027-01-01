@@ -11,6 +11,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -21,6 +22,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.TextObfuscationMode
 import androidx.compose.material3.Button
@@ -638,32 +640,44 @@ object EncryptedBackupScreen : ScrollableSettingsScreen {
           modifier = Modifier.fillMaxSize().settingsScaffoldPadding(padding),
         ) {
           item {
+            ToolHero(
+              icon = Icons.RoundedFilled.Lock,
+              title = "Encrypted Backup",
+              summary = "Export settings into an AES-256 encrypted .ondbak vault — secrets stay out.",
+              category = "Storage · Safety",
+              accentKey = "backup lock",
+              modifier = Modifier.padding(horizontal = SettingsLayout.horizontalMargin, vertical = 10.dp),
+            )
+          }
+          item {
             Surface(
-              shape = RoundedCornerShape(22.dp),
+              shape = RoundedCornerShape(18.dp),
               color = OndaliraSurface.cardColor(),
               border = BorderStroke(0.9.dp, cs.primary.copy(alpha = 0.4f)),
               modifier = Modifier.fillMaxWidth().padding(horizontal = SettingsLayout.horizontalMargin, vertical = 10.dp),
             ) {
-              Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+              Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("ENCRYPTED VAULT BACKUP v2", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.ExtraBold, color = cs.primary)
                 Text(statusText, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
                 AppSecureTextField(
                   value = passphrase,
                   onValueChange = { passphrase = it },
                   modifier = Modifier.fillMaxWidth(),
-                  placeholder = { Text("Enter passphrase (min 6 chars)") },
+                  placeholder = { Text("Enter passphrase (min 6 chars)", maxLines = 1, overflow = TextOverflow.Ellipsis, softWrap = false) },
                   textObfuscationMode = if (showPassphrase) TextObfuscationMode.Visible else TextObfuscationMode.Hidden,
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                   OutlinedButton(
                     onClick = { showPassphrase = !showPassphrase },
                     shape = RoundedCornerShape(50),
+                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
                     modifier = Modifier.weight(1f),
                   ) { Text(if (showPassphrase) "Hide" else "Show") }
                   Button(
                     onClick = { exportLauncher.launch("ondalira-backup-v2.ondbak") },
                     enabled = passphrase.length >= 6 && selectedCategories.isNotEmpty(),
                     shape = RoundedCornerShape(50),
+                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
                     modifier = Modifier.weight(1f),
                   ) { Text("Export .ondbak") }
                 }
@@ -671,6 +685,7 @@ object EncryptedBackupScreen : ScrollableSettingsScreen {
                   onClick = { importLauncher.launch(arrayOf("*/*")) },
                   enabled = passphrase.length >= 6,
                   shape = RoundedCornerShape(50),
+                  contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
                   modifier = Modifier.fillMaxWidth(),
                 ) { Text("Inspect & Preview Backup File") }
               }
@@ -682,12 +697,12 @@ object EncryptedBackupScreen : ScrollableSettingsScreen {
               val preview = pendingRestore!!
               val s = preview.summary
               Surface(
-                shape = RoundedCornerShape(22.dp),
+                shape = RoundedCornerShape(18.dp),
                 color = OndaliraSurface.cardColor(elevated = true),
                 border = BorderStroke(1.dp, cs.primary.copy(alpha = 0.55f)),
                 modifier = Modifier.fillMaxWidth().padding(horizontal = SettingsLayout.horizontalMargin, vertical = 6.dp),
               ) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                   Text(
                     "Restore Preview (Schema v${s.schemaVersion})",
                     style = MaterialTheme.typography.titleMedium,
@@ -701,8 +716,21 @@ object EncryptedBackupScreen : ScrollableSettingsScreen {
                   )
                   s.categoryCounts.forEach { (cat, count) ->
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                      Text(cat.label, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
-                      Text("$count items", style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"), color = cs.onSurface)
+                      Text(
+                        cat.label,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = cs.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                      )
+                      Text(
+                        "$count items",
+                        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                        color = cs.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                      )
                     }
                   }
                   Row(
@@ -712,7 +740,7 @@ object EncryptedBackupScreen : ScrollableSettingsScreen {
                     BackupRestoreMode.entries.forEach { mode ->
                       FilterChip(
                         colors = OndaliraControls.filterColors(),
-                        shape = AppShapeScale.medium,
+                        shape = CircleShape,
                         selected = restoreMode == mode,
                         onClick = { restoreMode = mode },
                         label = { Text(mode.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
@@ -722,7 +750,7 @@ object EncryptedBackupScreen : ScrollableSettingsScreen {
                   }
                   Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     OutlinedButton(onClick = { pendingRestore = null }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(50)) {
-                      Text("Cancel")
+                      Text("Cancel", maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
                     Button(
                       onClick = {
@@ -742,8 +770,9 @@ object EncryptedBackupScreen : ScrollableSettingsScreen {
                       },
                       modifier = Modifier.weight(1f),
                       shape = RoundedCornerShape(50),
+                      contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
                     ) {
-                      Text("Confirm Restore")
+                      Text("Confirm Restore", maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
                   }
                 }
@@ -795,7 +824,7 @@ object EncryptedBackupScreen : ScrollableSettingsScreen {
                 summary = { Text("Strips API keys, passwords, cookies, tokens, screen-lock flags & active plugin grants") },
               )
               Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
               ) {
                 Button(
@@ -812,6 +841,7 @@ object EncryptedBackupScreen : ScrollableSettingsScreen {
                   },
                   enabled = hasRollback && passphrase.length >= 6,
                   shape = RoundedCornerShape(50),
+                  contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
                   colors = ButtonDefaults.buttonColors(containerColor = cs.secondary),
                   modifier = Modifier.fillMaxWidth(),
                 ) {

@@ -21,6 +21,9 @@ internal abstract class InteractiveVisualizerView(
   enablePinch: Boolean = false,
 ) : VisualizerTextureView(context) {
   protected val interaction = VisualizerInteraction()
+
+  /** Shared viewport touch state; fed alongside [interaction] when set. */
+  var touchState: VisualizerTouch? = null
   private var activePointerId = MotionEvent.INVALID_POINTER_ID
   private var previousX = 0f
   private var previousY = 0f
@@ -92,10 +95,14 @@ internal abstract class InteractiveVisualizerView(
         }
       }
       MotionEvent.ACTION_UP -> {
+        touchState?.onUp(cancelled = false)
         releaseInteraction()
         if (!moved) performClick()
       }
-      MotionEvent.ACTION_CANCEL -> releaseInteraction()
+      MotionEvent.ACTION_CANCEL -> {
+        touchState?.onUp(cancelled = true)
+        releaseInteraction()
+      }
       else -> return super.onTouchEvent(event)
     }
     return true
@@ -113,6 +120,12 @@ internal abstract class InteractiveVisualizerView(
       active = true,
       pressed = true,
     )
+    val nx = previousX / width.coerceAtLeast(1)
+    val ny = previousY / height.coerceAtLeast(1)
+    touchState?.let { if (it.down) it.onMove(nx, ny) else it.onDown(nx, ny) }
+    // One frame per touch event keeps the scene answering the hand while
+    // playback is paused (WHEN_DIRTY); continuous mode ignores the extra ask.
+    requestRender()
   }
 
   override fun onHoverEvent(event: MotionEvent): Boolean {
@@ -121,11 +134,16 @@ internal abstract class InteractiveVisualizerView(
         MotionEvent.ACTION_HOVER_ENTER, MotionEvent.ACTION_HOVER_MOVE -> {
           if (activePointerId == MotionEvent.INVALID_POINTER_ID) {
             interaction.update(event.x / width.coerceAtLeast(1), event.y / height.coerceAtLeast(1), true, false)
+            touchState?.onMove(event.x / width.coerceAtLeast(1), event.y / height.coerceAtLeast(1))
+            requestRender()
           }
           true
         }
         MotionEvent.ACTION_HOVER_EXIT -> {
-          if (activePointerId == MotionEvent.INVALID_POINTER_ID) interaction.release()
+          if (activePointerId == MotionEvent.INVALID_POINTER_ID) {
+            interaction.release()
+            touchState?.onHoverEnd()
+          }
           true
         }
         else -> false

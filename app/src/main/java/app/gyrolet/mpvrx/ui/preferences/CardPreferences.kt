@@ -12,7 +12,9 @@ package app.gyrolet.mpvrx.ui.preferences
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.snap
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -20,6 +22,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -45,19 +48,19 @@ import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import app.gyrolet.mpvrx.ui.liquidglass.playerGlassContainerColor
 import app.gyrolet.mpvrx.ui.player.controls.components.tvFocusHighlight
 import app.gyrolet.mpvrx.ui.theme.AppMotion
 import app.gyrolet.mpvrx.ui.theme.LocalSoftGlassActive
+import app.gyrolet.mpvrx.ui.theme.ondaliraGlassSheen
 import app.gyrolet.mpvrx.ui.theme.OndaliraSurface
 import app.gyrolet.mpvrx.ui.theme.animatedConnectedContainerColorState
 import app.gyrolet.mpvrx.ui.theme.rememberLowEndDevice
 import app.gyrolet.mpvrx.ui.tv.isTelevision
+import app.gyrolet.mpvrx.ui.theme.AlternatingHeadingText
 
 /**
  * Shared rounded preference group container used across Appearance, Player, Audio,
@@ -94,20 +97,57 @@ fun PreferenceCard(
   val reduceMotion = AppMotion.shouldReduceMotion()
   val playerPanel = LocalPlayerSettingsPanel.current
   val lowEnd = rememberLowEndDevice()
-  val groupShape = remember { RoundedCornerShape(20.dp) }
+  val groupShape = SettingsLayout.cardShape
   val baseFill = OndaliraSurface.cardColor(glass = glass)
+  val dividerColor = OndaliraSurface.dividerColor(glass = glass)
   val frames = tileFrames
+  // Every tile shares the same two fills, so the four selected/pressed
+  // combinations are animated once here — a @Composable call inside
+  // frames.map {} is illegal, and per-tile states would only duplicate these.
+  val selectedFill =
+    androidx.compose.ui.graphics
+      .lerp(baseFill, colors.primaryContainer, 0.55f)
+  val tileMotionReduced = reduceMotion || lowEnd
+  val plainTileColor =
+    animatedConnectedContainerColorState(
+      selected = false,
+      pressed = false,
+      containerColor = baseFill,
+      selectedContainerColor = selectedFill,
+      reduceMotion = tileMotionReduced,
+    )
+  val selectedTileColor =
+    animatedConnectedContainerColorState(
+      selected = true,
+      pressed = false,
+      containerColor = baseFill,
+      selectedContainerColor = selectedFill,
+      reduceMotion = tileMotionReduced,
+    )
+  val pressedTileColor =
+    animatedConnectedContainerColorState(
+      selected = false,
+      pressed = true,
+      containerColor = baseFill,
+      selectedContainerColor = selectedFill,
+      reduceMotion = tileMotionReduced,
+    )
+  val selectedPressedTileColor =
+    animatedConnectedContainerColorState(
+      selected = true,
+      pressed = true,
+      containerColor = baseFill,
+      selectedContainerColor = selectedFill,
+      reduceMotion = tileMotionReduced,
+    )
   val tileColors =
     frames.map { frame ->
-      animatedConnectedContainerColorState(
-        selected = frame.selected,
-        pressed = frame.pressed,
-        containerColor = baseFill,
-        selectedContainerColor =
-          androidx.compose.ui.graphics
-            .lerp(baseFill, colors.primaryContainer, 0.55f),
-        reduceMotion = reduceMotion || lowEnd,
-      )
+      when {
+        frame.selected && frame.pressed -> selectedPressedTileColor
+        frame.selected -> selectedTileColor
+        frame.pressed -> pressedTileColor
+        else -> plainTileColor
+      }
     }
 
   Column(
@@ -125,18 +165,16 @@ fun PreferenceCard(
       color = baseFill,
       border = OndaliraSurface.cardBorder(glass = glass),
     ) {
+      // Glass sheen painted on the card face itself: in Liquid Glass this is
+      // what makes the group read as a frosted pane over the backdrop instead
+      // of a flat translucent tint. No-op in solid mode.
+      Box(modifier = Modifier.ondaliraGlassSheen(groupShape, glass)) {
       Layout(
         modifier =
           Modifier
             .fillMaxWidth()
             .clip(groupShape)
             .drawWithCache {
-              val dividerColor =
-                if (glass) {
-                  colors.onSurface.copy(alpha = 0.08f)
-                } else {
-                  colors.outlineVariant.copy(alpha = 0.45f)
-                }
               val strokeWidth = 0.85.dp.toPx()
               val frameData =
                 frames.mapIndexedNotNull { index, frame ->
@@ -216,6 +254,7 @@ fun PreferenceCard(
           }
         }
       }
+      }
     }
   }
 }
@@ -261,8 +300,8 @@ fun ExpressivePreferenceTile(
   )
   val shape =
     remember(index, itemCount) {
-      val top = if (index == 0) 18.dp else 6.dp
-      val bottom = if (index == itemCount - 1) 18.dp else 6.dp
+      val top = if (index == 0) SettingsLayout.cardCorner else 6.dp
+      val bottom = if (index == itemCount - 1) SettingsLayout.cardCorner else 6.dp
       RoundedCornerShape(top, top, bottom, bottom)
     }
   Surface(
@@ -271,8 +310,10 @@ fun ExpressivePreferenceTile(
     color = containerColor,
     border = OndaliraSurface.cardBorder(selected = selected, glass = glass),
   ) {
-    CompositionLocalProvider(LocalInsidePreferenceCard provides true) {
-      content()
+    Box(modifier = Modifier.ondaliraGlassSheen(shape, glass)) {
+      CompositionLocalProvider(LocalInsidePreferenceCard provides true) {
+        content()
+      }
     }
   }
 }
@@ -288,7 +329,7 @@ fun ExpressivePreferenceItem(
   val glass = LocalSoftGlassActive.current
   val insideGroup = LocalInsidePreferenceCard.current
   val playerPanel = LocalPlayerSettingsPanel.current
-  val shape = if (insideGroup && !standalone) MaterialTheme.shapes.small else RoundedCornerShape(18.dp)
+  val shape = if (insideGroup && !standalone) MaterialTheme.shapes.small else SettingsLayout.cardShape
   val television = isTelevision()
   val targetColor =
     if (insideGroup) {
@@ -326,7 +367,11 @@ fun ExpressivePreferenceItem(
         OndaliraSurface.cardBorder(selected = selected, glass = glass)
       },
   ) {
-    content()
+    if (insideGroup && !standalone) {
+      content()
+    } else {
+      Box(modifier = Modifier.ondaliraGlassSheen(shape, glass)) { content() }
+    }
   }
 }
 
@@ -340,20 +385,27 @@ fun PreferenceDivider(modifier: Modifier = Modifier) {
   } else {
     HorizontalDivider(
       modifier = modifier.padding(horizontal = SettingsLayout.horizontalMargin),
-      color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+      color = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.dividerColor(),
     )
   }
 }
 
 enum class PreferenceSectionPosition { First, Middle, Last, Single }
 
-/** Clean readable section heading aligned to the card grid (matching approved Settings boards). */
+/**
+ * Category heading aligned to the card grid (approved Settings boards):
+ * a short accent bar on the card edge, then the extra-bold section title.
+ * The bar is what makes a long category list scannable at a glance instead
+ * of a wall of same-weight text; the title cut is the shared
+ * [app.gyrolet.mpvrx.ui.theme.OndaliraText.sectionHeader] token.
+ */
 @Composable
 fun PreferenceSectionHeader(
   title: String,
   modifier: Modifier = Modifier,
   topPadding: Dp = SettingsLayout.sectionHeaderTop,
   position: PreferenceSectionPosition = PreferenceSectionPosition.Single,
+  subtitle: String? = null,
 ) {
   val horizontalMargin =
     if (LocalPlayerSettingsPanel.current) SettingsLayout.panelHorizontalMargin else SettingsLayout.horizontalMargin
@@ -369,14 +421,42 @@ fun PreferenceSectionHeader(
           bottom = SettingsLayout.sectionHeaderBottom,
         ),
     verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(9.dp),
   ) {
-    Text(
-      text = title,
-      modifier = Modifier.semantics { heading() },
-      style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 0.1.sp),
-      color = cs.onSurface,
-      maxLines = 2,
-      overflow = TextOverflow.Ellipsis,
+    Box(
+      modifier =
+        Modifier
+          .width(4.dp)
+          .height(18.dp)
+          .clip(RoundedCornerShape(2.dp))
+          .background(
+            androidx.compose.ui.graphics.Brush.verticalGradient(
+              listOf(
+                androidx.compose.ui.graphics.lerp(cs.primary, Color.White, 0.22f),
+                cs.primary,
+              ),
+            ),
+          ),
     )
+    Column(
+      modifier = Modifier.weight(1f),
+      verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+      AlternatingHeadingText(
+        text = title,
+        modifier = Modifier.semantics { heading() },
+        style = app.gyrolet.mpvrx.ui.theme.OndaliraText.sectionHeader,
+        color = cs.onSurface,
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
+      )
+      if (subtitle != null) {
+        Text(
+          text = subtitle,
+          style = app.gyrolet.mpvrx.ui.theme.OndaliraText.rowSummary,
+          color = cs.onSurfaceVariant,
+        )
+      }
+    }
   }
 }

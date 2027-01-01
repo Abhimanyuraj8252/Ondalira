@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.gyrolet.mpvrx.ui.preferences
 
+import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.theme.OndaliraControls
 import app.gyrolet.mpvrx.ui.theme.AppShapeScale
 import android.content.Context
@@ -9,6 +10,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -17,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -158,16 +161,24 @@ object SceneNotebookScreen : ScrollableSettingsScreen {
             .fillMaxSize()
             .settingsScaffoldPadding(padding)
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 14.dp),
+            .padding(horizontal = SettingsLayout.horizontalMargin, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
       ) {
+        ToolHero(
+          icon = Icons.RoundedFilled.Bookmark,
+          title = "Scene Notebook",
+          summary = "Capture timestamped scene notes and quotes, then export them cleanly.",
+          category = "Media · Notes",
+          accentKey = "scene notebook",
+          stats = listOf("${notes.size} notes"),
+        )
         Surface(
-          shape = RoundedCornerShape(20.dp),
+          shape = RoundedCornerShape(18.dp),
           color = OndaliraSurface.cardColor(),
           border = OndaliraSurface.cardBorder(),
           modifier = Modifier.fillMaxWidth(),
         ) {
-          Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+          Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
               Text("Capture Scene Note", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
               TextButton(onClick = {
@@ -179,34 +190,34 @@ object SceneNotebookScreen : ScrollableSettingsScreen {
                 if (activeSub.isNotBlank()) caption = activeSub
                 status = if (activeTitle.isNullOrBlank()) "No active playback session; enter details manually." else "Filled from active playback."
               }) {
-                Text("Fill from Player")
+                Text("Fill from Player", maxLines = 2, overflow = TextOverflow.Ellipsis)
               }
             }
             AppTextField(
               value = mediaTitle,
               onValueChange = { mediaTitle = it.take(120) },
-              label = { Text("Video / Episode title") },
+              label = { Text("Video / Episode title", maxLines = 1, overflow = TextOverflow.Ellipsis, softWrap = false) },
               singleLine = true,
               modifier = Modifier.fillMaxWidth(),
             )
             AppTextField(
               value = timestampSec,
               onValueChange = { timestampSec = it.filter(Char::isDigit).take(6) },
-              label = { Text("Timestamp (seconds)") },
+              label = { Text("Timestamp (seconds)", maxLines = 1, overflow = TextOverflow.Ellipsis, softWrap = false) },
               singleLine = true,
               modifier = Modifier.fillMaxWidth(),
             )
             AppTextField(
               value = caption,
               onValueChange = { caption = it.take(240) },
-              label = { Text("Subtitle / Quote (optional)") },
+              label = { Text("Subtitle / Quote (optional)", maxLines = 1, overflow = TextOverflow.Ellipsis, softWrap = false) },
               singleLine = true,
               modifier = Modifier.fillMaxWidth(),
             )
             AppTextField(
               value = noteText,
               onValueChange = { noteText = it.take(500) },
-              label = { Text("Your note") },
+              label = { Text("Your note", maxLines = 1, overflow = TextOverflow.Ellipsis, softWrap = false) },
               minLines = 2,
               maxLines = 4,
               modifier = Modifier.fillMaxWidth(),
@@ -218,7 +229,7 @@ object SceneNotebookScreen : ScrollableSettingsScreen {
               listOf("Scene", "Study", "Quote", "Edit").forEach { tag ->
                 FilterChip(
                   colors = OndaliraControls.filterColors(),
-                  shape = AppShapeScale.medium,
+                  shape = CircleShape,
                   selected = selectedTag == tag,
                   onClick = { selectedTag = tag },
                   label = { Text(tag, maxLines = 1, overflow = TextOverflow.Ellipsis) },
@@ -227,7 +238,8 @@ object SceneNotebookScreen : ScrollableSettingsScreen {
               Spacer(modifier = Modifier.width(8.dp))
             }
             Button(
-              shape = AppShapeScale.large,
+              shape = RoundedCornerShape(50),
+              contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
               onClick = {
                 val entry =
                   SceneNoteEntry(
@@ -248,18 +260,19 @@ object SceneNotebookScreen : ScrollableSettingsScreen {
               enabled = mediaTitle.isNotBlank() && (noteText.isNotBlank() || caption.isNotBlank()),
               modifier = Modifier.fillMaxWidth(),
             ) {
-              Text("Save Scene Note")
+              Text("Save Scene Note", maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-              OutlinedButton(shape = AppShapeScale.large, onClick = { exportMd.launch("ondalira_notes.md") }, enabled = notes.isNotEmpty(), modifier = Modifier.weight(1f)) {
-                Text("Export .md")
+              OutlinedButton(shape = RoundedCornerShape(50), onClick = { exportMd.launch("ondalira_notes.md") }, enabled = notes.isNotEmpty(), modifier = Modifier.weight(1f)) {
+                Text("Export .md", maxLines = 2, overflow = TextOverflow.Ellipsis)
               }
-              OutlinedButton(shape = AppShapeScale.large, onClick = { exportJsonDoc.launch("ondalira_notes.json") }, enabled = notes.isNotEmpty(), modifier = Modifier.weight(1f)) {
-                Text("Export .json")
+              OutlinedButton(shape = RoundedCornerShape(50), onClick = { exportJsonDoc.launch("ondalira_notes.json") }, enabled = notes.isNotEmpty(), modifier = Modifier.weight(1f)) {
+                Text("Export .json", maxLines = 2, overflow = TextOverflow.Ellipsis)
               }
             }
             OutlinedButton(
-              shape = AppShapeScale.large,
+              shape = RoundedCornerShape(50),
+              contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
               onClick = {
                 scope.launch {
                   val (updated, count) =
@@ -283,7 +296,7 @@ object SceneNotebookScreen : ScrollableSettingsScreen {
               enabled = notes.isNotEmpty(),
               modifier = Modifier.fillMaxWidth(),
             ) {
-              Text("Relink Renamed Files")
+              Text("Relink Renamed Files", maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
             if (status.isNotBlank()) Text(status, style = MaterialTheme.typography.bodySmall, color = cs.primary)
           }
@@ -296,7 +309,7 @@ object SceneNotebookScreen : ScrollableSettingsScreen {
           listOf("All", "Scene", "Study", "Quote", "Edit").forEach { tag ->
             FilterChip(
               colors = OndaliraControls.filterColors(),
-              shape = AppShapeScale.medium,
+              shape = CircleShape,
               selected = filterTag == tag,
               onClick = { filterTag = tag },
               label = { Text(tag, maxLines = 1, overflow = TextOverflow.Ellipsis) },
@@ -334,7 +347,7 @@ object SceneNotebookScreen : ScrollableSettingsScreen {
                 notes = next
                 SceneNotebookStore.saveNotes(context, next)
               }) {
-                Text("Delete")
+                Text("Delete", maxLines = 2, overflow = TextOverflow.Ellipsis)
               }
             }
           }

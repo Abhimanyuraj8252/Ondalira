@@ -1059,11 +1059,36 @@ object SubtitlesPreferencesScreen : ScrollableSettingsScreen {
                   verticalAlignment = Alignment.CenterVertically,
                   horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                  Text(
-                    text = stringResource(R.string.pref_section_advanced_search_filters),
-                    style = MaterialTheme.typography.bodyLargeEmphasized,
-                    color = MaterialTheme.colorScheme.onSurface,
-                  )
+                  // Collapsed header still shows whether any filter inside
+                  // is active, so a chosen filter is never hidden.
+                  val activeAdvancedFilters =
+                    listOf(
+                      wyzieHearingImpaired,
+                      wyzieAiSubtitles != "all",
+                      wyzieFormats.isNotEmpty() && "all" !in wyzieFormats,
+                      wyzieEncodings.isNotEmpty() && "all" !in wyzieEncodings,
+                    ).count { it }
+                  Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                      text = stringResource(R.string.pref_section_advanced_search_filters),
+                      style = MaterialTheme.typography.bodyLargeEmphasized,
+                      color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                      text =
+                        if (activeAdvancedFilters == 0) {
+                          stringResource(R.string.ond_advanced_filters_hint)
+                        } else {
+                          stringResource(
+                            R.string.ond_advanced_filters_active,
+                            activeAdvancedFilters,
+                            4,
+                          )
+                        },
+                      style = MaterialTheme.typography.bodySmall,
+                      color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                  }
                   Icon(
                     imageVector =
                       if (showAdvanced) {

@@ -60,8 +60,10 @@ fun SwitchPreference(
   summary: @Composable (() -> Unit)? = null,
   icon: @Composable (() -> Unit)? = null,
   enabled: Boolean = true,
-  titleStyle: TextStyle = MaterialTheme.typography.bodyLargeEmphasized,
-  summaryStyle: TextStyle = MaterialTheme.typography.bodyMedium,
+  // Shared OndaliraText row hierarchy: extra-bold title, clean summary —
+  // identical to list/slider rows and the root category list.
+  titleStyle: TextStyle = app.gyrolet.mpvrx.ui.theme.OndaliraText.rowTitle,
+  summaryStyle: TextStyle = app.gyrolet.mpvrx.ui.theme.OndaliraText.rowSummary,
   switchModifier: Modifier = Modifier,
   modifier: Modifier = Modifier,
   groupIndex: Int? = null,
@@ -186,7 +188,7 @@ fun SwitchPreference(
           Modifier
             .weight(1f)
             .padding(end = if (compact) 12.dp else 16.dp),
-        verticalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 4.dp),
+        verticalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 3.dp),
       ) {
         ProvideTextStyle(value = titleStyle) {
           title()

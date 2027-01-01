@@ -7,6 +7,7 @@ import android.content.Context
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -319,13 +320,24 @@ object PlaybackProfilesScreen : ScrollableSettingsScreen {
           modifier = Modifier.fillMaxSize().settingsScaffoldPadding(padding),
         ) {
           item {
+            ToolHero(
+              icon = Icons.RoundedFilled.Tune,
+              title = "Playback Profiles",
+              summary = "One tap swaps decoder, audio and subtitle setup — Cinema, Anime, Speech or your own.",
+              category = "Media · Playback",
+              accentKey = "playback video",
+              modifier = Modifier.padding(horizontal = SettingsLayout.horizontalMargin, vertical = 10.dp),
+              stats = listOf("Active: $activeLabel", "${allProfiles.size} profiles"),
+            )
+          }
+          item {
             Surface(
-              shape = RoundedCornerShape(22.dp),
+              shape = RoundedCornerShape(18.dp),
               color = OndaliraSurface.cardColor(),
               border = BorderStroke(1.dp, cs.primary.copy(alpha = 0.45f)),
               modifier = Modifier.fillMaxWidth().padding(horizontal = SettingsLayout.horizontalMargin, vertical = 10.dp),
             ) {
-              Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+              Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                   text = "ACTIVE PROFILE",
                   style = MaterialTheme.typography.labelMedium,
@@ -357,16 +369,18 @@ object PlaybackProfilesScreen : ScrollableSettingsScreen {
                       AppToast.makeText(context, "Saved current settings as Custom profile", AppToast.LENGTH_SHORT).show()
                     },
                     shape = RoundedCornerShape(50),
+                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
                     modifier = Modifier.weight(1f),
                   ) {
-                    Text("Save Custom")
+                    Text("Save Custom", maxLines = 2, overflow = TextOverflow.Ellipsis)
                   }
                   OutlinedButton(
                     onClick = { applyProfile(PlaybackProfilePresets.builtin.first()) },
                     shape = RoundedCornerShape(50),
+                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
                     modifier = Modifier.weight(1f),
                   ) {
-                    Text("Reset")
+                    Text("Reset", maxLines = 2, overflow = TextOverflow.Ellipsis)
                   }
                 }
               }
@@ -399,7 +413,7 @@ object PlaybackProfilesScreen : ScrollableSettingsScreen {
                 keys.forEach { (scope, key) ->
                   var expanded by remember(media, key) { mutableStateOf(false) }
                   androidx.compose.foundation.layout.Box {
-                    OutlinedButton(shape = AppShapeScale.large, onClick = { expanded = true }) { Text("Choose $scope preset") }
+                    OutlinedButton(shape = RoundedCornerShape(50), onClick = { expanded = true }) { Text("Choose $scope preset") }
                     androidx.compose.material3.DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
                       allProfiles.forEach { preset ->
                         androidx.compose.material3.DropdownMenuItem(text = { Text(preset.label) }, onClick = {
@@ -483,7 +497,7 @@ private fun ProfilePresetCard(
   modifier: Modifier = Modifier,
 ) {
   val cs = MaterialTheme.colorScheme
-  val shape = RoundedCornerShape(20.dp)
+  val shape = RoundedCornerShape(18.dp)
   Surface(
     modifier = modifier.clip(shape).clickable(onClick = onClick),
     shape = shape,
@@ -525,15 +539,24 @@ private fun EffectiveValueRow(label: String, value: String) {
     horizontalArrangement = Arrangement.SpaceBetween,
     verticalAlignment = Alignment.CenterVertically,
   ) {
-    Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text(
+      label,
+      style = MaterialTheme.typography.bodyMedium,
+      color = MaterialTheme.colorScheme.onSurfaceVariant,
+      maxLines = 2,
+      overflow = TextOverflow.Ellipsis,
+      modifier = Modifier.weight(1f),
+    )
     Spacer(Modifier.width(12.dp))
     Text(
       value,
       style = MaterialTheme.typography.bodyMedium,
       fontWeight = FontWeight.SemiBold,
       color = MaterialTheme.colorScheme.onSurface,
-      maxLines = 1,
+      maxLines = 2,
       overflow = TextOverflow.Ellipsis,
+      textAlign = androidx.compose.ui.text.style.TextAlign.End,
+      modifier = Modifier.weight(1f),
     )
   }
 }

@@ -193,7 +193,9 @@ internal fun isLivePlayerSetting(
 ): Boolean =
   when (screen) {
     is ControlLayoutEditorScreen -> true
-    PlayerControlsPreferencesScreen, PersistentStatusBarPreferencesScreen -> true
+    PlayerControlsPreferencesScreen,
+    PersistentStatusBarPreferencesScreen,
+    VideoProgressStylePreferencesScreen -> true
     GesturePreferencesScreen ->
       key !in
         setOf(

@@ -232,9 +232,10 @@ internal object BundleActions {
     if (m.actions.any { it.slot == "player.panel" } && "ui.panel" !in perms) return false
     if (m.settings.isNotEmpty() && "settings.own" !in perms) return false
     // Dynamic UI contributions: real extension point, known declarative
-    // component type (button/text/toggle/slider/card/list/dialog), valid
-    // colors, interactive elements must name a declared action, nested
-    // card children bounded (depth/count) so a manifest cannot declare an
+    // component type (PluginContributionTypes.ALL, incl. row/column/grid
+    // layouts, input/progress/divider and full-screen page), valid colors
+    // and style ranges, interactive elements must name a declared action,
+    // nested children bounded (depth/count) so a manifest cannot declare an
     // unbounded layout tree, and explicit contribution ids unique per plugin
     // (user placement overrides key on them).
     val hexColor = Regex("^#(?:[0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$")
@@ -244,25 +245,49 @@ internal object BundleActions {
       if (depth > PluginContributionTypes.MAX_DEPTH) return false
       if (!ExtensionPointRegistry.isUiPoint(c.point)) return false
       if (c.type !in PluginContributionTypes.ALL) return false
-      if (c.title.isBlank() || c.title.length > 60 || c.text.length > 500) return false
+      // Pure-layout types may omit the heading; everything else needs one.
+      if (c.title.isBlank() && c.type !in setOf("row", "column", "grid", "divider")) return false
+      if (c.title.length > 60 || c.text.length > 500) return false
       if (c.colorHex.isNotEmpty() && !hexColor.matches(c.colorHex)) return false
       if (c.backgroundHex.isNotEmpty() && !hexColor.matches(c.backgroundHex)) return false
       if (c.type in PluginContributionTypes.INTERACTIVE && c.actionId !in actionIds) return false
       if (c.actionId.isNotEmpty() && c.actionId !in actionIds) return false
-      if (c.type == "slider" && !(c.minValue < c.maxValue)) return false
+      if ((c.type == "slider" || c.type == "progress") && !(c.minValue < c.maxValue)) {
+        return false
+      }
+      // Containers/page must actually contain their designed layout. (Stray
+      // children on leaf types stay tolerated for old manifests; the host
+      // renderer ignores them there.)
+      if (c.type in setOf("row", "column", "grid", "page") && c.children.isEmpty()) return false
+      if (c.placeholder.length > 60) return false
+      if (c.cornerRadiusDp !in 0..48 || c.paddingDp !in 0..48 || c.spacingDp !in 0..48) {
+        return false
+      }
+      if (c.columns !in 1..PluginContributionTypes.MAX_COLUMNS) return false
+      if (c.align !in PluginContributionTypes.ALIGN) return false
       if (!c.minValue.isFinite() || !c.maxValue.isFinite() || !c.initialValue.isFinite()) {
         return false
       }
       if (c.id.isNotEmpty() && !contributionId.matches(c.id)) return false
       if (c.visibility !in PluginContributionTypes.VISIBILITY) return false
+      // Live binding: known key, text/progress only (progress drives its
+      // fraction from playback.position; other keys are text values).
+      if (c.bind !in PluginContributionTypes.BINDINGS) return false
+      if (c.bind.isNotEmpty() && c.type !in setOf("text", "progress")) return false
+      if (c.type == "progress" && c.bind.isNotEmpty() && c.bind != "playback.position") {
+        return false
+      }
       if (c.confirmLabel.length > 24) return false
       if (c.items.size > PluginContributionTypes.MAX_ITEMS) return false
       if (c.items.any { it.isBlank() || it.length > 120 }) return false
       if (c.type == "list" && c.items.isEmpty()) return false
       if (c.children.size > PluginContributionTypes.MAX_CHILDREN) return false
       // Children render inside their parent at the parent's point; a dialog
-      // inside a card/dialog would trap focus, so it stays top-level only.
-      if (c.children.any { it.type == "dialog" || it.point != c.point }) return false
+      // or page inside a container would trap focus / stack surfaces, so
+      // both stay top-level only.
+      if (c.children.any { it.type in PluginContributionTypes.TOP_LEVEL_ONLY || it.point != c.point }) {
+        return false
+      }
       return c.children.all { contributionValid(it, depth + 1) }
     }
     if (m.contributions.any { !contributionValid(it, 1) }) return false
@@ -642,6 +667,9 @@ internal object BundleActions {
     val catalog = PluginBundleV2Store.all(context)
     return catalog.filter {
       it.enabled && it.grantScope in PluginPermissionBroker.grantingScopes &&
+        // Revoking a required permission hides the plugin's UI entirely;
+        // execution would be broker-denied anyway.
+        "player.read" !in it.deniedPermissions && "ui.action" !in it.deniedPermissions &&
         !PluginWatchdog.isQuarantined(it) && !PluginInvocationBroker.isQuarantined(it.manifest.id) &&
         supported(it.manifest) && PluginRegistry.dependenciesSatisfied(it, catalog)
     }

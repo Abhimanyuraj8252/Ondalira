@@ -69,6 +69,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
@@ -93,7 +94,11 @@ import app.gyrolet.mpvrx.ui.components.ColorPickerMode
 import app.gyrolet.mpvrx.ui.components.ExpressiveColorPicker
 import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
+import app.gyrolet.mpvrx.preferences.AppearancePreferences
+import app.gyrolet.mpvrx.ui.theme.AccentGradientPresets
 import app.gyrolet.mpvrx.ui.theme.AppConnectedShapeTokens
+import app.gyrolet.mpvrx.ui.theme.parseAccentGradientColors
+import app.gyrolet.mpvrx.ui.theme.serializeAccentGradientColors
 import app.gyrolet.mpvrx.ui.theme.AppMotion
 import app.gyrolet.mpvrx.ui.theme.ConnectedLayout
 import app.gyrolet.mpvrx.ui.theme.animatedConnectedContainerColor
@@ -103,6 +108,7 @@ import app.gyrolet.mpvrx.ui.theme.rememberConnectedShape
 import app.gyrolet.mpvrx.ui.utils.LocalBackStack
 import app.gyrolet.mpvrx.ui.utils.popSafely
 import kotlinx.coroutines.launch
+import org.koin.compose.koinInject
 import kotlinx.serialization.Serializable
 import kotlin.math.abs
 import app.gyrolet.mpvrx.ui.components.AppToast as Toast
@@ -132,9 +138,14 @@ object AppIconPreferencesScreen : ScrollableSettingsScreen {
       rememberPagerState(initialPage = backgrounds.indexOf(pending.background).coerceAtLeast(0)) { backgrounds.size }
     var confirming by remember { mutableStateOf<LauncherIcon?>(null) }
     var confirmingCustomColor by remember { mutableStateOf<Int?>(null) }
+    var confirmingCustomGradient by remember { mutableStateOf<String?>(null) }
     val visibleChoice = LauncherIcon.resolve(backgrounds[pager.currentPage], pending.mark)
     var customBackground by rememberSaveable { mutableStateOf(CustomIconShortcut.appliedMode(context) != "preset") }
     var customColor by rememberSaveable { mutableIntStateOf(CustomIconShortcut.savedColor(context)) }
+    // Non-blank = custom gradient background (shared builder), solid color otherwise.
+    var customGradient by rememberSaveable { mutableStateOf(CustomIconShortcut.savedGradient(context)) }
+    var isGradientBuilderOpen by rememberSaveable { mutableStateOf(false) }
+    val appearancePreferences = koinInject<AppearancePreferences>()
     var customMark by rememberSaveable { mutableStateOf(CustomIconShortcut.savedMark(context, pending.mark)) }
     var customMode by rememberSaveable { mutableStateOf("wheel") }
     val nearestIcon =
@@ -148,6 +159,23 @@ object AppIconPreferencesScreen : ScrollableSettingsScreen {
 
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
       current = runCatching { LauncherIconManager.current(context) }.getOrDefault(current)
+    }
+
+    if (isGradientBuilderOpen) {
+      CustomGradientBuilderSheet(
+        preferences = appearancePreferences,
+        target = GradientBuilderTarget.Icon,
+        initialStops =
+          parseAccentGradientColors(customGradient)
+            .ifEmpty { AccentGradientPresets.first().second },
+        onApply = { built ->
+          customGradient = serializeAccentGradientColors(built)
+          // Nearest built-in icon follows the first stop.
+          built.firstOrNull()?.let { customColor = it.copy(alpha = 1f).toArgb() }
+          customBackground = true
+        },
+        onDismiss = { isGradientBuilderOpen = false },
+      )
     }
 
     Scaffold(
@@ -257,7 +285,10 @@ object AppIconPreferencesScreen : ScrollableSettingsScreen {
             )
             ExpressiveColorPicker(
               color = customColor,
-              onColorChange = { customColor = it },
+              onColorChange = {
+                customColor = it
+                customGradient = ""
+              },
               showAlpha = false,
               forcedMode =
                 when (customMode) {
@@ -266,6 +297,31 @@ object AppIconPreferencesScreen : ScrollableSettingsScreen {
                   else -> ColorPickerMode.Field
                 },
             )
+            androidx.compose.material3.OutlinedButton(
+              onClick = { isGradientBuilderOpen = true },
+              modifier = Modifier.fillMaxWidth(),
+            ) {
+              Text(stringResource(R.string.gradient_builder_open))
+            }
+            if (customGradient.isNotBlank()) {
+              Box(
+                modifier =
+                  Modifier
+                    .fillMaxWidth()
+                    .height(56.dp)
+                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(16.dp))
+                    .background(
+                      androidx.compose.ui.graphics.Brush.linearGradient(
+                        parseAccentGradientColors(customGradient),
+                      ),
+                    ),
+              )
+              Text(
+                stringResource(R.string.app_icon_custom_gradient_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+              )
+            }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
               TextButton(onClick = {
                 customBackground = false
@@ -306,6 +362,8 @@ object AppIconPreferencesScreen : ScrollableSettingsScreen {
               // Freeze the real launcher alias. Both custom and preset picks go through confirmation.
               if (canApply) {
                 confirmingCustomColor = if (customBackground) customColor else null
+                confirmingCustomGradient =
+                  if (customBackground) customGradient.ifBlank { null } else null
                 confirming = selectedChoice
               }
             },
@@ -321,7 +379,20 @@ object AppIconPreferencesScreen : ScrollableSettingsScreen {
           }
           if (customBackground) {
             TextButton(onClick = {
-              showShortcutResult(context, CustomIconShortcut.apply(context, customColor, customMark))
+              showShortcutResult(
+                context,
+                if (customGradient.isNotBlank()) {
+                  CustomIconShortcut.applyGradient(
+                    context,
+                    parseAccentGradientColors(customGradient)
+                      .map { it.copy(alpha = 1f).toArgb() }
+                      .toIntArray(),
+                    customMark,
+                  )
+                } else {
+                  CustomIconShortcut.apply(context, customColor, customMark)
+                },
+              )
             }) { Text(stringResource(R.string.app_icon_create_custom_shortcut)) }
           }
         }
@@ -333,6 +404,7 @@ object AppIconPreferencesScreen : ScrollableSettingsScreen {
         onDismissRequest = {
           confirming = null
           confirmingCustomColor = null
+          confirmingCustomGradient = null
         },
         scrollableBody = true,
         title = { Text(stringResource(R.string.app_icon_confirm_title)) },
@@ -354,15 +426,22 @@ object AppIconPreferencesScreen : ScrollableSettingsScreen {
           TextButton(
             onClick = {
               val chosenCustomColor = confirmingCustomColor
+              val chosenCustomGradient = confirmingCustomGradient
               confirming = null
               confirmingCustomColor = null
+              confirmingCustomGradient = null
               try {
                 LauncherIconManager.select(context, target)
                 CustomIconShortcut.saveApplied(
                   context,
-                  if (chosenCustomColor == null) "preset" else "color",
+                  when {
+                    chosenCustomGradient != null -> "gradient"
+                    chosenCustomColor == null -> "preset"
+                    else -> "color"
+                  },
                   chosenCustomColor ?: customColor,
                   customMark,
+                  chosenCustomGradient ?: "",
                 )
                 (context as? Activity)?.let(LauncherIconManager::refreshTaskIcon)
                 current = target
@@ -373,7 +452,18 @@ object AppIconPreferencesScreen : ScrollableSettingsScreen {
                 return@TextButton
               }
               // The app drawer can only show a built-in icon, so the exact color goes to the home screen.
-              if (chosenCustomColor != null) {
+              if (chosenCustomGradient != null) {
+                showShortcutResult(
+                  context,
+                  CustomIconShortcut.applyGradient(
+                    context,
+                    parseAccentGradientColors(chosenCustomGradient)
+                      .map { it.copy(alpha = 1f).toArgb() }
+                      .toIntArray(),
+                    customMark,
+                  ),
+                )
+              } else if (chosenCustomColor != null) {
                 showShortcutResult(context, CustomIconShortcut.apply(context, chosenCustomColor, customMark))
               }
             },

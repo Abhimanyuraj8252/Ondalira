@@ -1466,7 +1466,7 @@ object PlayerPreferencesScreen : ScrollableSettingsScreen {
           )
         },
         text = {
-          Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+          Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             OutlinedTextField(
               value = templateDraft,
               onValueChange = { templateDraft = it },
@@ -1478,18 +1478,17 @@ object PlayerPreferencesScreen : ScrollableSettingsScreen {
               },
               modifier = Modifier.fillMaxWidth(),
             )
-            Text(
-              text =
-                androidx.compose.ui.res.stringResource(
-                  app.gyrolet.mpvrx.R.string.ui_use_placeholders_to_customize_the_screenshot_filename_n,
-                ) +
-                  "• %f — Video title or filename\n" +
-                  "• %p — Playback position (seconds)\n" +
-                  "• %Y, %m, %d — Year, Month, Day\n" +
-                  "• %H, %M, %S — Hour, Minute, Second\n" +
-                  "• %wH, %wM, %wS, %wT — Wall-clock time (hour, min, sec, ms)",
-              style = MaterialTheme.typography.bodySmall,
-              color = MaterialTheme.colorScheme.onSurfaceVariant,
+            app.gyrolet.mpvrx.presentation.components.AppSecondaryText(
+              androidx.compose.ui.res.stringResource(
+                app.gyrolet.mpvrx.R.string.ui_use_placeholders_to_customize_the_screenshot_filename_n,
+              ).trim(),
+            )
+            app.gyrolet.mpvrx.presentation.components.AppBulletList(
+              "%f" to "Video title or filename",
+              "%p" to "Playback position (seconds)",
+              "%Y, %m, %d" to "Year, month, day",
+              "%H, %M, %S" to "Hour, minute, second",
+              "%wH, %wM, %wS, %wT" to "Wall-clock time (hour, min, sec, ms)",
             )
           }
         },

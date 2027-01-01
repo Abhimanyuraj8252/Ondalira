@@ -648,7 +648,6 @@ fun ButtonSlotCard(
               style =
                 MaterialTheme.typography.bodySmall.copy(
                   fontFamily = FontFamily.Monospace,
-                  fontSize = 11.sp,
                 ),
               color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
               maxLines = 1,
@@ -1126,7 +1125,6 @@ fun LuaEditorEntryCard(
             style =
               MaterialTheme.typography.bodySmall.copy(
                 fontFamily = FontFamily.Monospace,
-                fontSize = 12.sp,
               ),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 3,
@@ -1336,7 +1334,6 @@ fun ImportSelectionScreen(
                   style =
                     MaterialTheme.typography.bodySmall.copy(
                       fontFamily = FontFamily.Monospace,
-                      fontSize = 12.sp,
                     ),
                   color = MaterialTheme.colorScheme.onSurfaceVariant,
                   maxLines = 1,

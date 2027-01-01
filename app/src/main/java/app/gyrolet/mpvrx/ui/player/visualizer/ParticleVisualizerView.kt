@@ -16,6 +16,7 @@ internal class ParticleVisualizerView(
   features: AudioFeatures,
   palette: VisualizerPalette,
   reducedMotion: Boolean = false,
+  touch: VisualizerTouch? = null,
 ) : InteractiveVisualizerView(context),
   PaletteConsumer {
   private val renderer =
@@ -25,9 +26,11 @@ internal class ParticleVisualizerView(
       palette,
       reducedMotion,
       interaction,
+      touch,
     )
 
   init {
+    touchState = touch
     setRenderer(renderer)
   }
 

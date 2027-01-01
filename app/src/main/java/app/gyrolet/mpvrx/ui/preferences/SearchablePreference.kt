@@ -177,6 +177,47 @@ object SearchablePreferences {
       )
       add(
         SearchablePreference(
+          titleRes = R.string.pref_appearance_text_color_title,
+          summaryRes = R.string.pref_appearance_text_color_sheet_summary,
+          keywords =
+            listOf(
+              "text",
+              "color",
+              "colour",
+              "font color",
+              "ink",
+              "highlighted",
+              "gradient",
+              "alternating",
+              "multi color",
+              "readable",
+              "contrast",
+              "appearance",
+            ),
+          category = "Appearance",
+          screen = AppearancePreferencesScreen,
+        ),
+      )
+      add(
+        SearchablePreference(
+          titleRes = R.string.pref_appearance_text_style_title,
+          summaryRes = R.string.pref_appearance_text_style_sheet_summary,
+          keywords =
+            listOf(
+              "text",
+              "style",
+              "weight",
+              "bold",
+              "letter spacing",
+              "tracking",
+              "appearance",
+            ),
+          category = "Appearance",
+          screen = AppearancePreferencesScreen,
+        ),
+      )
+      add(
+        SearchablePreference(
           titleRes = R.string.pref_appearance_ui_scale_title,
           summaryRes = R.string.pref_appearance_ui_scale_summary,
           keywords = listOf("scale", "size", "zoom", "ui", "display", "appearance"),
@@ -317,6 +358,26 @@ object SearchablePreferences {
         SearchablePreference(
           titleRes = R.string.pref_layout_portrait_bottom_controls,
           keywords = listOf("controls", "portrait", "bottom", "buttons"),
+          category = "Appearance",
+          screen = PlayerControlsPreferencesScreen,
+        ),
+      )
+      add(
+        SearchablePreference(
+          titleRes = R.string.pref_layout_controls_drawer,
+          summaryRes = R.string.pref_layout_controls_drawer_shared_summary,
+          keywords =
+            listOf(
+              "controls",
+              "drawer",
+              "portrait",
+              "landscape",
+              "buttons",
+              "panel",
+              "options",
+              "reorder",
+              "video progress",
+            ),
           category = "Appearance",
           screen = PlayerControlsPreferencesScreen,
         ),
@@ -1938,10 +1999,36 @@ object SearchablePreferences {
       addSearchEntries(
         category = "Appearance",
         screen = PlayerControlsPreferencesScreen,
-        anchorItemIndex = 5,
+        anchorItemIndex = 8,
         SearchEntrySpec(
-          R.string.pref_section_seekbar_style,
-          listOf("seekbar", "style", "thick", "thin", "squiggly", "wavy"),
+          R.string.video_progress_style_title,
+          listOf(
+            "video",
+            "progress",
+            "bar",
+            "seekbar",
+            "style",
+            "cinema",
+            "reel",
+            "marquee",
+            "clapper",
+            "timeline",
+            "curtain",
+            "spotlight",
+            "ticket",
+            "aperture",
+            "caption",
+            "carpet",
+            "clean",
+            "simple",
+            "neon",
+            "anaglyph",
+            "3d",
+            "director",
+            "monitor",
+            "letterbox",
+            "laurel",
+          ),
         ),
       )
       addSearchEntries(
@@ -2648,6 +2735,13 @@ object SearchablePreferences {
         SearchEntrySpec(
           R.string.pref_music_player_switch_title,
           listOf("music", "player", "source", "local", "jellyfin", "navidrome", "audiobooks"),
+        ),
+        SearchEntrySpec(
+          R.string.pref_lyrics_sync_setup_title,
+          listOf(
+            "lyrics", "sync", "setup", "timing", "offset", "tap", "import",
+            "auto", "lrclib", "export", "backup", "contribute",
+          ),
         ),
         SearchEntrySpec(
           R.string.pref_lyrics_auto_fetch_online,

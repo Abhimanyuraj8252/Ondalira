@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.gyrolet.mpvrx.ui.preferences
 
+import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.theme.OndaliraControls
 import android.content.Context
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -70,13 +72,24 @@ object DashboardCustomizationScreen : ScrollableSettingsScreen {
           modifier = Modifier.fillMaxSize().settingsScaffoldPadding(padding),
         ) {
           item {
+            ToolHero(
+              icon = Icons.RoundedFilled.GridView,
+              title = "Personal Dashboard",
+              summary = "Choose which tabs you see, or go fully local-only for distraction-free viewing.",
+              category = "Power · Layout",
+              accentKey = "dashboard grid",
+              modifier = Modifier.padding(horizontal = SettingsLayout.horizontalMargin, vertical = 10.dp),
+              stats = listOf(if (localOnlyMode) "Local-only on" else "Online tabs allowed"),
+            )
+          }
+          item {
             Surface(
-              shape = RoundedCornerShape(22.dp),
+              shape = RoundedCornerShape(18.dp),
               color = OndaliraSurface.cardColor(),
               border = BorderStroke(1.dp, cs.primary.copy(alpha = 0.42f)),
               modifier = Modifier.fillMaxWidth().padding(horizontal = SettingsLayout.horizontalMargin, vertical = 10.dp),
             ) {
-              Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+              Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("DASHBOARD LAYOUT", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.ExtraBold, color = cs.primary)
                 Text(
                   "Show or hide main navigation tabs, enable quick plugin toolbar access, or toggle Local-Only mode to hide online areas.",
@@ -95,6 +108,7 @@ object DashboardCustomizationScreen : ScrollableSettingsScreen {
                     AppToast.makeText(context, "Dashboard reset to default", AppToast.LENGTH_SHORT).show()
                   },
                   shape = RoundedCornerShape(50),
+                  contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
                 ) { Text("Restore Default Layout") }
               }
             }

@@ -14,7 +14,10 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
@@ -30,17 +33,38 @@ import kotlin.math.sin
 internal fun ParticleOverlay(
   modifier: Modifier = Modifier,
   palette: VisualizerPalette,
-  isSheetOpen: Boolean = false,
+  // True only when fully covered by another visualizer copy (immersive overlay).
+  // A sheet over the player must NOT hide/pause it: the style sheet is a live
+  // preview and Particles keeps animating visibly behind it.
+  isCovered: Boolean = false,
   features: AudioFeatures,
   isPlaying: Boolean = true,
-) = VisualizerOverlay(
-  modifier = modifier,
-  palette = palette,
-  isSheetOpen = isSheetOpen,
-  features = features,
-  isPlaying = isPlaying,
-  factory = { ctx, features, p -> ParticleVisualizerView(ctx, features, p) },
-)
+  // Shared viewport touch: drag fling + tap burst in the sim, ripple overlay
+  // on top, and single-frame wake while paused so the hand still moves it.
+  touch: VisualizerTouch? = null,
+) {
+  var viewRef by remember { mutableStateOf<ParticleVisualizerView?>(null) }
+  LaunchedEffect(touch, isPlaying, isCovered) {
+    while (true) {
+      if (!isPlaying && !isCovered && touch?.isActiveOrRecent == true) {
+        viewRef?.requestRender()
+        delay(40L)
+      } else {
+        delay(120L)
+      }
+    }
+  }
+  VisualizerOverlay(
+    modifier = modifier,
+    palette = palette,
+    isCovered = isCovered,
+    features = features,
+    isPlaying = isPlaying,
+    factory = { ctx, features, p ->
+      ParticleVisualizerView(ctx, features, p, touch = touch).also { viewRef = it }
+    },
+  )
+}
 
 internal interface PaletteConsumer {
   fun updatePalette(value: VisualizerPalette)
@@ -50,7 +74,7 @@ internal interface PaletteConsumer {
 private fun <T> VisualizerOverlay(
   modifier: Modifier = Modifier,
   palette: VisualizerPalette,
-  isSheetOpen: Boolean = false,
+  isCovered: Boolean = false,
   features: AudioFeatures,
   isPlaying: Boolean = true,
   factory: (android.content.Context, AudioFeatures, VisualizerPalette) -> T,
@@ -68,8 +92,9 @@ private fun <T> VisualizerOverlay(
     modifier = modifier,
     update = { view ->
       view.updatePalette(palette)
-      if (isSheetOpen) {
-        // Hide and pause the GL surface while a sheet covers the visualizer.
+      if (isCovered) {
+        // Hide and pause the GL surface only while another visualizer copy
+        // fully covers this one (immersive overlay), never for a bottom sheet.
         view.visibility = View.INVISIBLE
         view.renderMode = GLSurfaceView.RENDERMODE_WHEN_DIRTY
       } else {
@@ -116,6 +141,7 @@ internal fun rememberAudioVisualizerFeatures(
               features.mid = 0.014f + sin(time * 0.83f) * 0.003f
               features.treble = 0.010f + sin(time * 1.05f) * 0.002f
               features.beat = 0f
+              features.loudness = 0f
               features.centroid = 0.35f
               features.voice = 0f
               features.vocal = 0f

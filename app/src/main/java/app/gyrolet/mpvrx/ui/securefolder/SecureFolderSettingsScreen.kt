@@ -45,6 +45,7 @@ import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.preferences.DevicePreference
 import app.gyrolet.mpvrx.ui.preferences.PreferenceCard
+import app.gyrolet.mpvrx.ui.preferences.ToolHero
 import app.gyrolet.mpvrx.ui.preferences.PreferenceDivider
 import app.gyrolet.mpvrx.ui.preferences.PreferenceSectionHeader
 import app.gyrolet.mpvrx.ui.preferences.ScrollableSettingsScreen
@@ -139,6 +140,15 @@ data object SecureFolderSettingsScreen : ScrollableSettingsScreen {
             .verticalScroll(rememberScrollState())
             .padding(settingsContentPadding()),
       ) {
+        ToolHero(
+          icon = Icons.RoundedFilled.Lock,
+          title = "Secure Folder Vault",
+          summary = "PIN and biometric protected files, hidden from History and Most Played.",
+          category = "Storage · Private",
+          accentKey = "secure vault lock",
+          modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+          stats = listOf(if (isBiometricEnabled) "Biometric on" else "PIN protected"),
+        )
         PreferenceSectionHeader(
           modifier = Modifier.settingsSearchTarget(R.string.secure_folder_settings_title),
           title = stringResource(R.string.secure_folder_settings_security),

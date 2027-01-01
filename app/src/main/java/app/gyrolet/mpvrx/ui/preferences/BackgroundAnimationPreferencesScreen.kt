@@ -1,3 +1,12 @@
+/*
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as published
+ * by the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ */
+
 package app.gyrolet.mpvrx.ui.preferences
 
 import app.gyrolet.mpvrx.ui.theme.OndaliraControls
@@ -201,7 +210,7 @@ object BackgroundAnimationPreferencesScreen : ScrollableSettingsScreen {
                   shape = rememberConnectedShape(0, 2, ConnectedLayout.Vertical),
                   color = OndaliraSurface.insetColor(),
                 ) {
-                  Box(Modifier.fillMaxWidth().height(192.dp)) {
+                  Box(Modifier.fillMaxWidth().height(208.dp)) {
                     AnimatedBackground(type = active.type, parallax = parallax, paused = !previewVisible)
                     if (active.type == BackgroundType.NONE) {
                       Icon(
@@ -442,10 +451,16 @@ private fun ChoiceTile(
     label = "backgroundChoiceColor",
   )
   val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
-  val tileHeight = (if (artwork == null) 72.dp else 136.dp) + 24.dp * fontScale
+  val tileHeight = (if (artwork == null) 72.dp else 148.dp) + 24.dp * fontScale
   Surface(
     color = color,
     shape = shape,
+    border =
+      if (selected) {
+        androidx.compose.foundation.BorderStroke(2.dp, colors.primary)
+      } else {
+        androidx.compose.foundation.BorderStroke(0.85.dp, colors.outlineVariant.copy(alpha = 0.35f))
+      },
     modifier =
       modifier
         .height(tileHeight)
@@ -468,8 +483,8 @@ private fun ChoiceTile(
           Modifier.fillMaxSize().background(
             Brush.verticalGradient(
               0f to Color.Transparent,
-              0.52f to color.copy(alpha = 0.28f),
-              1f to color.copy(alpha = 0.96f),
+              0.55f to Color.Transparent,
+              1f to Color.Black.copy(alpha = 0.72f),
             ),
           ),
         )
@@ -490,12 +505,10 @@ private fun ChoiceTile(
         Text(
           text = label,
           style = MaterialTheme.typography.labelLarge,
-          fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+          fontWeight = if (selected || artwork != null) FontWeight.Bold else FontWeight.Medium,
           color =
-            if (artwork !=
-              null
-            ) {
-              colors.onSurface
+            if (artwork != null) {
+              Color.White
             } else if (selected) {
               colors.onSecondaryContainer
             } else {
@@ -512,12 +525,12 @@ private fun ChoiceTile(
         Surface(
           modifier = Modifier.align(Alignment.TopEnd).padding(8.dp),
           shape = RoundedCornerShape(100),
-          color = colors.secondaryContainer,
+          color = colors.primary,
         ) {
           Icon(
             MaterialSymbols.RoundedFilled.Check,
             contentDescription = null,
-            tint = colors.onSecondaryContainer,
+            tint = colors.onPrimary,
             modifier = Modifier.padding(4.dp).size(16.dp),
           )
         }
@@ -538,7 +551,8 @@ private fun BackgroundThumbnail(
     if (size.minDimension <= 0f) return@Canvas
     // Each renderer already uses its own canvas dimensions. Avoid a fake phone-sized
     // canvas that crops artwork and creates empty bands inside the connected tile.
-    drawBackdrop(type, 12f, Offset.Zero, palette, drawing)
+    // Later still = fuller frame; t=12 read as near-empty dark tiles.
+    drawBackdrop(type, 34f, Offset.Zero, palette, drawing)
   }
 }
 

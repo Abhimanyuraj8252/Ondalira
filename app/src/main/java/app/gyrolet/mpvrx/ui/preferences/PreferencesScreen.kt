@@ -14,10 +14,10 @@ import app.gyrolet.mpvrx.ui.theme.ondaliraHeader
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -25,17 +25,17 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -56,11 +56,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -81,10 +81,8 @@ import app.gyrolet.mpvrx.ui.player.controls.components.tvFocusHighlight
 import app.gyrolet.mpvrx.ui.remote.RemoteControlScreen
 import app.gyrolet.mpvrx.ui.securefolder.SecureFolderSettingsScreen
 import app.gyrolet.mpvrx.ui.sync.DeviceSyncScreen
-import app.gyrolet.mpvrx.ui.theme.AppConnectedShapeTokens
-import app.gyrolet.mpvrx.ui.theme.ConnectedLayout
-import app.gyrolet.mpvrx.ui.theme.LocalEmphasizedTypography
-import app.gyrolet.mpvrx.ui.theme.rememberConnectedShape
+import app.gyrolet.mpvrx.ui.theme.ondaliraGlassSheen
+import app.gyrolet.mpvrx.ui.theme.OndaliraText
 import app.gyrolet.mpvrx.ui.tv.TvFocusMemory
 import app.gyrolet.mpvrx.ui.tv.isTelevision
 import app.gyrolet.mpvrx.ui.tv.tryRequestFocus
@@ -109,9 +107,17 @@ private data class SettingsDestination(
 
 private data class SettingsSection(
   val title: String,
-  val tint: Color,
-  val iconContainerColor: Color,
   val items: List<SettingsDestination>,
+)
+
+/** One compact root tile / grouped row, already resolved to display text and accent. */
+private data class SettingsTile(
+  val title: String,
+  val summary: String,
+  val icon: AppIcon?,
+  val screen: Screen,
+  val accent: Color,
+  val useLogo: Boolean = false,
 )
 
 @Serializable
@@ -121,9 +127,6 @@ object PreferencesScreen : ScrollableSettingsScreen {
   override fun Content() {
     val backstack = LocalBackStack.current
     val colorScheme = MaterialTheme.colorScheme
-    // One fixed corner for every category tile: randomly reshaped icons made the
-    // root list look missarranged and changed shape on every visit.
-    val iconShape = SettingsLayout.iconShape
     val television = isTelevision()
     val sections =
       settingsSections().mapNotNull { section ->
@@ -150,7 +153,6 @@ object PreferencesScreen : ScrollableSettingsScreen {
         Box(modifier = Modifier.weight(categoryPaneFraction).tvFocusGroup()) {
           SettingsPane(
             sections = sections,
-            iconShape = iconShape,
             selectedScreen = selectedScreen,
             modifier = Modifier.focusRequester(categoryFocusRequester),
             onScreenSelected = { screen ->
@@ -203,7 +205,6 @@ object PreferencesScreen : ScrollableSettingsScreen {
     } else {
       SettingsPane(
         sections = sections,
-        iconShape = iconShape,
         selectedScreen = null,
         onScreenSelected = { backstack.navigateTo(it) },
       )
@@ -214,34 +215,69 @@ object PreferencesScreen : ScrollableSettingsScreen {
   @Composable
   private fun SettingsPane(
     sections: List<SettingsSection>,
-    iconShape: Shape,
     selectedScreen: Screen?,
     onScreenSelected: (Screen) -> Unit,
     modifier: Modifier = Modifier,
   ) {
     val backstack = LocalBackStack.current
     val colorScheme = MaterialTheme.colorScheme
-    val emphasizedTypography = LocalEmphasizedTypography.current
-
+    // Plugins and Developer Mode are first-class rows in the same grouped
+    // list system as every other destination — no oversized banner cards. The
+    // Developer Mode row only opens its page (where the toggle lives) and
+    // shows the current state in its summary; there is no switch here.
+    val devContext = androidx.compose.ui.platform.LocalContext.current
+    app.gyrolet.mpvrx.ui.preferences.DeveloperMode.isEnabled(devContext)
+    val devMode = app.gyrolet.mpvrx.ui.preferences.DeveloperMode.enabledState
+    val leadTiles =
+      listOf(
+        SettingsTile(
+          title = stringResource(R.string.ond_plugins),
+          summary = "Extensions & plugin studio",
+          icon = null,
+          screen = PluginsScreen,
+          accent = Color(0xFF9B8CF2),
+          useLogo = true,
+        ),
+        SettingsTile(
+          title = "Developer Mode",
+          summary = "Inspector & studio \u00B7 " + if (devMode) "On" else "Off",
+          icon = Icons.RoundedFilled.Code,
+          screen = DeveloperModeScreen,
+          accent = Color(0xFF7FB3D5),
+        ),
+      )
     Scaffold(
       containerColor = OndaliraControls.pageColor(),
       topBar = {
         TopAppBar(
           modifier = androidx.compose.ui.Modifier.ondaliraHeader(),
           title = {
-            Text(
-              text = stringResource(R.string.pref_preferences),
-              style = emphasizedTypography.titleLarge,
-            )
-          },
-          navigationIcon = {
-            IconButton(onClick = { backstack.popSafely() }) {
-              Icon(
-                Icons.RoundedFilled.ArrowBack,
-                contentDescription = stringResource(R.string.back),
-                tint = colorScheme.secondary,
+            Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+              Text(
+                text = stringResource(R.string.pref_preferences),
+                style = OndaliraText.pageTitle,
+                color = colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+              )
+              Text(
+                text = "Customize Ondalira to your style",
+                style = OndaliraText.pageSubtitle,
+                color = colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
               )
             }
+          },
+          navigationIcon = {
+            // Same glass-circle chip as the Home top bar, so Settings opens
+            // with the identical premium chrome instead of a bare glyph.
+            app.gyrolet.mpvrx.ui.browser.components.BrowserTopBarActionButton(
+              icon = Icons.RoundedFilled.ArrowBack,
+              contentDescription = stringResource(R.string.back),
+              onClick = { backstack.popSafely() },
+              modifier = Modifier.padding(start = 4.dp),
+            )
           },
         )
       },
@@ -263,62 +299,9 @@ object PreferencesScreen : ScrollableSettingsScreen {
                   start = SettingsLayout.horizontalMargin,
                   end = SettingsLayout.horizontalMargin,
                   top = 6.dp,
-                  bottom = 6.dp,
+                  bottom = 10.dp,
                 ).tvFocusMemory("settings-search"),
           )
-        }
-
-        item(key = "ondalira-plugins") {
-          val bannerShape = RoundedCornerShape(16.dp)
-          val glass = app.gyrolet.mpvrx.ui.theme.LocalSoftGlassActive.current
-          Surface(
-            onClick = { onScreenSelected(PluginsScreen) },
-            modifier =
-              Modifier
-                .fillMaxWidth()
-                .padding(horizontal = SettingsLayout.horizontalMargin, vertical = 4.dp),
-            color = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardColor(glass = glass),
-            border = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardBorder(selected = false, glass = glass),
-            shape = bannerShape,
-          ) {
-            Row(
-              modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-              verticalAlignment = Alignment.CenterVertically,
-            ) {
-              Surface(
-                shape = RoundedCornerShape(10.dp),
-                color = colorScheme.primary.copy(alpha = 0.14f),
-              ) {
-                Box(modifier = Modifier.size(36.dp), contentAlignment = Alignment.Center) {
-                  androidx.compose.foundation.Image(
-                    androidx.compose.ui.res.painterResource(R.drawable.ondalira_dragon),
-                    null,
-                    Modifier.size(26.dp),
-                  )
-                }
-              }
-              Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
-                Text(
-                  stringResource(R.string.ond_plugins),
-                  style = MaterialTheme.typography.titleSmall,
-                  fontWeight = FontWeight.SemiBold,
-                  color = colorScheme.onSurface,
-                )
-                Text(
-                  "Extensions & plugin studio",
-                  style = MaterialTheme.typography.labelSmall,
-                  color = colorScheme.onSurfaceVariant,
-                  maxLines = 1,
-                )
-              }
-              Icon(
-                imageVector = Icons.RoundedFilled.ChevronRight,
-                contentDescription = null,
-                modifier = Modifier.size(18.dp),
-                tint = colorScheme.onSurfaceVariant,
-              )
-            }
-          }
         }
         item(key = "ondalira-plugin-contributions") {
           app.gyrolet.mpvrx.ui.preferences.PluginContributionHost(
@@ -326,55 +309,48 @@ object PreferencesScreen : ScrollableSettingsScreen {
             Modifier.padding(horizontal = SettingsLayout.horizontalMargin, vertical = 4.dp),
           )
         }
-        item(key = "ondalira-developer-mode") {
-          val devContext = androidx.compose.ui.platform.LocalContext.current
-          var devMode by remember {
-            mutableStateOf(app.gyrolet.mpvrx.ui.preferences.DeveloperMode.isEnabled(devContext))
-          }
-          Surface(
+        // One systematic grouped list on every form factor (reference boards):
+        // section header, then one card of full-width rows — accent icon chip,
+        // title, subtitle, chevron. No tile grid: half-width tiles truncated
+        // titles ("Developer M...") and broke the section system.
+        item(key = "ondalira-lead-group") {
+          Column(
             modifier =
               Modifier
                 .fillMaxWidth()
-                .padding(horizontal = SettingsLayout.horizontalMargin, vertical = 4.dp),
-            shape = RoundedCornerShape(16.dp),
-            color = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardColor(
-              glass = app.gyrolet.mpvrx.ui.theme.LocalSoftGlassActive.current,
-            ),
+                .padding(top = SettingsLayout.sectionHeaderTop),
           ) {
-            Row(
-              modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-              verticalAlignment = Alignment.CenterVertically,
-            ) {
-              Column(Modifier.weight(1f)) {
-                Text(
-                  "Developer Mode",
-                  style = MaterialTheme.typography.titleSmall,
-                  fontWeight = FontWeight.SemiBold,
-                )
-                Text(
-                  "Side inspector tool: tap any highlighted element to get its extension-point ID, copy it, or create a plugin there.",
-                  style = MaterialTheme.typography.labelSmall,
-                  color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-              }
-              androidx.compose.material3.Switch(
-                checked = devMode,
-                onCheckedChange = { next ->
-                  devMode = next
-                  app.gyrolet.mpvrx.ui.preferences.DeveloperMode.setEnabled(devContext, next)
-                },
-              )
-            }
+            PreferenceSectionHeader(title = "Plugins & Developer", topPadding = 0.dp)
+            SettingsTileGroup(
+              tiles = leadTiles,
+              selectedScreen = selectedScreen,
+              onTileClick = { onScreenSelected(it.screen) },
+            )
           }
         }
-        itemsIndexed(sections, key = { _, section -> section.title }) { index, section ->
-          SettingsSectionBlock(
-            section = section,
-            iconShape = iconShape,
-            selectedScreen = selectedScreen,
-            isFirst = index == 0,
-            onItemClick = { destination -> onScreenSelected(destination.screen) },
-          )
+        itemsIndexed(sections, key = { _, section -> section.title }) { _, section ->
+          Column(
+            modifier =
+              Modifier
+                .fillMaxWidth()
+                .padding(top = SettingsLayout.sectionHeaderTop),
+          ) {
+            PreferenceSectionHeader(title = section.title, topPadding = 0.dp)
+            SettingsTileGroup(
+              tiles =
+                section.items.map { item ->
+                  SettingsTile(
+                    title = item.title,
+                    summary = item.summary,
+                    icon = item.icon,
+                    screen = item.screen,
+                    accent = settingsDestinationAccent(item.screen),
+                  )
+                },
+              selectedScreen = selectedScreen,
+              onTileClick = { onScreenSelected(it.screen) },
+            )
+          }
         }
       }
     }
@@ -382,15 +358,12 @@ object PreferencesScreen : ScrollableSettingsScreen {
 
   @Composable
   private fun settingsSections(): List<SettingsSection> {
-    val colorScheme = MaterialTheme.colorScheme
     val television = isTelevision()
     val secureFolderPreferences = koinInject<SecureFolderPreferences>()
     val isSecureFolderEntryHidden by secureFolderPreferences.isEntryPointHidden.collectAsState()
     return listOfNotNull(
       SettingsSection(
         title = stringResource(R.string.pref_section_appearance),
-        tint = colorScheme.onPrimaryContainer,
-        iconContainerColor = colorScheme.primaryContainer,
         items =
           listOf(
             SettingsDestination(
@@ -415,8 +388,6 @@ object PreferencesScreen : ScrollableSettingsScreen {
       ),
       SettingsSection(
         title = stringResource(R.string.pref_section_playback),
-        tint = colorScheme.onSecondaryContainer,
-        iconContainerColor = colorScheme.secondaryContainer,
         items =
           listOf(
             SettingsDestination(
@@ -456,8 +427,6 @@ object PreferencesScreen : ScrollableSettingsScreen {
           stringResource(
             if (television) R.string.pref_section_display_controls else R.string.pref_section_gestures_controls,
           ),
-        tint = colorScheme.onTertiaryContainer,
-        iconContainerColor = colorScheme.tertiaryContainer,
         items =
           listOf(
             SettingsDestination(
@@ -482,8 +451,6 @@ object PreferencesScreen : ScrollableSettingsScreen {
       ),
       SettingsSection(
         title = stringResource(R.string.pref_section_storage),
-        tint = colorScheme.onPrimaryContainer,
-        iconContainerColor = colorScheme.primaryContainer,
         items =
           listOfNotNull(
             SettingsDestination(
@@ -506,8 +473,6 @@ object PreferencesScreen : ScrollableSettingsScreen {
       ),
       SettingsSection(
         title = stringResource(R.string.ui_network),
-        tint = colorScheme.onSecondaryContainer,
-        iconContainerColor = colorScheme.secondaryContainer,
         items =
           listOfNotNull(
             if (app.gyrolet.mpvrx.BuildConfig.ENABLE_YTDLP || !app.gyrolet.mpvrx.BuildConfig.IS_PLAY_STORE_BUILD) {
@@ -548,8 +513,6 @@ object PreferencesScreen : ScrollableSettingsScreen {
       ),
       SettingsSection(
         title = stringResource(R.string.pref_section_ai),
-        tint = colorScheme.onTertiaryContainer,
-        iconContainerColor = colorScheme.tertiaryContainer,
         items =
           listOf(
             SettingsDestination(
@@ -562,8 +525,6 @@ object PreferencesScreen : ScrollableSettingsScreen {
       ).takeUnless { app.gyrolet.mpvrx.BuildConfig.IS_PLAY_STORE_BUILD },
       SettingsSection(
         title = stringResource(R.string.pref_section_advanced),
-        tint = colorScheme.onPrimaryContainer,
-        iconContainerColor = colorScheme.primaryContainer,
         items =
           listOf(
             SettingsDestination(
@@ -587,8 +548,6 @@ object PreferencesScreen : ScrollableSettingsScreen {
       ),
       SettingsSection(
         title = stringResource(R.string.pref_section_about),
-        tint = colorScheme.onTertiaryContainer,
-        iconContainerColor = colorScheme.tertiaryContainer,
         items =
           listOf(
             SettingsDestination(
@@ -616,7 +575,7 @@ private fun SettingsSearchEntry(
 ) {
   val cs = MaterialTheme.colorScheme
   val glass = app.gyrolet.mpvrx.ui.theme.LocalSoftGlassActive.current
-  val pillShape = RoundedCornerShape(14.dp)
+  val pillShape = SettingsLayout.tileShape
   Surface(
     modifier =
       modifier
@@ -625,258 +584,242 @@ private fun SettingsSearchEntry(
         .clip(pillShape)
         .clickable(onClick = onClick),
     shape = pillShape,
-    color = if (glass) app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardColor(glass = true) else cs.surfaceContainerHigh,
+    color = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardColor(glass = glass),
     border = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardBorder(selected = false, glass = glass),
     tonalElevation = 0.dp,
   ) {
     Row(
       modifier =
         Modifier
+          .ondaliraGlassSheen(pillShape, glass)
           .fillMaxWidth()
-          .padding(horizontal = 14.dp, vertical = 12.dp),
+          .padding(horizontal = 12.dp, vertical = 10.dp),
       verticalAlignment = Alignment.CenterVertically,
     ) {
-      Icon(
-        imageVector = Icons.RoundedFilled.Search,
-        contentDescription = null,
-        modifier = Modifier.size(18.dp),
-        tint = cs.onSurfaceVariant,
-      )
-      Spacer(modifier = Modifier.width(10.dp))
+      // Accent glass circle, matching the Home top-bar search chip.
+      Box(
+        modifier =
+          Modifier
+            .size(36.dp)
+            .background(
+              Brush.verticalGradient(
+                listOf(cs.primary.copy(alpha = 0.26f), cs.primary.copy(alpha = 0.12f)),
+              ),
+              CircleShape,
+            ).border(0.85.dp, cs.primary.copy(alpha = 0.35f), CircleShape),
+        contentAlignment = Alignment.Center,
+      ) {
+        Icon(
+          imageVector = Icons.RoundedFilled.Search,
+          contentDescription = null,
+          modifier = Modifier.size(19.dp),
+          tint = cs.primary,
+        )
+      }
+      Spacer(modifier = Modifier.width(12.dp))
       Text(
         text = stringResource(R.string.settings_search_hint),
         modifier = Modifier.weight(1f),
-        style = MaterialTheme.typography.bodyMedium,
+        style =
+          MaterialTheme.typography.bodyMedium.copy(
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = 0.02.sp,
+          ),
         color = cs.onSurfaceVariant,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
       )
     }
   }
 }
 
+/** Reference-board icon colours: one restrained accent per destination. */
+private fun settingsDestinationAccent(screen: Screen): Color =
+  when (screen) {
+    AppearancePreferencesScreen -> Color(0xFFFF8A75)
+    LiquidGlassPreferencesScreen -> Color(0xFF35C4DC)
+    PlayerPreferencesScreen -> Color(0xFF4FC3F7)
+    AudioPreferencesScreen -> Color(0xFFB388FF)
+    SubtitlesPreferencesScreen -> Color(0xFFFFB74D)
+    DecoderPreferencesScreen -> Color(0xFF8B9DFF)
+    PlayerControlsPreferencesScreen -> Color(0xFF4DB6AC)
+    GesturePreferencesScreen -> Color(0xFFF48FB1)
+    FoldersPreferencesScreen -> Color(0xFFFFCA28)
+    SecureFolderSettingsScreen -> Color(0xFFEF5350)
+    NetworkConfigurationPreferencesScreen -> Color(0xFF66BB6A)
+    MediaServersPreferencesScreen -> Color(0xFF9575CD)
+    RemoteControlScreen -> Color(0xFF26C6DA)
+    DeviceSyncScreen -> Color(0xFF4FD3A5)
+    AiIntegrationScreen -> Color(0xFFF06292)
+    AdvancedPreferencesScreen -> Color(0xFF90A4AE)
+    CodecCapabilitiesScreen -> Color(0xFF4FB3BF)
+    AboutScreen -> Color(0xFF64B5F6)
+    HallOfFameScreen -> Color(0xFFFFD54F)
+    else -> Color(0xFF7FB3D5)
+  }
+
+/**
+ * The one root destination row: accent icon chip, bold title, compact muted
+ * summary, chevron. The single root row used by every grouped section.
+ */
 @Composable
-private fun SettingsSectionBlock(
-  section: SettingsSection,
-  iconShape: Shape,
-  selectedScreen: Screen?,
-  isFirst: Boolean,
-  onItemClick: (SettingsDestination) -> Unit,
+private fun SettingsTileRowContent(
+  tile: SettingsTile,
+  isSelected: Boolean,
+  showChevron: Boolean,
+  modifier: Modifier = Modifier,
 ) {
-  Column(
+  val cs = MaterialTheme.colorScheme
+  val light = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.isLight
+  // Reference accents are tuned for the dark board; deepen them on the cream
+  // light canvas so icons keep contrast without changing hue.
+  val accent = if (light) lerp(tile.accent, Color.Black, 0.24f) else tile.accent
+  Row(
+    modifier =
+      modifier
+        .fillMaxWidth()
+        .heightIn(min = 72.dp)
+        .padding(
+          horizontal = SettingsLayout.rowHorizontalPadding,
+          vertical = 12.dp,
+        ),
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(12.dp),
+  ) {
+    // Lit accent chip: vertical gradient face + accent rim, the same material
+    // language as the Home glass circles, tinted per destination. A flat
+    // 14%-alpha square read dull in dark and glass mode.
+    Box(
+      modifier =
+        Modifier
+          .size(42.dp)
+          .background(
+            Brush.verticalGradient(
+              if (isSelected) {
+                listOf(
+                  androidx.compose.ui.graphics.lerp(cs.primary, Color.White, 0.16f),
+                  cs.primary,
+                )
+              } else {
+                listOf(
+                  accent.copy(alpha = if (light) 0.24f else 0.32f),
+                  accent.copy(alpha = if (light) 0.12f else 0.16f),
+                )
+              },
+            ),
+            SettingsLayout.iconShape,
+          ).border(
+            BorderStroke(
+              0.85.dp,
+              Brush.verticalGradient(
+                listOf(
+                  (if (isSelected) cs.primary else accent).copy(alpha = 0.55f),
+                  (if (isSelected) cs.primary else accent).copy(alpha = 0.25f),
+                ),
+              ),
+            ),
+            SettingsLayout.iconShape,
+          ).ondaliraGlassSheen(SettingsLayout.iconShape),
+      contentAlignment = Alignment.Center,
+    ) {
+      if (tile.useLogo) {
+        app.gyrolet.mpvrx.presentation.components.OndaliraLogo(size = 28.dp)
+      } else if (tile.icon != null) {
+        Icon(
+          imageVector = tile.icon,
+          contentDescription = null,
+          modifier = Modifier.size(22.dp),
+          tint = if (isSelected) cs.onPrimary else accent,
+        )
+      }
+    }
+    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+      Text(
+        text = tile.title,
+        style = OndaliraText.rowTitle,
+        color = if (isSelected) cs.primary else cs.onSurface,
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
+      )
+      Text(
+        text = tile.summary,
+        style = OndaliraText.rowSummary,
+        color = cs.onSurfaceVariant,
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
+      )
+    }
+    if (showChevron) {
+      // Inset chevron well: one quiet circle at the row end instead of a
+      // loose faint glyph, aligned on every row.
+      Box(
+        modifier =
+          Modifier
+            .size(28.dp)
+            .background(
+              app.gyrolet.mpvrx.ui.theme.OndaliraSurface.insetColor(),
+              CircleShape,
+            ).border(
+              0.85.dp,
+              app.gyrolet.mpvrx.ui.theme.OndaliraSurface.dividerColor(),
+              CircleShape,
+            ),
+        contentAlignment = Alignment.Center,
+      ) {
+        Icon(
+          imageVector = Icons.RoundedFilled.ChevronRight,
+          contentDescription = null,
+          modifier = Modifier.size(16.dp),
+          tint = cs.onSurfaceVariant.copy(alpha = 0.9f),
+        )
+      }
+    }
+  }
+}
+
+/** Grouped list card: rows in one hairline-lined card, dividers inset to text. */
+@Composable
+private fun SettingsTileGroup(
+  tiles: List<SettingsTile>,
+  selectedScreen: Screen?,
+  onTileClick: (SettingsTile) -> Unit,
+) {
+  val glass = app.gyrolet.mpvrx.ui.theme.LocalSoftGlassActive.current
+  val shape = SettingsLayout.cardShape
+  Surface(
     modifier =
       Modifier
         .fillMaxWidth()
         .padding(
-          top = if (isFirst) 12.dp else SettingsLayout.sectionHeaderTop,
-          bottom = SettingsLayout.cardVerticalPadding,
+          horizontal = SettingsLayout.horizontalMargin,
+          vertical = SettingsLayout.cardVerticalPadding,
         ),
-  ) {
-    PreferenceSectionHeader(title = section.title, topPadding = 0.dp)
-
-    SettingsDestinationGroup(
-      section = section,
-      iconShape = iconShape,
-      selectedScreen = selectedScreen,
-      onItemClick = onItemClick,
-      modifier = Modifier.padding(horizontal = SettingsLayout.horizontalMargin),
-    )
-  }
-}
-
-@Composable
-private fun SettingsDestinationGroup(
-  section: SettingsSection,
-  iconShape: Shape,
-  selectedScreen: Screen?,
-  onItemClick: (SettingsDestination) -> Unit,
-  modifier: Modifier = Modifier,
-) {
-  BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
-    // Ondalira Bento Dashboard: 2-column sculpted cards on phones (with full-width lone/trailing card).
-    val columns = if (maxWidth >= 310.dp * androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceAtLeast(1f) && section.items.size >= 2) 2 else 1
-    val gap = 8.dp
-    Column(verticalArrangement = Arrangement.spacedBy(gap)) {
-      section.items.chunked(columns).forEachIndexed { rowIndex, rowItems ->
-        if (columns == 1 || rowItems.size == 1) {
-          val item = rowItems.first()
-          SettingsDestinationRow(
-            item = item,
-            index = rowIndex,
-            itemCount = section.items.size,
-            tint = section.tint,
-            iconContainerColor = section.iconContainerColor,
-            iconShape = iconShape,
-            isSelected = selectedScreen == item.screen,
-            isBentoTile = false,
-            onClick = { onItemClick(item) },
-          )
-        } else {
-          Row(
-            horizontalArrangement = Arrangement.spacedBy(gap),
-            modifier = Modifier.fillMaxWidth(),
-          ) {
-            rowItems.forEachIndexed { columnIndex, item ->
-              SettingsDestinationRow(
-                item = item,
-                index = rowIndex * columns + columnIndex,
-                itemCount = section.items.size,
-                tint = section.tint,
-                iconContainerColor = section.iconContainerColor,
-                iconShape = iconShape,
-                isSelected = selectedScreen == item.screen,
-                isBentoTile = true,
-                onClick = { onItemClick(item) },
-                modifier = Modifier.weight(1f),
-                layout = ConnectedLayout.Grid,
-                columns = columns,
-              )
-            }
-          }
-        }
-      }
-    }
-  }
-}
-
-private fun settingsDestinationShortTitle(
-  screen: Screen,
-  fallback: String,
-): String =
-  when (screen) {
-    LiquidGlassPreferencesScreen -> "Liquid Glass"
-    PlayerControlsPreferencesScreen -> "Player Layout"
-    SecureFolderSettingsScreen -> "Secure Folder"
-    MediaServersPreferencesScreen -> "Media Servers"
-    RemoteControlScreen -> "TV Remote"
-    DeviceSyncScreen -> "Device Sync"
-    AiIntegrationScreen -> "AI Integration"
-    CodecCapabilitiesScreen -> "Codecs"
-    HallOfFameScreen -> "Hall of Fame"
-    else -> fallback
-  }
-
-private fun settingsDestinationShortSummary(
-  screen: Screen,
-  fallback: String,
-): String =
-  when (screen) {
-    AppearancePreferencesScreen -> "Theme, colors, UI"
-    LiquidGlassPreferencesScreen -> "Optical UI, effects"
-    PlayerPreferencesScreen -> "Playback, controls"
-    AudioPreferencesScreen -> "Output, quality"
-    SubtitlesPreferencesScreen -> "Display, style"
-    DecoderPreferencesScreen -> "HW/SW, codecs"
-    PlayerControlsPreferencesScreen -> "Screen, panels"
-    GesturePreferencesScreen -> "Taps, swipes, seek"
-    FoldersPreferencesScreen -> "Manage libraries"
-    SecureFolderSettingsScreen -> "Private & hidden"
-    NetworkConfigurationPreferencesScreen -> "LAN, SMB, FTP"
-    MediaServersPreferencesScreen -> "Jellyfin, DLNA, etc."
-    RemoteControlScreen -> "Control playback"
-    DeviceSyncScreen -> "Sync, backup"
-    AiIntegrationScreen -> "AI rename, translate, speech"
-    AdvancedPreferencesScreen -> "Experimental, logs"
-    CodecCapabilitiesScreen -> "Video, audio, sub"
-    AboutScreen -> "App info, licenses"
-    HallOfFameScreen -> "Community credits"
-    else -> fallback
-  }
-
-@Composable
-private fun SettingsDestinationRow(
-  item: SettingsDestination,
-  index: Int,
-  itemCount: Int,
-  tint: Color,
-  iconContainerColor: Color,
-  iconShape: Shape,
-  isSelected: Boolean,
-  isBentoTile: Boolean = false,
-  onClick: () -> Unit,
-  modifier: Modifier = Modifier,
-  layout: ConnectedLayout = ConnectedLayout.Vertical,
-  columns: Int = 1,
-) {
-  val shape = remember { RoundedCornerShape(16.dp) }
-  val cs = MaterialTheme.colorScheme
-  val glass = app.gyrolet.mpvrx.ui.theme.LocalSoftGlassActive.current
-  val accentTint = cs.primary
-  val iconBg = accentTint.copy(alpha = if (app.gyrolet.mpvrx.ui.theme.OndaliraSurface.isLight) 0.14f else 0.22f)
-  val containerColor = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardColor(selected = isSelected, glass = glass)
-  val borderStroke = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardBorder(selected = isSelected, glass = glass)
-  val displayTitle = if (isBentoTile) settingsDestinationShortTitle(item.screen, item.title) else item.title
-  val displaySummary = if (isBentoTile) settingsDestinationShortSummary(item.screen, item.summary) else item.summary
-  Surface(
-    modifier =
-      modifier
-        .fillMaxWidth()
-        .tvFocusMemory(item.screen)
-        .tvFocusHighlight(shape, focusedScale = 1.015f)
-        .clip(shape)
-        .semantics { selected = isSelected }
-        .clickable(onClick = onClick),
     shape = shape,
-    color = containerColor,
-    border = borderStroke,
+    color = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardColor(glass = glass),
+    border = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardBorder(glass = glass),
     tonalElevation = 0.dp,
+    shadowElevation = if (glass) 0.dp else 2.dp,
   ) {
-    Row(
-      modifier =
-        Modifier
-          .fillMaxWidth()
-          .padding(horizontal = if (isBentoTile) 10.dp else 14.dp, vertical = if (isBentoTile) 10.dp else 12.dp),
-      verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.spacedBy(if (isBentoTile) 9.dp else 12.dp),
-    ) {
-      Surface(
-        shape = RoundedCornerShape(if (isBentoTile) 10.dp else 11.dp),
-        color = if (isSelected) cs.primary else iconBg,
-      ) {
+    Column(modifier = Modifier.ondaliraGlassSheen(shape, glass).clip(shape)) {
+      tiles.forEachIndexed { index, tile ->
+        val isSelected = selectedScreen == tile.screen
         Box(
-          modifier = Modifier.size(if (isBentoTile) 34.dp else 40.dp),
-          contentAlignment = Alignment.Center,
+          modifier =
+            Modifier
+              .fillMaxWidth()
+              .tvFocusMemory(tile.screen)
+              .semantics { selected = isSelected }
+              .clickable { onTileClick(tile) },
         ) {
-          Icon(
-            imageVector = item.icon,
-            contentDescription = null,
-            modifier = Modifier.size(if (isBentoTile) 18.dp else 20.dp),
-            tint = if (isSelected) cs.onPrimary else accentTint,
+          SettingsTileRowContent(tile = tile, isSelected = isSelected, showChevron = true)
+        }
+        if (index < tiles.lastIndex) {
+          HorizontalDivider(
+            modifier = Modifier.padding(start = 68.dp, end = 14.dp),
+            thickness = 0.85.dp,
+            color = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.dividerColor(glass = glass),
           )
         }
-      }
-      Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-        Text(
-          text = displayTitle,
-          style =
-            if (isBentoTile) {
-              MaterialTheme.typography.titleSmall.copy(fontSize = 14.sp, lineHeight = 18.sp)
-            } else {
-              MaterialTheme.typography.titleMedium
-            },
-          fontWeight = FontWeight.SemiBold,
-          color = if (isSelected) cs.primary else cs.onSurface,
-          maxLines = 2,
-          overflow = TextOverflow.Ellipsis,
-        )
-        Text(
-          text = displaySummary,
-          style =
-            if (isBentoTile) {
-              MaterialTheme.typography.labelSmall.copy(fontSize = 11.5.sp, lineHeight = 15.sp)
-            } else {
-              MaterialTheme.typography.labelSmall
-            },
-          color = cs.onSurfaceVariant,
-          maxLines = 2,
-          overflow = TextOverflow.Ellipsis,
-        )
-      }
-      if (!isBentoTile) {
-        Icon(
-          imageVector = Icons.RoundedFilled.ChevronRight,
-          contentDescription = null,
-          modifier = Modifier.size(18.dp),
-          tint = cs.onSurfaceVariant.copy(alpha = 0.7f),
-        )
       }
     }
   }

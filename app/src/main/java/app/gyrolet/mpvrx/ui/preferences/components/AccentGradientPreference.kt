@@ -20,11 +20,14 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -41,14 +44,20 @@ import app.gyrolet.mpvrx.preferences.preference.collectAsState
 import app.gyrolet.mpvrx.ui.components.ExpressiveColorPicker
 import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
+import app.gyrolet.mpvrx.ui.preferences.CustomGradientBuilderSheet
+import app.gyrolet.mpvrx.ui.preferences.GradientBuilderTarget
 import app.gyrolet.mpvrx.ui.preferences.PreferenceDivider
+import app.gyrolet.mpvrx.ui.preferences.SavedGradientsQuickRow
 import app.gyrolet.mpvrx.ui.theme.AccentGradientPresets
+import app.gyrolet.mpvrx.ui.theme.MAX_GRADIENT_STOPS
+import app.gyrolet.mpvrx.ui.theme.MIN_GRADIENT_STOPS
 import app.gyrolet.mpvrx.ui.theme.accentGradientOrNull
 import app.gyrolet.mpvrx.ui.theme.parseAccentGradientColors
 import app.gyrolet.mpvrx.ui.theme.serializeAccentGradientColors
 
 /**
- * Gradient accent picker: preset multi-color gradients plus custom 2-3 stops.
+ * Gradient accent picker: preset multi-color gradients, custom 2-5 stops,
+ * the full custom builder, and the user's saved gradients.
  * The preview shows the contrast-normalized result, so what the user sees here
  * is what the app will actually use — any picked colors stay readable.
  */
@@ -65,6 +74,21 @@ fun AccentGradientPreference(preferences: AppearancePreferences) {
     )
   val preview = remember(stops, surfaces) { accentGradientOrNull(stops, surfaces) }
   var editingStop by remember { mutableIntStateOf(-1) }
+  var isBuilderOpen by rememberSaveable { mutableStateOf(false) }
+
+  if (isBuilderOpen) {
+    CustomGradientBuilderSheet(
+      preferences = preferences,
+      target = GradientBuilderTarget.Accent,
+      initialStops = stops,
+      onApply = { built ->
+        preferences.accentGradientColors.set(serializeAccentGradientColors(built))
+        preferences.accentGradientEnabled.set(true)
+        editingStop = -1
+      },
+      onDismiss = { isBuilderOpen = false },
+    )
+  }
 
   Column {
     SwitchPreference(
@@ -183,7 +207,7 @@ fun AccentGradientPreference(preferences: AppearancePreferences) {
                 .clickable { editingStop = if (editingStop == index) -1 else index },
           )
         }
-        if (stops.size < 3) {
+        if (stops.size < MAX_GRADIENT_STOPS) {
           Box(
             modifier =
               Modifier
@@ -203,7 +227,8 @@ fun AccentGradientPreference(preferences: AppearancePreferences) {
               modifier = Modifier.size(18.dp),
             )
           }
-        } else {
+        }
+        if (stops.size > MIN_GRADIENT_STOPS) {
           Box(
             modifier =
               Modifier
@@ -236,6 +261,22 @@ fun AccentGradientPreference(preferences: AppearancePreferences) {
           modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
         )
       }
+      OutlinedButton(
+        onClick = { isBuilderOpen = true },
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+      ) {
+        Text(stringResource(R.string.gradient_builder_open))
+      }
+
+      SavedGradientsQuickRow(
+        preferences = preferences,
+        selectedStopsValue = colorsValue,
+        onSelect = { gradient ->
+          preferences.accentGradientColors.set(serializeAccentGradientColors(gradient.stops))
+          editingStop = -1
+        },
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+      )
       PreferenceDivider()
     }
   }

@@ -47,6 +47,8 @@ internal object TvSettingsPolicy {
       R.string.pref_layout_bottom_left_controls,
       R.string.pref_layout_portrait_bottom_controls,
       R.string.pref_section_seekbar_style,
+      R.string.video_progress_style_title,
+      R.string.pref_layout_controls_drawer,
       R.string.ui_landscape_seekbar_position,
       R.string.ui_portrait_seekbar_position,
       R.string.pref_player_buttons_opacity,

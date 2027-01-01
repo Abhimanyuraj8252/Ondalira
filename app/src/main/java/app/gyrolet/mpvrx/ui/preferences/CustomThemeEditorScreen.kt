@@ -529,7 +529,10 @@ private fun ThemeRoleSwatch(
     ) {
       Text(
         "Aa",
-        color = color ?: MaterialTheme.colorScheme.error,
+        // Show the effective text color: a picked color that would disappear
+        // on its surface is contrast-corrected in the scheme, and the preview
+        // must show what will actually be used, not the raw pick.
+        color = if (color == null) MaterialTheme.colorScheme.error else role.color(scheme),
         style = MaterialTheme.typography.labelSmall,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,

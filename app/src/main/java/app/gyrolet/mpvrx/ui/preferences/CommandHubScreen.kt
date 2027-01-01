@@ -40,6 +40,7 @@ import app.gyrolet.mpvrx.ui.utils.LocalBackStack
 import app.gyrolet.mpvrx.ui.utils.navigateTo
 import app.gyrolet.mpvrx.ui.utils.popSafely
 import kotlinx.serialization.Serializable
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -103,6 +104,28 @@ internal object CommandCatalog {
   }
 }
 
+/**
+ * Runs every Command Hub search input load — including the scene-notes JSON
+ * parse in [SceneNotebookStore.loadNotes] — plus the search itself on
+ * [dispatcher] (IO by default), never on the caller's (main/UI) thread.
+ * Cancellation propagates through [withContext]: if the caller is cancelled
+ * (e.g. the query changed) while parsing/searching, no result is delivered.
+ */
+internal suspend fun commandHubSearchOffMain(
+  dispatcher: CoroutineDispatcher = Dispatchers.IO,
+  loadKidsAllowedFolders: () -> Set<String>,
+  loadSceneNotes: () -> List<SceneNoteEntry>,
+  loadSettingHits: () -> List<CommandHit>,
+  search: suspend (
+    kidsAllowedFolders: Set<String>,
+    sceneNotes: List<SceneNoteEntry>,
+    settingHits: List<CommandHit>,
+  ) -> List<CommandHit>,
+): List<CommandHit> =
+  withContext(dispatcher) {
+    search(loadKidsAllowedFolders(), loadSceneNotes(), loadSettingHits())
+  }
+
 @Serializable
 object CommandHubScreen : ScrollableSettingsScreen {
   @OptIn(ExperimentalMaterial3Api::class)
@@ -125,15 +148,20 @@ object CommandHubScreen : ScrollableSettingsScreen {
         return@LaunchedEffect
       }
       kotlinx.coroutines.delay(300)
-      val kidsFolders = UserProfileStore.getKidsAllowedFolders(context)
-      val notes = runCatching { SceneNotebookStore.loadNotes(context) }.getOrDefault(emptyList())
-      val settingHits =
-        CommandCatalog.all.map {
-          CommandHit(path = "", label = it.title, kind = CommandHitKind.SETTING, detail = "${it.category} ${it.keywords}")
+      // Notes JSON parse + prefs reads + search all run off the main thread;
+      // only the resulting hits are assigned back here on the UI thread.
+      hits =
+        commandHubSearchOffMain(
+          loadKidsAllowedFolders = { UserProfileStore.getKidsAllowedFolders(context) },
+          loadSceneNotes = { runCatching { SceneNotebookStore.loadNotes(context) }.getOrDefault(emptyList()) },
+          loadSettingHits = {
+            CommandCatalog.all.map {
+              CommandHit(path = "", label = it.title, kind = CommandHitKind.SETTING, detail = "${it.category} ${it.keywords}")
+            }
+          },
+        ) { kidsFolders, notes, settingHits ->
+          LocalCommandSearch.find(db, term, folders, activeProfile, kidsFolders, notes, settingHits)
         }
-      hits = withContext(Dispatchers.IO) {
-        LocalCommandSearch.find(db, term, folders, activeProfile, kidsFolders, notes, settingHits)
-      }
     }
     val results = remember(query) { CommandCatalog.filter(query) }
 
@@ -154,12 +182,23 @@ object CommandHubScreen : ScrollableSettingsScreen {
         verticalArrangement = Arrangement.spacedBy(8.dp),
       ) {
         item {
+          ToolHero(
+            icon = Icons.RoundedFilled.Search,
+            title = "Command Search",
+            summary = "Jump to any tool, file, bookmark or line of dialogue without digging through menus.",
+            category = "Power · Launcher",
+            accentKey = "command search",
+            modifier = Modifier.padding(horizontal = SettingsLayout.horizontalMargin, vertical = 10.dp),
+            stats = listOf("${results.size} commands"),
+          )
+        }
+        item {
           AppTextField(
             value = query,
             onValueChange = { query = it },
             modifier = Modifier.fillMaxWidth().padding(horizontal = SettingsLayout.horizontalMargin, vertical = 8.dp),
             singleLine = true,
-            placeholder = { Text("Search tools, files, bookmarks or dialogue…") },
+            placeholder = { Text("Search tools, files, bookmarks or dialogue…", maxLines = 1, overflow = TextOverflow.Ellipsis, softWrap = false) },
           )
         }
         if (hits.isNotEmpty()) {
@@ -240,7 +279,7 @@ object CommandHubScreen : ScrollableSettingsScreen {
             border = OndaliraSurface.cardBorder(),
           ) {
             Row(
-              modifier = Modifier.fillMaxWidth().padding(14.dp),
+              modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
               verticalAlignment = Alignment.CenterVertically,
               horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
@@ -250,7 +289,7 @@ object CommandHubScreen : ScrollableSettingsScreen {
                 }
               }
               Column(modifier = Modifier.weight(1f)) {
-                Text(action.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                Text(action.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold)
                 Text(action.category, style = MaterialTheme.typography.labelSmall, color = cs.primary)
               }
               Icon(Icons.RoundedFilled.ChevronRight, null, Modifier.size(20.dp), tint = cs.onSurfaceVariant)

@@ -26,6 +26,9 @@ internal object CustomIconShortcut {
 
   fun savedColor(context: Context): Int = prefs(context).getInt("color", 0xFFC4F5E2.toInt())
 
+  /** Saved custom-gradient stops ("AARRGGBB,..."), blank when solid color is used. */
+  fun savedGradient(context: Context): String = prefs(context).getString("gradient", "") ?: ""
+
   fun savedMark(
     context: Context,
     fallback: IconMark,
@@ -46,7 +49,7 @@ internal object CustomIconShortcut {
       preferences.edit().putString("active_mode", "color").apply()
       return "color"
     }
-    return if (mode == "color") "color" else "preset"
+    return if (mode == "color" || mode == "gradient") mode else "preset"
   }
 
   fun saveApplied(
@@ -54,12 +57,14 @@ internal object CustomIconShortcut {
     mode: String,
     color: Int,
     mark: IconMark,
+    gradientStops: String = "",
   ) {
-    require(mode == "preset" || mode == "color")
+    require(mode == "preset" || mode == "color" || mode == "gradient")
     prefs(context)
       .edit()
       .putString("active_mode", mode)
       .putInt("color", color or 0xFF000000.toInt())
+      .putString("gradient", if (mode == "gradient") gradientStops else "")
       .putString("mark", mark.name)
       .apply()
   }
@@ -99,18 +104,60 @@ internal object CustomIconShortcut {
     }
   }
 
+  /** Icon over a user-built gradient background (diagonal, stops as picked). */
+  fun renderGradient(
+    context: Context,
+    stopColors: IntArray,
+    mark: IconMark,
+    size: Int = 432,
+  ): Bitmap? {
+    if (stopColors.size < 2) return render(context, stopColors.firstOrNull() ?: 0, mark, size)
+    val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(bitmap)
+    val paint =
+      android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        shader =
+          android.graphics.LinearGradient(
+            0f,
+            0f,
+            size.toFloat(),
+            size.toFloat(),
+            stopColors.map { it or 0xFF000000.toInt() }.toIntArray(),
+            null,
+            android.graphics.Shader.TileMode.CLAMP,
+          )
+      }
+    canvas.drawRect(0f, 0f, size.toFloat(), size.toFloat(), paint)
+    val foreground = ContextCompat.getDrawable(context, mark.layer)?.mutate() ?: return null
+    foreground.setBounds(0, 0, size, size)
+    foreground.draw(canvas)
+    return bitmap
+  }
+
+  /** Optional custom gradient shortcut, subject to launcher's pin confirmation. */
+  fun applyGradient(
+    context: Context,
+    stopColors: IntArray,
+    mark: IconMark,
+  ): Result = applyBitmap(context, renderGradient(context, stopColors, mark))
+
   /** Optional custom color shortcut, subject to launcher's pin confirmation. */
   fun apply(
     context: Context,
     color: Int,
     mark: IconMark,
+  ): Result = applyBitmap(context, render(context, color, mark))
+
+  private fun applyBitmap(
+    context: Context,
+    iconBitmap: Bitmap?,
   ): Result {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return Result.Unsupported
     val manager = context.getSystemService(ShortcutManager::class.java) ?: return Result.Unsupported
     val pinned = manager.pinnedShortcuts.firstOrNull { it.id == ID }
     if (pinned == null && !manager.isRequestPinShortcutSupported) return Result.Unsupported
     if (pinned?.isImmutable == true) return Result.Failed
-    val bitmap = render(context, color, mark) ?: return Result.Failed
+    val bitmap = iconBitmap ?: return Result.Failed
     val shortcut =
       ShortcutInfo
         .Builder(context, ID)

@@ -84,6 +84,8 @@ internal data class FloatingLyricsModel(
   val canControl: Boolean = false,
   val canPrevious: Boolean = false,
   val canNext: Boolean = false,
+  val shuffleEnabled: Boolean = false,
+  val canShuffle: Boolean = false,
   val canSeek: Boolean = false,
   val loading: Boolean = true,
   val errorMessage: String? = null,
@@ -102,6 +104,7 @@ internal class FloatingLyricsController(
   private val togglePlay: () -> Unit,
   private val previous: () -> Unit,
   private val next: () -> Unit,
+  private val toggleShuffle: () -> Unit,
   private val seek: (Long) -> Unit,
 ) {
   private data class Track(
@@ -228,7 +231,14 @@ internal class FloatingLyricsController(
                 // A finished song passes through IDLE before the next loads; keep the same pill meanwhile.
                 Waiting -> {
                   window?.update {
-                    it.copy(paused = true, canControl = false, canSeek = false, canPrevious = false, canNext = false)
+                    it.copy(
+                      paused = true,
+                      canControl = false,
+                      canSeek = false,
+                      canPrevious = false,
+                      canNext = false,
+                      canShuffle = false,
+                    )
                   }
                   delay(PLAYBACK_GAP_MS)
                   closeWindow()
@@ -303,6 +313,7 @@ internal class FloatingLyricsController(
         onTogglePlay = togglePlay,
         onPrevious = previous,
         onNext = next,
+        onToggleShuffle = toggleShuffle,
         onSeek = seek,
         onUnavailable = ::unavailable,
       )
@@ -592,6 +603,9 @@ internal class FloatingLyricsController(
                 extrapolationFrozen = clock?.extrapolationFrozen ?: current.extrapolationFrozen,
                 canPrevious = ready && PlaybackQueueReducer.peekPrevious(queue) != null,
                 canNext = ready && PlaybackQueueReducer.peekNext(queue) != null,
+                // Shuffle only for a real playlist, never an audiobook, as in the player.
+                shuffleEnabled = queue.shuffleEnabled,
+                canShuffle = ready && queue.isExplicitQueue && queue.currentItem?.audiobook == null,
                 lineIndex =
                   LyricsUtils.getActiveLineIndex(
                     current.lines,
@@ -615,11 +629,14 @@ internal class FloatingLyricsController(
     loading: Boolean = false,
     error: String? = null,
   ) {
+    // Estimated timings grade PLAIN (real sync must outrank them) but
+    // still carry stamps: the pill highlights/scrolls with them like
+    // the main lyrics view instead of freezing on static text.
     val lines =
       lyrics
         ?.synced
         .orEmpty()
-        .takeIf { lyrics?.timing() != LyricsTiming.PLAIN }
+        .takeIf { lyrics != null && (lyrics.timing() != LyricsTiming.PLAIN || lyrics.estimatedTiming) }
         .orEmpty()
     val plain =
       lyrics?.plain.orEmpty().ifEmpty {

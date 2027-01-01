@@ -2,6 +2,7 @@
 package app.gyrolet.mpvrx.ui.preferences
 
 import app.gyrolet.mpvrx.ui.theme.OndaliraControls
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -15,7 +16,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -25,7 +25,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -51,7 +50,6 @@ import app.gyrolet.mpvrx.ui.browser.LocalNavigationBarHeight
 import app.gyrolet.mpvrx.ui.browser.components.BrowserTopBar
 import app.gyrolet.mpvrx.ui.browser.jellyfin.JellyfinContent
 import app.gyrolet.mpvrx.ui.browser.jellyfin.JellyfinViewModel
-import app.gyrolet.mpvrx.ui.browser.networkstreaming.NetworkStreamingScreen
 import app.gyrolet.mpvrx.ui.utils.popSafely
 import app.gyrolet.mpvrx.ui.icons.AppIcon
 import app.gyrolet.mpvrx.ui.icons.Icon
@@ -361,9 +359,9 @@ object ToolsHubScreen : Screen {
                 shape = RoundedCornerShape(12.dp),
                 color =
                   if (sortMode != ToolsSortMode.POPULAR) {
-                    cs.primaryContainer.copy(alpha = 0.9f)
+                    cs.primaryContainer.copy(alpha = 1f)
                   } else {
-                    cs.surfaceContainerHigh.copy(alpha = 0.9f)
+                    cs.surfaceContainerHigh.copy(alpha = 1f)
                   },
                 border = OndaliraSurface.cardBorder(),
               ) {
@@ -380,7 +378,7 @@ object ToolsHubScreen : Screen {
             IconButton(onClick = { gridView = !gridView }) {
               Surface(
                 shape = RoundedCornerShape(12.dp),
-                color = cs.surfaceContainerHigh.copy(alpha = 0.9f),
+                color = cs.surfaceContainerHigh.copy(alpha = 1f),
                 border = OndaliraSurface.cardBorder(),
               ) {
                 Box(modifier = Modifier.size(36.dp), contentAlignment = Alignment.Center) {
@@ -398,17 +396,30 @@ object ToolsHubScreen : Screen {
       },
     ) { padding ->
       LazyColumn(
-        modifier = Modifier.fillMaxSize().padding(top = padding.calculateTopPadding()),
+        // Opaque page + clip: translucent cards over the previous tab read as
+        // ghost/double text while scrolling.
+        modifier =
+          Modifier.fillMaxSize().padding(top = padding.calculateTopPadding())
+            .background(OndaliraControls.pageColor()),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = navBottom + 24.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
       ) {
         item {
-          app.gyrolet.mpvrx.ui.browser.components.OndaliraSectionTitleRow(
-            title = "Tools",
-            icon = Icons.RoundedFilled.Tune,
-            iconTint = cs.primary,
-            modifier = Modifier.padding(horizontal = 0.dp),
-          )
+          Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            app.gyrolet.mpvrx.ui.browser.components.OndaliraSectionTitleRow(
+              title = "Tools",
+              icon = Icons.RoundedFilled.Tune,
+              iconTint = cs.primary,
+              modifier = Modifier.padding(horizontal = 0.dp),
+            )
+            Text(
+              text = "Convert, download, back up, share and tune playback — every tool works on-device.",
+              style = MaterialTheme.typography.bodyMedium,
+              color = cs.onSurfaceVariant,
+              maxLines = 2,
+              overflow = TextOverflow.Ellipsis,
+            )
+          }
         }
         item {
           PluginContributionHost("tools.top")
@@ -430,7 +441,7 @@ object ToolsHubScreen : Screen {
                 focusedBorderColor = cs.primary.copy(alpha = 0.55f),
                 unfocusedBorderColor = androidx.compose.ui.graphics.Color.Transparent,
               ),
-            placeholder = { Text("Search tools, backup, templates…") },
+            placeholder = { Text("Search tools, backup, templates…", maxLines = 1, overflow = TextOverflow.Ellipsis, softWrap = false) },
           )
         }
 
@@ -480,6 +491,9 @@ object ToolsHubScreen : Screen {
               text = "${filtered.size} ${if (filtered.size == 1) "tool" else "tools"}",
               style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
               color = cs.onSurfaceVariant,
+              maxLines = 1,
+              overflow = TextOverflow.Ellipsis,
+              modifier = Modifier.weight(1f),
             )
             Surface(
               shape = CircleShape,
@@ -509,7 +523,7 @@ object ToolsHubScreen : Screen {
         if (filtered.isEmpty()) {
           item {
             Surface(
-              shape = RoundedCornerShape(20.dp),
+              shape = RoundedCornerShape(18.dp),
               color = OndaliraSurface.cardColor(),
               border = OndaliraSurface.cardBorder(),
               modifier = Modifier.fillMaxWidth(),
@@ -518,7 +532,7 @@ object ToolsHubScreen : Screen {
                 "No tools match \"$query\". Try another keyword or tap All.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = cs.onSurfaceVariant,
-                modifier = Modifier.padding(20.dp),
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
               )
             }
           }
@@ -554,35 +568,35 @@ private fun ToolGridCard(
 ) {
   val cs = MaterialTheme.colorScheme
   val glass = app.gyrolet.mpvrx.ui.theme.LocalSoftGlassActive.current
-  val shape = MaterialTheme.shapes.large
-  val tint = cs.primary
+  val shape = RoundedCornerShape(18.dp)
   Surface(
-    modifier = modifier.heightIn(min = 72.dp).clip(shape).clickable(onClick = onClick),
+    modifier = modifier.clip(shape).clickable(onClick = onClick),
     shape = shape,
     color = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardColor(glass = glass),
     border = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardBorder(selected = false, glass = glass),
   ) {
-    Row(
-      modifier = Modifier.heightIn(min = 72.dp).padding(horizontal = 11.dp, vertical = 12.dp),
-      verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.spacedBy(10.dp),
+    Column(
+      modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+      verticalArrangement = Arrangement.spacedBy(9.dp),
     ) {
-      Surface(
-        shape = RoundedCornerShape(12.dp),
-        color = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.softAccentPillColor(tint, glass),
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
       ) {
-        Box(modifier = Modifier.size(34.dp), contentAlignment = Alignment.Center) {
-          Icon(item.icon, null, Modifier.size(20.dp), tint = tint)
-        }
+        ToolEmblem(icon = item.icon, accentKey = item.id + " " + item.category, size = 40.dp)
+        ToolInfoChip(text = item.category, accentKey = item.id)
       }
       Text(
         text = item.title,
         style = MaterialTheme.typography.titleSmall,
-        fontWeight = FontWeight.SemiBold,
+        fontWeight = FontWeight.ExtraBold,
         color = cs.onSurface,
-        maxLines = 3,
-        overflow = TextOverflow.Ellipsis,
-        modifier = Modifier.weight(1f),
+      )
+      Text(
+        text = item.summary,
+        style = MaterialTheme.typography.bodySmall,
+        color = cs.onSurfaceVariant,
       )
     }
   }
@@ -595,8 +609,7 @@ private fun ToolListCard(
 ) {
   val cs = MaterialTheme.colorScheme
   val glass = app.gyrolet.mpvrx.ui.theme.LocalSoftGlassActive.current
-  val shape = MaterialTheme.shapes.large
-  val tint = cs.primary
+  val shape = RoundedCornerShape(18.dp)
   Surface(
     modifier = Modifier.fillMaxWidth().clip(shape).clickable(onClick = onClick),
     shape = shape,
@@ -604,21 +617,24 @@ private fun ToolListCard(
     border = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardBorder(selected = false, glass = glass),
   ) {
     Row(
-      modifier = Modifier.fillMaxWidth().padding(14.dp),
+      modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
       verticalAlignment = Alignment.CenterVertically,
       horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-      Surface(
-        shape = RoundedCornerShape(12.dp),
-        color = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.softAccentPillColor(tint, glass),
-      ) {
-        Box(modifier = Modifier.size(42.dp), contentAlignment = Alignment.Center) {
-          Icon(item.icon, null, Modifier.size(21.dp), tint = tint)
-        }
-      }
-      Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(item.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = cs.onSurface)
-        Text(item.summary, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+      ToolEmblem(icon = item.icon, accentKey = item.id + " " + item.category, size = 40.dp)
+      Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Text(
+          item.title,
+          style = MaterialTheme.typography.titleSmall,
+          fontWeight = FontWeight.ExtraBold,
+          color = cs.onSurface,
+        )
+        Text(
+          item.summary,
+          style = MaterialTheme.typography.bodySmall,
+          color = cs.onSurfaceVariant,
+        )
+        ToolInfoChip(text = item.category, accentKey = item.id)
       }
       Icon(Icons.RoundedFilled.ChevronRight, null, Modifier.size(20.dp), tint = cs.onSurfaceVariant)
     }

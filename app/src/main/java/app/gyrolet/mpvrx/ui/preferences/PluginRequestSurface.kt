@@ -7,7 +7,12 @@ import android.net.Uri
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContract
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import app.gyrolet.mpvrx.presentation.components.AppAlertDialog as AlertDialog
+import app.gyrolet.mpvrx.presentation.components.AppBulletList
+import app.gyrolet.mpvrx.presentation.components.AppKeyValue
+import app.gyrolet.mpvrx.presentation.components.AppNotice
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -18,6 +23,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import app.gyrolet.mpvrx.ui.utils.LocalBackStack
 import app.gyrolet.mpvrx.ui.utils.navigateTo
 import kotlinx.coroutines.Dispatchers
@@ -118,12 +124,18 @@ internal fun PluginRequestSurface(includeNavigation: Boolean) {
   val destructive = request.kind == PluginPendingKind.LIBRARY_DELETE
   AlertDialog(
     onDismissRequest = { if (!busy) PluginPendingRequests.consume(request) },
-    title = { Text("Plugin request") },
+    title = { Text("Plugin Request") },
     text = {
-      Text(
-        "${request.pluginName} (${request.pluginId}) wants to:\n\n${request.describe()}" +
-          if (destructive) "\n\nThis cannot be undone." else "",
-      )
+      Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        AppKeyValue("Plugin", request.pluginName)
+        AppKeyValue("Plugin ID", request.pluginId, monospace = true)
+        AppBulletList("Wants to" to request.describe())
+        if (destructive) {
+          AppNotice("This cannot be undone.", error = true)
+        } else {
+          AppNotice("Nothing happens until you confirm.")
+        }
+      }
     },
     confirmButton = {
       TextButton(

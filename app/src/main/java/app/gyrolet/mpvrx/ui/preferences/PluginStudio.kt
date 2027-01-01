@@ -6,15 +6,19 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -27,14 +31,23 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import app.gyrolet.mpvrx.presentation.components.AppCodeBlock
+import app.gyrolet.mpvrx.presentation.components.AppFieldLabel
+import app.gyrolet.mpvrx.presentation.components.AppNotice
+import app.gyrolet.mpvrx.presentation.components.AppSecondaryText
+import app.gyrolet.mpvrx.presentation.components.AppStepHeader
 import app.gyrolet.mpvrx.presentation.components.AppTextField as OutlinedTextField
+import app.gyrolet.mpvrx.ui.icons.Icon
+import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.utils.LocalBackStack
+import app.gyrolet.mpvrx.ui.utils.LocalShowSettingsBackArrow
 import app.gyrolet.mpvrx.ui.utils.navigateTo
+import app.gyrolet.mpvrx.ui.utils.popSafely
 import java.io.ByteArrayOutputStream
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
@@ -48,7 +61,9 @@ import kotlinx.serialization.json.Json
  * Plugin Studio: no-code / low-code / code creation of real V2 bundles.
  *
  * No-code: pick an extension point, a declarative element type
- * (button/text/toggle/slider/card/list/dialog), colors, visibility rule and
+ * (PluginContributionTypes.ALL — incl. row/column/grid layouts, input,
+ * progress, divider and a full-screen page/tool built from child elements
+ * added in the child builder), colors, visibility rule and
  * a trigger/condition/action workflow of one or more steps — the generator
  * writes a real manifest + js-module entry. Low-code edits the generated JS
  * and the manifest JSON directly (parsed + host-validated before packing).
@@ -79,6 +94,14 @@ internal enum class StudioCondition(val label: String) {
   TITLE_CONTAINS("Title contains"),
   TOGGLE_ON("Only when toggle/slider value is on/high"),
 }
+
+/** One child element inside a Studio container/page/card/dialog design. */
+@Serializable
+internal data class StudioChild(
+  val type: String = "button",
+  val title: String = "Element",
+  val text: String = "",
+)
 
 /** One trigger/condition/action workflow step. */
 @Serializable
@@ -117,6 +140,10 @@ internal data class StudioSpec(
   val steps: List<StudioStep> = emptyList(),
   /** Low-code manifest JSON override; empty = generated manifest. */
   val customManifestJson: String = "",
+  /** Child elements for container/page/card/dialog element types. */
+  val children: List<StudioChild> = emptyList(),
+  /** Live data binding for text/progress elements; empty = static. */
+  val bind: String = "",
 )
 
 /** Persisted Studio draft (all three modes), restored on next open. */
@@ -143,6 +170,8 @@ internal data class StudioDraft(
   val confirmLabel: String = "",
   val steps: List<StudioStep> = emptyList(),
   val manifestJson: String = "",
+  val children: List<StudioChild> = emptyList(),
+  val bind: String = "",
 )
 
 internal object PluginStudioGenerator {
@@ -150,6 +179,11 @@ internal object PluginStudioGenerator {
   private val lenientJson = Json { ignoreUnknownKeys = true; encodeDefaults = true }
   private val idRegex = Regex("""^[a-z][a-z0-9._-]{2,79}$""")
   const val MAX_STEPS = 8
+  const val MAX_CHILDREN = 12
+
+  /** Leaf element types the no-code child builder can place in a design. */
+  val CHILD_TYPES =
+    listOf("button", "text", "toggle", "slider", "input", "progress", "divider")
 
   /** Workflow steps actually generated: [StudioSpec.steps] or the single step. */
   fun effectiveSteps(spec: StudioSpec): List<StudioStep> =
@@ -199,11 +233,38 @@ internal object PluginStudioGenerator {
     if (spec.elementType !in PluginContributionTypes.ALL) {
       return "Unknown element type"
     }
+    if (spec.elementType in setOf("row", "column", "grid", "page") &&
+      spec.children.isEmpty()
+    ) {
+      return "A ${spec.elementType} design needs at least one child element — add elements below"
+    }
+    if (spec.children.size > MAX_CHILDREN) {
+      return "Too many child elements (max $MAX_CHILDREN)"
+    }
+    spec.children.forEachIndexed { index, child ->
+      if (child.type !in CHILD_TYPES) {
+        return "Child ${index + 1}: unknown element type ${child.type}"
+      }
+      if (child.title.isBlank() && child.type != "divider") {
+        return "Child ${index + 1}: give the element a title"
+      }
+    }
     if (spec.elementType == "list" && spec.items.none { it.isNotBlank() }) {
       return "A list element needs at least one item (one per line)"
     }
     if (spec.items.size > PluginContributionTypes.MAX_ITEMS) {
       return "Too many items (max ${PluginContributionTypes.MAX_ITEMS})"
+    }
+    if (spec.bind !in PluginContributionTypes.BINDINGS) {
+      return "Unknown live binding: ${spec.bind}"
+    }
+    if (spec.bind.isNotEmpty() && spec.elementType !in setOf("text", "progress")) {
+      return "Live binding works on text/progress elements only"
+    }
+    if (spec.elementType == "progress" && spec.bind.isNotEmpty() &&
+      spec.bind != "playback.position"
+    ) {
+      return "A progress element binds to playback.position"
     }
     if (spec.visibility !in PluginContributionTypes.VISIBILITY) {
       return "Unknown visibility rule: ${spec.visibility}"
@@ -257,7 +318,12 @@ internal object PluginStudioGenerator {
         perms += "storage.private"
       }
     }
-    if (spec.elementType in setOf("toggle", "slider", "list")) perms += "storage.private"
+    if (spec.elementType in setOf("toggle", "slider", "list", "input")) {
+      perms += "storage.private"
+    }
+    if (spec.children.any { it.type in setOf("toggle", "slider", "input") }) {
+      perms += "storage.private"
+    }
     if (spec.eventId.isNotEmpty()) perms += "events.subscribe"
     if (spec.point == "player.panel") perms += "ui.panel"
     return perms.toList()
@@ -302,17 +368,47 @@ internal object PluginStudioGenerator {
               type = spec.elementType,
               title = spec.title.take(60),
               text = spec.text.take(500),
-              actionId = if (spec.elementType == "text") "" else "studio-action",
+              actionId =
+                if (spec.elementType in
+                  setOf("text", "progress", "divider", "row", "column", "grid", "page")
+                ) {
+                  ""
+                } else {
+                  "studio-action"
+                },
               colorHex = spec.colorHex.trim(),
               backgroundHex = spec.backgroundHex.trim(),
               minValue = 0.0,
               maxValue = 100.0,
-              initialValue = if (spec.elementType == "slider") 50.0 else 0.0,
+              initialValue =
+                if (spec.elementType in setOf("slider", "progress")) 50.0 else 0.0,
               id = "studio-element",
               items = spec.items.map { it.trim() }.filter { it.isNotEmpty() }
                 .map { it.take(120) },
               visibility = spec.visibility,
               confirmLabel = spec.confirmLabel.trim().take(24),
+              bind = spec.bind,
+              children =
+                if (spec.elementType in PluginContributionTypes.CONTAINERS) {
+                  spec.children.take(MAX_CHILDREN).map { child ->
+                    PluginContribution(
+                      point = spec.point,
+                      type = child.type,
+                      title = child.title.trim().take(60),
+                      text = child.text.trim().take(500),
+                      actionId =
+                        if (child.type in setOf("text", "progress", "divider")) {
+                          ""
+                        } else {
+                          "studio-action"
+                        },
+                      initialValue =
+                        if (child.type in setOf("slider", "progress")) 50.0 else 0.0,
+                    )
+                  }
+                } else {
+                  emptyList()
+                },
             ),
           )
         },
@@ -592,6 +688,7 @@ internal object PluginStudioGenerator {
 @Serializable
 internal data class PluginStudioScreen(val initialPoint: String = "") :
   ScrollableSettingsScreen {
+  @OptIn(ExperimentalLayoutApi::class)
   @Composable
   override fun Content() {
     val context = LocalContext.current
@@ -620,6 +717,8 @@ internal data class PluginStudioScreen(val initialPoint: String = "") :
     var confirmLabel by rememberSaveable { mutableStateOf("") }
     var manifestJson by rememberSaveable { mutableStateOf("") }
     var steps by remember { mutableStateOf<List<StudioStep>>(emptyList()) }
+    var children by remember { mutableStateOf<List<StudioChild>>(emptyList()) }
+    var bind by rememberSaveable { mutableStateOf("") }
     var status by remember { mutableStateOf("") }
     var testPositionSec by rememberSaveable { mutableStateOf("65") }
     var testTitle by rememberSaveable { mutableStateOf("Sample Movie") }
@@ -650,7 +749,7 @@ internal data class PluginStudioScreen(val initialPoint: String = "") :
         conditionLabel = conditionLabel, conditionValue = conditionValue,
         eventId = eventId, customSource = customSource, itemsText = itemsText,
         visibility = visibility, confirmLabel = confirmLabel, steps = steps,
-        manifestJson = manifestJson,
+        manifestJson = manifestJson, children = children, bind = bind,
       )
 
     fun applyDraft(d: StudioDraft) {
@@ -661,7 +760,7 @@ internal data class PluginStudioScreen(val initialPoint: String = "") :
       conditionLabel = d.conditionLabel; conditionValue = d.conditionValue
       eventId = d.eventId; customSource = d.customSource; itemsText = d.itemsText
       visibility = d.visibility; confirmLabel = d.confirmLabel; steps = d.steps
-      manifestJson = d.manifestJson
+      manifestJson = d.manifestJson; children = d.children; bind = d.bind
     }
 
     // Restore a saved draft once when the Studio opens.
@@ -698,6 +797,8 @@ internal data class PluginStudioScreen(val initialPoint: String = "") :
         confirmLabel = confirmLabel.trim(),
         steps = steps,
         customManifestJson = if (mode == "Low-code") manifestJson else "",
+        children = children,
+        bind = bind,
       )
 
     val exportLauncher =
@@ -804,16 +905,38 @@ internal data class PluginStudioScreen(val initialPoint: String = "") :
     }
 
     Column(
-      Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+      Modifier
+        .fillMaxSize()
+        .statusBarsPadding()
+        .verticalScroll(rememberScrollState())
+        .padding(start = SettingsLayout.horizontalMargin, end = SettingsLayout.horizontalMargin, top = 14.dp, bottom = 24.dp),
       verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-      Text("Plugin Studio", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-      Text(
-        "Build a real plugin without code, tweak the generated code/manifest, or write it " +
-          "yourself. It installs disabled — you review and enable it in Plugins. After " +
-          "installing, pin/move/reorder/hide its element from Plugin UI placement there.",
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+      Row(verticalAlignment = Alignment.CenterVertically) {
+        if (LocalShowSettingsBackArrow.current) {
+          IconButton(onClick = { stack.popSafely() }) {
+            Icon(
+              imageVector = Icons.RoundedFilled.ArrowBack,
+              contentDescription = "Back",
+              modifier = Modifier.size(24.dp),
+            )
+          }
+        }
+        Text(
+          "Plugin Studio",
+          style = app.gyrolet.mpvrx.ui.theme.OndaliraText.pageTitle,
+          color = MaterialTheme.colorScheme.onSurface,
+        )
+      }
+      AppSecondaryText(
+        "Follow the three steps below — no code needed. The plugin installs " +
+          "disabled; review and enable it under My Plugins.",
+      )
+      AppStepHeader(
+        step = 1,
+        total = 3,
+        title = "Name Your Plugin",
+        description = "Give it a name and ID, then pick where it appears.",
       )
       Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         listOf("No-code", "Low-code", "Code").forEach { option ->
@@ -839,7 +962,10 @@ internal data class PluginStudioScreen(val initialPoint: String = "") :
         pluginId, { pluginId = it }, label = { Text("Plugin ID (dev.you.name)") },
         modifier = Modifier.fillMaxWidth(),
       )
-      Text("Where should it appear?", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+      AppFieldLabel(
+        "Where should it appear?",
+        description = "Pick a place by its ID — or browse all IDs first.",
+      )
       Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         FilterChip(selected = eventId.isEmpty(), onClick = { eventId = "" }, label = { Text("UI element") })
         FilterChip(
@@ -852,31 +978,104 @@ internal data class PluginStudioScreen(val initialPoint: String = "") :
         }
       }
       if (eventId.isEmpty()) {
-        ExtensionPointRegistry.uiPoints.forEach { p ->
-          FilterChip(
-            selected = point == p.id,
-            onClick = { point = p.id },
-            label = { Text("${p.id} — ${p.location}") },
-          )
+        FlowRow(
+          horizontalArrangement = Arrangement.spacedBy(8.dp),
+          verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+          ExtensionPointRegistry.uiPoints.forEach { p ->
+            FilterChip(
+              selected = point == p.id,
+              onClick = { point = p.id },
+              label = { Text("${p.id} — ${p.location}", maxLines = 1) },
+            )
+          }
         }
-        Text("Element type", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-        PluginContributionTypes.ALL.sorted().chunked(4).forEach { rowTypes ->
-          Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            rowTypes.forEach { type ->
-              FilterChip(selected = elementType == type, onClick = { elementType = type }, label = { Text(type) })
+        AppStepHeader(
+          step = 2,
+          total = 3,
+          title = "Design Your Element",
+          description = "Choose the type, look and behaviour.",
+        )
+        AppFieldLabel("Element type")
+        FlowRow(
+          horizontalArrangement = Arrangement.spacedBy(8.dp),
+          verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+          PluginContributionTypes.ALL.sorted().forEach { type ->
+            FilterChip(
+              selected = elementType == type,
+              onClick = { elementType = type },
+              label = { Text(type, maxLines = 1) },
+            )
+          }
+        }
+        AppFieldLabel(
+          "Visibility",
+          description = "When the element is shown.",
+        )
+        FlowRow(
+          horizontalArrangement = Arrangement.spacedBy(8.dp),
+          verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+          PluginContributionTypes.VISIBILITY.sorted().forEach { rule ->
+            FilterChip(
+              selected = visibility == rule,
+              onClick = { visibility = rule },
+              label = { Text(rule, maxLines = 1) },
+            )
+          }
+        }
+        if (elementType in setOf("text", "progress")) {
+          AppFieldLabel(
+            "Live data",
+            description =
+              "Show real playback data, updated by the app itself. " +
+                "Progress follows the playback position.",
+          )
+          FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+          ) {
+            val bindOptions =
+              if (elementType == "progress") {
+                listOf("" to "Static value", "playback.position" to "Playback position")
+              } else {
+                listOf(
+                  "" to "Static text",
+                  "media.title" to "Now playing title",
+                  "playback.state" to "Playing / paused",
+                  "playback.position" to "Position / duration",
+                  "playback.percent" to "Percent played",
+                )
+              }
+            bindOptions.forEach { (value, label) ->
+              FilterChip(
+                selected = bind == value,
+                onClick = { bind = value },
+                label = { Text(label, maxLines = 1) },
+              )
             }
           }
         }
-        Text("Visibility", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-          PluginContributionTypes.VISIBILITY.sorted().forEach { rule ->
-            FilterChip(selected = visibility == rule, onClick = { visibility = rule }, label = { Text(rule) })
+      } else {
+        FlowRow(
+          horizontalArrangement = Arrangement.spacedBy(8.dp),
+          verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+          BundleActions.EVENT_ACTION_IDS.sorted().forEach { event ->
+            FilterChip(
+              selected = eventId == event,
+              onClick = { eventId = event },
+              label = { Text(event, maxLines = 1) },
+            )
           }
         }
-      } else {
-        BundleActions.EVENT_ACTION_IDS.sorted().forEach { event ->
-          FilterChip(selected = eventId == event, onClick = { eventId = event }, label = { Text(event) })
-        }
+        AppStepHeader(
+          step = 2,
+          total = 3,
+          title = "Design What It Does",
+          description = "What happens when the event fires.",
+        )
       }
       OutlinedTextField(title, { title = it }, label = { Text("Element title") }, modifier = Modifier.fillMaxWidth())
       OutlinedTextField(
@@ -905,6 +1104,89 @@ internal data class PluginStudioScreen(val initialPoint: String = "") :
           modifier = Modifier.fillMaxWidth(),
         )
       }
+      if (elementType in PluginContributionTypes.CONTAINERS) {
+        AppFieldLabel(
+          "Design your $elementType — add child elements",
+          description =
+            if (elementType == "page") {
+              "This becomes your own full-screen page/tool. Buttons, toggles, " +
+                "sliders and inputs inside run your function below."
+            } else {
+              "Child elements render inside this $elementType in order. " +
+                "Interactive children run your function below."
+            },
+        )
+        children.forEachIndexed { index, child ->
+          Surface(
+            shape = MaterialTheme.shapes.large,
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            modifier = Modifier.fillMaxWidth(),
+          ) {
+            Column(
+              Modifier.padding(14.dp),
+              verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+              Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+              ) {
+                Text(
+                  "Element ${index + 1}",
+                  style = app.gyrolet.mpvrx.ui.theme.OndaliraText.cardTitleSmall,
+                  color = MaterialTheme.colorScheme.onSurface,
+                )
+                OutlinedButton(
+                  onClick = {
+                    children = children.filterIndexed { i, _ -> i != index }
+                  },
+                ) { Text("Remove") }
+              }
+              FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+              ) {
+                PluginStudioGenerator.CHILD_TYPES.forEach { type ->
+                  FilterChip(
+                    selected = child.type == type,
+                    onClick = {
+                      children = children.mapIndexed { i, c ->
+                        if (i == index) c.copy(type = type) else c
+                      }
+                    },
+                    label = { Text(type, maxLines = 1) },
+                  )
+                }
+              }
+              OutlinedTextField(
+                child.title,
+                { value ->
+                  children = children.mapIndexed { i, c ->
+                    if (i == index) c.copy(title = value) else c
+                  }
+                },
+                label = { Text("Element title") },
+                modifier = Modifier.fillMaxWidth(),
+              )
+              OutlinedTextField(
+                child.text,
+                { value ->
+                  children = children.mapIndexed { i, c ->
+                    if (i == index) c.copy(text = value) else c
+                  }
+                },
+                label = { Text("Element text (optional)") },
+                modifier = Modifier.fillMaxWidth(),
+              )
+            }
+          }
+        }
+        if (children.size < PluginStudioGenerator.MAX_CHILDREN) {
+          OutlinedButton(
+            onClick = { children = children + StudioChild() },
+            modifier = Modifier.fillMaxWidth(),
+          ) { Text("Add element ${children.size + 1}") }
+        }
+      }
       Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedTextField(
           colorHex, { colorHex = it }, label = { Text("Text color #RRGGBB") },
@@ -918,17 +1200,22 @@ internal data class PluginStudioScreen(val initialPoint: String = "") :
 
       // Trigger/condition/action workflow: one step by default, add steps
       // to chain actions (each step's condition gates only that step).
-      Text(
-        "What should it do? (workflow)",
-        style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold,
+      AppFieldLabel(
+        "What should it do when tapped?",
+        description = "Pick one action, or chain workflow steps below.",
       )
       if (steps.isEmpty()) {
-        StudioFunction.entries.forEach { fn ->
-          FilterChip(
-            selected = functionLabel == fn.label,
-            onClick = { functionLabel = fn.label },
-            label = { Text(fn.label) },
-          )
+        FlowRow(
+          horizontalArrangement = Arrangement.spacedBy(8.dp),
+          verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+          StudioFunction.entries.forEach { fn ->
+            FilterChip(
+              selected = functionLabel == fn.label,
+              onClick = { functionLabel = fn.label },
+              label = { Text(fn.label, maxLines = 1) },
+            )
+          }
         }
         OutlinedTextField(
           message, { message = it }, label = { Text("Message / bookmark label") },
@@ -940,13 +1227,18 @@ internal data class PluginStudioScreen(val initialPoint: String = "") :
             modifier = Modifier.fillMaxWidth(),
           )
         }
-        Text("Condition", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-        StudioCondition.entries.forEach { condition ->
-          FilterChip(
-            selected = conditionLabel == condition.label,
-            onClick = { conditionLabel = condition.label },
-            label = { Text(condition.label) },
-          )
+        AppFieldLabel("Condition", description = "Only run when this is true.")
+        FlowRow(
+          horizontalArrangement = Arrangement.spacedBy(8.dp),
+          verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+          StudioCondition.entries.forEach { condition ->
+            FilterChip(
+              selected = conditionLabel == condition.label,
+              onClick = { conditionLabel = condition.label },
+              label = { Text(condition.label, maxLines = 1) },
+            )
+          }
         }
         if (conditionLabel != StudioCondition.NONE.label &&
           conditionLabel != StudioCondition.TOGGLE_ON.label
@@ -977,17 +1269,17 @@ internal data class PluginStudioScreen(val initialPoint: String = "") :
             modifier = Modifier.fillMaxWidth(),
           ) {
             Column(
-              Modifier.padding(12.dp),
-              verticalArrangement = Arrangement.spacedBy(8.dp),
+              Modifier.padding(14.dp),
+              verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
               Row(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
               ) {
                 Text(
-                  "Step ${index + 1}",
-                  style = MaterialTheme.typography.titleSmall,
-                  fontWeight = FontWeight.SemiBold,
+                  "Workflow step ${index + 1}",
+                  style = app.gyrolet.mpvrx.ui.theme.OndaliraText.cardTitleSmall,
+                  color = MaterialTheme.colorScheme.onSurface,
                 )
                 OutlinedButton(
                   onClick = {
@@ -996,16 +1288,21 @@ internal data class PluginStudioScreen(val initialPoint: String = "") :
                   },
                 ) { Text("Remove") }
               }
-              StudioFunction.entries.forEach { fn ->
-                FilterChip(
-                  selected = step.function == fn,
-                  onClick = {
-                    steps = steps.mapIndexed { i, s ->
-                      if (i == index) s.copy(function = fn) else s
-                    }
-                  },
-                  label = { Text(fn.label) },
-                )
+              FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+              ) {
+                StudioFunction.entries.forEach { fn ->
+                  FilterChip(
+                    selected = step.function == fn,
+                    onClick = {
+                      steps = steps.mapIndexed { i, s ->
+                        if (i == index) s.copy(function = fn) else s
+                      }
+                    },
+                    label = { Text(fn.label, maxLines = 1) },
+                  )
+                }
               }
               OutlinedTextField(
                 step.message,
@@ -1029,16 +1326,21 @@ internal data class PluginStudioScreen(val initialPoint: String = "") :
                   modifier = Modifier.fillMaxWidth(),
                 )
               }
-              StudioCondition.entries.forEach { condition ->
-                FilterChip(
-                  selected = step.condition == condition,
-                  onClick = {
-                    steps = steps.mapIndexed { i, s ->
-                      if (i == index) s.copy(condition = condition) else s
-                    }
-                  },
-                  label = { Text(condition.label) },
-                )
+              FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+              ) {
+                StudioCondition.entries.forEach { condition ->
+                  FilterChip(
+                    selected = step.condition == condition,
+                    onClick = {
+                      steps = steps.mapIndexed { i, s ->
+                        if (i == index) s.copy(condition = condition) else s
+                      }
+                    },
+                    label = { Text(condition.label, maxLines = 1) },
+                  )
+                }
               }
               if (step.condition != StudioCondition.NONE &&
                 step.condition != StudioCondition.TOGGLE_ON
@@ -1071,13 +1373,16 @@ internal data class PluginStudioScreen(val initialPoint: String = "") :
 
       // Live preview: the real host renderer, preview-only interactions.
       if (eventId.isEmpty()) {
-        Text("Live preview · $point", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+        AppFieldLabel(
+          "Live preview",
+          description = "Exactly how it will look at $point.",
+        )
         StudioElementPreview(spec())
       }
       if (mode == "Low-code") {
-        Text(
-          "Manifest JSON (low-code) — parsed and host-validated before packing",
-          style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold,
+        AppFieldLabel(
+          "Manifest JSON (low-code)",
+          description = "Parsed and host-validated before packing.",
         )
         OutlinedTextField(
           manifestJson, { manifestJson = it },
@@ -1094,12 +1399,19 @@ internal data class PluginStudioScreen(val initialPoint: String = "") :
         ) { Text("Regenerate manifest from form") }
       }
       if (mode != "No-code") {
-        Text(
-          if (mode == "Low-code") "Generated code — edit freely" else "Your entry code (index.mjs)",
-          style = MaterialTheme.typography.titleSmall,
-          fontWeight = FontWeight.SemiBold,
+        AppFieldLabel(
+          if (mode == "Low-code") "Generated code" else "Your entry code",
+          description =
+            if (mode == "Low-code") {
+              "Edit freely — it is validated before packing."
+            } else {
+              "index.mjs, written by you."
+            },
         )
-        Text("Templates (replace editor)", style = MaterialTheme.typography.labelLarge)
+        AppFieldLabel(
+          "Templates",
+          description = "Loading one replaces the editor content.",
+        )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
           PluginStudioGenerator.templates.keys.forEach { templateName ->
             FilterChip(
@@ -1146,20 +1458,21 @@ internal data class PluginStudioScreen(val initialPoint: String = "") :
           ) { Text("Redo") }
         }
       } else {
-        Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-          Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("Generated code preview", style = MaterialTheme.typography.labelLarge)
-            SelectionContainer {
-              Text(
-                PluginStudioGenerator.source(spec()),
-                style = MaterialTheme.typography.labelSmall,
-                fontFamily = FontFamily.Monospace,
-              )
-            }
-          }
-        }
+        AppCodeBlock(
+          title = "Generated code preview",
+          code = PluginStudioGenerator.source(spec()),
+          language = "JavaScript",
+        )
       }
 
+      AppStepHeader(
+        step = 3,
+        total = 3,
+        title = "Test It, Then Install",
+        description =
+          "Validate checks the plugin. Test run tries it safely without changing " +
+          "anything. Build & install adds it disabled — enable it under My Plugins.",
+      )
       // Validate + real sandbox dry-run test with fixture ctx.
       Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedTextField(
@@ -1218,7 +1531,13 @@ internal data class PluginStudioScreen(val initialPoint: String = "") :
         ) { Text("Export .vqp") }
       }
       if (status.isNotBlank()) {
-        Text(status, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodyMedium)
+        AppNotice(
+          status,
+          error =
+            status.contains("failed", ignoreCase = true) ||
+              status.contains("could not", ignoreCase = true) ||
+              status.startsWith("Problems:"),
+        )
       }
       Button(
         onClick = {
@@ -1273,11 +1592,11 @@ internal data class PluginStudioScreen(val initialPoint: String = "") :
           }
         },
         modifier = Modifier.fillMaxWidth(),
-      ) { Text("Build & install plugin") }
+      ) { Text("Build & install plugin (disabled)", fontWeight = FontWeight.Bold, maxLines = 1) }
       OutlinedButton(
         onClick = { stack.navigateTo(PluginsScreen) },
         modifier = Modifier.fillMaxWidth(),
-      ) { Text("Open Plugins to enable it") }
+      ) { Text("Open My Plugins to enable it", fontWeight = FontWeight.Bold, maxLines = 1) }
     }
   }
 }
@@ -1294,11 +1613,7 @@ private fun StudioElementPreview(spec: StudioSpec) {
       .getOrNull()
   val contribution = manifest?.contributions?.firstOrNull()
   if (manifest == null || contribution == null) {
-    Text(
-      "Preview unavailable until the form is valid.",
-      style = MaterialTheme.typography.bodySmall,
-      color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
+    AppNotice("Preview unavailable until the form is valid.")
     return
   }
   PluginContributionElement(

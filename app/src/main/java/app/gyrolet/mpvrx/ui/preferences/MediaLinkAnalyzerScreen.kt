@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.gyrolet.mpvrx.ui.preferences
 
+import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.theme.OndaliraControls
 import app.gyrolet.mpvrx.ui.theme.AppShapeScale
 import android.content.ClipData
@@ -11,6 +12,7 @@ import android.net.Uri
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -21,6 +23,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
@@ -180,19 +183,29 @@ object MediaLinkAnalyzerScreen : ScrollableSettingsScreen {
         verticalArrangement = Arrangement.spacedBy(10.dp),
       ) {
         item {
+          ToolHero(
+            icon = Icons.RoundedFilled.Language,
+            title = "Safe Link Analyzer",
+            summary = "Paste links to strip trackers, check quality and queue only what you trust.",
+            category = "Downloads · Safety",
+            accentKey = "link analyzer",
+            modifier = Modifier.padding(horizontal = SettingsLayout.horizontalMargin, vertical = 10.dp),
+          )
+        }
+        item {
           Surface(
-            shape = RoundedCornerShape(22.dp),
+            shape = RoundedCornerShape(18.dp),
             color = OndaliraSurface.cardColor(),
             border = BorderStroke(1.dp, cs.primary.copy(alpha = 0.42f)),
             modifier = Modifier.fillMaxWidth().padding(horizontal = SettingsLayout.horizontalMargin, vertical = 10.dp),
           ) {
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
               Text("BATCH / SINGLE LINK INSPECTOR", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.ExtraBold, color = cs.primary)
               AppTextField(
                 value = batchInput,
                 onValueChange = { batchInput = it },
                 modifier = Modifier.fillMaxWidth(),
-                placeholder = { Text("Paste one or more https:// links (one per line)") },
+                placeholder = { Text("Paste one or more https:// links (one per line)", maxLines = 1, overflow = TextOverflow.Ellipsis, softWrap = false) },
                 maxLines = 5,
               )
               Row(
@@ -202,7 +215,7 @@ object MediaLinkAnalyzerScreen : ScrollableSettingsScreen {
                 listOf("best_video" to "Best", "data_saver" to "480p", "audio_only" to "Audio", "compat_mp4" to "MP4").forEach { (id, label) ->
                   FilterChip(
                     colors = OndaliraControls.filterColors(),
-                    shape = AppShapeScale.medium,
+                    shape = CircleShape,
                     selected = selectedPresetId == id,
                     onClick = { selectedPresetId = id },
                     label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
@@ -217,14 +230,15 @@ object MediaLinkAnalyzerScreen : ScrollableSettingsScreen {
               val valid = analyzed.filter { it.valid }.map { it.cleaned }.distinct()
               if (valid.size > 1) {
                 Button(
-                  shape = AppShapeScale.large,
+                  shape = RoundedCornerShape(50),
+                  contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
                   onClick = {
                     downloadSelectors = chosenSelectors.toMap()
                     downloadInput = valid.joinToString("\n")
                   },
                   modifier = Modifier.fillMaxWidth(),
                 ) {
-                  Text("Review ${valid.size} downloads")
+                  Text("Review ${valid.size} downloads", maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
               }
             }
@@ -283,6 +297,7 @@ object MediaLinkAnalyzerScreen : ScrollableSettingsScreen {
                     },
                     enabled = probingUrl == null,
                     shape = RoundedCornerShape(50),
+                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
                     modifier = Modifier.fillMaxWidth(),
                   ) { Text(if (probingUrl == link.cleaned) "Analyzing streams…" else "Analyze Streams / Tracks") }
 
@@ -311,7 +326,8 @@ object MediaLinkAnalyzerScreen : ScrollableSettingsScreen {
                         }
                       }
                       Button(
-                        shape = AppShapeScale.large,
+                        shape = RoundedCornerShape(50),
+                        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
                         onClick = {
                           val chosenUrls = checked.toList()
                           if (chosenUrls.isNotEmpty()) {
@@ -337,7 +353,8 @@ object MediaLinkAnalyzerScreen : ScrollableSettingsScreen {
                   }
 
                   Button(
-                    shape = AppShapeScale.large,
+                    shape = RoundedCornerShape(50),
+                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
                     onClick = {
                       downloadSelectors = chosenSelectors.toMap()
                       downloadInput = link.cleaned
@@ -356,6 +373,7 @@ object MediaLinkAnalyzerScreen : ScrollableSettingsScreen {
                           }
                       },
                       shape = RoundedCornerShape(50),
+                      contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
                     ) { Text("Play Now") }
                     OutlinedButton(
                       onClick = {
@@ -364,6 +382,7 @@ object MediaLinkAnalyzerScreen : ScrollableSettingsScreen {
                         AppToast.makeText(context, "Cleaned link copied", AppToast.LENGTH_SHORT).show()
                       },
                       shape = RoundedCornerShape(50),
+                      contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
                     ) { Text("Copy Clean") }
                   }
                 }

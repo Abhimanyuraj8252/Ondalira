@@ -1011,7 +1011,6 @@ private fun StatCounterChip(
       Text(
         text = label,
         style = MaterialTheme.typography.labelSmall,
-        fontSize = 10.sp,
         fontWeight = FontWeight.SemiBold,
         color = contentColor.copy(alpha = 0.85f),
         maxLines = 1,
@@ -1209,7 +1208,6 @@ private fun CodecDetailCard(
               Text(
                 text = codec.mediaType.name,
                 style = MaterialTheme.typography.labelSmall,
-                fontSize = 10.sp,
                 fontWeight = FontWeight.Black,
                 color =
                   if (codec.mediaType == CodecMediaType.VIDEO) {

@@ -10,6 +10,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -21,6 +22,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -210,13 +212,24 @@ object DownloadTemplatesScreen : ScrollableSettingsScreen {
           modifier = Modifier.fillMaxSize().settingsScaffoldPadding(padding),
         ) {
           item {
+            ToolHero(
+              icon = Icons.RoundedFilled.Download,
+              title = "Download Templates",
+              summary = "Seal-style presets and naming rules so every download lands clean and consistent.",
+              category = "Downloads",
+              accentKey = "download templates",
+              modifier = Modifier.padding(horizontal = SettingsLayout.horizontalMargin, vertical = 10.dp),
+              stats = listOf("${customTemplates.size} custom", "${subscriptions.size} subscriptions"),
+            )
+          }
+          item {
             Surface(
-              shape = RoundedCornerShape(22.dp),
+              shape = RoundedCornerShape(18.dp),
               color = OndaliraSurface.cardColor(),
               border = BorderStroke(1.dp, cs.primary.copy(alpha = 0.42f)),
               modifier = Modifier.fillMaxWidth().padding(horizontal = SettingsLayout.horizontalMargin, vertical = 10.dp),
             ) {
-              Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+              Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("SAFE NAMING TEMPLATE", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.ExtraBold, color = cs.primary)
                 AppTextField(
                   value = namingRule,
@@ -235,7 +248,7 @@ object DownloadTemplatesScreen : ScrollableSettingsScreen {
                   DownloadTemplatePresets.safeNamingTokens.take(3).forEach { token ->
                     FilterChip(
                       colors = OndaliraControls.filterColors(),
-                      shape = AppShapeScale.medium,
+                      shape = CircleShape,
                       selected = false,
                       onClick = {
                         namingRule = "$namingRule $token".trim().take(120)
@@ -255,11 +268,12 @@ object DownloadTemplatesScreen : ScrollableSettingsScreen {
                       editorOpen = true
                     },
                     shape = RoundedCornerShape(50),
+                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
                     modifier = Modifier.weight(1f),
                   ) {
                     Icon(Icons.RoundedFilled.Add, null, Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("New Template")
+                    Text("New Template", maxLines = 2, overflow = TextOverflow.Ellipsis)
                   }
                   OutlinedButton(
                     onClick = {
@@ -268,6 +282,7 @@ object DownloadTemplatesScreen : ScrollableSettingsScreen {
                       AppToast.makeText(context, "Active options copied", AppToast.LENGTH_SHORT).show()
                     },
                     shape = RoundedCornerShape(50),
+                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
                     modifier = Modifier.weight(1f),
                   ) { Text("Copy Active") }
                 }
@@ -278,12 +293,12 @@ object DownloadTemplatesScreen : ScrollableSettingsScreen {
           item { PreferenceSectionHeader(title = "Scheduled Subscriptions (HTTPS)") }
           item {
             Surface(
-              shape = RoundedCornerShape(20.dp),
+              shape = RoundedCornerShape(18.dp),
               color = OndaliraSurface.cardColor(),
               border = OndaliraSurface.cardBorder(),
               modifier = Modifier.fillMaxWidth().padding(horizontal = SettingsLayout.horizontalMargin, vertical = 6.dp),
             ) {
-              Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+              Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(
                   modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                   horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -291,7 +306,7 @@ object DownloadTemplatesScreen : ScrollableSettingsScreen {
                   SubscriptionSchedule.entries.forEach { sched ->
                     FilterChip(
                       colors = OndaliraControls.filterColors(),
-                      shape = AppShapeScale.medium,
+                      shape = CircleShape,
                       selected = subSchedule == sched,
                       onClick = {
                         subSchedule = sched
@@ -319,14 +334,14 @@ object DownloadTemplatesScreen : ScrollableSettingsScreen {
                 AppTextField(
                   value = subLabel,
                   onValueChange = { subLabel = it.take(60) },
-                  label = { Text("Source label") },
+                  label = { Text("Source label", maxLines = 1, overflow = TextOverflow.Ellipsis, softWrap = false) },
                   singleLine = true,
                   modifier = Modifier.fillMaxWidth(),
                 )
                 AppTextField(
                   value = subUrl,
                   onValueChange = { subUrl = it.trim().take(256) },
-                  label = { Text("HTTPS feed / channel URL") },
+                  label = { Text("HTTPS feed / channel URL", maxLines = 1, overflow = TextOverflow.Ellipsis, softWrap = false) },
                   singleLine = true,
                   modifier = Modifier.fillMaxWidth(),
                 )
@@ -337,7 +352,7 @@ object DownloadTemplatesScreen : ScrollableSettingsScreen {
                   listOf("best_video" to "Best", "data_saver" to "480p", "audio_only" to "Audio", "compat_mp4" to "MP4").forEach { (id, label) ->
                     FilterChip(
                       colors = OndaliraControls.filterColors(),
-                      shape = AppShapeScale.medium,
+                      shape = CircleShape,
                       selected = subPreset == id,
                       onClick = { subPreset = id },
                       label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
@@ -381,6 +396,7 @@ object DownloadTemplatesScreen : ScrollableSettingsScreen {
                     },
                     enabled = subUrl.isNotBlank(),
                     shape = RoundedCornerShape(50),
+                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
                     modifier = Modifier.weight(1f),
                   ) { Text("Add Source") }
                   OutlinedButton(
@@ -402,6 +418,7 @@ object DownloadTemplatesScreen : ScrollableSettingsScreen {
                     },
                     enabled = subscriptions.isNotEmpty() && !pollingSubs,
                     shape = RoundedCornerShape(50),
+                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
                     modifier = Modifier.weight(1f),
                   ) { Text(if (pollingSubs) "Polling…" else "Poll Now") }
                 }
@@ -413,6 +430,7 @@ object DownloadTemplatesScreen : ScrollableSettingsScreen {
                   },
                   enabled = subscriptions.isNotEmpty(),
                   shape = RoundedCornerShape(50),
+                  contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
                   modifier = Modifier.fillMaxWidth(),
                 ) { Text("Export Credential-Free JSON") }
                 subscriptions.forEach { sub ->
@@ -479,6 +497,7 @@ object DownloadTemplatesScreen : ScrollableSettingsScreen {
                       AppToast.makeText(context, "Template cloned", AppToast.LENGTH_SHORT).show()
                     },
                     shape = RoundedCornerShape(50),
+                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
                   ) { Text("Clone") }
                 }
               }
@@ -495,12 +514,12 @@ object DownloadTemplatesScreen : ScrollableSettingsScreen {
         title = { Text("Create yt-dlp Template") },
         text = {
           Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            AppTextField(editName, { editName = it.take(48) }, label = { Text("Name") }, singleLine = true)
-            AppTextField(editDesc, { editDesc = it.take(120) }, label = { Text("Description") }, singleLine = true)
+            AppTextField(editName, { editName = it.take(48) }, label = { Text("Name", maxLines = 1, overflow = TextOverflow.Ellipsis, softWrap = false) }, singleLine = true)
+            AppTextField(editDesc, { editDesc = it.take(120) }, label = { Text("Description", maxLines = 1, overflow = TextOverflow.Ellipsis, softWrap = false) }, singleLine = true)
             AppTextField(
               editRaw,
               { editRaw = it.take(400) },
-              label = { Text("Safe options (key=value,...)") },
+              label = { Text("Safe options (key=value,...)", maxLines = 1, overflow = TextOverflow.Ellipsis, softWrap = false) },
               maxLines = 4,
             )
             Text("Shell characters (` ; $ | &) are stripped automatically for safety.", style = MaterialTheme.typography.labelSmall)

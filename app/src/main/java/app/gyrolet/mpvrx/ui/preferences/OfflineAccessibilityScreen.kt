@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package app.gyrolet.mpvrx.ui.preferences
 
+import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.theme.OndaliraControls
 import android.content.Context
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -84,13 +86,24 @@ object OfflineAccessibilityScreen : ScrollableSettingsScreen {
           modifier = Modifier.fillMaxSize().settingsScaffoldPadding(padding),
         ) {
           item {
+            ToolHero(
+              icon = Icons.RoundedFilled.Visibility,
+              title = "Accessibility Tools",
+              summary = "High-contrast captions, clearer dialogue and handedness controls, all offline.",
+              category = "Media · Access",
+              accentKey = "accessibility captions",
+              modifier = Modifier.padding(horizontal = SettingsLayout.horizontalMargin, vertical = 10.dp),
+              stats = listOf(if (highContrastActive) "High-contrast on" else "Standard captions"),
+            )
+          }
+          item {
             Surface(
-              shape = RoundedCornerShape(22.dp),
+              shape = RoundedCornerShape(18.dp),
               color = OndaliraSurface.cardColor(),
               border = BorderStroke(1.dp, cs.primary.copy(alpha = 0.42f)),
               modifier = Modifier.fillMaxWidth().padding(horizontal = SettingsLayout.horizontalMargin, vertical = 10.dp),
             ) {
-              Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+              Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("ASSISTIVE PRESET", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.ExtraBold, color = cs.primary)
                 Text("High-Contrast Captions", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Text(
@@ -112,6 +125,7 @@ object OfflineAccessibilityScreen : ScrollableSettingsScreen {
                       AppToast.makeText(context, "High-contrast captions enabled", AppToast.LENGTH_SHORT).show()
                     },
                     shape = RoundedCornerShape(50),
+                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
                     modifier = Modifier.weight(1f),
                   ) { Text(if (highContrastActive) "Re-apply" else "Enable") }
                   OutlinedButton(
@@ -126,6 +140,7 @@ object OfflineAccessibilityScreen : ScrollableSettingsScreen {
                       AppToast.makeText(context, "Captions reset to standard", AppToast.LENGTH_SHORT).show()
                     },
                     shape = RoundedCornerShape(50),
+                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
                     modifier = Modifier.weight(1f),
                   ) { Text("Standard") }
                 }
@@ -183,7 +198,7 @@ object OfflineAccessibilityScreen : ScrollableSettingsScreen {
                 title = { Text("Precise Seeking") },
                 summary = { Text("Accurate frame-level jumps instead of coarse keyframes") },
               )
-              Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+              Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
                   "Horizontal Seek Sensitivity: ${"%.2f".format(swipeSensitivity)}",
                   style = MaterialTheme.typography.titleSmall,

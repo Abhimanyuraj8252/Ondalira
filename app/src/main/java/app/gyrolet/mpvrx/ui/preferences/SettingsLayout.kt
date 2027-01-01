@@ -34,13 +34,21 @@ import androidx.compose.ui.unit.dp
  *   sheet already provides its own outer padding.
  */
 internal object SettingsLayout {
-  val horizontalMargin: Dp = 16.dp
+  val horizontalMargin: Dp = 14.dp
   val panelHorizontalMargin: Dp = 8.dp
-  val sectionHeaderTop: Dp = 16.dp
+  val sectionHeaderTop: Dp = 20.dp
   val sectionHeaderBottom: Dp = 8.dp
   val cardVerticalPadding: Dp = 4.dp
-  val rowHorizontalPadding: Dp = 16.dp
+  val rowHorizontalPadding: Dp = 14.dp
   val rowVerticalPadding: Dp = 12.dp
-  val iconCorner: Dp = 11.dp
+  val iconCorner: Dp = 13.dp
   val iconShape = RoundedCornerShape(iconCorner)
+  /** Corner of every grouped settings card (inner pages and two-pane root groups). */
+  val cardCorner: Dp = 18.dp
+  val cardShape = RoundedCornerShape(cardCorner)
+  /** Corner of the compact root preference tiles. */
+  val tileCorner: Dp = 16.dp
+  val tileShape = RoundedCornerShape(tileCorner)
+  /** Gap between root tiles and between neighbouring grouped cards. */
+  val gridGap: Dp = 8.dp
 }

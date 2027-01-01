@@ -11,8 +11,11 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.OptIn
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -308,30 +311,34 @@ object ShortVideoFeedScreen : ScrollableSettingsScreen {
           contentAlignment = Alignment.Center,
         ) {
           Surface(
-            shape = MaterialTheme.shapes.extraLarge,
+            shape = RoundedCornerShape(18.dp),
             color = OndaliraSurface.cardColor(),
             border = BorderStroke(1.dp, cs.primary.copy(alpha = 0.42f)),
             modifier = Modifier.fillMaxWidth(),
           ) {
             Column(
-              modifier = Modifier.padding(24.dp),
+              modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
               verticalArrangement = Arrangement.spacedBy(12.dp),
               horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-              Surface(shape = RoundedCornerShape(16.dp), color = cs.primaryContainer) {
-                Box(modifier = Modifier.size(56.dp), contentAlignment = Alignment.Center) {
-                  Icon(Icons.RoundedFilled.Slideshow, null, Modifier.size(30.dp), tint = cs.onPrimaryContainer)
-                }
-              }
-              Text("Local Vertical Reels Feed", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+              ToolEmblem(icon = Icons.RoundedFilled.Slideshow, accentKey = "reels video", size = 64.dp)
+              ToolInfoChip(text = "Media · Vertical feed", accentKey = "reels")
+              Text(
+                "Local Vertical Reels Feed",
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.ExtraBold,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+              )
               Text(
                 "Pick individual clips or an entire folder to swipe vertically in a single-player feed. Dot-files, .nomedia folders, excluded folders, Secure Vault clips, and items outside the Kids allow-list are automatically excluded.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = cs.onSurfaceVariant,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
               )
               Button(
                 onClick = { folderPicker.launch(null) },
                 shape = RoundedCornerShape(50),
+                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
                 modifier = Modifier.fillMaxWidth(),
               ) {
                 Icon(Icons.RoundedFilled.Folder, null, Modifier.size(18.dp))
@@ -341,6 +348,7 @@ object ShortVideoFeedScreen : ScrollableSettingsScreen {
               OutlinedButton(
                 onClick = { picker.launch(arrayOf("video/*")) },
                 shape = RoundedCornerShape(50),
+                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
                 modifier = Modifier.fillMaxWidth(),
               ) {
                 Icon(Icons.RoundedFilled.Add, null, Modifier.size(18.dp))
@@ -426,7 +434,7 @@ object ShortVideoFeedScreen : ScrollableSettingsScreen {
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                   )
-                  Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                  Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     ReelPill(if (muted) "Unmute" else "Mute") { muted = !muted }
                     ReelPill(if (looping) "Loop On" else "Loop Off") { looping = !looping }
                     ReelPill("${speed}×") {
@@ -443,15 +451,17 @@ object ShortVideoFeedScreen : ScrollableSettingsScreen {
                       }
                     }
                   }
-                  Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                  Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(
                       onClick = { folderPicker.launch(null) },
                       shape = RoundedCornerShape(50),
+                      contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
                       border = BorderStroke(1.dp, Color.White.copy(alpha = 0.45f)),
                     ) { Text("Folder", color = Color.White) }
                     OutlinedButton(
                       onClick = { picker.launch(arrayOf("video/*")) },
                       shape = RoundedCornerShape(50),
+                      contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
                       border = BorderStroke(1.dp, Color.White.copy(alpha = 0.45f)),
                     ) { Text("Clips", color = Color.White) }
                     Button(
@@ -467,6 +477,7 @@ object ShortVideoFeedScreen : ScrollableSettingsScreen {
                           }
                       },
                       shape = RoundedCornerShape(50),
+                      contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
                     ) { Text("Full Player") }
                   }
                 }
@@ -504,6 +515,9 @@ private fun ReelPill(label: String, onClick: () -> Unit) {
       style = MaterialTheme.typography.labelMedium,
       fontWeight = FontWeight.SemiBold,
       color = Color.White,
+      maxLines = 1,
+      overflow = TextOverflow.Ellipsis,
+      softWrap = false,
       modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
     )
   }

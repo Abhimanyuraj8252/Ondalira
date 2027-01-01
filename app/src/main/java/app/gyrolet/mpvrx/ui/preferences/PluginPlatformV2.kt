@@ -102,6 +102,13 @@ data class InstalledBundleV2(
    * granting a scope in Plugins is the consent and clears this list.
    */
   val pendingConsent: List<String> = emptyList(),
+  /**
+   * Declared permissions the user individually revoked in Plugins
+   * (per-permission control on top of [grantScope]). The broker denies
+   * these even when the scope grants; revoking player.read/ui.action
+   * hides the plugin's UI and blocks execution until re-allowed.
+   */
+  val deniedPermissions: List<String> = emptyList(),
 )
 
 @Serializable
@@ -565,6 +572,12 @@ object PluginBundleV2Store {
             else -> null
           },
         pendingConsent = plan.pendingConsent,
+        // Per-permission revokes survive an update for permissions the new
+        // version still declares; newly added permissions are never in this
+        // list (they go through pendingConsent instead).
+        deniedPermissions =
+          existing?.deniedPermissions.orEmpty()
+            .filter { it in bundle.manifest.permissions },
       )
     val next = listOf(record) + all(context).filterNot { it.manifest.id == bundle.manifest.id }
     saveAll(context, next)
