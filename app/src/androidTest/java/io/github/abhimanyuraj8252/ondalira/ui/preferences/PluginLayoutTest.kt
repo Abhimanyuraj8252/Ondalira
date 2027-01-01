@@ -255,6 +255,9 @@ class PluginLayoutTest {
       capture("charts")
       test.runOnMainSync { page.value = "filters" }
       find(".nomedia off")
+      // Library filters starts collapsed (owner order: every secondary section
+      // closed on open), so expand it before reaching the switches inside.
+      click("Library filters")
       click("Show .nomedia")
       find("Dot files off · .nomedia on")
       click("Show hidden folders and files")
