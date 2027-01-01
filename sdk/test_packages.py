@@ -175,7 +175,7 @@ print('PASS general V2 bundle validate/pack mirrors host rules')
 # Extension-point catalog: docs/PLUGIN_SYSTEM.md lists every registry ID;
 # README only links to it (no giant table in README).
 import re
-registry = (root.parent/'app/src/main/java/app/gyrolet/mpvrx/ui/preferences/ExtensionPoints.kt').read_text(encoding='utf-8')
+registry = (root.parent/'app/src/main/java/io/github/abhimanyuraj8252/ondalira/ui/preferences/ExtensionPoints.kt').read_text(encoding='utf-8')
 ids = re.findall(r'ExtensionPoint\(\s*"([^"]+)",', registry)
 assert len(ids) >= 40 and len(ids) == len(set(ids)), ids
 docs_page = (root.parent/'docs/PLUGIN_SYSTEM.md').read_text(encoding='utf-8')

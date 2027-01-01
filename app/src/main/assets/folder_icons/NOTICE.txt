@@ -2,7 +2,7 @@ Folder icon artwork
 
 These SVG files are drawn, tinted and faded, over the folder icon of folders
 with a common name (Download, DCIM, Movies, WhatsApp, Telegram and so on).
-They are third-party artwork and are not covered by the mpvRx artwork license.
+They are third-party artwork and are not covered by the Ondalira artwork license.
 
 Material Symbols (Rounded, filled)
   alarm, android, bluetooth, camera (photo_camera), compress, description,

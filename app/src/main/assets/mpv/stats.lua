@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: GPL-2.0-or-later
 -- mpv master after v0.42.0: https://github.com/mpv-player/mpv/blob/d11ffba253def00b5172c4b8b47e6b2eb765cae1/player/lua/stats.lua
 -- FongMi additions: https://github.com/FongMi/mpv/blob/89fd62b025ea20813a190be6d42fef1a1910f8a4/player/lua/stats.lua
--- mpvRx adds explicit page selection and acknowledged console/overlay coordination.
+-- Ondalira adds explicit page selection and acknowledged console/overlay coordination.
 -- Display some stats.
 --
 -- Please consult the readme for information about usage and configuration:
@@ -17,7 +17,7 @@ local input = require 'mp.input'
 local labels = {}
 local case_fold = {}
 
--- The English source is also the fallback when the script runs outside mpvRx.
+-- The English source is also the fallback when the script runs outside Ondalira.
 local function tr(text)
     return labels[text] or text
 end
@@ -2759,7 +2759,7 @@ mp.observe_property("user-data/mpvrx/statistics-android", "native", function(_, 
     android_stats = data
 end)
 
-mp.register_script_message("mpvrx-stats-scroll", function(delta)
+mp.register_script_message("ondalira-stats-scroll", function(delta)
     delta = tonumber(delta)
     if not delta or delta == 0 or delta ~= math.floor(delta) then
         mp.msg.error("Invalid statistics scroll delta")

@@ -1,244 +1,244 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- One system splash per launcher icon pair: the icon's background behind its logo. Android 13+ applies the
-         one for the chosen icon through LauncherIconManager; older versions keep Theme.mpvrx.Splash. -->
-    <style name="Theme.mpvrx.Splash.BlackSolid">
+         one for the chosen icon through LauncherIconManager; older versions keep Theme.ondalira.Splash. -->
+    <style name="Theme.ondalira.Splash.BlackSolid">
         <item name="windowSplashScreenAnimatedIcon">@mipmap/ondalira</item>
         <item name="windowSplashScreenBackground">@color/splash_background</item>
     </style>
-    <style name="Theme.mpvrx.Splash.BlackGradient">
+    <style name="Theme.ondalira.Splash.BlackGradient">
         <item name="windowSplashScreenAnimatedIcon">@mipmap/ondalira</item>
         <item name="windowSplashScreenBackground">@color/splash_background</item>
     </style>
-    <style name="Theme.mpvrx.Splash.BlackWhite">
+    <style name="Theme.ondalira.Splash.BlackWhite">
         <item name="windowSplashScreenAnimatedIcon">@mipmap/ondalira</item>
         <item name="windowSplashScreenBackground">@color/splash_background</item>
     </style>
-    <style name="Theme.mpvrx.Splash.WhiteSolid">
+    <style name="Theme.ondalira.Splash.WhiteSolid">
         <item name="windowSplashScreenAnimatedIcon">@mipmap/ondalira</item>
         <item name="windowSplashScreenBackground">@color/icon_bg_white</item>
     </style>
-    <style name="Theme.mpvrx.Splash.WhiteGradient">
+    <style name="Theme.ondalira.Splash.WhiteGradient">
         <item name="windowSplashScreenAnimatedIcon">@mipmap/ondalira</item>
         <item name="windowSplashScreenBackground">@color/icon_bg_white</item>
     </style>
-    <style name="Theme.mpvrx.Splash.WhiteBlack">
+    <style name="Theme.ondalira.Splash.WhiteBlack">
         <item name="windowSplashScreenAnimatedIcon">@mipmap/ondalira</item>
         <item name="windowSplashScreenBackground">@color/icon_bg_white</item>
     </style>
-    <style name="Theme.mpvrx.Splash.CharcoalSolid">
+    <style name="Theme.ondalira.Splash.CharcoalSolid">
         <item name="windowSplashScreenAnimatedIcon">@mipmap/ondalira</item>
         <item name="windowSplashScreenBackground">@color/icon_bg_charcoal</item>
     </style>
-    <style name="Theme.mpvrx.Splash.CharcoalGradient">
+    <style name="Theme.ondalira.Splash.CharcoalGradient">
         <item name="windowSplashScreenAnimatedIcon">@mipmap/ondalira</item>
         <item name="windowSplashScreenBackground">@color/icon_bg_charcoal</item>
     </style>
-    <style name="Theme.mpvrx.Splash.CharcoalWhite">
+    <style name="Theme.ondalira.Splash.CharcoalWhite">
         <item name="windowSplashScreenAnimatedIcon">@mipmap/ondalira</item>
         <item name="windowSplashScreenBackground">@color/icon_bg_charcoal</item>
     </style>
-    <style name="Theme.mpvrx.Splash.IndigoSolid">
+    <style name="Theme.ondalira.Splash.IndigoSolid">
         <item name="windowSplashScreenAnimatedIcon">@mipmap/ondalira</item>
         <item name="windowSplashScreenBackground">@color/icon_bg_indigo</item>
     </style>
-    <style name="Theme.mpvrx.Splash.IndigoWhite">
+    <style name="Theme.ondalira.Splash.IndigoWhite">
         <item name="windowSplashScreenAnimatedIcon">@mipmap/ondalira</item>
         <item name="windowSplashScreenBackground">@color/icon_bg_indigo</item>
     </style>
-    <style name="Theme.mpvrx.Splash.VioletSolid">
+    <style name="Theme.ondalira.Splash.VioletSolid">
         <item name="windowSplashScreenAnimatedIcon">@mipmap/ondalira</item>
         <item name="windowSplashScreenBackground">@color/icon_bg_violet</item>
     </style>
-    <style name="Theme.mpvrx.Splash.VioletWhite">
+    <style name="Theme.ondalira.Splash.VioletWhite">
         <item name="windowSplashScreenAnimatedIcon">@mipmap/ondalira</item>
         <item name="windowSplashScreenBackground">@color/icon_bg_violet</item>
     </style>
-    <style name="Theme.mpvrx.Splash.LagoonWhite">
+    <style name="Theme.ondalira.Splash.LagoonWhite">
         <item name="windowSplashScreenAnimatedIcon">@mipmap/ondalira</item>
         <item name="windowSplashScreenBackground">@color/icon_bg_lagoon</item>
     </style>
-    <style name="Theme.mpvrx.Splash.LagoonBlack">
+    <style name="Theme.ondalira.Splash.LagoonBlack">
         <item name="windowSplashScreenAnimatedIcon">@mipmap/ondalira</item>
         <item name="windowSplashScreenBackground">@color/icon_bg_lagoon</item>
     </style>
-    <style name="Theme.mpvrx.Splash.AzureSolid">
+    <style name="Theme.ondalira.Splash.AzureSolid">
         <item name="windowSplashScreenAnimatedIcon">@mipmap/ondalira</item>
         <item name="windowSplashScreenBackground">@color/icon_bg_azure</item>
     </style>
-    <style name="Theme.mpvrx.Splash.AzureGradient">
+    <style name="Theme.ondalira.Splash.AzureGradient">
         <item name="windowSplashScreenAnimatedIcon">@mipmap/ondalira</item>
         <item name="windowSplashScreenBackground">@color/icon_bg_azure</item>
     </style>
-    <style name="Theme.mpvrx.Splash.AzureBlack">
+    <style name="Theme.ondalira.Splash.AzureBlack">
         <item name="windowSplashScreenAnimatedIcon">@mipmap/ondalira</item>
         <item name="windowSplashScreenBackground">@color/icon_bg_azure</item>
     </style>
-    <style name="Theme.mpvrx.Splash.LilacSolid">
+    <style name="Theme.ondalira.Splash.LilacSolid">
         <item name="windowSplashScreenAnimatedIcon">@mipmap/ondalira</item>
         <item name="windowSplashScreenBackground">@color/icon_bg_lilac</item>
     </style>
-    <style name="Theme.mpvrx.Splash.LilacGradient">
+    <style name="Theme.ondalira.Splash.LilacGradient">
         <item name="windowSplashScreenAnimatedIcon">@mipmap/ondalira</item>
         <item name="windowSplashScreenBackground">@color/icon_bg_lilac</item>
     </style>
-    <style name="Theme.mpvrx.Splash.LilacBlack">
+    <style name="Theme.ondalira.Splash.LilacBlack">
         <item name="windowSplashScreenAnimatedIcon">@mipmap/ondalira</item>
         <item name="windowSplashScreenBackground">@color/icon_bg_lilac</item>
     </style>
-    <style name="Theme.mpvrx.Splash.MintSolid">
+    <style name="Theme.ondalira.Splash.MintSolid">
         <item name="windowSplashScreenAnimatedIcon">@mipmap/ondalira</item>
         <item name="windowSplashScreenBackground">@color/icon_bg_mint</item>
     </style>
-    <style name="Theme.mpvrx.Splash.MintGradient">
+    <style name="Theme.ondalira.Splash.MintGradient">
         <item name="windowSplashScreenAnimatedIcon">@mipmap/ondalira</item>
         <item name="windowSplashScreenBackground">@color/icon_bg_mint</item>
     </style>
-    <style name="Theme.mpvrx.Splash.MintBlack">
+    <style name="Theme.ondalira.Splash.MintBlack">
         <item name="windowSplashScreenAnimatedIcon">@mipmap/ondalira</item>
         <item name="windowSplashScreenBackground">@color/icon_bg_mint</item>
     </style>
-    <style name="Theme.mpvrx.Splash.EmberWhite">
+    <style name="Theme.ondalira.Splash.EmberWhite">
         <item name="windowSplashScreenAnimatedIcon">@mipmap/ondalira</item>
         <item name="windowSplashScreenBackground">@color/icon_bg_ember</item>
     </style>
-    <style name="Theme.mpvrx.Splash.EmberBlack">
+    <style name="Theme.ondalira.Splash.EmberBlack">
         <item name="windowSplashScreenAnimatedIcon">@mipmap/ondalira</item>
         <item name="windowSplashScreenBackground">@color/icon_bg_ember</item>
     </style>
-    <style name="Theme.mpvrx.Splash.BlackClassic">
+    <style name="Theme.ondalira.Splash.BlackClassic">
         <item name="windowSplashScreenAnimatedIcon">@mipmap/ondalira</item>
         <item name="windowSplashScreenBackground">@color/splash_background</item>
     </style>
-    <style name="Theme.mpvrx.Splash.WhiteClassic">
+    <style name="Theme.ondalira.Splash.WhiteClassic">
         <item name="windowSplashScreenAnimatedIcon">@mipmap/ondalira</item>
         <item name="windowSplashScreenBackground">@color/icon_bg_white</item>
     </style>
-    <style name="Theme.mpvrx.Splash.CharcoalClassic">
+    <style name="Theme.ondalira.Splash.CharcoalClassic">
         <item name="windowSplashScreenAnimatedIcon">@mipmap/ondalira</item>
         <item name="windowSplashScreenBackground">@color/icon_bg_charcoal</item>
     </style>
-    <style name="Theme.mpvrx.Splash.IndigoClassic">
+    <style name="Theme.ondalira.Splash.IndigoClassic">
         <item name="windowSplashScreenAnimatedIcon">@mipmap/ondalira</item>
         <item name="windowSplashScreenBackground">@color/icon_bg_indigo</item>
     </style>
-    <style name="Theme.mpvrx.Splash.VioletClassic">
+    <style name="Theme.ondalira.Splash.VioletClassic">
         <item name="windowSplashScreenAnimatedIcon">@mipmap/ondalira</item>
         <item name="windowSplashScreenBackground">@color/icon_bg_violet</item>
     </style>
-    <style name="Theme.mpvrx.Splash.AzureClassic">
+    <style name="Theme.ondalira.Splash.AzureClassic">
         <item name="windowSplashScreenAnimatedIcon">@mipmap/ondalira</item>
         <item name="windowSplashScreenBackground">@color/icon_bg_azure</item>
     </style>
-    <style name="Theme.mpvrx.Splash.LilacClassic">
+    <style name="Theme.ondalira.Splash.LilacClassic">
         <item name="windowSplashScreenAnimatedIcon">@mipmap/ondalira</item>
         <item name="windowSplashScreenBackground">@color/icon_bg_lilac</item>
     </style>
-    <style name="Theme.mpvrx.Splash.MintClassic">
+    <style name="Theme.ondalira.Splash.MintClassic">
         <item name="windowSplashScreenAnimatedIcon">@mipmap/ondalira</item>
         <item name="windowSplashScreenBackground">@color/icon_bg_mint</item>
     </style>
-    <style name="Theme.mpvrx.Splash.CrimsonWhite">
+    <style name="Theme.ondalira.Splash.CrimsonWhite">
         <item name="windowSplashScreenAnimatedIcon">@mipmap/ondalira</item>
         <item name="windowSplashScreenBackground">@color/icon_bg_crimson</item>
     </style>
-    <style name="Theme.mpvrx.Splash.CrimsonBlack">
+    <style name="Theme.ondalira.Splash.CrimsonBlack">
         <item name="windowSplashScreenAnimatedIcon">@mipmap/ondalira</item>
         <item name="windowSplashScreenBackground">@color/icon_bg_crimson</item>
     </style>
-    <style name="Theme.mpvrx.Splash.RoseWhite">
+    <style name="Theme.ondalira.Splash.RoseWhite">
         <item name="windowSplashScreenAnimatedIcon">@mipmap/ondalira</item>
         <item name="windowSplashScreenBackground">@color/icon_bg_rose</item>
     </style>
-    <style name="Theme.mpvrx.Splash.RoseBlack">
+    <style name="Theme.ondalira.Splash.RoseBlack">
         <item name="windowSplashScreenAnimatedIcon">@mipmap/ondalira</item>
         <item name="windowSplashScreenBackground">@color/icon_bg_rose</item>
     </style>
-    <style name="Theme.mpvrx.Splash.PeachWhite">
+    <style name="Theme.ondalira.Splash.PeachWhite">
         <item name="windowSplashScreenAnimatedIcon">@mipmap/ondalira</item>
         <item name="windowSplashScreenBackground">@color/icon_bg_peach</item>
     </style>
-    <style name="Theme.mpvrx.Splash.PeachBlack">
+    <style name="Theme.ondalira.Splash.PeachBlack">
         <item name="windowSplashScreenAnimatedIcon">@mipmap/ondalira</item>
         <item name="windowSplashScreenBackground">@color/icon_bg_peach</item>
     </style>
-    <style name="Theme.mpvrx.Splash.AmberWhite">
+    <style name="Theme.ondalira.Splash.AmberWhite">
         <item name="windowSplashScreenAnimatedIcon">@mipmap/ondalira</item>
         <item name="windowSplashScreenBackground">@color/icon_bg_amber</item>
     </style>
-    <style name="Theme.mpvrx.Splash.AmberBlack">
+    <style name="Theme.ondalira.Splash.AmberBlack">
         <item name="windowSplashScreenAnimatedIcon">@mipmap/ondalira</item>
         <item name="windowSplashScreenBackground">@color/icon_bg_amber</item>
     </style>
-    <style name="Theme.mpvrx.Splash.LemonWhite">
+    <style name="Theme.ondalira.Splash.LemonWhite">
         <item name="windowSplashScreenAnimatedIcon">@mipmap/ondalira</item>
         <item name="windowSplashScreenBackground">@color/icon_bg_lemon</item>
     </style>
-    <style name="Theme.mpvrx.Splash.LemonBlack">
+    <style name="Theme.ondalira.Splash.LemonBlack">
         <item name="windowSplashScreenAnimatedIcon">@mipmap/ondalira</item>
         <item name="windowSplashScreenBackground">@color/icon_bg_lemon</item>
     </style>
-    <style name="Theme.mpvrx.Splash.LimeWhite">
+    <style name="Theme.ondalira.Splash.LimeWhite">
         <item name="windowSplashScreenAnimatedIcon">@mipmap/ondalira</item>
         <item name="windowSplashScreenBackground">@color/icon_bg_lime</item>
     </style>
-    <style name="Theme.mpvrx.Splash.LimeBlack">
+    <style name="Theme.ondalira.Splash.LimeBlack">
         <item name="windowSplashScreenAnimatedIcon">@mipmap/ondalira</item>
         <item name="windowSplashScreenBackground">@color/icon_bg_lime</item>
     </style>
-    <style name="Theme.mpvrx.Splash.ForestWhite">
+    <style name="Theme.ondalira.Splash.ForestWhite">
         <item name="windowSplashScreenAnimatedIcon">@mipmap/ondalira</item>
         <item name="windowSplashScreenBackground">@color/icon_bg_forest</item>
     </style>
-    <style name="Theme.mpvrx.Splash.ForestBlack">
+    <style name="Theme.ondalira.Splash.ForestBlack">
         <item name="windowSplashScreenAnimatedIcon">@mipmap/ondalira</item>
         <item name="windowSplashScreenBackground">@color/icon_bg_forest</item>
     </style>
-    <style name="Theme.mpvrx.Splash.TealWhite">
+    <style name="Theme.ondalira.Splash.TealWhite">
         <item name="windowSplashScreenAnimatedIcon">@mipmap/ondalira</item>
         <item name="windowSplashScreenBackground">@color/icon_bg_teal</item>
     </style>
-    <style name="Theme.mpvrx.Splash.TealBlack">
+    <style name="Theme.ondalira.Splash.TealBlack">
         <item name="windowSplashScreenAnimatedIcon">@mipmap/ondalira</item>
         <item name="windowSplashScreenBackground">@color/icon_bg_teal</item>
     </style>
-    <style name="Theme.mpvrx.Splash.SkyWhite">
+    <style name="Theme.ondalira.Splash.SkyWhite">
         <item name="windowSplashScreenAnimatedIcon">@mipmap/ondalira</item>
         <item name="windowSplashScreenBackground">@color/icon_bg_sky</item>
     </style>
-    <style name="Theme.mpvrx.Splash.SkyBlack">
+    <style name="Theme.ondalira.Splash.SkyBlack">
         <item name="windowSplashScreenAnimatedIcon">@mipmap/ondalira</item>
         <item name="windowSplashScreenBackground">@color/icon_bg_sky</item>
     </style>
-    <style name="Theme.mpvrx.Splash.CobaltWhite">
+    <style name="Theme.ondalira.Splash.CobaltWhite">
         <item name="windowSplashScreenAnimatedIcon">@mipmap/ondalira</item>
         <item name="windowSplashScreenBackground">@color/icon_bg_cobalt</item>
     </style>
-    <style name="Theme.mpvrx.Splash.CobaltBlack">
+    <style name="Theme.ondalira.Splash.CobaltBlack">
         <item name="windowSplashScreenAnimatedIcon">@mipmap/ondalira</item>
         <item name="windowSplashScreenBackground">@color/icon_bg_cobalt</item>
     </style>
-    <style name="Theme.mpvrx.Splash.PlumWhite">
+    <style name="Theme.ondalira.Splash.PlumWhite">
         <item name="windowSplashScreenAnimatedIcon">@mipmap/ondalira</item>
         <item name="windowSplashScreenBackground">@color/icon_bg_plum</item>
     </style>
-    <style name="Theme.mpvrx.Splash.PlumBlack">
+    <style name="Theme.ondalira.Splash.PlumBlack">
         <item name="windowSplashScreenAnimatedIcon">@mipmap/ondalira</item>
         <item name="windowSplashScreenBackground">@color/icon_bg_plum</item>
     </style>
-    <style name="Theme.mpvrx.Splash.CocoaWhite">
+    <style name="Theme.ondalira.Splash.CocoaWhite">
         <item name="windowSplashScreenAnimatedIcon">@mipmap/ondalira</item>
         <item name="windowSplashScreenBackground">@color/icon_bg_cocoa</item>
     </style>
-    <style name="Theme.mpvrx.Splash.CocoaBlack">
+    <style name="Theme.ondalira.Splash.CocoaBlack">
         <item name="windowSplashScreenAnimatedIcon">@mipmap/ondalira</item>
         <item name="windowSplashScreenBackground">@color/icon_bg_cocoa</item>
     </style>
-    <style name="Theme.mpvrx.Splash.WallpaperWhite">
+    <style name="Theme.ondalira.Splash.WallpaperWhite">
         <item name="windowSplashScreenAnimatedIcon">@mipmap/ondalira</item>
         <item name="windowSplashScreenBackground">@color/icon_bg_wallpaper</item>
     </style>
-    <style name="Theme.mpvrx.Splash.WallpaperBlack">
+    <style name="Theme.ondalira.Splash.WallpaperBlack">
         <item name="windowSplashScreenAnimatedIcon">@mipmap/ondalira</item>
         <item name="windowSplashScreenBackground">@color/icon_bg_wallpaper</item>
     </style>

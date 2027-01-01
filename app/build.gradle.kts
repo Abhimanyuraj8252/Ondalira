@@ -29,7 +29,7 @@ abstract class SmbRpcExceptionCompatibility : AsmClassVisitorFactory<Instrumenta
       object : Remapper(Opcodes.ASM9) {
         override fun map(internalName: String): String =
           if (internalName == "java/rmi/UnmarshalException") {
-            "app/gyrolet/mpvrx/data/network/client/SmbRpcDecodeException"
+            "io/github/abhimanyuraj8252/ondalira/data/network/client/SmbRpcDecodeException"
           } else {
             internalName
           }
@@ -95,7 +95,7 @@ androidComponents {
 }
 
 android {
-  namespace = "app.gyrolet.mpvrx"
+  namespace = "io.github.abhimanyuraj8252.ondalira"
   compileSdk {
     version =
       release(37) {
@@ -148,7 +148,7 @@ android {
 
     create("playstore") {
       dimension = "distribution"
-      // Google Play listing package; sideload builds keep app.gyrolet.mpvrx.
+      // Google Play listing package; sideload builds keep io.github.abhimanyuraj8252.ondalira.
       applicationId = "io.github.abhimanyuraj8252.ondalira.store"
       buildConfigField("boolean", "IS_PLAY_STORE_BUILD", "true")
       buildConfigField("boolean", "ENABLE_UPDATE_FEATURE", "false")
@@ -198,7 +198,7 @@ android {
       if (enableYtdlp) proguardFile("src/sideload/proguard-rules.pro")
       externalNativeBuild {
         cmake {
-          arguments += "-DMPVRX_ENABLE_YTDLP=${if (enableYtdlp) "ON" else "OFF"}"
+          arguments += "-DONDALIRA_ENABLE_YTDLP=${if (enableYtdlp) "ON" else "OFF"}"
         }
       }
     }

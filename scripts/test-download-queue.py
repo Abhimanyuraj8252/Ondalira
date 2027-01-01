@@ -5,7 +5,7 @@ import sqlite3
 from pathlib import Path
 
 source = (Path(__file__).resolve().parents[1] /
-          'app/src/main/java/app/gyrolet/mpvrx/database/dao/DownloadItemDao.kt').read_text()
+          'app/src/main/java/io/github/abhimanyuraj8252/ondalira/database/dao/DownloadItemDao.kt').read_text()
 queries = {name:sql for _,sql,name in re.findall(
     r'@Query\(\s*("""|")(.*?)\1,?\s*\)\s*(?:suspend )?fun (\w+)', source, re.S)}
 db = sqlite3.connect(':memory:')

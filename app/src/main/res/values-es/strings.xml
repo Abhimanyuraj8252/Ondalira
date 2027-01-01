@@ -1312,15 +1312,15 @@ Reinicia la aplicación para que se apliquen todos los cambios.</string>
   <string name="ui_playlist_created_successfully">Lista de reproducción creada correctamente</string>
   <string name="ui_why_do_i_see_this">¿Por qué veo esto?</string>
   <string name="ui_why_this_permission_is_needed">Por qué se necesita este permiso</string>
-  <string name="ui_mpvrx_needs_access_to_your_video_files_to_provide_its_core_funct">Ondalira necesita acceder a tus archivos de video para ofrecer sus funciones principales como reproductor multimedia.</string>
+  <string name="ui_ondalira_needs_access_to_your_video_files_to_provide_its_core_funct">Ondalira necesita acceder a tus archivos de video para ofrecer sus funciones principales como reproductor multimedia.</string>
   <string name="ui_the_permission_is_used_exclusively_for">El permiso se utiliza exclusivamente para:</string>
   <string name="ui_discovering_and_displaying_your_video_files_n_playing_media_cont">• Descubrir y mostrar tus archivos de video
 • Reproducir contenido multimedia
 • Cargar archivos de subtítulos</string>
-  <string name="ui_mpvrx_has_always_required_storage_access_permission_as_it_s_esse">El acceso al almacenamiento permite buscar medios y subtítulos, incluidos formatos no indexados.</string>
+  <string name="ui_ondalira_has_always_required_storage_access_permission_as_it_s_esse">El acceso al almacenamiento permite buscar medios y subtítulos, incluidos formatos no indexados.</string>
   <string name="ui_however_due_to_a_change_in_security_policy_apps_built_for_androi">Android 11 y posteriores requieren permiso adicional para acceder a todo el almacenamiento.</string>
   <string name="ui_please_know_that_this_permission_is_only_used_for_the_auto_disco">Solo para buscar medios y subtítulos, no datos privados de otras apps.</string>
-  <string name="ui_mpvrx_is_an_open_source_project_you_can_review_the_source_code_a">Revisa el uso de permisos en nuestro código abierto:</string>
+  <string name="ui_ondalira_is_an_open_source_project_you_can_review_the_source_code_a">Revisa el uso de permisos en nuestro código abierto:</string>
   <string name="ui_be_rest_assured_your_privacy_is_our_utmost_priority_and_we_neith">Los archivos se quedan en tu dispositivo. No los subimos a nuestros servidores.</string>
   <string name="ui_app_permissions">Permisos de la aplicación</string>
   <string name="ui_permissions_setup_subtitle">Configura los permisos para habilitar las funciones principales y la reproducción de medios.</string>
@@ -1407,14 +1407,14 @@ Reinicia la aplicación para que se apliquen todos los cambios.</string>
   <string name="ui_privacy_policy">Política de privacidad</string>
   <string name="ui_device_info">Información del dispositivo</string>
   <string name="ui_buy_me_a_coffee">Invítame a un café</string>
-  <string name="ui_if_you_enjoy_mpvrx_consider_supporting_its_development_every_bit">Si disfrutas Ondalira, considera apoyar su desarrollo. ¡Cada aporte ayuda!</string>
+  <string name="ui_if_you_enjoy_ondalira_consider_supporting_its_development_every_bit">Si disfrutas Ondalira, considera apoyar su desarrollo. ¡Cada aporte ayuda!</string>
   <string name="ui_upi_id">ID de UPI</string>
   <string name="ui_panditritesh2001_okhdfcbank">panditritesh2001@okhdfcbank</string>
   <string name="ui_send_love">Enviar cariño</string>
   <string name="ui_auto_check_for_updates">Buscar actualizaciones automáticamente</string>
   <string name="ui_check_on_startup">Comprobar al iniciar</string>
   <string name="ui_check_for_updates_now">Buscar actualizaciones ahora</string>
-  <string name="ui_core_open_source_dependencies_used_by_mpvrx">Dependencias principales de código abierto utilizadas por Ondalira.</string>
+  <string name="ui_core_open_source_dependencies_used_by_ondalira">Dependencias principales de código abierto utilizadas por Ondalira.</string>
   <string name="ui_copy_upi_id">Copiar ID de UPI</string>
   <string name="ui_already_using_latest_version">Ya estás usando la última versión</string>
   <string name="ui_no_upi_app_found">No se encontró ninguna aplicación UPI</string>
@@ -3116,7 +3116,7 @@ Reinicia la aplicación para que se apliquen todos los cambios.</string>
   <string name="lyrics_editor_title">Editar letra</string>
   <string name="lyrics_sync_timing">Sincronizar tiempos</string>
   <string name="lyrics_editor_instructions">Edita las líneas, selecciona una y toca Fijar tiempo mientras suena la canción. Cada vez que fijes el tiempo, se pasará a la línea siguiente.</string>
-  <string name="lyrics_editor_storage">Se guarda solo en MpvRX. El archivo de audio no se modifica.</string>
+  <string name="lyrics_editor_storage">Se guarda solo en Ondalira. El archivo de audio no se modifica.</string>
   <string name="lyrics_editor_line">Línea %1$d</string>
   <string name="lyrics_editor_line_options">Opciones de la línea %1$d de la letra</string>
   <string name="lyrics_editor_untimed">--:--.---</string>
@@ -3162,23 +3162,23 @@ Reinicia la aplicación para que se apliquen todos los cambios.</string>
   <string name="wallpaper_link_failed">No se pudo descargar una imagen desde este enlace.</string>
 
   <string name="remote_settings_title_tv">Mando desde el teléfono</string>
-  <string name="remote_settings_summary_tv">Controla MPVRX e introduce enlaces desde un teléfono en la misma red</string>
+  <string name="remote_settings_summary_tv">Controla ONDALIRA e introduce enlaces desde un teléfono en la misma red</string>
   <string name="remote_settings_title_phone">Mando de TV</string>
-  <string name="remote_settings_summary_phone">Controla MPVRX en el televisor e introduce enlaces desde este teléfono</string>
+  <string name="remote_settings_summary_phone">Controla ONDALIRA en el televisor e introduce enlaces desde este teléfono</string>
   <string name="remote_tv_enable">Permitir el mando desde el teléfono</string>
   <string name="remote_tv_enable_summary">Vincula móviles de la misma red. Cada solicitud necesita aprobación en este televisor.</string>
   <string name="remote_tv_address">Este televisor: %1$s</string>
   <string name="remote_tv_address_unavailable">Conecta este televisor a una red para ver su dirección.</string>
-  <string name="remote_tv_how_to">En el teléfono, abre MPVRX, ve a Ajustes &gt; Mando de TV y elige este televisor. Si no aparece, introduce la dirección de arriba.</string>
+  <string name="remote_tv_how_to">En el teléfono, abre ONDALIRA, ve a Ajustes &gt; Mando de TV y elige este televisor. Si no aparece, introduce la dirección de arriba.</string>
   <string name="remote_tv_paired_phones">Teléfonos vinculados</string>
   <string name="remote_tv_no_paired_phones">Todavía no hay teléfonos vinculados.</string>
   <string name="remote_tv_remove">Quitar</string>
   <string name="remote_pair_title">¿Vincular el teléfono como mando?</string>
-  <string name="remote_pair_message">%1$s quiere controlar MPVRX. Permítelo solo si el teléfono muestra este código.</string>
+  <string name="remote_pair_message">%1$s quiere controlar ONDALIRA. Permítelo solo si el teléfono muestra este código.</string>
   <string name="remote_pair_allow">Permitir</string>
   <string name="remote_pair_deny">Denegar</string>
   <string name="remote_phone_searching">Buscando televisores en esta red…</string>
-  <string name="remote_phone_no_tvs">Todavía no se ha encontrado ningún televisor. Abre MPVRX en el televisor o introduce la dirección que aparece en sus ajustes de Mando desde el teléfono.</string>
+  <string name="remote_phone_no_tvs">Todavía no se ha encontrado ningún televisor. Abre ONDALIRA en el televisor o introduce la dirección que aparece en sus ajustes de Mando desde el teléfono.</string>
   <string name="remote_phone_address_label">Dirección del televisor</string>
   <string name="remote_phone_connect">Conectar</string>
   <string name="remote_phone_forget">Olvidar</string>
@@ -3203,12 +3203,12 @@ Reinicia la aplicación para que se apliquen todos los cambios.</string>
   <string name="remote_phone_fast_forward">Avance rápido</string>
   <string name="remote_phone_volume_down">Bajar volumen</string>
   <string name="remote_phone_volume_up">Subir volumen</string>
-  <string name="remote_error_unreachable">No se pudo contactar con el televisor. Comprueba que ambos dispositivos estén en la misma red y que MPVRX esté abierto en el televisor.</string>
+  <string name="remote_error_unreachable">No se pudo contactar con el televisor. Comprueba que ambos dispositivos estén en la misma red y que ONDALIRA esté abierto en el televisor.</string>
   <string name="remote_error_denied">El televisor rechazó la vinculación.</string>
   <string name="remote_error_busy">El televisor ya está mostrando otra solicitud de vinculación.</string>
   <string name="remote_error_verification">No se pudo verificar el televisor. Inténtalo de nuevo o elige Olvidar y vuelve a vincularlo.</string>
   <string name="remote_error_disconnected">Se ha desconectado del televisor.</string>
-  <string name="remote_error_background">Abre MPVRX en el televisor para controlarlo.</string>
+  <string name="remote_error_background">Abre ONDALIRA en el televisor para controlarlo.</string>
   <string name="remote_error_invalid_address">Introduce la dirección que aparece en el televisor, como 192.168.1.20:47821.</string>
 
   <string name="network_dlna_description_path">Ruta de descripción del dispositivo</string>
@@ -3440,10 +3440,10 @@ Reinicia la aplicación para que se apliquen todos los cambios.</string>
   <string name="sync_settings_summary">Sincroniza ajustes, historial y otros datos con dispositivos de tu red</string>
   <string name="sync_section_this_device">Este dispositivo</string>
   <string name="sync_accept_title">Permitir la sincronización con otros dispositivos</string>
-  <string name="sync_accept_summary">Visible para MPVRX en tu red como \"%1$s\". Los dispositivos nuevos necesitan tu aprobación.</string>
+  <string name="sync_accept_summary">Visible para ONDALIRA en tu red como \"%1$s\". Los dispositivos nuevos necesitan tu aprobación.</string>
   <string name="sync_section_devices">Dispositivos en tu red</string>
   <string name="sync_searching">Buscando dispositivos\u2026</string>
-  <string name="sync_no_devices">No se encontraron otros dispositivos. Abre MPVRX en otro dispositivo de esta red Wi-Fi y activa \"Permitir la sincronización con otros dispositivos\".</string>
+  <string name="sync_no_devices">No se encontraron otros dispositivos. Abre ONDALIRA en otro dispositivo de esta red Wi-Fi y activa \"Permitir la sincronización con otros dispositivos\".</string>
   <string name="sync_device_online">En línea</string>
   <string name="sync_device_offline">No visible en este momento</string>
   <string name="sync_device_not_paired">Aún no vinculado</string>
@@ -3486,9 +3486,9 @@ Reinicia la aplicación para que se apliquen todos los cambios.</string>
   <string name="sync_what_credentials_summary">Se envían cifradas a los dispositivos vinculados. Activa esta opción en ambos dispositivos.</string>
   <string name="sync_section_auto">Sincronización automática</string>
   <string name="sync_auto_title">Sincronización automática</string>
-  <string name="sync_auto_summary">Combina los datos con los dispositivos vinculados mientras MPVRX está abierto. Prevalecen los elementos más recientes; no se elimina nada.</string>
+  <string name="sync_auto_summary">Combina los datos con los dispositivos vinculados mientras ONDALIRA está abierto. Prevalecen los elementos más recientes; no se elimina nada.</string>
   <string name="sync_frequency_title">Frecuencia</string>
-  <string name="sync_frequency_open">Al abrir MPVRX</string>
+  <string name="sync_frequency_open">Al abrir ONDALIRA</string>
   <string name="sync_frequency_15">Cada 15 minutos</string>
   <string name="sync_frequency_hourly">Cada hora</string>
   <string name="sync_frequency_daily">Una vez al día</string>

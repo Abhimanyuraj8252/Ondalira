@@ -65,16 +65,16 @@ done
 test_apk=$(find app/build/outputs/apk/androidTest -name '*.apk' -print -quit)
 test -s "$test_apk"
 adb install -t "$test_apk"
-timeout 90 adb shell am instrument -w -r -e class app.gyrolet.mpvrx.ui.preferences.TimeScriptDeviceTest \
+timeout 90 adb shell am instrument -w -r -e class io.github.abhimanyuraj8252.ondalira.ui.preferences.TimeScriptDeviceTest \
   "$package.test/androidx.test.runner.AndroidJUnitRunner" | tee evidence/sandbox.txt
 grep -Fq 'OK (1 test)' evidence/sandbox.txt
-timeout 90 adb shell am instrument -w -r -e class app.gyrolet.mpvrx.ui.preferences.HiddenPlaybackTest \
+timeout 90 adb shell am instrument -w -r -e class io.github.abhimanyuraj8252.ondalira.ui.preferences.HiddenPlaybackTest \
   "$package.test/androidx.test.runner.AndroidJUnitRunner" | tee evidence/hidden-playback.txt
 grep -Fq 'OK (1 test)' evidence/hidden-playback.txt
 adb shell pm grant "$package" android.permission.POST_NOTIFICATIONS
 adb shell pm grant "$package" android.permission.READ_MEDIA_VIDEO
 adb shell pm grant "$package" android.permission.READ_MEDIA_AUDIO
-timeout 90 adb shell am instrument -w -r -e class app.gyrolet.mpvrx.ui.preferences.PluginLayoutTest \
+timeout 90 adb shell am instrument -w -r -e class io.github.abhimanyuraj8252.ondalira.ui.preferences.PluginLayoutTest \
   "$package.test/androidx.test.runner.AndroidJUnitRunner" | tee evidence/plugin-layout.txt
 grep -Fq 'OK (1 test)' evidence/plugin-layout.txt
 for name in plugins quick-scene quick-scene-dark downloads add-links storage-plan video credits config about legal profile positions filters folder-tools charts; do

@@ -121,7 +121,7 @@
             android:name=".ui.torrent.TorrentSelectionActivity"
             android:exported="true"
             android:grantUriPermissions="true"
-            android:theme="@style/Theme.mpvrx">
+            android:theme="@style/Theme.ondalira">
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
 

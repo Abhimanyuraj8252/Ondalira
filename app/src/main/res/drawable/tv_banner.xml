@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 320 x 180 dp Android TV banner: the classic mpvRx logo beside "mpvRx" lettered in the bundled Google Sans Flex (OFL).
+<!-- 320 x 180 dp Android TV banner: the classic Ondalira logo beside "Ondalira" lettered in the bundled Google Sans Flex (OFL).
      One vector, so it scales as a whole whatever size the launcher draws it at. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="320dp"

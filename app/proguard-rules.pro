@@ -104,4 +104,4 @@
 }
 
 # UI jank diagnostics use route class names; preserve names, not route fields or methods.
--keepnames class * implements app.gyrolet.mpvrx.presentation.Screen
+-keepnames class * implements io.github.abhimanyuraj8252.ondalira.presentation.Screen

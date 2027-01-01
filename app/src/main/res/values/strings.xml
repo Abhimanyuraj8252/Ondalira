@@ -2283,13 +2283,13 @@
   <string name="ui_playlist_created_successfully">Playlist created successfully</string>
   <string name="ui_why_do_i_see_this">Why do I see this?</string>
   <string name="ui_why_this_permission_is_needed">Why this permission is needed</string>
-  <string name="ui_mpvrx_needs_access_to_your_video_files_to_provide_its_core_funct">Ondalira needs access to your video files to provide its core functionality as a media player.</string>
+  <string name="ui_ondalira_needs_access_to_your_video_files_to_provide_its_core_funct">Ondalira needs access to your video files to provide its core functionality as a media player.</string>
   <string name="ui_the_permission_is_used_exclusively_for">The permission is used exclusively for:</string>
   <string name="ui_discovering_and_displaying_your_video_files_n_playing_media_cont">• Discovering and displaying your video files\n• Playing media content\n• Loading subtitle files</string>
-  <string name="ui_mpvrx_has_always_required_storage_access_permission_as_it_s_esse">Storage access lets Ondalira find media and subtitle files, including unindexed formats.</string>
+  <string name="ui_ondalira_has_always_required_storage_access_permission_as_it_s_esse">Storage access lets Ondalira find media and subtitle files, including unindexed formats.</string>
   <string name="ui_however_due_to_a_change_in_security_policy_apps_built_for_androi">Android 11 and later require extra permission for full storage access.</string>
   <string name="ui_please_know_that_this_permission_is_only_used_for_the_auto_disco">Used only to find media and subtitles, not private app data.</string>
-  <string name="ui_mpvrx_is_an_open_source_project_you_can_review_the_source_code_a">Review how permissions are used in our open-source code:</string>
+  <string name="ui_ondalira_is_an_open_source_project_you_can_review_the_source_code_a">Review how permissions are used in our open-source code:</string>
   <string name="ui_be_rest_assured_your_privacy_is_our_utmost_priority_and_we_neith">Files stay on your device. We do not upload them to our servers.</string>
   <string name="ui_app_permissions">App Permissions</string>
   <string name="ui_permissions_setup_subtitle">Configure permissions to enable core features and media playback.</string>
@@ -2385,7 +2385,7 @@
   <string name="privacy_policy_url" translatable="false">https://github.com/Abhimanyuraj8252/Ondalira/blob/main/docs/PRIVACY.md</string>
   <string name="ui_device_info">Device Info</string>
   <string name="ui_buy_me_a_coffee">Buy Me a Coffee</string>
-  <string name="ui_if_you_enjoy_mpvrx_consider_supporting_its_development_every_bit">If you enjoy Ondalira, consider supporting its development. Every bit helps!</string>
+  <string name="ui_if_you_enjoy_ondalira_consider_supporting_its_development_every_bit">If you enjoy Ondalira, consider supporting its development. Every bit helps!</string>
   <string name="ui_upi_id">UPI ID</string>
   <string name="ui_panditritesh2001_okhdfcbank">panditritesh2001@okhdfcbank</string>
   <string name="ui_send_love">Send Love</string>
@@ -2401,7 +2401,7 @@
   <string name="update_size">Size</string>
   <string name="update_package">Package</string>
   <string name="update_unknown_size">Unknown size</string>
-  <string name="ui_core_open_source_dependencies_used_by_mpvrx">Core open source dependencies used by Ondalira.</string>
+  <string name="ui_core_open_source_dependencies_used_by_ondalira">Core open source dependencies used by Ondalira.</string>
   <string name="ui_copy_upi_id">Copy UPI ID</string>
   <string name="ui_already_using_latest_version">Already using latest version</string>
   <string name="ui_no_upi_app_found">No UPI app found</string>

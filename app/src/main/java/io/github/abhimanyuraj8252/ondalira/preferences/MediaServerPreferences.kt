@@ -1,0 +1,49 @@
+/*
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as published
+ * by the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ */
+
+package io.github.abhimanyuraj8252.ondalira.preferences
+
+import io.github.abhimanyuraj8252.ondalira.preferences.preference.PreferenceStore
+import io.github.abhimanyuraj8252.ondalira.preferences.preference.getEnum
+
+enum class MusicSourceProvider(
+  val id: String,
+) {
+  LOCAL("local"),
+  JELLYFIN("jellyfin"),
+  NAVIDROME("navidrome"),
+  AUDIOBOOKS("audiobooks"),
+  ;
+
+  companion object {
+    fun fromId(id: String): MusicSourceProvider = entries.firstOrNull { it.id == id } ?: LOCAL
+  }
+}
+
+enum class AudiobookSourceProvider(
+  val id: String,
+) {
+  LOCAL("local"),
+  AUDIOBOOKSHELF("audiobookshelf"),
+  ;
+
+  companion object {
+    fun fromId(id: String): AudiobookSourceProvider = entries.firstOrNull { it.id == id } ?: LOCAL
+  }
+}
+
+class MediaServerPreferences(
+  preferenceStore: PreferenceStore,
+) {
+  val musicSourceProvider =
+    preferenceStore.getEnum("media_server_music_source_provider", MusicSourceProvider.LOCAL)
+
+  val audiobookSourceProvider =
+    preferenceStore.getEnum("media_server_audiobook_source_provider", AudiobookSourceProvider.LOCAL)
+}

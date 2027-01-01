@@ -32,7 +32,7 @@ commands you return — your code never gets raw Android/mpv internals.
 
 Every stable ID you can target lives in one registry in code
 (`ExtensionPointRegistry`,
-`app/src/main/java/app/gyrolet/mpvrx/ui/preferences/ExtensionPoints.kt`).
+`app/src/main/java/io/github/abhimanyuraj8252/ondalira/ui/preferences/ExtensionPoints.kt`).
 The in-app catalog (Settings → Plugins → All Extension IDs), the Developer
 Mode inspector, the Plugin Studio point picker and the
 [catalog tables below](#extension-point-catalog-complete) all mirror that
@@ -679,4 +679,4 @@ Honest boundaries of the current platform (host API 1):
   `PluginPlatformV2.kt` (manifest/import), `PluginKernel.kt` (permission
   broker), `BundleActions.kt` (execution), `PluginHostCapabilities.kt`
   (commands/snapshots), `DeveloperInspector.kt` (inspector) — all under
-  `app/src/main/java/app/gyrolet/mpvrx/ui/preferences/`.
+  `app/src/main/java/io/github/abhimanyuraj8252/ondalira/ui/preferences/`.

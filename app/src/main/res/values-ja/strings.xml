@@ -1304,15 +1304,15 @@
   <string name="ui_playlist_created_successfully">プレイリストを作成しました</string>
   <string name="ui_why_do_i_see_this">なぜこれが表示されるのですか？</string>
   <string name="ui_why_this_permission_is_needed">この権限が必要な理由</string>
-  <string name="ui_mpvrx_needs_access_to_your_video_files_to_provide_its_core_funct">Ondaliraがメディアプレーヤーとしての基本機能を提供するには、動画ファイルへのアクセスが必要です。</string>
+  <string name="ui_ondalira_needs_access_to_your_video_files_to_provide_its_core_funct">Ondaliraがメディアプレーヤーとしての基本機能を提供するには、動画ファイルへのアクセスが必要です。</string>
   <string name="ui_the_permission_is_used_exclusively_for">この権限は次の目的にのみ使用されます：</string>
   <string name="ui_discovering_and_displaying_your_video_files_n_playing_media_cont">• 動画ファイルの検出と表示
 • メディアコンテンツの再生
 • 字幕ファイルの読み込み</string>
-  <string name="ui_mpvrx_has_always_required_storage_access_permission_as_it_s_esse">ストレージ権限で、未登録形式を含むメディアと字幕ファイルを検索できます。</string>
+  <string name="ui_ondalira_has_always_required_storage_access_permission_as_it_s_esse">ストレージ権限で、未登録形式を含むメディアと字幕ファイルを検索できます。</string>
   <string name="ui_however_due_to_a_change_in_security_policy_apps_built_for_androi">Android 11以降で全ストレージにアクセスするには追加の権限が必要です。</string>
   <string name="ui_please_know_that_this_permission_is_only_used_for_the_auto_disco">メディアと字幕の検索のみに使用し、アプリの非公開データにはアクセスしません。</string>
-  <string name="ui_mpvrx_is_an_open_source_project_you_can_review_the_source_code_a">権限の使用方法は公開ソースコードで確認できます：</string>
+  <string name="ui_ondalira_is_an_open_source_project_you_can_review_the_source_code_a">権限の使用方法は公開ソースコードで確認できます：</string>
   <string name="ui_be_rest_assured_your_privacy_is_our_utmost_priority_and_we_neith">ファイルは端末内に残り、当社のサーバーにはアップロードしません。</string>
   <string name="ui_app_permissions">アプリの権限</string>
   <string name="ui_permissions_setup_subtitle">主要機能とメディア再生を有効にするために権限を設定します。</string>
@@ -1399,14 +1399,14 @@
   <string name="ui_privacy_policy">プライバシーポリシー</string>
   <string name="ui_device_info">端末情報</string>
   <string name="ui_buy_me_a_coffee">コーヒーをおごる</string>
-  <string name="ui_if_you_enjoy_mpvrx_consider_supporting_its_development_every_bit">Ondaliraを気に入っていただけたら、開発支援をご検討ください。どんな支援も助けになります！</string>
+  <string name="ui_if_you_enjoy_ondalira_consider_supporting_its_development_every_bit">Ondaliraを気に入っていただけたら、開発支援をご検討ください。どんな支援も助けになります！</string>
   <string name="ui_upi_id">UPI ID</string>
   <string name="ui_panditritesh2001_okhdfcbank">panditritesh2001@okhdfcbank</string>
   <string name="ui_send_love">応援を送る</string>
   <string name="ui_auto_check_for_updates">アップデートを自動確認</string>
   <string name="ui_check_on_startup">起動時に確認</string>
   <string name="ui_check_for_updates_now">今すぐアップデートを確認</string>
-  <string name="ui_core_open_source_dependencies_used_by_mpvrx">Ondaliraで使用している主要なオープンソース依存関係。</string>
+  <string name="ui_core_open_source_dependencies_used_by_ondalira">Ondaliraで使用している主要なオープンソース依存関係。</string>
   <string name="ui_copy_upi_id">UPI IDをコピー</string>
   <string name="ui_already_using_latest_version">すでに最新バージョンです</string>
   <string name="ui_no_upi_app_found">UPIアプリが見つかりません</string>
@@ -3091,7 +3091,7 @@
   <string name="lyrics_editor_title">歌詞を編集</string>
   <string name="lyrics_sync_timing">タイミングを同期</string>
   <string name="lyrics_editor_instructions">行を編集して選択し、曲を再生しながら「時刻を設定」をタップしてください。時刻を設定すると、次の行に進みます。</string>
-  <string name="lyrics_editor_storage">MpvRX 内にのみ保存されます。音声ファイルは変更されません。</string>
+  <string name="lyrics_editor_storage">Ondalira 内にのみ保存されます。音声ファイルは変更されません。</string>
   <string name="lyrics_editor_line">%1$d 行目</string>
   <string name="lyrics_editor_line_options">歌詞の %1$d 行目のオプション</string>
   <string name="lyrics_editor_untimed">--:--.---</string>
@@ -3137,23 +3137,23 @@
   <string name="wallpaper_link_failed">このリンクから画像をダウンロードできませんでした。</string>
 
   <string name="remote_settings_title_tv">スマートフォンリモコン</string>
-  <string name="remote_settings_summary_tv">同じネットワーク上のスマートフォンから MPVRX を操作し、リンクを入力できます</string>
+  <string name="remote_settings_summary_tv">同じネットワーク上のスマートフォンから ONDALIRA を操作し、リンクを入力できます</string>
   <string name="remote_settings_title_phone">テレビリモコン</string>
-  <string name="remote_settings_summary_phone">このスマートフォンからテレビの MPVRX を操作し、リンクを入力できます</string>
+  <string name="remote_settings_summary_phone">このスマートフォンからテレビの ONDALIRA を操作し、リンクを入力できます</string>
   <string name="remote_tv_enable">スマートフォンからのリモコン操作を許可</string>
   <string name="remote_tv_enable_summary">同じネットワークのスマートフォンを接続。各要求はこのテレビで承認します。</string>
   <string name="remote_tv_address">このテレビ: %1$s</string>
   <string name="remote_tv_address_unavailable">このテレビをネットワークに接続すると、アドレスが表示されます。</string>
-  <string name="remote_tv_how_to">スマートフォンで MPVRX を開き、「設定 &gt; テレビリモコン」からこのテレビを選択してください。一覧にない場合は、上のアドレスを入力してください。</string>
+  <string name="remote_tv_how_to">スマートフォンで ONDALIRA を開き、「設定 &gt; テレビリモコン」からこのテレビを選択してください。一覧にない場合は、上のアドレスを入力してください。</string>
   <string name="remote_tv_paired_phones">ペアリング済みのスマートフォン</string>
   <string name="remote_tv_no_paired_phones">ペアリング済みのスマートフォンはありません。</string>
   <string name="remote_tv_remove">削除</string>
   <string name="remote_pair_title">スマートフォンをリモコンとしてペアリングしますか？</string>
-  <string name="remote_pair_message">%1$s が MPVRX の操作をリクエストしています。スマートフォンにこのコードが表示されている場合のみ許可してください。</string>
+  <string name="remote_pair_message">%1$s が ONDALIRA の操作をリクエストしています。スマートフォンにこのコードが表示されている場合のみ許可してください。</string>
   <string name="remote_pair_allow">許可</string>
   <string name="remote_pair_deny">拒否</string>
   <string name="remote_phone_searching">このネットワーク上のテレビを検索中…</string>
-  <string name="remote_phone_no_tvs">テレビが見つかりません。テレビで MPVRX を開くか、テレビの「スマートフォンリモコン」設定に表示されているアドレスを入力してください。</string>
+  <string name="remote_phone_no_tvs">テレビが見つかりません。テレビで ONDALIRA を開くか、テレビの「スマートフォンリモコン」設定に表示されているアドレスを入力してください。</string>
   <string name="remote_phone_address_label">テレビのアドレス</string>
   <string name="remote_phone_connect">接続</string>
   <string name="remote_phone_forget">登録を解除</string>
@@ -3178,12 +3178,12 @@
   <string name="remote_phone_fast_forward">早送り</string>
   <string name="remote_phone_volume_down">音量を下げる</string>
   <string name="remote_phone_volume_up">音量を上げる</string>
-  <string name="remote_error_unreachable">テレビに接続できませんでした。両方の端末が同じネットワークに接続され、テレビで MPVRX が開いていることを確認してください。</string>
+  <string name="remote_error_unreachable">テレビに接続できませんでした。両方の端末が同じネットワークに接続され、テレビで ONDALIRA が開いていることを確認してください。</string>
   <string name="remote_error_denied">テレビがペアリングを拒否しました。</string>
   <string name="remote_error_busy">テレビには別のペアリングリクエストが表示されています。</string>
   <string name="remote_error_verification">テレビを認証できませんでした。もう一度試すか、「登録を解除」を選んで再度ペアリングしてください。</string>
   <string name="remote_error_disconnected">テレビとの接続が切れました。</string>
-  <string name="remote_error_background">操作するには、テレビで MPVRX を開いてください。</string>
+  <string name="remote_error_background">操作するには、テレビで ONDALIRA を開いてください。</string>
   <string name="remote_error_invalid_address">192.168.1.20:47821 のような、テレビに表示されているアドレスを入力してください。</string>
 
   <string name="btn_label_motion_interpolation">フレーム補間</string>
@@ -3416,10 +3416,10 @@
   <string name="sync_settings_summary">設定や履歴などをネットワーク上の他の端末と同期します</string>
   <string name="sync_section_this_device">この端末</string>
   <string name="sync_accept_title">他の端末からの同期を許可</string>
-  <string name="sync_accept_summary">ネットワーク上の MPVRX から「%1$s」として検出されます。新しい端末との接続には承認が必要です。</string>
+  <string name="sync_accept_summary">ネットワーク上の ONDALIRA から「%1$s」として検出されます。新しい端末との接続には承認が必要です。</string>
   <string name="sync_section_devices">ネットワーク上の端末</string>
   <string name="sync_searching">端末を検索しています…</string>
-  <string name="sync_no_devices">他の端末が見つかりませんでした。同じ Wi-Fi に接続した別の端末で MPVRX を開き、「他の端末からの同期を許可」を有効にしてください。</string>
+  <string name="sync_no_devices">他の端末が見つかりませんでした。同じ Wi-Fi に接続した別の端末で ONDALIRA を開き、「他の端末からの同期を許可」を有効にしてください。</string>
   <string name="sync_device_online">オンライン</string>
   <string name="sync_device_offline">現在検出されていません</string>
   <string name="sync_device_not_paired">未ペアリング</string>
@@ -3462,9 +3462,9 @@
   <string name="sync_what_credentials_summary">暗号化してペアリング済み端末に送信します。両方の端末で有効にしてください。</string>
   <string name="sync_section_auto">自動同期</string>
   <string name="sync_auto_title">自動同期</string>
-  <string name="sync_auto_summary">MPVRX を開いている間、ペアリング済み端末とデータを統合します。新しい項目を優先し、何も削除しません。</string>
+  <string name="sync_auto_summary">ONDALIRA を開いている間、ペアリング済み端末とデータを統合します。新しい項目を優先し、何も削除しません。</string>
   <string name="sync_frequency_title">同期頻度</string>
-  <string name="sync_frequency_open">MPVRX を開いたとき</string>
+  <string name="sync_frequency_open">ONDALIRA を開いたとき</string>
   <string name="sync_frequency_15">15 分ごと</string>
   <string name="sync_frequency_hourly">1 時間ごと</string>
   <string name="sync_frequency_daily">1 日に 1 回</string>

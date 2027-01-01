@@ -51,8 +51,8 @@ An implementer (human or AI) should work through tasks **in priority order**, an
 - App foundation: package identity `io.github.abhimanyuraj8252.ondalira`, flavors (`standard`, `playstore`, `noVulkan`, `fongmi`), ABI splits, native build config, R8 release minification, signing script (`scripts/release/sign.sh`), SBOM support, 16 KB alignment checks (`app/build.gradle.kts`).
 - Liquid Glass / shared UI system: backdrop capture, glass controls, motion preferences, reduced-motion handling, slider reset behavior.
 - Native libmpv playback, watch-state persistence, NEW clearing model, playlists, subtitles, Syncplay-related code, playback profile presets.
-- Direct download engine (`app/src/main/java/app/gyrolet/mpvrx/domain/download/AppDownloadManager.kt`): `.part` temp files, validated Range resume, strong ETag + final-URL validator, content-range checks, progress persistence, SHA-256 completion checkpoints, careful publication (`DownloadPublication.kt`), torrent transfer integration.
-- Encrypted backup cryptography (`app/src/main/java/app/gyrolet/mpvrx/ui/preferences/EncryptedBackupScreen.kt`): versioned encrypted payload, PBKDF2-HMAC-SHA256 (100k iterations), AES-256-GCM, random salt/IV, secret filtering, encrypted rollback file.
+- Direct download engine (`app/src/main/java/io/github/abhimanyuraj8252/ondalira/domain/download/AppDownloadManager.kt`): `.part` temp files, validated Range resume, strong ETag + final-URL validator, content-range checks, progress persistence, SHA-256 completion checkpoints, careful publication (`DownloadPublication.kt`), torrent transfer integration.
+- Encrypted backup cryptography (`app/src/main/java/io/github/abhimanyuraj8252/ondalira/ui/preferences/EncryptedBackupScreen.kt`): versioned encrypted payload, PBKDF2-HMAC-SHA256 (100k iterations), AES-256-GCM, random salt/IV, secret filtering, encrypted rollback file.
 - Plugin packaging validation: archive traversal, collision, size/expansion checks, permission and dangerous-pattern scans (`PluginPlatformV2.kt`).
 - Local media tools: SRT/VTT/LRC/ASS subtitle conversion, stream-copy trim/remux via MediaExtractor+MediaMuxer, contact-sheet generation (`domain/media/LocalMediaStudioEngine.kt`).
 - Podcast refresh scheduling + retention planning (`PodcastRefreshWorker.kt`).
@@ -68,7 +68,7 @@ An implementer (human or AI) should work through tasks **in priority order**, an
 
 ### 3.1 Profile / privacy isolation is not a real boundary
 
-**Files:** `app/src/main/java/app/gyrolet/mpvrx/ui/preferences/UserProfilesScreen.kt`, `WatchInboxScreen.kt`, Room entities/DAOs
+**Files:** `app/src/main/java/io/github/abhimanyuraj8252/ondalira/ui/preferences/UserProfilesScreen.kt`, `WatchInboxScreen.kt`, Room entities/DAOs
 
 Findings:
 - Room tables have **no profile-id column** — playback state, playlists, bookmarks, downloads are not partitioned per profile.
@@ -93,7 +93,7 @@ Missing/incomplete:
 
 ### 3.3 Backup/restore is encrypted but not transactional or fully reversible
 
-**File:** `app/src/main/java/app/gyrolet/mpvrx/ui/preferences/EncryptedBackupScreen.kt`
+**File:** `app/src/main/java/io/github/abhimanyuraj8252/ondalira/ui/preferences/EncryptedBackupScreen.kt`
 
 - "Rollback Last Restore" only reverts **preference keys**; restored Room bookmarks, playlists, and watch states are NOT rolled back.
 - Preference commits + multiple Room DAO writes are not one atomic transaction with interruption recovery.
@@ -105,7 +105,7 @@ Missing/incomplete:
 
 ### 3.4 Scheduled subscriptions are reachability checks, not downloads
 
-**File:** `app/src/main/java/app/gyrolet/mpvrx/ui/preferences/DownloadSubscriptions.kt`
+**File:** `app/src/main/java/io/github/abhimanyuraj8252/ondalira/ui/preferences/DownloadSubscriptions.kt`
 
 The WorkManager worker performs only an HTTPS **HEAD** request and records "Reachable" / "Redirected" / "Unavailable". It does **not**:
 - Enumerate channel/feed/playlist contents

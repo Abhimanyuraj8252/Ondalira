@@ -24,7 +24,7 @@ function visit(dir, prefix = "") {
 visit(root);
 writeFileSync(output, `<!doctype html>
 <meta charset="utf-8">
-<title>mpvRx media badge QA</title>
+<title>Ondalira media badge QA</title>
 <style>
   * { box-sizing: border-box }
   body { font: 13px system-ui; margin: 20px; background: #d8dce1; color: #232323 }
@@ -42,7 +42,7 @@ writeFileSync(output, `<!doctype html>
   #examples { display: flex; gap: 8px; flex-wrap: wrap }
   .rail { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 6px 10px; min-height: 32px; max-width: 320px; border-radius: 12px; font-weight: 600; font-size: 14px }
 </style>
-<h1>mpvRx media badge QA</h1><p id="result">Rendering all assets…</p><div id="examples"></div><div id="grid"></div>
+<h1>Ondalira media badge QA</h1><p id="result">Rendering all assets…</p><div id="examples"></div><div id="grid"></div>
 <script>
 const files = ${JSON.stringify(files)};
 const grid = document.querySelector('#grid');
