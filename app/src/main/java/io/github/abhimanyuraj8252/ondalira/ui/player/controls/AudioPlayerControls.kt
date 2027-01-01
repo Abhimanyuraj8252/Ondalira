@@ -967,7 +967,7 @@ private fun AudioSpectrumCaptureEffect(
 
   DisposableEffect(enabled, hasRecordPermission, features, isLifecycleStarted) {
     val canCapture = readsMpvAudio || hasRecordPermission
-    val analyzer = if (enabled && canCapture && isLifecycleStarted) AudioSpectrumAnalyzer(features) else null
+    val analyzer = if (enabled && canCapture && isLifecycleStarted) AudioSpectrumAnalyzer(features, context) else null
     val job =
       scope.launch(Dispatchers.Default) {
         while (isActive && analyzer != null) {

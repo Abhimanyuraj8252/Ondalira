@@ -124,7 +124,7 @@ internal object MediaStoreThumbnailLoader {
       if (originalUri.authority == MediaStore.AUTHORITY) {
         // Album headers may supply only the legacy album-art URI. Resolve one indexed song so
         // Android 10+ can use loadThumbnail on a media item, just like individual song rows.
-        if (isAudio && "albumart" in originalUri.pathSegments) {
+        if (isAudio && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && "albumart" in originalUri.pathSegments) {
           val albumId = ContentUris.parseId(originalUri)
           val volume = originalUri.pathSegments.firstOrNull() ?: "external"
           val collection = MediaStore.Audio.Media.getContentUri(volume)

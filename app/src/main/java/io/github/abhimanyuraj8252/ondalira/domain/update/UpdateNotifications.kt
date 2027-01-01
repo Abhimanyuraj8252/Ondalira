@@ -115,6 +115,13 @@ object UpdateNotifications {
         .addAction(android.R.drawable.stat_sys_download, context.getString(R.string.ui_download), download)
         .build()
     if (manager.getNotificationChannel(CHANNEL)?.importance == NotificationManager.IMPORTANCE_NONE) return false
+    if (
+      Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+      context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) !=
+        android.content.pm.PackageManager.PERMISSION_GRANTED
+    ) {
+      return false
+    }
     return try {
       manager.notify(BETA_ID, notification)
       true
@@ -187,6 +194,13 @@ object UpdateNotifications {
     notification: android.app.Notification,
   ) {
     // Notification denial must not lose the durable state; the update sheet remains available.
+    if (
+      Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+      context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) !=
+        android.content.pm.PackageManager.PERMISSION_GRANTED
+    ) {
+      return
+    }
     val _ = runCatching { context.getSystemService(NotificationManager::class.java).notify(id, notification) }
   }
 

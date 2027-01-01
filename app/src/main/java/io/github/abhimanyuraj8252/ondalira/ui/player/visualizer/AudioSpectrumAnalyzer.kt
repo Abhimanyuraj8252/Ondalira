@@ -26,6 +26,7 @@ import kotlin.math.sqrt
  */
 class AudioSpectrumAnalyzer(
   val features: AudioFeatures,
+  private val context: android.content.Context? = null,
 ) {
   private var captureSource: AudioCaptureSource? = null
   private var closed = false
@@ -53,7 +54,7 @@ class AudioSpectrumAnalyzer(
       vocalResetPending = true
       analysisResetPending = true
 
-      val source = if (MpvPcmCapture.isSupported) MpvPcmCapture() else VisualizerManager(audioSessionId)
+      val source = if (MpvPcmCapture.isSupported) MpvPcmCapture() else VisualizerManager(audioSessionId, context)
       source.start(
         onWaveform = { waveBytes ->
           if (waveBytes.isNotEmpty()) {
@@ -409,6 +410,7 @@ class AudioSpectrumAnalyzer(
  */
 class VisualizerManager(
   private val sessionId: Int,
+  private val context: android.content.Context? = null,
 ) : AudioCaptureSource {
   private var visualizer: Visualizer? = null
 
@@ -418,6 +420,10 @@ class VisualizerManager(
     onSamplingRate: ((Int) -> Unit)?,
   ) {
     release()
+    check(
+      context?.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) ==
+        android.content.pm.PackageManager.PERMISSION_GRANTED,
+    ) { "RECORD_AUDIO permission is required for the visualizer" }
     val v = Visualizer(sessionId)
     try {
       v.captureSize = Visualizer.getCaptureSizeRange()[1]

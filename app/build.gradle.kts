@@ -300,13 +300,6 @@ android {
         "MissingTranslation",
         "LocalContextConfigurationRead",
         "NonConstantResourceId",
-        // Remaining StringFormatMatches reports point at generated/library
-        // locations (e.g. a PlayerScreen.kt that does not exist in this
-        // repo) and translation-only format differences; the one real
-        // crash (playlist_remove_dialog_message) is fixed in resources.
-        // Keep visible as warnings so translations still get reviewed,
-        // without blocking a release on reports we cannot act on.
-        "StringFormatMatches",
       )
   }
 }

@@ -374,7 +374,11 @@ class MediaPlayerWidget : AppWidgetProvider() {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && dimensions.responsive.isNotEmpty()) {
               RemoteViews(dimensions.responsive.mapValues { (_, size) -> views(size) })
             } else {
-              RemoteViews(views(dimensions.landscape), views(dimensions.portrait))
+              if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                RemoteViews(views(dimensions.landscape), views(dimensions.portrait))
+              } else {
+                views(dimensions.landscape)
+              }
             }
           runCatching { manager.updateAppWidget(id, remoteViews) }
             .onFailure { error ->

@@ -528,6 +528,7 @@ object CopyPasteOps {
     displayName: String,
   ): String = File(Environment.getExternalStorageDirectory(), relativePath + displayName).absolutePath
 
+  @androidx.annotation.RequiresApi(android.os.Build.VERSION_CODES.Q)
   private fun uniqueDisplayNameForRelativePath(
     context: Context,
     baseDisplayName: String,
@@ -568,6 +569,7 @@ object CopyPasteOps {
     throw IOException("Could not generate unique filename after $MAX_FILENAME_ATTEMPTS attempts")
   }
 
+  @androidx.annotation.RequiresApi(android.os.Build.VERSION_CODES.Q)
   private fun performScopedCopyOperation(
     context: Context,
     videos: List<Video>,

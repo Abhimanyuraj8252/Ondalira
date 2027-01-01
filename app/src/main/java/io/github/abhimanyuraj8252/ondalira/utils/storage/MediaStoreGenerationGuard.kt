@@ -97,6 +97,7 @@ object MediaStoreGenerationGuard {
     }.getOrDefault(false)
   }
 
+  @androidx.annotation.RequiresApi(android.os.Build.VERSION_CODES.R)
   private fun playableCount(
     context: Context,
     volume: String,
@@ -104,6 +105,7 @@ object MediaStoreGenerationGuard {
     countRows(context, MediaStore.Video.Media.getContentUri(volume), null, null) +
       countRows(context, MediaStore.Audio.Media.getContentUri(volume), null, null)
 
+  @androidx.annotation.RequiresApi(android.os.Build.VERSION_CODES.R)
   private fun modifiedPlayableCount(
     context: Context,
     volume: String,

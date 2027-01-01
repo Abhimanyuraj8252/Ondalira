@@ -91,7 +91,13 @@ class YtdlpDownloadService : Service() {
 
   private fun notify(notification: android.app.Notification) {
     val manager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
-    manager.notify(NOTIFICATION_ID, notification)
+    if (
+      Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+      checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) ==
+        android.content.pm.PackageManager.PERMISSION_GRANTED
+    ) {
+      manager.notify(NOTIFICATION_ID, notification)
+    }
   }
 
   private fun buildNotification(job: YtdlpDownloadEngine.Job?): android.app.Notification {
