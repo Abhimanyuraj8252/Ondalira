@@ -2135,12 +2135,6 @@
   <string name="wallpaper_presets_label">Шпалери</string>
   <string name="wallpaper_preset_none">Немає</string>
   <string name="wallpaper_preset_custom">Власні</string>
-  <string name="wallpaper_preset_aurora">Аврора</string>
-  <string name="wallpaper_preset_sunset">Захід сонця</string>
-  <string name="wallpaper_preset_ocean">Океан</string>
-  <string name="wallpaper_preset_midnight">Опівніч</string>
-  <string name="wallpaper_preset_mist">Туман</string>
-  <string name="wallpaper_preset_blossom">Цвітіння</string>
   <string name="wallpaper_none_hint">Без шпалер</string>
   <string name="pref_appearance_custom_wallpaper_gesture_hint">Перетягуйте для переміщення. Зведіть пальці для масштабування.</string>
   <string name="pref_appearance_custom_wallpaper_reset">Скинути</string>

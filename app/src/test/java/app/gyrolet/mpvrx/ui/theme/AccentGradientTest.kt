@@ -46,7 +46,7 @@ class AccentGradientTest {
   @Test
   fun parseAndSerializeRoundTrip() {
     val colors = parseAccentGradientColors("FF54E1E9,FFF08A72,garbage,FF1565C0,FF000000")
-    assertEquals(3, colors.size)
+    assertEquals(4, colors.size)
     assertEquals(colors, parseAccentGradientColors(serializeAccentGradientColors(colors)))
   }
 }

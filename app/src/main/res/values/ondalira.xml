@@ -82,4 +82,19 @@
   <string name="ond_cancel">Cancel</string>
   <string name="ond_inbox_clear_select_one">Select at least one item to clear</string>
   <string name="ond_inbox_new_note">New lists unplayed files in your library, not watch history.</string>
+  <string name="ond_sort_library_filters">Library filters</string>
+  <string name="ond_sort_on">on</string>
+  <string name="ond_sort_off">off</string>
+  <string name="ond_sort_filters_summary">Audio files %1$s · Dot files %2$s · .nomedia %3$s</string>
+  <string name="ond_sort_filters_applies">Applies across library views with storage access.</string>
+  <string name="ond_sort_filters_disabled">Hidden scanning is off in %1$s. Change this in Folder settings.</string>
+  <string name="ond_sort_fields_hint">Choose what each item shows</string>
+  <string name="ond_sort_media_types_hint">Choose which media appears here</string>
+  <string name="ond_sort_more">+%1$d more</string>
+  <string name="ond_sort_grid_columns">Grid Columns</string>
+  <string name="ond_sort_expanded">Expanded</string>
+  <string name="ond_sort_collapsed">Collapsed</string>
+  <string name="ond_anime4k_summary">%1$s quality · %2$d of %3$d effects on</string>
+  <string name="ond_advanced_filters_hint">Hearing impaired, AI subtitles, formats and encodings</string>
+  <string name="ond_advanced_filters_active">%1$d of %2$d filters active</string>
 </resources>

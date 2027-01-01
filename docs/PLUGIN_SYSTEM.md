@@ -43,7 +43,7 @@ There are five kinds of ID:
 
 | Kind | Count | How you use it |
 | --- | --- | --- |
-| `UI_POINT` | 8 | Manifest `contributions[]` renders your button/text/toggle/slider/card/list/dialog at that screen location, in your colors. |
+| `UI_POINT` | 11 | Manifest `contributions[]` renders your designed UI (14 component types, layouts, full-screen page/tool) at that screen location, in your colors. |
 | `ACTION_SLOT` | 3 | Manifest `actions[]` renders a button in a player sheet; also accepts `contributions[]`. |
 | `EVENT` | 6 | Manifest action whose `id` is the event name + `events.subscribe`; the host calls your `onEvent(ctx, event)` automatically. Event actions never render as buttons. |
 | `COMMAND` | 21 | Returned in your JS result `commands[]` array; the host validates, broker-checks and applies each one. |
@@ -81,8 +81,12 @@ Settings → Plugins → **Plugin Studio**:
 3. Choose **where it appears**: a UI element at any UI point / player slot
    (or tap **Browse all IDs** for the full catalog), or **On event** and
    pick a playback event instead.
-4. Pick the element type — **button, text, toggle, slider, card, list or dialog** — its title,
-   optional text, and your text/background colors (`#RRGGBB`).
+4. Pick the element type — **button, text, toggle, slider, card, list, dialog,
+   input, progress, divider, row, column, grid or page** — its title,
+   optional text, and your text/background colors (`#RRGGBB`). For
+   card/dialog/row/column/grid/**page**, use the child-element builder to
+   design your own layout or full-screen page/tool from child elements
+   (button/text/toggle/slider/input/progress/divider) without code.
 5. Pick **what it does**: Show message, Save bookmark, Play / pause,
    Seek +10s, Seek −10s, Cycle speed, Show panel, Apply my colors as
    theme, or Fetch URL (network).
@@ -194,16 +198,52 @@ below is validated on import.
 ```
 
 - `point` must be a `UI_POINT` or `ACTION_SLOT` ID from the catalog.
-- `type` ∈ `button`, `text`, `toggle`, `slider`. Interactive types must
-  name a declared manifest action in `actionId`; tapping/toggling/sliding
-  runs that action through the same broker-checked path as player buttons.
-- `title` non-blank, ≤ 60 chars; `text` ≤ 200 chars.
-- `colorHex` / `backgroundHex`: `#RRGGBB` or `#AARRGGBB`; empty = theme
-  default. Your colors are used as-is.
-- Sliders need `minValue < maxValue` (finite numbers).
-- Toggle/slider values are written to your private storage before the run
-  under key `ui_<point>_<actionId>` (needs `storage.private`), so your JS
-  reads the current value from `ctx.storage`.
+- `type` ∈ `button`, `text`, `toggle`, `slider`, `card`, `list`, `dialog`,
+  `input`, `progress`, `divider`, `row`, `column`, `grid`, `page`.
+  Interactive types (`button`, `toggle`, `slider`, `list`, `dialog`,
+  `input`) must name a declared manifest action in `actionId`;
+  tapping/toggling/sliding/submitting runs that action through the same
+  broker-checked path as player buttons. No plugin code runs during
+  rendering — the host renders every element natively.
+- **Design your own UI**: `card`, `dialog`, `row`, `column`, `grid` and
+  `page` are containers holding nested `children` (same shape, same
+  `point`, depth ≤ 5, ≤ 24 children each). `row` lays children out
+  horizontally, `grid` in `columns` (1–4) columns, `column` vertically.
+  **`page` is your own full-screen page/tool**: it renders an entry button
+  at its point and opens a full-screen surface with your title, `items`
+  lines and designed children; a host **Close** button always returns to
+  the app. `page`/`dialog` are top-level only (never nested).
+- `input` is a text field + submit button (`confirmLabel` = button label,
+  `placeholder` = hint, `text` = initial value). `progress` shows
+  `initialValue` within `minValue`..`maxValue`. `divider` is a separator
+  line. Pure-layout types (`row`/`column`/`grid`/`divider`) may omit
+  `title`; a non-blank container title renders as a section heading.
+- `title` ≤ 60 chars; `text` ≤ 500 chars; `items` ≤ 50 rows of ≤ 120
+  chars (`list` needs at least one; `card`/`dialog`/`page` show them as
+  bullet lines).
+- Style fields (all optional, bounded): `colorHex` / `backgroundHex`
+  (`#RRGGBB` or `#AARRGGBB`; empty = theme default), `cornerRadiusDp`
+  (0–48), `paddingDp` (0–48), `spacingDp` (0–48, gap between children),
+  `columns` (grid, 1–4), `align` (`start`/`center`/`end`), `visibility`
+  (`always`/`playing`/`paused`/`hasMedia`/`noMedia`, evaluated host-side
+  against live playback state), `id` (stable per-plugin ID for user
+  pin/move/reorder/hide overrides).
+- Sliders and progress need `minValue < maxValue` (finite numbers).
+- Toggle/slider/list/input values persist host-side and are written to
+  your private storage before the run under key `ui_<point>_<actionId>`
+  (needs `storage.private`), so your JS reads the current value from
+  `ctx.storage`.
+
+- **Live binding (`bind`, text/progress only).** Instead of static text, a
+  `text` element can show real playback data the host updates itself:
+  `media.title` (now-playing title), `playback.state`
+  (Playing/Paused/No media), `playback.position` (`12:34 / 45:00`) or
+  `playback.percent` (`42%`). A `progress` element with
+  `bind: "playback.position"` follows the real playback position as its
+  bar fraction. No plugin code runs for binding; position-bound elements
+  refresh once a second while visible. In Plugin Studio this is the
+  **Live data** picker on text/progress elements.
+
 
 A bundle with an invalid contribution (unknown point, bad color, dangling
 `actionId`, …) imports but is not executable.
@@ -339,12 +379,21 @@ the consent — there is no per-request prompt.
 
 ## Permissions (20, all enforced)
 
-Deny-by-default. A capability runs only when **all three** hold: the
-manifest declares the permission, the bundle is enabled, and the user's
-grant scope authorizes execution (Allow once / While enabled / Always).
+Deny-by-default. A capability runs only when **all** hold: the
+manifest declares the permission, the bundle is enabled, the user's
+grant scope authorizes execution (Allow once / While enabled / Always),
+and the user has not individually revoked that permission.
 All 20 known permissions have a real host capability; there are no
 declarative-only permissions. A deny is a clear error result, never a
 crash.
+
+On top of the grant scope, the user can revoke **individual permissions**
+(Plugins → plugin → Individual Permissions): a revoked permission is
+broker-denied even under a granting scope, the revoke survives updates
+that still declare it, and revoking `player.read` or `ui.action` hides
+the plugin's UI and stops it running until re-allowed. New permissions
+added by an update are never auto-granted (pending consent, above).
+
 
 | Permission | What it unlocks |
 | --- | --- |
@@ -366,19 +415,19 @@ crash.
 | `network.request` | Mediated https bridge to manifest `allowedDomains`; result in `ctx.networkResult`. Declaring it without usable domains is a deny. |
 | `tools.run` | `toolRun` — open a whitelisted in-app tool after user confirmation. |
 | `events.subscribe` | `onEvent` entry point for subscribed playback events. |
-| `storage.private` | Read `ctx.storage`, apply `storageSet`/`storageRemove`, receive toggle/slider values. |
+| `storage.private` | Read `ctx.storage`, apply `storageSet`/`storageRemove`, receive toggle/slider/list/input values. |
 | `settings.own` | Manifest-declared settings: host storage + Plugins UI + `ctx.settings` + `settingsSet`. |
 
 ## Extension-point catalog (complete)
 
-50 stable IDs, generated from `ExtensionPointRegistry` in code — the same
+53 stable IDs, generated from `ExtensionPointRegistry` in code — the same
 list as the in-app catalog (Settings → Plugins → All Extension IDs, with
 search, kind filters, Copy ID, and **Create plugin here** for UI points).
 IDs are stable semantic names: they never depend on array index,
 translated label, screen coordinate or view identity.
 
 
-### UI points — your element renders here (8)
+### UI points — your element renders here (11)
 
 | ID | Where it applies | What it can do | How to target it | Permissions |
 | --- | --- | --- | --- | --- |
@@ -390,6 +439,9 @@ translated label, screen coordinate or view identity.
 | `downloads.top` | Downloads screen, top section | **Downloads top.** Render your own button, text, toggle, slider, card, list or dialog on the Downloads screen. | `manifest contributions[] with point="downloads.top"` | `ui.action` |
 | `playlists.top` | Playlists screen, top section | **Playlists top.** Render your own button, text, toggle, slider, card, list or dialog on the Playlists screen. | `manifest contributions[] with point="playlists.top"` | `ui.action` |
 | `recents.top` | Recently played screen, top section | **Recents top.** Render your own button, text, toggle, slider, card, list or dialog on Recently Played. | `manifest contributions[] with point="recents.top"` | `ui.action` |
+| `music.top` | Music library, above the tabs content | **Music top.** Render your own designed UI at the top of the Music library. | `manifest contributions[] with point="music.top"` | `ui.action` |
+| `library.top` | Media library, below the mode bar | **Library top.** Render your own designed UI at the top of the media library. | `manifest contributions[] with point="library.top"` | `ui.action` |
+| `network.top` | Network streaming screen, top section | **Network top.** Render your own designed UI at the top of Network streaming. | `manifest contributions[] with point="network.top"` | `ui.action` |
 
 ### Player action slots (3)
 
@@ -493,13 +545,16 @@ app dispatches:
   "schemaVersion": 1,
   "hostApi": 1,
   "count": 50,
+  "componentTypes": [
+    { "type": "page", "description": "Entry button opening your own full-screen page/tool built from children (top level only).", "interactive": false, "container": true, "topLevelOnly": true }
+  ],
   "points": [
     {
       "id": "home.top",
       "title": "Home top",
       "kind": "UI_POINT",
       "location": "Home / folder list, below the top bar",
-      "capability": "Render your own button, text, toggle, slider, card, list or dialog at the top of Home; colors are yours.",
+      "capability": "Render your own designed UI (button/text/toggle/slider/card/list/dialog/input/progress/divider, row/column/grid layouts, or a full-screen page/tool) at the top of Home; colors are yours.",
       "usage": "manifest contributions[] with point=\"home.top\"",
       "requiredPermissions": ["ui.action"]
     }
@@ -557,11 +612,14 @@ Honest boundaries of the current platform (host API 1):
   events, and async results (network, picked file) arrive on the next
   invocation. Snapshot sizes are bounded (library/queue ≤ 500 items,
   downloads ≤ 200, with `totalCount`/`truncated` reported).
-- **UI surface is contributions, not replacement.** You can render
-  button/text/toggle/slider/card/list/dialog elements (your text and hex colors) at the
-  8 UI points and 3 player slots, plus panel lines and theme tokens. You
-  cannot replace whole screens, add routes/tabs/pages, inject custom
-  icons/fonts/layouts, or move/reorder built-in controls. The video
+- **UI surface is contributions, not screen replacement.** You can render
+  designed UI (14 component types incl. row/column/grid layouts and a
+  full-screen `page` tool surface, your text, hex colors and bounded style
+  fields) at the 11 UI points and 3 player slots, plus panel lines and
+  theme tokens. A `page` is a host-rendered full-screen surface opened
+  from its entry button — it is **not** a navigation route/tab, and you
+  cannot replace built-in screens, inject custom icons/fonts/images, run
+  arbitrary layout code, or move/reorder built-in controls. The video
   surface itself is not extensible.
 - **Commands are the write API.** At most 64 commands per invocation, one
   `network.request` among them. Speed is limited to 0.1–8.0; queue URIs

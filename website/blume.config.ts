@@ -1,18 +1,18 @@
 import { defineConfig } from "blume";
 
 export default defineConfig({
-  title: "mpvRx",
+  title: "Ondalira",
   description:
-    "A focused Android media player powered by mpv, with deep playback controls, libraries, streaming, subtitles, and scripting.",
+    "Ondalira is a premium Android media player by Abhimanyu Raj, powered by libmpv, with deep playback controls, libraries, streaming, subtitles, plugins, and scripting.",
   logo: {
     href: "/",
-    image: "/images/icon.svg",
-    text: "mpvRx",
+    image: "/images/ondalira-logo.png",
+    text: "Ondalira",
   },
   banner: {
-    content: "mpvRx 2.5.0 is available",
+    content: "Ondalira for Android is here",
     link: {
-      href: "https://github.com/Riteshp2001/mpvRx/releases/latest",
+      href: "https://github.com/Abhimanyuraj8252/Ondalira/releases/latest",
       text: "View release",
     },
   },
@@ -22,10 +22,10 @@ export default defineConfig({
   navigation: {
     actions: [
       { href: "/docs", label: "Docs" },
-      { href: "https://github.com/Riteshp2001/mpvRx/releases", label: "Releases" },
+      { href: "https://github.com/Abhimanyuraj8252/Ondalira/releases", label: "Releases" },
     ],
     cta: {
-      href: "https://github.com/Riteshp2001/mpvRx/releases/latest",
+      href: "https://github.com/Abhimanyuraj8252/Ondalira/releases/latest",
       label: "Download",
     },
     repo: true,
@@ -33,7 +33,7 @@ export default defineConfig({
   search: {
     provider: "orama",
     popular: [
-      { href: "/docs/getting-started/installation", icon: "download", label: "Install mpvRx" },
+      { href: "/docs/getting-started/installation", icon: "download", label: "Install Ondalira" },
       { href: "/docs/playback/controls-and-gestures", icon: "gamepad-2", label: "Player controls" },
       { href: "/docs/customization/custom-commands", icon: "terminal", label: "Scripting API" },
     ],
@@ -43,61 +43,61 @@ export default defineConfig({
     llmsTxt: {
       enabled: true,
       details:
-        "mpvRx is an Android media player built on libmpv. Use these docs for installation, playback, libraries, streaming, configuration, and the Lua/JavaScript bridge.",
+        "Ondalira is an Android media player by Abhimanyu Raj, built on libmpv. Use these docs for installation, playback, libraries, streaming, configuration, plugins, and the Lua/JavaScript bridge.",
     },
   },
   deployment: {
     output: "static",
   },
   github: {
-    owner: "Riteshp2001",
-    repo: "mpvRx",
-    branch: "master",
+    owner: "Abhimanyuraj8252",
+    repo: "Ondalira",
+    branch: "main",
     dir: "website/content",
   },
   seo: {
     og: {
       logo: false,
       palette: {
-        accent: "#8b6cff",
-        background: "#0c0a14",
-        border: "#30264a",
-        foreground: "#f7f4ff",
-        muted: "#b8afd0",
+        accent: "#0e7c86",
+        background: "#fff6e9",
+        border: "#e8d9b8",
+        foreground: "#062a33",
+        muted: "#5b7370",
       },
       titles: {
-        "/": "mpvRx - Android media, without the noise",
+        "/": "Ondalira - Android media, without the noise",
       },
     },
     software: {
       applicationCategory: "MultimediaApplication",
       license: "AGPL-3.0-or-later",
-      name: "mpvRx",
+      name: "Ondalira",
       operatingSystem: "Android 8.0 and newer",
       price: 0,
-      sameAs: ["https://github.com/Riteshp2001/mpvRx"],
+      sameAs: ["https://github.com/Abhimanyuraj8252/Ondalira"],
     },
   },
   theme: {
     accent: {
-      dark: "#9b82ff",
-      light: "#6547d7",
+      dark: "#43d9c3",
+      light: "#0b6560",
     },
-    action: "#805cf5",
+    action: "#0e7c86",
     background: {
-      dark: "#0c0a14",
-      light: "#f7f5ff",
+      dark: "#06222b",
+      light: "#fff6e9",
     },
     backgroundImage: {
-      dark: "radial-gradient(circle at 85% 0%, rgba(139, 108, 255, 0.14), transparent 34%)",
-      light: "radial-gradient(circle at 85% 0%, rgba(101, 71, 215, 0.1), transparent 36%)",
+      dark: "radial-gradient(circle at 85% 0%, rgba(46, 196, 182, 0.16), transparent 34%)",
+      light: "radial-gradient(circle at 85% 0%, rgba(229, 199, 135, 0.28), transparent 36%)",
     },
     fonts: {
-      body: { name: "IBM Plex Sans", weights: [400, 500, 600, 700] },
-      display: { name: "Space Grotesk", weights: [500, 600, 700] },
+      body: { name: "Plus Jakarta Sans", weights: [400, 500, 600, 700] },
+      display: { name: "Sora", weights: [600, 700, 800] },
       mono: "ibm-plex-mono",
     },
     mode: "system",
-    radius: "sm",
+    radius: "lg",
   },
 });

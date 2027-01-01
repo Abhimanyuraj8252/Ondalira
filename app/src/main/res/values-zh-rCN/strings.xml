@@ -2038,12 +2038,6 @@
   <string name="wallpaper_presets_label">壁纸</string>
   <string name="wallpaper_preset_none">无</string>
   <string name="wallpaper_preset_custom">自定义</string>
-  <string name="wallpaper_preset_aurora">极光</string>
-  <string name="wallpaper_preset_sunset">日落</string>
-  <string name="wallpaper_preset_ocean">海洋</string>
-  <string name="wallpaper_preset_midnight">午夜</string>
-  <string name="wallpaper_preset_mist">薄雾</string>
-  <string name="wallpaper_preset_blossom">花开</string>
   <string name="wallpaper_none_hint">无壁纸</string>
   <string name="pref_appearance_custom_wallpaper_preview_locked">预览已锁定</string>
   <string name="pref_appearance_custom_wallpaper_preview_unlocked">预览已解锁</string>

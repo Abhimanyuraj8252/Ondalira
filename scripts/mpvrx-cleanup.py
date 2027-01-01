@@ -15,7 +15,10 @@ already-replaced text simply do not match any rule again).
 
 applicationId (io.github.abhimanyuraj8252.ondalira) is NEVER touched: no rule
 matches it. Logo/launcher/mipmap assets are never touched (binary files are
-skipped, and asset paths are excluded). LICENSE is never touched.
+skipped, and asset paths are excluded). LICENSE is never touched. Credit and
+copyright-holder files are never rebranded either: CITATION.md and the media
+badge artwork LICENSE keep the upstream mpvRx name verbatim (SKIP_FILES), and
+website credit lines keep their mpvRx attribution (ATTRIBUTION_FILES).
 """
 import argparse, os, re, subprocess, sys
 
@@ -60,15 +63,40 @@ PROTECTED = [
     (r'"mpvRx-"', "legacy release-asset name parser prefix literal (UpdateModels removePrefix)"),
     (r"mpvRx-arm64-v8a-v3\.1\.1\.apk", "legacy release-asset example in UpdateModels comment"),
     (r"Based on mpvRx by Ritesh Pandit and contributors", "AGPL attribution (AboutScreen) - legally/ethically kept"),
+    (r"Modified by Abhimanyu Raj, 2026 — based on mpvRx", "AGPL modification notice (README/About) - must keep naming the upstream"),
 ]
-# Files where upstream repo URLs are attribution and must stay:
-ATTRIBUTION_FILES = {"README.md", "docs/UPSTREAM.md"}
-ATTRIBUTION_RE = r"Riteshp2001/mpvRx|mpvRx\]\(https://github\.com/Riteshp2001/mpvRx\)|\[mpvRx\]"
-# Files never rewritten:
-SKIP_FILES = {"LICENSE"}
+# Files where upstream repo URLs / credit lines are attribution and must stay:
+# README + UPSTREAM, plus the website pages that credit mpvRx by name
+# (website/README.md, support-and-contributing, and the site footer in
+# pages/index.astro, whose credit is an HTML anchor, not a Markdown link).
+ATTRIBUTION_FILES = {
+    "README.md",
+    "docs/UPSTREAM.md",
+    "website/README.md",
+    "website/content/docs/reference/support-and-contributing.mdx",
+    "website/pages/index.astro",
+}
+ATTRIBUTION_RE = (
+    r"Riteshp2001/mpvRx"
+    r"|mpvRx\]\(https://github\.com/Riteshp2001/mpvRx\)"
+    r"|\[mpvRx\]"
+    r'|<a href="https://github\.com/Riteshp2001/mpvRx"[^>]*>mpvRx</a>'
+    r"|mpvRx artwork contributors"
+    r"|mpvRx Media Badge Artwork License"
+    r"|original mpvRx artwork"
+)
+# Files never rewritten: the AGPL text itself, the upstream credits page
+# (every mpvRx mention there is a credit/citation, not branding), and the
+# media badge artwork license (its copyright holder is the "mpvRx artwork
+# contributors" -- renaming them to Ondalira would falsify the notice).
+SKIP_FILES = {
+    "LICENSE",
+    "CITATION.md",
+    "app/src/main/assets/media_format_logos/LICENSE.txt",
+}
 # Asset paths never touched (logo/launcher):
 # NB: only asset files, NOT LauncherIconManager.kt (its aliasName FQCN must be rewritten)
-SKIP_PATH_RE = re.compile(r"(^|/)(mipmap|branding)/|res/drawable/ic_launcher|ondalira.*\.(png|webp|svg)$", re.I)
+SKIP_PATH_RE = re.compile(r"^\.github/workflows/|(^|/)(mipmap|branding)/|res/drawable/ic_launcher|ondalira.*\.(png|webp|svg)$", re.I)  # workflows: GITHUB_TOKEN push touching them is rejected
 
 # Dead files: zero references from code/workflows/README (proof in PLAN.md).
 DELETE_CORE = [
@@ -288,7 +316,9 @@ def main():
             scrubbed = line
             for pat in allowed_pats:
                 scrubbed = pat.sub("", scrubbed)
-            if p == "CHANGELOG.md" and not a.rewrite_history:
+            if p in SKIP_FILES:
+                allowed += 1  # license/credit files keep upstream names verbatim
+            elif p == "CHANGELOG.md" and not a.rewrite_history:
                 allowed += 1
             elif re.search(r"mpvrx|gyrolet", scrubbed, re.I):
                 unexpected.append(f"{p}:{i}: {line.strip()[:160]}")

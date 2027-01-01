@@ -43,6 +43,7 @@ class ExtensionPlatformTest {
       setOf(
         "home.top", "settings.top", "profile.top", "tools.top", "plugins.top",
         "downloads.top", "playlists.top", "recents.top",
+        "music.top", "library.top", "network.top",
         "player.more", "player.chapters", "player.panel",
       ),
     )
@@ -225,18 +226,57 @@ class ExtensionPlatformTest {
       inner, "player.more",
       androidx.compose.ui.geometry.Rect(100f, 100f, 200f, 160f),
     )
+    val window = androidx.compose.ui.geometry.Rect(0f, 0f, 1080f, 2400f)
     assertEquals(
       "player.more",
-      ExtensionPointBounds.identify(androidx.compose.ui.geometry.Offset(150f, 130f)),
+      ExtensionPointBounds.identify(
+        androidx.compose.ui.geometry.Offset(150f, 130f), 150f, 52f, window,
+      ),
     )
     assertEquals(
       "home.top",
-      ExtensionPointBounds.identify(androidx.compose.ui.geometry.Offset(20f, 20f)),
+      ExtensionPointBounds.identify(
+        androidx.compose.ui.geometry.Offset(20f, 20f), 150f, 52f, window,
+      ),
     )
     assertNull(
-      ExtensionPointBounds.identify(androidx.compose.ui.geometry.Offset(500f, 500f)),
+      ExtensionPointBounds.identify(
+        androidx.compose.ui.geometry.Offset(500f, 500f), 150f, 52f, window,
+      ),
     )
     ExtensionPointBounds.unregister(outer)
     ExtensionPointBounds.unregister(inner)
+  }
+
+  @Test
+  fun inspectorIdentifyFindsZeroSizeSlot() {
+    // Regression: an empty contribution host is a 0x0 box; the inspector must
+    // still offer it as a tappable, highlighted target around its position.
+    ExtensionPointBounds.bounds.clear()
+    val slot = ExtensionPointBounds.register("home.top")
+    ExtensionPointBounds.update(
+      slot, "home.top",
+      androidx.compose.ui.geometry.Rect(540f, 600f, 540f, 600f),
+    )
+    val window = androidx.compose.ui.geometry.Rect(0f, 0f, 1080f, 2400f)
+    val targets = ExtensionPointBounds.targets(450f, 156f, window)
+    assertEquals(1, targets.size)
+    assertTrue(targets.single().second.width >= 450f)
+    assertTrue(targets.single().second.height >= 156f)
+    assertEquals(
+      "home.top",
+      ExtensionPointBounds.identify(
+        androidx.compose.ui.geometry.Offset(540f, 600f), 450f, 156f, window,
+      ),
+    )
+    // Off-screen composed elements are not offered.
+    val offscreen = ExtensionPointBounds.register("tools.top")
+    ExtensionPointBounds.update(
+      offscreen, "tools.top",
+      androidx.compose.ui.geometry.Rect(0f, 3000f, 1080f, 3200f),
+    )
+    assertEquals(1, ExtensionPointBounds.targets(450f, 156f, window).size)
+    ExtensionPointBounds.unregister(slot)
+    ExtensionPointBounds.unregister(offscreen)
   }
 }

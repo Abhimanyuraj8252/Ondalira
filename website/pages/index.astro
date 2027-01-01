@@ -11,10 +11,7 @@ import {
   Gauge,
   Layers3,
   Music2,
-  Play,
   ShieldCheck,
-  Sliders,
-  Sparkles,
   Subtitles,
   Sun,
   Terminal,
@@ -25,8 +22,8 @@ import {
 } from "@lucide/astro";
 import GitHubIcon from "../components/GitHubIcon.astro";
 
-const releaseUrl = "https://github.com/Riteshp2001/mpvRx/releases/latest";
-const repoUrl = "https://github.com/Riteshp2001/mpvRx";
+const releaseUrl = "https://github.com/Abhimanyuraj8252/Ondalira/releases/latest";
+const repoUrl = "https://github.com/Abhimanyuraj8252/Ondalira";
 
 const capabilities = [
   {
@@ -34,42 +31,42 @@ const capabilities = [
     tag: "Core Engine",
     title: "A playback engine you can tune",
     body: "libmpv at the core with hardware decoding, frame-stepping, A-B repeat, variable speed (0.5x–4.0x), refresh-rate auto-matching, and live diagnostics.",
-    accent: "#8b6cff",
+    accent: "#2ec4b6",
   },
   {
     icon: Layers3,
     tag: "Shaders & HDR",
     title: "HDR and shaders, under control",
     body: "45 bundled shaders, HDR-toys tone-mapping pipelines, Anime4K upscaling tiers, GPU debanding, and thermal-aware safeguards for sustained performance.",
-    accent: "#9b82ff",
+    accent: "#e5c787",
   },
   {
     icon: Subtitles,
     tag: "Subtitles",
     title: "Subtitles without compromise",
     body: "Dual simultaneous tracks, ASS/SSA styling, Wyzie and SubtitleHub search, TMDB episode matching, custom font loading, and speech-to-subtitle tools.",
-    accent: "#8b6cff",
+    accent: "#2ec4b6",
   },
   {
     icon: Wifi,
     tag: "Network & Cloud",
     title: "Local, network, and online media",
     body: "Seamlessly browse device storage, SMB, FTP, SFTP, WebDAV, Jellyfin, Navidrome, direct HLS/DASH streams, M3U playlists, and torrent streaming.",
-    accent: "#9b82ff",
+    accent: "#e5c787",
   },
   {
     icon: Music2,
     tag: "Audio Suite",
     title: "A dedicated music experience",
     body: "Hi-Res FLAC/Opus playback, album artist grouping, synchronized LRC lyrics, cover art grid, persistent queue, and four real-time audio visualizers.",
-    accent: "#8b6cff",
+    accent: "#2ec4b6",
   },
   {
     icon: Terminal,
     tag: "Extensible",
     title: "Your player, fully scriptable",
     body: "In-app editing for mpv.conf, input.conf, Lua, and JavaScript. Register custom buttons and trigger native actions through the bidirectional bridge.",
-    accent: "#bd9bff",
+    accent: "#43d9c3",
   },
 ];
 
@@ -101,54 +98,12 @@ const builds = [
 ];
 
 const showcaseGallery = [
-  {
-    image: "/images/showcase/player-controls.jpg",
-    alt: "mpvRx touch-first playback controls",
-    layout: "controls",
-    orientation: "landscape",
-    width: 2800,
-    height: 1260,
-  },
-  {
-    image: "/images/showcase/playlist-window.jpg",
-    alt: "mpvRx visual playback queue",
-    layout: "playlist",
-    orientation: "landscape",
-    width: 2800,
-    height: 1260,
-  },
-  {
-    image: "/images/showcase/chapter-navigation.jpg",
-    alt: "mpvRx chapters and bookmarks navigation",
-    layout: "chapters",
-    orientation: "landscape",
-    width: 2400,
-    height: 1080,
-  },
-  {
-    image: "/images/showcase/jellyfin.jpg",
-    alt: "mpvRx Jellyfin library home",
-    layout: "jellyfin",
-    orientation: "portrait",
-    width: 1260,
-    height: 2800,
-  },
-  {
-    image: "/images/showcase/music-player.jpg",
-    alt: "mpvRx music player",
-    layout: "music",
-    orientation: "portrait",
-    width: 1080,
-    height: 2400,
-  },
-  {
-    image: "/images/showcase/about-screen.jpg",
-    alt: "mpvRx About screen",
-    layout: "about",
-    orientation: "portrait",
-    width: 1260,
-    height: 2800,
-  },
+  { image: "/images/showcase/ondalira-tools.png", alt: "Ondalira Tools Hub", layout: "tools" },
+  { image: "/images/showcase/ondalira-liquid-glass.png", alt: "Ondalira Liquid Glass appearance settings", layout: "glass" },
+  { image: "/images/showcase/ondalira-plugins.png", alt: "Ondalira plugin platform", layout: "plugins" },
+  { image: "/images/showcase/ondalira-settings.png", alt: "Ondalira settings", layout: "settings" },
+  { image: "/images/showcase/ondalira-gestures.png", alt: "Ondalira gesture controls", layout: "gestures" },
+  { image: "/images/showcase/ondalira-about.png", alt: "Ondalira About screen by Abhimanyu Raj", layout: "about" },
 ];
 ---
 
@@ -159,29 +114,29 @@ const showcaseGallery = [
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta
       name="description"
-      content="mpvRx is a focused Android media player powered by mpv, with expressive touch controls, HDR tone mapping, Anime4K shaders, network streaming, and Lua/JS scripting."
+      content="Ondalira is a premium Android media player by Abhimanyu Raj, powered by libmpv, with expressive touch controls, HDR tone mapping, Anime4K shaders, network streaming, and Lua/JS scripting."
     />
-    <meta name="theme-color" content="#0c0a14" />
-    <meta property="og:title" content="mpvRx - Android media, without the noise" />
+    <meta name="theme-color" content="#fff6e9" />
+    <meta property="og:title" content="Ondalira - Android media, without the noise" />
     <meta property="og:description" content="libmpv precision, touch-first gesture controls, HDR shaders, network streaming, and open-source freedom on Android." />
-    <meta property="og:image" content="/images/showcase/itsmpv.jpg" />
-    <title>mpvRx | Android media, without the noise</title>
-    <link rel="icon" type="image/svg+xml" href="/images/icon.svg" />
+    <meta property="og:image" content="/images/ondalira-app-icon.png" />
+    <meta name="author" content="Abhimanyu Raj" />
+    <title>Ondalira | Android media, without the noise</title>
+    <link rel="icon" type="image/png" href="/images/ondalira-logo-192.png" />
     <script is:inline>
       (() => {
         try {
-          const savedTheme = localStorage.getItem("mpvrx-theme");
-          const systemTheme = matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
-          document.documentElement.dataset.theme = savedTheme === "light" || savedTheme === "dark" ? savedTheme : systemTheme;
+          const savedTheme = localStorage.getItem("ondalira-theme");
+          document.documentElement.dataset.theme = savedTheme === "light" || savedTheme === "dark" ? savedTheme : "light";
         } catch {
-          document.documentElement.dataset.theme = "dark";
+          document.documentElement.dataset.theme = "light";
         }
       })();
     </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Sora:wght@600;700;800&display=swap"
       rel="stylesheet"
     />
   </head>
@@ -189,12 +144,12 @@ const showcaseGallery = [
     <!-- Site Header -->
     <header class="site-header">
       <div class="header-inner">
-        <a class="brand" href="/" aria-label="mpvRx home">
+        <a class="brand" href="/" aria-label="Ondalira home">
           <div class="brand-icon-wrap">
-            <img src="/images/icon.svg" alt="mpvRx solid purple icon" width="34" height="34" class="brand-img" />
+            <img src="/images/ondalira-logo.png" alt="Ondalira dragon logo" width="42" height="42" class="brand-img" />
           </div>
-          <span class="brand-text">mpvRx</span>
-          <span class="version-badge">v2.5.0</span>
+          <span class="brand-text">Ondalira</span>
+          <span class="version-badge">by Abhimanyu Raj</span>
         </a>
 
         <nav class="nav-links" aria-label="Primary navigation">
@@ -209,7 +164,7 @@ const showcaseGallery = [
             <Sun class="theme-icon theme-icon-sun" size={18} strokeWidth={1.9} />
             <Moon class="theme-icon theme-icon-moon" size={18} strokeWidth={1.9} />
           </button>
-          <a class="nav-icon-btn" href={repoUrl} target="_blank" rel="noopener noreferrer" aria-label="mpvRx on GitHub">
+          <a class="nav-icon-btn" href={repoUrl} target="_blank" rel="noopener noreferrer" aria-label="Ondalira on GitHub (Abhimanyuraj8252/Ondalira)">
             <GitHubIcon size={18} />
             <span class="github-label">GitHub</span>
           </a>
@@ -231,7 +186,7 @@ const showcaseGallery = [
           <div class="hero-content">
             <div class="hero-pill-badge">
               <span class="pulse-dot"></span>
-              <span>Open Source · Android 8.0+ · libmpv Core</span>
+              <span>Open Source · Android 8.0+ · libmpv Core · by Abhimanyu Raj</span>
             </div>
 
             <h1 id="hero-title" class="hero-headline">
@@ -240,8 +195,8 @@ const showcaseGallery = [
             </h1>
 
             <p class="hero-description">
-              The precision of <code class="inline-code">mpv</code> paired with a modern touch-first interface.
-              Zero ads, no analytics tracking, deep playback controls, 77+ bundled shaders, and full scripting freedom.
+              Ondalira pairs the precision of <code class="inline-code">libmpv</code> with a premium touch-first interface.
+              Zero ads, no analytics tracking, deep playback controls, bundled shaders, plugins, and full scripting freedom.
             </p>
 
             <div class="hero-btn-row">
@@ -267,40 +222,25 @@ const showcaseGallery = [
             </div>
           </div>
 
-          <!-- Hero Media Showcase Mockup -->
+          <!-- Hero Media: Ondalira on Android -->
           <div class="hero-media-wrapper">
-            <div class="mockup-frame">
-              <div class="mockup-bar">
-                <div class="mockup-dots">
-                  <span></span><span></span><span></span>
-                </div>
-                <span class="mockup-title">mpvRx Player View</span>
-                <span class="mockup-chip">4K HDR · 60fps</span>
-              </div>
-              <div class="mockup-image-container">
-                <img
-                  src="/images/showcase/itsmpv.jpg"
-                  alt="Video playback in mpvRx"
-                  class="mockup-image"
-                  width="1834"
-                  height="768"
-                />
-                <div class="mockup-overlay-badge left-badge">
-                  <Sliders size={15} />
-                  <span>Hold-for-Speed & Gesture Engine</span>
-                </div>
-                <div class="mockup-overlay-badge right-badge">
-                  <Sparkles size={15} />
-                  <span>Anime4K & HDR-toys Active</span>
-                </div>
-              </div>
+            <div class="hero-phones">
+              <figure class="phone-shot phone-shot--side phone-shot--left">
+                <img src="/images/showcase/ondalira-tools.png" alt="Ondalira Tools Hub" width="1080" height="2408" />
+              </figure>
+              <figure class="phone-shot phone-shot--center">
+                <img src="/images/showcase/ondalira-liquid-glass.png" alt="Ondalira Liquid Glass appearance" width="1080" height="2408" />
+              </figure>
+              <figure class="phone-shot phone-shot--side phone-shot--right">
+                <img src="/images/showcase/ondalira-plugins.png" alt="Ondalira plugin platform" width="1080" height="2408" />
+              </figure>
             </div>
           </div>
         </div>
       </section>
 
       <!-- Signal Stat Strip -->
-      <section class="stat-strip" aria-label="mpvRx key metrics">
+      <section class="stat-strip" aria-label="Ondalira key metrics">
         <div class="container stat-grid">
           <div class="stat-item">
             <div class="stat-icon-wrap"><Layers3 size={20} /></div>
@@ -345,7 +285,7 @@ const showcaseGallery = [
               <span class="gradient-text">Quiet everywhere else.</span>
             </h2>
             <p class="section-subtitle">
-              mpvRx keeps video content front and center. Advanced diagnostics, post-processing shaders,
+              Ondalira keeps video content front and center. Advanced diagnostics, post-processing shaders,
               and subtitle controls appear instantly when requested and disappear when you watch.
             </p>
           </div>
@@ -384,10 +324,10 @@ const showcaseGallery = [
             </p>
           </div>
 
-          <div class="showcase-bento" aria-label="mpvRx interface screenshots">
-            {showcaseGallery.map(({ image, alt, layout, orientation, width, height }) => (
-              <figure class:list={["showcase-tile", `showcase-tile--${layout}`, `showcase-tile--${orientation}`]}>
-                <img src={image} alt={alt} loading="lazy" width={width} height={height} />
+          <div class="showcase-bento" aria-label="Ondalira interface screenshots">
+            {showcaseGallery.map(({ image, alt, layout }) => (
+              <figure class:list={["showcase-tile", `showcase-tile--${layout}`]}>
+                <img src={image} alt={alt} loading="lazy" width="1080" height="2408" />
               </figure>
             ))}
           </div>
@@ -408,7 +348,7 @@ const showcaseGallery = [
                   Your files are never the product.
                 </h2>
                 <p class="philosophy-text">
-                  mpvRx is fully open source. It publishes every line of code, complete commit histories,
+                  Ondalira is fully open source. It publishes every line of code, complete commit histories,
                   and verifiable build variants on GitHub. No analytics SDKs, no ad banners, no subscription gates.
                 </p>
                 <div class="philosophy-links">
@@ -510,18 +450,16 @@ const showcaseGallery = [
         </div>
 
         <div class="container final-cta-container">
-          <div class="final-cta-icon-box">
-            <Play size={28} fill="currentColor" />
-          </div>
+          <img src="/images/ondalira-logo.png" alt="Ondalira dragon logo" width="112" height="112" class="final-cta-logo" />
           <h2 class="final-cta-title">Make playback truly yours.</h2>
           <p class="final-cta-subtitle">
-            Get mpvRx on your Android phone, tablet, or TV. Built for enthusiasts who care about video quality, audio precision, and uncompromising control.
+            Get Ondalira on your Android phone, tablet, or TV. Crafted by Abhimanyu Raj for people who care about video quality, audio precision, and uncompromising control.
           </p>
 
           <div class="final-cta-actions">
             <a class="btn btn-primary btn-large" href={releaseUrl} target="_blank" rel="noopener noreferrer">
               <Download size={20} strokeWidth={2.2} />
-              <span>Download mpvRx APK</span>
+              <span>Download Ondalira APK</span>
             </a>
             <a class="btn btn-secondary btn-large" href="/docs/getting-started/first-playback">
               <BookOpen size={20} strokeWidth={2} />
@@ -536,12 +474,13 @@ const showcaseGallery = [
     <footer class="site-footer">
       <div class="container footer-container">
         <div class="footer-brand-col">
-          <a class="brand" href="/" aria-label="mpvRx home">
-            <img src="/images/icon.svg" alt="mpvRx solid purple logo" width="30" height="30" class="brand-img" />
-            <span class="brand-text">mpvRx</span>
+          <a class="brand" href="/" aria-label="Ondalira home">
+            <img src="/images/ondalira-logo.png" alt="Ondalira dragon logo" width="38" height="38" class="brand-img" />
+            <span class="brand-text">Ondalira</span>
           </a>
           <p class="footer-tagline">
-            Focused Android media playback powered by libmpv. Open source under AGPL-3.0-or-later.
+            Premium Android media playback powered by libmpv, crafted by Abhimanyu Raj.
+            Open source under AGPL-3.0-or-later.
           </p>
         </div>
 
@@ -571,7 +510,10 @@ const showcaseGallery = [
       </div>
 
       <div class="container footer-bottom">
-        <p>© {new Date().getFullYear()} mpvRx contributors. Free software under AGPL-3.0.</p>
+        <p>© {new Date().getFullYear()} Abhimanyu Raj · Ondalira. Free software under AGPL-3.0-or-later.
+          Built upon <a href="https://github.com/Riteshp2001/mpvRx" target="_blank" rel="noopener noreferrer">mpvRx</a>
+          by Ritesh Pandit and contributors, with mpv/libmpv, FFmpeg, and other open-source components.
+          The Ondalira name and dragon logo are reserved — see TRADEMARK.md in the repository.</p>
         <div class="footer-bottom-links">
           <a href={repoUrl} target="_blank" rel="noopener noreferrer">GitHub</a>
           <span class="footer-dot">·</span>
@@ -590,16 +532,16 @@ const showcaseGallery = [
         const nextTheme = theme === "dark" ? "light" : "dark";
         toggle?.setAttribute("aria-label", `Switch to ${nextTheme} theme`);
         toggle?.setAttribute("title", `Switch to ${nextTheme} theme`);
-        themeColor?.setAttribute("content", theme === "dark" ? "#0c0a14" : "#f7f5ff");
+        themeColor?.setAttribute("content", theme === "dark" ? "#06222b" : "#fff6e9");
       };
 
       const applyTheme = (theme) => {
         root.dataset.theme = theme;
-        localStorage.setItem("mpvrx-theme", theme);
+        localStorage.setItem("ondalira-theme", theme);
         updateThemeControl(theme);
       };
 
-      updateThemeControl(root.dataset.theme === "light" ? "light" : "dark");
+      updateThemeControl(root.dataset.theme === "dark" ? "dark" : "light");
 
       toggle?.addEventListener("click", async (event) => {
         const nextTheme = root.dataset.theme === "light" ? "dark" : "light";
@@ -636,43 +578,49 @@ const showcaseGallery = [
 
 <style is:global>
   :root {
-    --bg-base: #0c0a14;
-    --bg-surface: #151121;
-    --bg-surface-elevated: #1c162b;
-    --bg-surface-hover: #261e38;
+    --bg-base: #06222b;
+    --bg-surface: #0a2e3a;
+    --bg-surface-elevated: #0e3a47;
+    --bg-surface-hover: #124656;
     --border-subtle: rgba(255, 255, 255, 0.08);
     --border-medium: rgba(255, 255, 255, 0.14);
-    --border-hover: rgba(139, 108, 255, 0.48);
-    --text-primary: #f7f4ff;
-    --text-secondary: #c1b9d3;
-    --text-muted: #8d849f;
-    --accent-teal: #8b6cff;
-    --accent-teal-bright: #9b82ff;
-    --accent-teal-soft: rgba(139, 108, 255, 0.14);
-    --accent-orange: #bd9bff;
-    --accent-orange-soft: rgba(189, 155, 255, 0.16);
+    --border-hover: rgba(46, 196, 182, 0.48);
+    --text-primary: #fff6e9;
+    --text-secondary: #c7d8d5;
+    --text-muted: #8fa8a6;
+    --accent-teal: #2ec4b6;
+    --accent-teal-bright: #43d9c3;
+    --accent-teal-soft: rgba(46, 196, 182, 0.14);
+    --accent-orange: #e5c787;
+    --accent-orange-soft: rgba(229, 199, 135, 0.16);
+    --on-accent: #04222b;
+    --gradient-from: #43d9c3;
+    --gradient-to: #e5c787;
     color-scheme: dark;
-    font-family: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     background: var(--bg-base);
     color: var(--text-primary);
   }
 
   :root[data-theme="light"] {
-    --bg-base: #f7f5ff;
-    --bg-surface: #ffffff;
-    --bg-surface-elevated: #f0ecff;
-    --bg-surface-hover: #e8e1ff;
-    --border-subtle: rgba(54, 38, 92, 0.12);
-    --border-medium: rgba(54, 38, 92, 0.2);
-    --border-hover: rgba(101, 71, 215, 0.46);
-    --text-primary: #181225;
-    --text-secondary: #4f465f;
-    --text-muted: #756b85;
-    --accent-teal: #7456df;
-    --accent-teal-bright: #6547d7;
-    --accent-teal-soft: rgba(101, 71, 215, 0.1);
-    --accent-orange: #8b6cff;
-    --accent-orange-soft: rgba(139, 108, 255, 0.12);
+    --bg-base: #fff6e9;
+    --bg-surface: #fffcf5;
+    --bg-surface-elevated: #fbeed3;
+    --bg-surface-hover: #f7e3bc;
+    --border-subtle: rgba(6, 42, 51, 0.12);
+    --border-medium: rgba(6, 42, 51, 0.2);
+    --border-hover: rgba(11, 110, 107, 0.46);
+    --text-primary: #062a33;
+    --text-secondary: #33565e;
+    --text-muted: #6b7f7c;
+    --accent-teal: #0b6e6b;
+    --accent-teal-bright: #0b6560;
+    --accent-teal-soft: rgba(11, 110, 107, 0.1);
+    --accent-orange: #9a7418;
+    --accent-orange-soft: rgba(184, 134, 11, 0.12);
+    --on-accent: #fff6e9;
+    --gradient-from: #0b6560;
+    --gradient-to: #9a7418;
     color-scheme: light;
   }
 
@@ -729,13 +677,13 @@ const showcaseGallery = [
 
   /* Typography Utilities */
   h1, h2, h3, h4, h5, h6 {
-    font-family: "Space Grotesk", sans-serif;
-    letter-spacing: -0.02em;
-    font-weight: 700;
+    font-family: "Sora", sans-serif;
+    letter-spacing: -0.03em;
+    font-weight: 800;
   }
 
   .gradient-text {
-    background: linear-gradient(135deg, #a78bfa 0%, #7657e8 55%, #c4b5fd 100%);
+    background: linear-gradient(120deg, var(--gradient-from) 0%, var(--gradient-to) 100%);
     -webkit-background-clip: text;
     -webkit-text-fill-color: transparent;
   }
@@ -756,7 +704,7 @@ const showcaseGallery = [
     top: 0;
     z-index: 100;
     width: 100%;
-    background: rgba(12, 10, 20, 0.84);
+    background: rgba(6, 34, 43, 0.88);
     backdrop-filter: blur(20px);
     border-bottom: 1px solid var(--border-subtle);
   }
@@ -780,17 +728,15 @@ const showcaseGallery = [
     display: flex;
     align-items: center;
     justify-content: center;
-    border-radius: 8px;
-    overflow: hidden;
-    box-shadow: 0 0 18px rgba(139, 108, 255, 0.3);
   }
 
   .brand-img {
-    border-radius: 8px;
+    object-fit: contain;
+    filter: drop-shadow(0 4px 14px rgba(46, 196, 182, 0.35));
   }
 
   .brand-text {
-    font-family: "Space Grotesk", sans-serif;
+    font-family: "Sora", sans-serif;
     font-size: 1.25rem;
     font-weight: 700;
     color: var(--text-primary);
@@ -803,7 +749,7 @@ const showcaseGallery = [
     font-weight: 600;
     background: var(--accent-teal-soft);
     color: var(--accent-teal-bright);
-    border: 1px solid rgba(139, 108, 255, 0.28);
+    border: 1px solid rgba(46, 196, 182, 0.28);
   }
 
   .nav-links {
@@ -863,8 +809,8 @@ const showcaseGallery = [
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    padding: 7px 14px;
-    border-radius: 6px;
+    padding: 8px 16px;
+    border-radius: 999px;
     font-size: 0.88rem;
     font-weight: 600;
     color: var(--text-secondary);
@@ -882,18 +828,18 @@ const showcaseGallery = [
     display: inline-flex;
     align-items: center;
     gap: 7px;
-    padding: 7px 16px;
-    border-radius: 6px;
+    padding: 9px 20px;
+    border-radius: 999px;
     font-size: 0.88rem;
     font-weight: 700;
     background: var(--accent-teal-bright);
-    color: #0c0e0f;
+    color: var(--on-accent);
   }
 
   .header-cta:hover {
-    background: #b6a2ff;
+    background: #7fe3d4;
     transform: translateY(-1px);
-    box-shadow: 0 4px 18px rgba(139, 108, 255, 0.36);
+    box-shadow: 0 4px 18px rgba(46, 196, 182, 0.36);
   }
 
   /* Buttons */
@@ -902,9 +848,9 @@ const showcaseGallery = [
     align-items: center;
     justify-content: center;
     gap: 9px;
-    min-height: 48px;
-    padding: 0 22px;
-    border-radius: 8px;
+    min-height: 52px;
+    padding: 0 28px;
+    border-radius: 999px;
     font-size: 0.95rem;
     font-weight: 600;
     cursor: pointer;
@@ -918,16 +864,16 @@ const showcaseGallery = [
   }
 
   .btn-primary {
-    background: var(--accent-orange);
-    color: #0c0e0f;
-    border: 1px solid rgba(189, 155, 255, 0.82);
-    box-shadow: 0 4px 20px rgba(139, 108, 255, 0.34);
+    background: var(--accent-teal-bright);
+    color: var(--on-accent);
+    border: 1px solid var(--accent-teal-bright);
+    box-shadow: 0 4px 20px rgba(46, 196, 182, 0.34);
   }
 
   .btn-primary:hover {
-    background: #cbb9ff;
+    background: #f0d9a8;
     transform: translateY(-2px);
-    box-shadow: 0 6px 26px rgba(139, 108, 255, 0.48);
+    box-shadow: 0 6px 26px rgba(46, 196, 182, 0.48);
   }
 
   .btn-secondary {
@@ -969,7 +915,7 @@ const showcaseGallery = [
     transform: translateX(-50%);
     width: 900px;
     height: 480px;
-    background: radial-gradient(ellipse at center, rgba(139, 108, 255, 0.22) 0%, rgba(139, 108, 255, 0) 70%);
+    background: radial-gradient(ellipse at center, rgba(46, 196, 182, 0.22) 0%, rgba(46, 196, 182, 0) 70%);
     pointer-events: none;
     z-index: 0;
   }
@@ -980,7 +926,7 @@ const showcaseGallery = [
     right: -100px;
     width: 600px;
     height: 600px;
-    background: radial-gradient(ellipse at center, rgba(189, 155, 255, 0.12) 0%, transparent 70%);
+    background: radial-gradient(ellipse at center, rgba(229, 199, 135, 0.12) 0%, transparent 70%);
     pointer-events: none;
     z-index: 0;
   }
@@ -1007,8 +953,8 @@ const showcaseGallery = [
     gap: 8px;
     padding: 6px 16px;
     border-radius: 100px;
-    background: rgba(139, 108, 255, 0.1);
-    border: 1px solid rgba(139, 108, 255, 0.28);
+    background: rgba(46, 196, 182, 0.1);
+    border: 1px solid rgba(46, 196, 182, 0.28);
     color: var(--accent-teal-bright);
     font-size: 0.82rem;
     font-weight: 600;
@@ -1074,102 +1020,42 @@ const showcaseGallery = [
     color: var(--accent-teal-bright);
   }
 
-  /* Mockup Frame */
+  /* Hero phones */
   .hero-media-wrapper {
-    margin-top: 56px;
+    margin-top: 64px;
     width: 100%;
-    max-width: 1060px;
+    max-width: 980px;
   }
 
-  .mockup-frame {
-    border-radius: 16px;
-    background: var(--bg-surface);
+  .hero-phones {
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    gap: clamp(14px, 3vw, 32px);
+  }
+
+  .phone-shot {
+    flex: 0 1 280px;
+    border-radius: 38px;
+    overflow: hidden;
     border: 1px solid var(--border-medium);
-    box-shadow: 0 24px 64px -12px rgba(0, 0, 0, 0.85), 0 0 42px rgba(139, 108, 255, 0.18);
-    overflow: hidden;
-    transition: transform 0.3s ease, border-color 0.3s ease;
+    background: #04202a;
+    box-shadow: 0 32px 72px -18px rgba(4, 32, 42, 0.55), 0 0 44px rgba(46, 196, 182, 0.16);
   }
 
-  .mockup-frame:hover {
-    border-color: rgba(139, 108, 255, 0.42);
-  }
-
-  .mockup-bar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 10px 18px;
-    background: rgba(12, 14, 15, 0.65);
-    border-bottom: 1px solid var(--border-subtle);
-  }
-
-  .mockup-dots {
-    display: flex;
-    gap: 6px;
-  }
-
-  .mockup-dots span {
-    width: 10px;
-    height: 10px;
-    border-radius: 50%;
-    background: rgba(255, 255, 255, 0.16);
-  }
-
-  .mockup-dots span:first-child { background: #ff5f56; }
-  .mockup-dots span:nth-child(2) { background: #ffbd2e; }
-  .mockup-dots span:nth-child(3) { background: #27c93f; }
-
-  .mockup-title {
-    font-size: 0.78rem;
-    color: var(--text-muted);
-    font-weight: 500;
-  }
-
-  .mockup-chip {
-    padding: 2px 8px;
-    border-radius: 4px;
-    font-size: 0.72rem;
-    font-weight: 600;
-    background: rgba(139, 108, 255, 0.12);
-    color: var(--accent-teal-bright);
-    border: 1px solid rgba(139, 108, 255, 0.24);
-  }
-
-  .mockup-image-container {
-    position: relative;
-    background: #000;
-    overflow: hidden;
-  }
-
-  .mockup-image {
+  .phone-shot img {
     width: 100%;
     height: auto;
-    object-fit: cover;
+    display: block;
   }
 
-  .mockup-overlay-badge {
-    position: absolute;
-    bottom: 20px;
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    padding: 8px 16px;
-    border-radius: 100px;
-    background: rgba(12, 14, 15, 0.85);
-    backdrop-filter: blur(14px);
-    border: 1px solid var(--border-medium);
-    font-size: 0.82rem;
-    font-weight: 600;
-    color: #f7f4ff;
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
+  .phone-shot--center {
+    flex-basis: 310px;
+    transform: translateY(-22px);
   }
 
-  .mockup-overlay-badge svg {
-    color: #cbbdff;
-  }
-
-  .left-badge { left: 24px; }
-  .right-badge { right: 24px; }
+  .phone-shot--left { transform: rotate(-2deg); }
+  .phone-shot--right { transform: rotate(2deg); }
 
   /* Stat Strip */
   .stat-strip {
@@ -1196,18 +1082,18 @@ const showcaseGallery = [
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 44px;
-    height: 44px;
-    border-radius: 10px;
+    width: 48px;
+    height: 48px;
+    border-radius: 16px;
     background: var(--accent-teal-soft);
     color: var(--accent-teal-bright);
-    border: 1px solid rgba(139, 108, 255, 0.24);
+    border: 1px solid rgba(46, 196, 182, 0.24);
     flex-shrink: 0;
   }
 
   .stat-data strong {
     display: block;
-    font-family: "Space Grotesk", sans-serif;
+    font-family: "Sora", sans-serif;
     font-size: 1.7rem;
     line-height: 1.1;
     color: var(--text-primary);
@@ -1269,10 +1155,10 @@ const showcaseGallery = [
 
   .bento-card {
     position: relative;
-    border-radius: 14px;
+    border-radius: 28px;
     background: var(--bg-surface);
     border: 1px solid var(--border-subtle);
-    padding: 32px 28px;
+    padding: 34px 30px;
     display: flex;
     flex-direction: column;
     overflow: hidden;
@@ -1312,9 +1198,9 @@ const showcaseGallery = [
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 44px;
-    height: 44px;
-    border-radius: 10px;
+    width: 48px;
+    height: 48px;
+    border-radius: 16px;
     background: rgba(255, 255, 255, 0.04);
     border: 1px solid var(--border-medium);
     color: var(--accent-teal-bright);
@@ -1347,10 +1233,8 @@ const showcaseGallery = [
   /* Screenshot Showcase */
   .showcase-bento {
     display: grid;
-    grid-template-columns: repeat(12, minmax(0, 1fr));
-    grid-auto-flow: dense;
-    grid-auto-rows: 72px;
-    gap: 18px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 22px;
   }
 
   .showcase-tile {
@@ -1358,22 +1242,23 @@ const showcaseGallery = [
     min-width: 0;
     overflow: hidden;
     border: 1px solid var(--border-subtle);
-    border-radius: 14px;
-    background: #09070e;
-    box-shadow: 0 18px 44px -18px rgba(0, 0, 0, 0.72);
-    transition: border-color 0.25s ease, box-shadow 0.25s ease;
+    border-radius: 30px;
+    background: #04202a;
+    box-shadow: 0 22px 50px -18px rgba(4, 32, 42, 0.5);
+    transition: border-color 0.25s ease, box-shadow 0.25s ease, transform 0.25s ease;
   }
 
   .showcase-tile:hover {
     border-color: var(--border-hover);
-    box-shadow: 0 22px 48px -16px rgba(0, 0, 0, 0.82);
+    transform: translateY(-4px);
+    box-shadow: 0 28px 56px -16px rgba(4, 32, 42, 0.6);
   }
 
   .showcase-tile img {
     display: block;
     width: 100%;
     height: 100%;
-    object-fit: contain;
+    object-fit: cover;
     transition: transform 0.35s ease;
   }
 
@@ -1381,29 +1266,10 @@ const showcaseGallery = [
     transform: scale(1.012);
   }
 
-  .showcase-tile--controls {
-    grid-column: span 8;
-    grid-row: span 4;
-  }
-
-  .showcase-tile--playlist,
-  .showcase-tile--chapters {
-    grid-column: span 4;
-    grid-row: span 2;
-  }
-
-  .showcase-tile--portrait {
-    grid-column: span 4;
-    grid-row: span 7;
-    background:
-      radial-gradient(circle at 50% 38%, rgba(139, 108, 255, 0.12), transparent 44%),
-      #09070e;
-  }
-
   /* Philosophy & Privacy */
   .philosophy-card {
-    border-radius: 20px;
-    background: linear-gradient(135deg, rgba(20, 23, 25, 0.9) 0%, rgba(12, 14, 15, 0.95) 100%);
+    border-radius: 36px;
+    background: linear-gradient(135deg, rgba(14, 58, 71, 0.92) 0%, rgba(6, 34, 43, 0.96) 100%);
     border: 1px solid var(--border-medium);
     padding: clamp(36px, 6vw, 64px);
     box-shadow: 0 24px 64px rgba(0, 0, 0, 0.6);
@@ -1426,7 +1292,7 @@ const showcaseGallery = [
     color: var(--accent-teal-bright);
     font-size: 0.8rem;
     font-weight: 600;
-    border: 1px solid rgba(139, 108, 255, 0.28);
+    border: 1px solid rgba(46, 196, 182, 0.28);
     margin-bottom: 20px;
   }
 
@@ -1455,16 +1321,16 @@ const showcaseGallery = [
     display: inline-flex;
     align-items: center;
     gap: 8px;
-    padding: 10px 18px;
-    border-radius: 6px;
+    padding: 12px 22px;
+    border-radius: 999px;
     background: var(--accent-teal-bright);
-    color: #0c0e0f;
+    color: var(--on-accent);
     font-weight: 700;
     font-size: 0.92rem;
   }
 
   .link-btn:hover {
-    background: #b6a2ff;
+    background: #7fe3d4;
     transform: translateY(-1px);
   }
 
@@ -1491,8 +1357,8 @@ const showcaseGallery = [
   .pillar-box {
     display: flex;
     gap: 18px;
-    padding: 20px;
-    border-radius: 12px;
+    padding: 22px;
+    border-radius: 22px;
     background: rgba(255, 255, 255, 0.03);
     border: 1px solid var(--border-subtle);
     transition: all 0.2s ease;
@@ -1504,7 +1370,7 @@ const showcaseGallery = [
   }
 
   .pillar-num {
-    font-family: "Space Grotesk", sans-serif;
+    font-family: "Sora", sans-serif;
     font-weight: 700;
     font-size: 1.2rem;
     color: var(--accent-teal-bright);
@@ -1531,10 +1397,10 @@ const showcaseGallery = [
 
   .build-card {
     position: relative;
-    border-radius: 16px;
+    border-radius: 28px;
     background: var(--bg-surface);
     border: 1px solid var(--border-subtle);
-    padding: 32px 28px;
+    padding: 34px 30px;
     display: flex;
     flex-direction: column;
     transition: all 0.25s ease;
@@ -1547,8 +1413,8 @@ const showcaseGallery = [
   }
 
   .build-featured {
-    border-color: rgba(139, 108, 255, 0.45);
-    background: linear-gradient(180deg, rgba(139, 108, 255, 0.08) 0%, var(--bg-surface) 35%);
+    border-color: rgba(46, 196, 182, 0.45);
+    background: linear-gradient(180deg, rgba(46, 196, 182, 0.08) 0%, var(--bg-surface) 35%);
   }
 
   .featured-ribbon {
@@ -1561,7 +1427,7 @@ const showcaseGallery = [
     font-weight: 700;
     text-transform: uppercase;
     background: var(--accent-orange);
-    color: #0c0e0f;
+    color: var(--on-accent);
   }
 
   .build-card-header {
@@ -1572,7 +1438,7 @@ const showcaseGallery = [
   }
 
   .build-variant-index {
-    font-family: "Space Grotesk", sans-serif;
+    font-family: "Sora", sans-serif;
     font-size: 0.82rem;
     color: var(--text-muted);
     font-weight: 600;
@@ -1585,8 +1451,8 @@ const showcaseGallery = [
   }
 
   .build-chip {
-    padding: 4px 10px;
-    border-radius: 6px;
+    padding: 5px 12px;
+    border-radius: 999px;
     font-size: 0.74rem;
     font-weight: 700;
     text-transform: uppercase;
@@ -1595,7 +1461,7 @@ const showcaseGallery = [
   .chip-primary {
     background: var(--accent-orange-soft);
     color: var(--accent-orange);
-    border: 1px solid rgba(189, 155, 255, 0.34);
+    border: 1px solid rgba(229, 199, 135, 0.34);
   }
 
   .chip-neutral {
@@ -1607,7 +1473,7 @@ const showcaseGallery = [
   .chip-accent {
     background: var(--accent-teal-soft);
     color: var(--accent-teal-bright);
-    border: 1px solid rgba(139, 108, 255, 0.28);
+    border: 1px solid rgba(46, 196, 182, 0.28);
   }
 
   .build-desc {
@@ -1679,9 +1545,9 @@ const showcaseGallery = [
     inset: 0;
     z-index: 0;
     background:
-      linear-gradient(120deg, rgba(139, 108, 255, 0.2), transparent 42%),
-      linear-gradient(300deg, rgba(189, 155, 255, 0.14), transparent 38%),
-      #0c0a14;
+      linear-gradient(120deg, rgba(46, 196, 182, 0.2), transparent 42%),
+      linear-gradient(300deg, rgba(229, 199, 135, 0.14), transparent 38%),
+      #06222b;
   }
 
   .final-cta-overlay {
@@ -1699,17 +1565,12 @@ const showcaseGallery = [
     align-items: center;
   }
 
-  .final-cta-icon-box {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 64px;
-    height: 64px;
-    border-radius: 50%;
-    background: var(--accent-orange);
-    color: #0c0e0f;
-    box-shadow: 0 0 34px rgba(139, 108, 255, 0.52);
+  .final-cta-logo {
+    width: 112px;
+    height: 112px;
+    object-fit: contain;
     margin-bottom: 28px;
+    filter: drop-shadow(0 10px 34px rgba(46, 196, 182, 0.45));
   }
 
   .final-cta-title {
@@ -1815,8 +1676,8 @@ const showcaseGallery = [
   }
 
   :root[data-theme="light"] .site-header {
-    background: rgba(247, 245, 255, 0.88);
-    box-shadow: 0 1px 24px rgba(54, 38, 92, 0.08);
+    background: rgba(255, 246, 233, 0.9);
+    box-shadow: 0 1px 24px rgba(6, 42, 51, 0.08);
   }
 
   :root[data-theme="light"] .inline-code,
@@ -1826,51 +1687,42 @@ const showcaseGallery = [
   :root[data-theme="light"] .card-icon-box,
   :root[data-theme="light"] .card-tag,
   :root[data-theme="light"] .chip-neutral {
-    background: rgba(101, 71, 215, 0.07);
+    background: rgba(11, 110, 107, 0.07);
   }
 
   :root[data-theme="light"] .nav-icon-btn:hover,
   :root[data-theme="light"] .btn-secondary:hover,
   :root[data-theme="light"] .btn-ghost:hover,
   :root[data-theme="light"] .pillar-box:hover {
-    background: rgba(101, 71, 215, 0.12);
+    background: rgba(11, 110, 107, 0.12);
   }
 
-  :root[data-theme="light"] .mockup-frame,
   :root[data-theme="light"] .showcase-tile,
   :root[data-theme="light"] .bento-card,
   :root[data-theme="light"] .build-card {
-    box-shadow: 0 18px 44px -16px rgba(54, 38, 92, 0.22);
-  }
-
-  :root[data-theme="light"] .mockup-bar {
-    background: rgba(247, 245, 255, 0.92);
-  }
-
-  :root[data-theme="light"] .mockup-dots span {
-    box-shadow: inset 0 0 0 1px rgba(24, 18, 37, 0.1);
+    box-shadow: 0 18px 44px -16px rgba(6, 42, 51, 0.22);
   }
 
   :root[data-theme="light"] .philosophy-card {
-    background: linear-gradient(135deg, #ffffff 0%, #eee9ff 100%);
-    box-shadow: 0 24px 60px rgba(54, 38, 92, 0.15);
+    background: linear-gradient(135deg, #fffcf5 0%, #fbeed3 100%);
+    box-shadow: 0 24px 60px rgba(6, 42, 51, 0.15);
   }
 
   :root[data-theme="light"] .pillar-box {
-    background: rgba(101, 71, 215, 0.05);
+    background: rgba(11, 110, 107, 0.05);
   }
 
   :root[data-theme="light"] .final-cta-title {
-    color: #f7f4ff;
+    color: #fff6e9;
   }
 
   :root[data-theme="light"] .final-cta-subtitle {
-    color: #c9c1d8;
+    color: #c7d8d5;
   }
 
   :root[data-theme="light"] .final-cta-section .btn-secondary {
     background: rgba(255, 255, 255, 0.1);
-    color: #f7f4ff;
+    color: #fff6e9;
     border-color: rgba(255, 255, 255, 0.22);
   }
 
@@ -1936,28 +1788,16 @@ const showcaseGallery = [
 
     .showcase-bento {
       grid-template-columns: repeat(2, minmax(0, 1fr));
-      grid-auto-rows: auto;
+      gap: 16px;
     }
 
-    .showcase-tile {
-      grid-column: span 1;
-      grid-row: auto;
-    }
-
-    .showcase-tile--controls {
-      grid-column: 1 / -1;
-    }
-
-    .showcase-tile--landscape {
-      aspect-ratio: 20 / 9;
-    }
-
-    .showcase-tile--portrait {
-      aspect-ratio: 9 / 20;
-    }
-
-    .mockup-overlay-badge {
+    .phone-shot--side {
       display: none;
+    }
+
+    .phone-shot--center {
+      flex-basis: 300px;
+      transform: none;
     }
 
     .stat-grid {
@@ -1980,11 +1820,6 @@ const showcaseGallery = [
     .showcase-bento {
       grid-template-columns: 1fr;
       gap: 14px;
-    }
-
-    .showcase-tile,
-    .showcase-tile--controls {
-      grid-column: 1;
     }
 
     .hero-btn-row {

@@ -163,19 +163,35 @@ def validate_bundle_manifest(m):
     if m.get('settings'):
         require('settings.own' in perms,'declared settings need settings.own permission')
     ui_points = {'home.top','settings.top','profile.top','tools.top','plugins.top',
-                 'downloads.top','playlists.top','recents.top',
+                 'downloads.top','playlists.top','recents.top','music.top',
+                 'library.top','network.top',
                  'player.more','player.chapters','player.panel'}
-    contrib_types = ('button','text','toggle','slider','card','list','dialog')
-    interactive = ('button','toggle','slider','list','dialog')
+    contrib_types = ('button','text','toggle','slider','card','list','dialog',
+                     'input','progress','divider','row','column','grid','page')
+    interactive = ('button','toggle','slider','list','dialog','input')
     visibility = ('always','playing','paused','hasMedia','noMedia')
     def check_contrib(c, depth):
         require(isinstance(c,dict) and c.get('point') in ui_points,
                 'contribution point must be a real extension point ID')
-        require(depth <= 3, 'contribution nesting too deep (max 3)')
+        require(depth <= 5, 'contribution nesting too deep (max 5)')
         require(c.get('type','button') in contrib_types,
-                'contribution type must be button/text/toggle/slider/card/list/dialog')
-        require(isinstance(c.get('title'),str) and 0 < len(c['title']) <= 60,
-                'contribution title required (max 60)')
+                'contribution type must be one of ' + '/'.join(contrib_types))
+        title = c.get('title') or ''
+        require(isinstance(title,str) and len(title) <= 60 and
+                (title.strip() or c.get('type') in ('row','column','grid','divider')),
+                'contribution title required (max 60; optional for row/column/grid/divider)')
+        require(len(c.get('placeholder') or '') <= 60, 'placeholder max 60')
+        for key in ('cornerRadiusDp','paddingDp','spacingDp'):
+            v = c.get(key, 0)
+            require(isinstance(v,int) and 0 <= v <= 48, key + ' must be 0-48')
+        require(isinstance(c.get('columns',2),int) and 1 <= c.get('columns',2) <= 4,
+                'columns must be 1-4')
+        require(c.get('align','start') in ('start','center','end'), 'bad align')
+        if c.get('type') in ('slider','progress'):
+            require(isinstance(c.get('minValue',0),(int,float)) and
+                    isinstance(c.get('maxValue',100),(int,float)) and
+                    c.get('minValue',0) < c.get('maxValue',100),
+                    'slider/progress needs minValue < maxValue')
         require(len(c.get('text') or '') <= 500, 'contribution text max 500')
         for key in ('colorHex','backgroundHex'):
             v = c.get(key) or ''
@@ -187,6 +203,14 @@ def validate_bundle_manifest(m):
         if c.get('actionId'):
             require(c.get('actionId') in ids, 'actionId must name a declared action')
         require(c.get('visibility','always') in visibility, 'bad visibility rule')
+        bind = c.get('bind') or ''
+        require(bind in ('','media.title','playback.state','playback.position',
+                         'playback.percent'), 'bad live binding')
+        require(not bind or c.get('type','button') in ('text','progress'),
+                'live binding works on text/progress only')
+        require(c.get('type') != 'progress' or not bind or
+                bind == 'playback.position',
+                'progress binds to playback.position')
         require(len(c.get('confirmLabel') or '') <= 24, 'confirmLabel max 24')
         items = c.get('items') or []
         require(isinstance(items,list) and len(items) <= 50 and
@@ -195,12 +219,14 @@ def validate_bundle_manifest(m):
         if c.get('type') == 'list':
             require(bool(items), 'list contribution needs items')
         children = c.get('children') or []
-        require(isinstance(children,list) and len(children) <= 12,
-                'contribution children max 12')
+        require(isinstance(children,list) and len(children) <= 24,
+                'contribution children max 24')
+        if c.get('type') in ('row','column','grid','page'):
+            require(bool(children), c['type'] + ' contribution needs children')
         for child in children:
-            require(isinstance(child,dict) and child.get('type') != 'dialog'
+            require(isinstance(child,dict) and child.get('type') not in ('dialog','page')
                     and child.get('point') == c.get('point'),
-                    'children must share parent point and cannot be dialog')
+                    'children must share parent point and cannot be dialog/page')
             check_contrib(child, depth + 1)
     explicit_ids = []
     for c in m.get('contributions') or []:

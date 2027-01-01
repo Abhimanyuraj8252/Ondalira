@@ -12,6 +12,7 @@ import org.junit.Test
 class LyricsSyncOffsetStoreTest {
   private class FakeBackend : LyricsSyncOffsetBackend {
     val values = mutableMapOf<String, Int>()
+    val strings = mutableMapOf<String, String>()
 
     override fun get(key: String): Int = values[key] ?: 0
 
@@ -24,6 +25,19 @@ class LyricsSyncOffsetStoreTest {
 
     override fun remove(key: String) {
       values.remove(key)
+    }
+
+    override fun getString(key: String): String? = strings[key]
+
+    override fun putString(
+      key: String,
+      value: String,
+    ) {
+      strings[key] = value
+    }
+
+    override fun removeString(key: String) {
+      strings.remove(key)
     }
   }
 
@@ -116,5 +130,141 @@ class LyricsSyncOffsetStoreTest {
     assertEquals(500, store.write("", LyricsSourceType.ONLINE, LyricsProvider.LRCLIB, 500))
     assertTrue(backend.values.isEmpty())
     assertEquals(0, store.read("", LyricsSourceType.ONLINE, LyricsProvider.LRCLIB))
+  }
+
+  @Test
+  fun autoSyncProvenanceRoundTripsAndManualWriteClearsIt() {
+    val backend = FakeBackend()
+    val store = LyricsSyncOffsetStore(backend)
+    val path = "/music/a.mp3"
+    // Auto Sync applies -1200 (singing was 1.2s later than the stamps),
+    // remembering the 0 that was there before for Undo.
+    store.write(path, LyricsSourceType.EMBEDDED, null, -1_200, fromAutoSync = true)
+    store.writeProvenance(
+      path,
+      LyricsSourceType.EMBEDDED,
+      null,
+      LyricsAutoOffsetProvenance(
+        previousOffsetMs = 0,
+        appliedOffsetMs = -1_200,
+        singingDelayMs = 1_200,
+      ),
+    )
+    assertEquals(
+      LyricsAutoOffsetProvenance(0, -1_200, 1_200),
+      store.readProvenance(path, LyricsSourceType.EMBEDDED, null),
+    )
+    // Provenance is per source, like the offset itself.
+    assertEquals(null, store.readProvenance(path, LyricsSourceType.ONLINE, null))
+
+    // A hand-dialled change ends Auto Sync ownership: no badge, no Undo,
+    // and Auto Sync must treat the offset as manual from here.
+    store.write(path, LyricsSourceType.EMBEDDED, null, -1_000)
+    assertEquals(null, store.readProvenance(path, LyricsSourceType.EMBEDDED, null))
+    assertEquals(-1_000, store.read(path, LyricsSourceType.EMBEDDED, null))
+  }
+
+  @Test
+  fun undoWriteRestoresPreviousOffsetAndClearsProvenance() {
+    val backend = FakeBackend()
+    val store = LyricsSyncOffsetStore(backend)
+    val path = "/music/b.mp3"
+    store.write(path, LyricsSourceType.LOCAL, null, 800, fromAutoSync = true)
+    store.writeProvenance(
+      path,
+      LyricsSourceType.LOCAL,
+      null,
+      LyricsAutoOffsetProvenance(
+        previousOffsetMs = 300,
+        appliedOffsetMs = 800,
+        singingDelayMs = -800,
+      ),
+    )
+    val provenance = store.readProvenance(path, LyricsSourceType.LOCAL, null)!!
+    store.write(path, LyricsSourceType.LOCAL, null, provenance.previousOffsetMs)
+    assertEquals(300, store.read(path, LyricsSourceType.LOCAL, null))
+    assertEquals(null, store.readProvenance(path, LyricsSourceType.LOCAL, null))
+  }
+
+  @Test
+  fun rememberedSourceAndOffsetPersistTogetherAcrossLaunches() {
+    val backend = FakeBackend()
+    val store = LyricsSyncOffsetStore(backend)
+    val path = "/music/mann-mera.mp3"
+    // Settled online source with its provider and its tuned offset.
+    store.writeRememberedSource(
+      path,
+      LyricsRememberedSource(
+        LyricsSourceType.ONLINE,
+        LyricsProvider.LYRICS_PLUS,
+        chosenByUser = false,
+      ),
+    )
+    store.write(path, LyricsSourceType.ONLINE, LyricsProvider.LYRICS_PLUS, -1_200, fromAutoSync = true)
+    store.writeVerifiedFingerprint(
+      path,
+      LyricsSourceType.ONLINE,
+      LyricsProvider.LYRICS_PLUS,
+      "fingerprint-abc",
+    )
+
+    // Fresh store over the same backend = next app launch / next play:
+    // source, provider, offset and verified marker all come back, so
+    // the song opens in sync with no click and no re-measurement.
+    val restored = LyricsSyncOffsetStore(backend)
+    assertEquals(
+      LyricsRememberedSource(
+        LyricsSourceType.ONLINE,
+        LyricsProvider.LYRICS_PLUS,
+        chosenByUser = false,
+      ),
+      restored.readRememberedSource(path),
+    )
+    assertEquals(
+      -1_200,
+      restored.read(path, LyricsSourceType.ONLINE, LyricsProvider.LYRICS_PLUS),
+    )
+    assertEquals(
+      "fingerprint-abc",
+      restored.readVerifiedFingerprint(
+        path,
+        LyricsSourceType.ONLINE,
+        LyricsProvider.LYRICS_PLUS,
+      ),
+    )
+    // Nothing leaks to another song or another provider slot.
+    assertEquals(null, restored.readRememberedSource("/music/other.mp3"))
+    assertEquals(
+      null,
+      restored.readVerifiedFingerprint(path, LyricsSourceType.ONLINE, LyricsProvider.LRCLIB),
+    )
+  }
+
+  @Test
+  fun automaticRememberDoesNotDowngradeHandChoice() {
+    val backend = FakeBackend()
+    val store = LyricsSyncOffsetStore(backend)
+    val path = "/music/a.mp3"
+    store.writeRememberedSource(
+      path,
+      LyricsRememberedSource(LyricsSourceType.EMBEDDED, null, chosenByUser = true),
+    )
+    // Automatic verification of the same slot keeps it the user's pick.
+    store.writeRememberedSource(
+      path,
+      LyricsRememberedSource(LyricsSourceType.EMBEDDED, null, chosenByUser = false),
+    )
+    assertEquals(true, store.readRememberedSource(path)?.chosenByUser)
+    // A genuinely different settled source replaces the choice.
+    store.writeRememberedSource(
+      path,
+      LyricsRememberedSource(
+        LyricsSourceType.ONLINE,
+        LyricsProvider.LRCLIB,
+        chosenByUser = false,
+      ),
+    )
+    assertEquals(LyricsSourceType.ONLINE, store.readRememberedSource(path)?.source)
+    assertEquals(false, store.readRememberedSource(path)?.chosenByUser)
   }
 }

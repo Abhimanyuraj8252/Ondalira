@@ -1,5 +1,5 @@
 {
-  "name": "mpvrxweb",
+  "name": "ondalira-website",
   "private": true,
   "type": "module",
   "engines": {
@@ -17,5 +17,12 @@
     "@lucide/astro": "1.42.0",
     "blume": "1.6.3",
     "simple-icons": "16.30.0"
+  },
+  "description": "Ondalira product site and documentation, by Abhimanyu Raj",
+  "author": "Abhimanyu Raj",
+  "homepage": "https://github.com/Abhimanyuraj8252/Ondalira",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Abhimanyuraj8252/Ondalira.git"
   }
 }

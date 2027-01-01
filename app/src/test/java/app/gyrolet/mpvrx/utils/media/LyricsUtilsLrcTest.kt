@@ -157,4 +157,46 @@ class LyricsUtilsLrcTest {
     assertTrue(parsed.synced.isNullOrEmpty())
     assertEquals(listOf("just words", "more words"), parsed.plain)
   }
+
+  @Test
+  fun srtEmbeddedInLyricsTagParsesAsSynced() {
+    val lines =
+      sungLines(
+        """
+        1
+        00:00:01,000 --> 00:00:04,500
+        first line
+
+        2
+        00:00:05,000 --> 00:00:08,000
+        second <i>line</i>
+        """.trimIndent(),
+      )
+    assertEquals(listOf(1_000, 5_000), lines.map { it.time })
+    assertEquals(listOf("first line", "second line"), lines.map { it.line })
+  }
+
+  @Test
+  fun webVttEmbeddedInLyricsTagParsesAsSynced() {
+    val lines =
+      sungLines(
+        """
+        WEBVTT
+
+        00:01.500 --> 00:04.000
+        first line
+
+        00:05.250 --> 00:08.000
+        second line
+        """.trimIndent(),
+      )
+    assertEquals(listOf(1_500, 5_250), lines.map { it.time })
+  }
+
+  @Test
+  fun bomBeforeFirstTimestampStillParsesSynced() {
+    val lines = sungLines("\uFEFF[00:01.00]first\n[00:05.00]second")
+    assertEquals(listOf(1_000, 5_000), lines.map { it.time })
+    assertEquals(listOf("first", "second"), lines.map { it.line })
+  }
 }

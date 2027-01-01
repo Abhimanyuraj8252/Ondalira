@@ -1,6 +1,8 @@
-# mpvRx website
+# Ondalira website
 
-The product site and documentation are built with [Blume](https://useblume.dev/).
+The product site and documentation for **Ondalira**, the Android media
+player by **Abhimanyu Raj**, built with [Blume](https://useblume.dev/).
+Source: <https://github.com/Abhimanyuraj8252/Ondalira>
 
 ## Requirements
 
@@ -26,9 +28,9 @@ The production site is written to `dist/`.
 
 ## Vercel
 
-Import `Riteshp2001/mpvRx` into Vercel with the repository root as the Root
-Directory. The repository-level `vercel.json` installs this workspace, builds
-Blume, and publishes `website/dist` automatically.
+Import `Abhimanyuraj8252/Ondalira` into Vercel with the repository root as
+the Root Directory. The repository-level `vercel.json` installs this
+workspace, builds Blume, and publishes `website/dist` automatically.
 
 Do not set Vercel's Root Directory to `website` while using the root
 `vercel.json`; its paths are intentionally relative to the repository root.
@@ -44,5 +46,14 @@ The production build includes `/docs`, `/api/docs/pages.json`,
 
 - `pages/index.astro`: custom product landing page
 - `content/docs/`: user and contributor documentation
-- `public/images/`: site-owned copies of app artwork and screenshots
+- `public/images/`: Ondalira logo artwork (copied byte-for-byte from
+  `branding/ondalira/`) and app screenshots
 - `blume.config.ts`: navigation, search, theme, SEO, and AI-readable output
+
+## License & attribution
+
+Ondalira is free software under AGPL-3.0-or-later. It is built upon the
+upstream [mpvRx](https://github.com/Riteshp2001/mpvRx) project by Ritesh
+Pandit and contributors, and on open-source components including mpv/libmpv
+and FFmpeg. The Ondalira name and dragon logo are reserved by Abhimanyu Raj
+(see `TRADEMARK.md` in the repository root).

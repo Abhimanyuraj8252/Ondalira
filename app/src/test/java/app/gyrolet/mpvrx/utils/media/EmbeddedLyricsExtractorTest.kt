@@ -7,6 +7,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 
 class EmbeddedLyricsExtractorTest {
@@ -188,5 +189,154 @@ class EmbeddedLyricsExtractorTest {
     assertEquals(LyricsTiming.PLAIN, plain!!.timing())
     assertNull(EmbeddedLyricsExtractor.bestLyricsFromTexts(emptyList()))
     assertNull(EmbeddedLyricsExtractor.bestLyricsFromTexts(listOf("   ")))
+  }
+
+  private fun unsynchronise(data: ByteArray): ByteArray {
+    val out = ByteArrayOutputStream()
+    for (byte in data) {
+      out.write(byte.toInt())
+      if (byte == 0xFF.toByte()) out.write(0)
+    }
+    return out.toByteArray()
+  }
+
+  @Test
+  fun unsynchronisedV23TagStillYieldsSylt() {
+    // 65_280 ms contains an FF byte, so unsynchronisation rewrites the tag.
+    val tag =
+      frame(
+        "SYLT",
+        syltBody(
+          listOf(
+            "first line\n" to 1_000,
+            "second line\n" to 65_280,
+            "third line\n" to 70_000,
+          ),
+        ),
+      )
+    val texts =
+      EmbeddedLyricsExtractor.extractLyricsTextsFromId3Tag(3, 0x80, unsynchronise(tag))
+    val best = EmbeddedLyricsExtractor.bestLyricsFromTexts(texts)
+    assertNotNull(best)
+    assertEquals(
+      listOf(1_000, 65_280, 70_000),
+      best!!.synced!!.filter { it.line.isNotBlank() }.map { it.time },
+    )
+  }
+
+  @Test
+  fun unsynchronisedV24FrameStillYieldsSylt() {
+    val body =
+      unsynchronise(
+        syltBody(
+          listOf(
+            "first line\n" to 1_000,
+            "second line\n" to 65_280,
+          ),
+        ),
+      )
+    val out = ByteArrayOutputStream()
+    out.write("SYLT".toByteArray(Charsets.ISO_8859_1))
+    out.write((body.size shr 21) and 0x7F)
+    out.write((body.size shr 14) and 0x7F)
+    out.write((body.size shr 7) and 0x7F)
+    out.write(body.size and 0x7F)
+    out.write(0)
+    out.write(0x02) // frame unsynchronisation flag
+    out.write(body)
+    val texts = EmbeddedLyricsExtractor.extractLyricsTextsFromId3Tag(4, 0, out.toByteArray())
+    val best = EmbeddedLyricsExtractor.bestLyricsFromTexts(texts)
+    assertNotNull(best)
+    assertEquals(
+      listOf(1_000, 65_280),
+      best!!.synced!!.filter { it.line.isNotBlank() }.map { it.time },
+    )
+  }
+
+  @Test
+  fun flacVorbisCommentSyncedLyricsAreReadDirectly() {
+    fun u32le(value: Int): ByteArray =
+      byteArrayOf(
+        (value and 0xFF).toByte(),
+        ((value shr 8) and 0xFF).toByte(),
+        ((value shr 16) and 0xFF).toByte(),
+        ((value shr 24) and 0xFF).toByte(),
+      )
+    val comment = ByteArrayOutputStream()
+    val vendor = "test".toByteArray(Charsets.UTF_8)
+    comment.write(u32le(vendor.size))
+    comment.write(vendor)
+    val entries =
+      listOf(
+        "TITLE=Song",
+        "SYNCEDLYRICS=[00:01.00]first\n[00:05.00]second\n[00:09.00]third",
+      )
+    comment.write(u32le(entries.size))
+    entries.forEach { entry ->
+      val bytes = entry.toByteArray(Charsets.UTF_8)
+      comment.write(u32le(bytes.size))
+      comment.write(bytes)
+    }
+    val block = comment.toByteArray()
+    val flac = ByteArrayOutputStream()
+    flac.write("fLaC".toByteArray(Charsets.ISO_8859_1))
+    flac.write(0x84) // last block, type 4 (Vorbis comment)
+    flac.write((block.size shr 16) and 0xFF)
+    flac.write((block.size shr 8) and 0xFF)
+    flac.write(block.size and 0xFF)
+    flac.write(block)
+
+    val texts =
+      EmbeddedLyricsExtractor.extractLyricsTextsFromFlac(
+        ByteArrayInputStream(flac.toByteArray()),
+      )
+    val best = EmbeddedLyricsExtractor.bestLyricsFromTexts(texts)
+    assertNotNull(best)
+    assertTrue(best!!.timing() >= LyricsTiming.LINE)
+    assertEquals(listOf(1_000, 5_000, 9_000), best.synced!!.map { it.time })
+  }
+
+  @Test
+  fun mp4LyricsAtomIsReadDirectly() {
+    fun box(type: ByteArray, payload: ByteArray): ByteArray {
+      val out = ByteArrayOutputStream()
+      val size = payload.size + 8
+      out.write((size shr 24) and 0xFF)
+      out.write((size shr 16) and 0xFF)
+      out.write((size shr 8) and 0xFF)
+      out.write(size and 0xFF)
+      out.write(type)
+      out.write(payload)
+      return out.toByteArray()
+    }
+    fun box(type: String, payload: ByteArray): ByteArray =
+      box(type.toByteArray(Charsets.ISO_8859_1), payload)
+
+    val dataPayload = ByteArrayOutputStream()
+    dataPayload.write(byteArrayOf(0, 0, 0, 1)) // UTF-8 type indicator
+    dataPayload.write(byteArrayOf(0, 0, 0, 0)) // locale
+    dataPayload.write(
+      "[00:02.00]first\n[00:06.00]second".toByteArray(Charsets.UTF_8),
+    )
+    val lyrItem =
+      box(
+        byteArrayOf(0xA9.toByte(), 'l'.code.toByte(), 'y'.code.toByte(), 'r'.code.toByte()),
+        box("data", dataPayload.toByteArray()),
+      )
+    val metaPayload = ByteArrayOutputStream()
+    metaPayload.write(byteArrayOf(0, 0, 0, 0)) // version/flags
+    metaPayload.write(box("ilst", lyrItem))
+    val mp4 = ByteArrayOutputStream()
+    mp4.write(box("ftyp", "M4A ".toByteArray(Charsets.ISO_8859_1)))
+    mp4.write(box("mdat", ByteArray(64)))
+    mp4.write(box("moov", box("udta", box("meta", metaPayload.toByteArray()))))
+
+    val texts =
+      EmbeddedLyricsExtractor.extractLyricsTextsFromMp4(
+        ByteArrayInputStream(mp4.toByteArray()),
+      )
+    val best = EmbeddedLyricsExtractor.bestLyricsFromTexts(texts)
+    assertNotNull(best)
+    assertEquals(listOf(2_000, 6_000), best!!.synced!!.map { it.time })
   }
 }

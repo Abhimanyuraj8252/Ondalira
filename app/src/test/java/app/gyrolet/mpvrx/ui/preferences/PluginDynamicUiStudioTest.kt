@@ -117,7 +117,7 @@ class PluginDynamicUiStudioTest {
     )
     // Depth beyond the bound.
     var deep = contribution("leaf", type = "text").copy(actionId = "")
-    repeat(4) { deep = contribution("card$it", type = "card").copy(children = listOf(deep)) }
+    repeat(PluginContributionTypes.MAX_DEPTH + 1) { deep = contribution("card$it", type = "card").copy(children = listOf(deep)) }
     assertFalse(supported(deep))
   }
 

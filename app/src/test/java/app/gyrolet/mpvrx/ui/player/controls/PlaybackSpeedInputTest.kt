@@ -55,7 +55,7 @@ class PlaybackSpeedInputTest {
       }.filter { used.add(it) }
     }
     val stored = "SCREEN_ROTATION,SWITCH_PLAYER_LAYOUT,AUDIO_TRACK,SUBTITLES," +
-      "PLAYBACK_SPEED,BACKGROUND_PLAYBACK,LOCK_CONTROLS,MORE_OPTIONS"
+      "PLAYBACK_SPEED,BACKGROUND_PLAYBACK,LOCK_CONTROLS,MEDIA_INFO,MORE_OPTIONS"
     val (top, bottom) = PortraitControlLayout.resolve(null, stored, parse)
     assertEquals(PortraitControlLayout.defaultTop, top)
     assertEquals(PortraitControlLayout.defaultBottom, bottom)
