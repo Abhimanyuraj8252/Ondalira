@@ -158,7 +158,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -245,6 +244,9 @@ import app.gyrolet.mpvrx.ui.player.visualizer.ParticleOverlay
 import app.gyrolet.mpvrx.ui.player.visualizer.PremiumCanvasVisualizer
 import app.gyrolet.mpvrx.ui.player.visualizer.PremiumVisualizerStyleSheet
 import app.gyrolet.mpvrx.ui.player.visualizer.VisualizerPalette
+import app.gyrolet.mpvrx.ui.player.visualizer.VisualizerTouch
+import app.gyrolet.mpvrx.ui.player.visualizer.VisualizerTouchOverlay
+import app.gyrolet.mpvrx.ui.player.visualizer.visualizerTouchInput
 import app.gyrolet.mpvrx.ui.player.visualizer.rememberAudioVisualizerFeatures
 import app.gyrolet.mpvrx.ui.theme.AppMotion
 import app.gyrolet.mpvrx.ui.theme.DarkMode
@@ -498,7 +500,7 @@ private object AudioPresentationMetadataCache {
                   null
                 }
               ) ?: explicitArtwork ?: if (cleanPath != null && !isNetworkStream) {
-                EmbeddedArtworkResolver.decodeSidecar(cleanPath)
+                EmbeddedArtworkResolver.decodeSidecar(cleanPath, includeFolderArtwork = true)
               } else {
                 null
               }
@@ -749,16 +751,19 @@ private fun Modifier.audioPlaybackGestures(
 
 @Composable
 private fun AudioVisualizerViewport(
-  viewModel: PlayerViewModel,
   style: AudioVisualizerStyle,
   palette: VisualizerPalette,
   isPlaying: Boolean,
-  isSheetOpen: Boolean,
+  // True only when this copy sits fully covered under the immersive overlay.
+  // Sheets never pause the visualizer: the style sheet is a live preview and
+  // the animation keeps running visibly behind it.
+  isCovered: Boolean = false,
   features: AudioFeatures,
-  onClick: () -> Unit,
-  onLongClick: () -> Unit,
   modifier: Modifier = Modifier,
   landscape: Boolean = false,
+  // Vertical flick back to the album artwork (main player only; the immersive
+  // copy passes null so its flicks stay pure touch play).
+  onSwipeToArtwork: (() -> Unit)? = null,
 ) {
   // A picked accent gradient drives every style's colours; without one the
   // artwork/theme palette stands. Null-safe: LocalAccentGradient may be null.
@@ -776,9 +781,28 @@ private fun AudioVisualizerViewport(
         )
       }
     }
+  // One shared touch state for whichever style is showing: drag spins/bends
+  // the scene, tap bursts. No tap / double-tap / long-press actions here in
+  // any style — Particles never had them (its GL view consumes the touch
+  // stream, so the old parent tap detector never fired there), while the
+  // Canvas/Orbital styles let the same detector toggle the artwork on tap
+  // and open the style sheet on hold. Every style now matches Particles:
+  // touch play only, a vertical flick swaps artwork/visualizer, and the
+  // style sheet opens from the three-dot menu. Both remaining handlers are
+  // observe-only (Initial pass / requireUnconsumed = false), so they keep
+  // working over the touch-consuming Particles view too.
+  val touch = remember { VisualizerTouch() }
   Box(
     modifier =
-      modifier.audioPlaybackGestures(viewModel, onClick, onLongClick),
+      modifier
+        .visualizerTouchInput(touch)
+        .then(
+          if (onSwipeToArtwork != null) {
+            Modifier.artworkVisualizerSwipe(requireFlick = true, onSwipe = onSwipeToArtwork)
+          } else {
+            Modifier
+          },
+        ),
     contentAlignment = Alignment.Center,
   ) {
     val rendererModifier =
@@ -787,7 +811,12 @@ private fun AudioVisualizerViewport(
         .then(
           if (landscape ||
             style == AudioVisualizerStyle.Cuboid ||
-            style == AudioVisualizerStyle.Spectrum
+            style == AudioVisualizerStyle.Spectrum ||
+            style == AudioVisualizerStyle.Sakura ||
+            style == AudioVisualizerStyle.Halftone ||
+            style == AudioVisualizerStyle.JellyfishDrift ||
+            style == AudioVisualizerStyle.PrismTunnel ||
+            style == AudioVisualizerStyle.CircuitPulse
           ) {
             Modifier
               .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
@@ -827,35 +856,53 @@ private fun AudioVisualizerViewport(
         app.gyrolet.mpvrx.ui.player.controls.components.OrbitalAudioFallbackVisualizer(
           isPlaying = isPlaying,
           features = features,
+          touch = touch,
           modifier = rendererModifier.padding(22.dp),
         )
       // Particles (the owner's favourite) keeps its GL feedback renderer.
       AudioVisualizerStyle.Particle ->
         ParticleOverlay(
           palette = effectivePalette,
-          isSheetOpen = isSheetOpen,
+          isCovered = isCovered,
           features = features,
           isPlaying = isPlaying,
+          touch = touch,
           modifier = rendererModifier,
         )
-      // Blob/Galaxy/Cuboid now render as Liquid Orb/Starfield/Prism, joined by
-      // Aurora Waves, Neon Ring and Spectrum Bars — all on the shared premium
-      // Canvas path (capped tick, preallocated, no blur).
+      // Premium Canvas set, each style with its own movement/shape/touch:
+      // Neon Horizon (NeonRing), Molten Metaballs (Blob), Spiral Galaxy
+      // (Galaxy), Aurora Curtains (Aurora), Prism Spectrum (Spectrum), Ink
+      // Calligraphy (Sakura), Monsoon Rain (InkLines), Halftone Ripple
+      // (Halftone), Sakura Drift (Cuboid) — capped tick, preallocated, no blur.
       AudioVisualizerStyle.Blob,
       AudioVisualizerStyle.Galaxy,
       AudioVisualizerStyle.Cuboid,
       AudioVisualizerStyle.Aurora,
       AudioVisualizerStyle.NeonRing,
       AudioVisualizerStyle.Spectrum,
+      AudioVisualizerStyle.Sakura,
+      AudioVisualizerStyle.InkLines,
+      AudioVisualizerStyle.Halftone,
+      AudioVisualizerStyle.MandalaBloom,
+      AudioVisualizerStyle.JellyfishDrift,
+      AudioVisualizerStyle.PrismTunnel,
+      AudioVisualizerStyle.CircuitPulse,
       ->
         PremiumCanvasVisualizer(
           style = style,
           palette = effectivePalette,
           features = features,
           isPlaying = isPlaying,
-          isSheetOpen = isSheetOpen,
+          isCovered = isCovered,
+          touch = touch,
           modifier = rendererModifier,
         )
+    }
+
+    // Shared touch finish over every style: finger glow, drag trail and tap
+    // ripple/burst. Draws nothing while untouched; never consumes input.
+    if (!isCovered) {
+      VisualizerTouchOverlay(touch = touch, palette = effectivePalette)
     }
   }
 }
@@ -1323,6 +1370,7 @@ fun AudioPlayerControls(
   // hides title/artwork/controls; a tap reveals minimal transport controls and
   // Back (or the exit button) leaves the mode.
   var visualizerStyleSheetOpen by remember { mutableStateOf(false) }
+  var progressStyleSheetOpen by remember { mutableStateOf(false) }
   var immersiveVisualizer by remember { mutableStateOf(false) }
   var immersiveControlsVisible by remember { mutableStateOf(true) }
   val lastUserInteractionTime = remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -1519,6 +1567,7 @@ fun AudioPlayerControls(
   val appearancePreferences = koinInject<AppearancePreferences>()
   val audioVisualizerStyle by audioPreferences.audioVisualizerStyle.collectAsState()
   val audioWavySeekbar by audioPreferences.audioWavySeekbar.collectAsState()
+  val musicProgressStyle by audioPreferences.musicProgressStyle.collectAsState()
   val colorScheme = MaterialTheme.colorScheme
   val palette =
     remember(colorScheme) {
@@ -1581,6 +1630,7 @@ fun AudioPlayerControls(
   val isSheetOpen =
     sheetShown != Sheets.None ||
       visualizerStyleSheetOpen ||
+      progressStyleSheetOpen ||
       (addToPlaylistDialogOpen && !mediaPath.isNullOrBlank())
   val tvPlayFocusRequester = rememberTvInitialFocusRequester(enabled = !isSheetOpen, requestKey = isSheetOpen)
 
@@ -1595,7 +1645,9 @@ fun AudioPlayerControls(
     enabled =
       isPlaying &&
         inAppSheet?.isVisible != false &&
-        !isSheetOpen &&
+        // The style sheet is a live preview: capture keeps feeding the
+        // animation behind it; other sheets still pause the analyzer.
+        (!isSheetOpen || visualizerStyleSheetOpen) &&
         (
           analyzeMissingCover || (showVisualizer && !showInPlaceLyrics) ||
             (audioWavySeekbar && !isLyricsFullscreen)
@@ -1965,6 +2017,14 @@ fun AudioPlayerControls(
         )
       }
     }
+    // Swipe-down dismiss lives ONLY on the top bar (headerBar below), for every
+    // visualizer style — exactly how Particles always behaved. The old code put
+    // this drag on the whole player root; Particles' GL surface consumed the
+    // touches in the middle, so only the top bar could start a dismiss, while
+    // the Canvas styles let a slight downward drift during touch play pull the
+    // whole player down. Keeping the drag on the top bar alone reproduces the
+    // Particles behaviour everywhere: the middle (visualizer touch play,
+    // thumbnail swipe) stays free, and Back / the down-arrow still dismiss.
     val sheetCollapseModifier: @Composable (Boolean) -> Modifier = { enabled ->
       if (inAppSheet != null) {
         // The live sheet moves with the finger, so it tracks the drag itself in window space.
@@ -1987,9 +2047,7 @@ fun AudioPlayerControls(
       BoxWithConstraints(
       modifier =
         Modifier
-          .then(
-            sheetCollapseModifier(!isSheetOpen && !showInPlaceLyrics && !isLyricsFullscreen),
-          ).fillMaxSize()
+          .fillMaxSize()
           .windowInsetsPadding(
             if (!isPortrait && !useDualPane) {
               WindowInsets(0, 0, 0, 0)
@@ -2036,7 +2094,15 @@ fun AudioPlayerControls(
           (playbackState.phase == PlaybackPhase.READY || playbackState.phase == PlaybackPhase.BACKGROUND) &&
           (abLoopA == null || abLoopB == null)
       val headerBar = @Composable {
-        Box(modifier = Modifier.fillMaxWidth()) {
+        // The top bar is the one place a downward swipe dismisses the player
+        // (see sheetCollapseModifier above); its buttons still take taps,
+        // because the drag only claims the gesture past the vertical slop.
+        Box(
+          modifier =
+            Modifier
+              .fillMaxWidth()
+              .then(sheetCollapseModifier(!isSheetOpen && !isLyricsFullscreen)),
+        ) {
           val headerNavIcon =
             if (showInPlaceLyrics || isLyricsFullscreen) {
               Icons.RoundedFilled.ArrowBack
@@ -2132,11 +2198,7 @@ fun AudioPlayerControls(
               verticalAlignment = Alignment.CenterVertically,
               horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-              androidx.compose.foundation.Image(
-                painter = androidx.compose.ui.res.painterResource(R.drawable.ondalira_dragon),
-                contentDescription = null,
-                modifier = Modifier.size(28.dp),
-              )
+              app.gyrolet.mpvrx.presentation.components.OndaliraLogo(size = 28.dp)
               Column(horizontalAlignment = Alignment.Start) {
                 Text(
                   text = stringResource(R.string.app_name),
@@ -2239,6 +2301,14 @@ fun AudioPlayerControls(
                     onClick = {
                       headerOverflowOpen = false
                       visualizerStyleSheetOpen = true
+                    },
+                  )
+                  app.gyrolet.mpvrx.presentation.components.AppDropdownMenuItem(
+                    text = { Text(stringResource(R.string.music_progress_style_title)) },
+                    leadingIcon = { Icon(Icons.RoundedFilled.Equalizer, null) },
+                    onClick = {
+                      headerOverflowOpen = false
+                      progressStyleSheetOpen = true
                     },
                   )
                   app.gyrolet.mpvrx.presentation.components.AppDropdownMenuItem(
@@ -2349,18 +2419,17 @@ fun AudioPlayerControls(
             ) { isVisualizerActive ->
               if (isVisualizerActive) {
                 AudioVisualizerViewport(
-                  viewModel = viewModel,
                   style = audioVisualizerStyle,
                   palette = visualizerPalette,
                   isPlaying = isPlaying,
                   // The immersive overlay owns the visualizer while it is up; the
                   // one underneath pauses instead of rendering a second copy.
-                  isSheetOpen = isSheetOpen || immersiveVisualizer,
+                  // Sheets (style sheet included) never pause it.
+                  isCovered = immersiveVisualizer,
                   features = visualizerFeatures,
-                  onClick = viewModel::toggleAudioVisualizer,
-                  onLongClick = { visualizerStyleSheetOpen = true },
                   modifier = Modifier.fillMaxSize(),
                   landscape = !isPortrait && !useDualPane,
+                  onSwipeToArtwork = { viewModel.toggleAudioVisualizer() },
                 )
               } else {
                 val useCircularArtwork = (isPortrait || useDualPane) && !showImmersiveArtwork && !fullArtworkSettled
@@ -2638,6 +2707,11 @@ fun AudioPlayerControls(
                             }
                           }
                         }
+                      }
+                      // Vertical swipe (either direction) on the thumbnail opens
+                      // the visualizer; horizontal swipe still changes track.
+                      .artworkVisualizerSwipe(requireFlick = false) {
+                        viewModel.toggleAudioVisualizer()
                       },
                   contentAlignment = Alignment.Center,
                 ) {
@@ -2856,7 +2930,11 @@ fun AudioPlayerControls(
                       if (!showImmersiveArtwork) {
                         CoverArtCardImage(
                           bitmap = activeCoverOverride ?: albumArtBitmap,
-                          fallbackFeatures = visualizerFeatures.takeIf { !isSheetOpen && inAppSheet?.isVisible != false },
+                          fallbackFeatures =
+                            visualizerFeatures.takeIf {
+                              (!isSheetOpen || visualizerStyleSheetOpen) &&
+                                inAppSheet?.isVisible != false
+                            },
                           artworkUrl = currentArtworkUri?.takeUnless { isLocalArtworkSource(currentMediaSource) },
                           contentScale = coverScale,
                           motionArtwork =
@@ -3434,11 +3512,18 @@ fun AudioPlayerControls(
       val lyricsSourceLineView = @Composable {
         val lyricsState by viewModel.lyricsUiState.collectAsState()
         app.gyrolet.mpvrx.ui.player.controls.components.LyricsSourceLine(
+          selectedSource = lyricsState.selectedSource,
           preferredProvider = lyricsState.preferredProvider,
           onlineProvider = lyricsState.onlineProvider,
           isLoading = lyricsState.isLoading,
           hasSavedEdits =
             lyricsState.hasSavedEdits &&
+              lyricsState.selectedSource == app.gyrolet.mpvrx.domain.lyrics.LyricsSourceType.LOCAL,
+          hasImportedLyrics =
+            lyricsState.hasImportedLyrics &&
+              lyricsState.selectedSource == app.gyrolet.mpvrx.domain.lyrics.LyricsSourceType.IMPORTED,
+          hasAutoSyncedLyrics =
+            lyricsState.hasAutoSyncedLyrics &&
               lyricsState.selectedSource == app.gyrolet.mpvrx.domain.lyrics.LyricsSourceType.LOCAL,
           onOpenSheet = {
             onOpenSheet(Sheets.LyricsProvider)
@@ -3830,7 +3915,8 @@ fun AudioPlayerControls(
 
         androidx.compose.runtime.key(audiobook?.book?.id ?: currentItem?.stableId) {
           if (useRefMusicLayout && !isLiveMedia && audioWavySeekbar) {
-            app.gyrolet.mpvrx.ui.player.controls.components.AudioWaveformSeekbar(
+            app.gyrolet.mpvrx.ui.player.controls.components.MusicProgressBar(
+              style = musicProgressStyle,
               positionSeconds = timelinePosition,
               durationSeconds = timelineDuration.coerceAtLeast(1f),
               remainingSeconds = effectiveRemaining,
@@ -4683,14 +4769,7 @@ fun AudioPlayerControls(
                 modifier =
                   Modifier
                     .fillMaxWidth()
-                    .then(headerContentPadding)
-                    .then(
-                      if (showInPlaceLyrics) {
-                        sheetCollapseModifier(!isSheetOpen && !isLyricsFullscreen)
-                      } else {
-                        Modifier
-                      },
-                    ),
+                    .then(headerContentPadding),
                 horizontalAlignment = Alignment.CenterHorizontally,
               ) {
                 headerBar()
@@ -4713,14 +4792,7 @@ fun AudioPlayerControls(
             Column(
               modifier =
                 Modifier
-                  .padding(horizontal = controlsSidePadding)
-                  .then(
-                    if (showInPlaceLyrics) {
-                      sheetCollapseModifier(!isSheetOpen && !isLyricsFullscreen)
-                    } else {
-                      Modifier
-                    },
-                  ),
+                  .padding(horizontal = controlsSidePadding),
               horizontalAlignment = Alignment.CenterHorizontally,
             ) {
               Spacer(modifier = Modifier.height(4.dp))
@@ -4845,10 +4917,13 @@ fun AudioPlayerControls(
     }
     }
 
-    // Immersive visualizer: full-bleed, title/artwork/controls hidden. Tap
-    // toggles minimal transport controls, long-press opens the style sheet,
-    // Back or the exit button leaves the mode. The visualizer underneath is
-    // paused (isSheetOpen above) so only this copy renders.
+    // Immersive visualizer: full-bleed, title/artwork/controls hidden.
+    // Centre tap/hold do nothing in any style (Particles behaviour): the
+    // top bar (style tune + exit) shows on entry and auto-hides, dismiss
+    // stays top-bar only, and Back also leaves the mode. The visualizer
+    // underneath is paused (isCovered above) so only this copy renders;
+    // this copy itself keeps animating behind the style sheet as a live
+    // preview.
     if (immersiveVisualizer) {
       LaunchedEffect(immersiveControlsVisible) {
         if (immersiveControlsVisible) {
@@ -4863,14 +4938,11 @@ fun AudioPlayerControls(
             .background(MaterialTheme.colorScheme.surface),
       ) {
         AudioVisualizerViewport(
-          viewModel = viewModel,
           style = audioVisualizerStyle,
           palette = visualizerPalette,
           isPlaying = isPlaying,
-          isSheetOpen = visualizerStyleSheetOpen,
+          isCovered = false,
           features = visualizerFeatures,
-          onClick = { immersiveControlsVisible = !immersiveControlsVisible },
-          onLongClick = { visualizerStyleSheetOpen = true },
           modifier = Modifier.fillMaxSize(),
           landscape = !isPortrait,
         )
@@ -4974,7 +5046,9 @@ fun AudioPlayerControls(
       onSelectStyle = { style ->
         audioPreferences.audioVisualizerStyle.set(style)
         if (!showVisualizer) viewModel.toggleAudioVisualizer()
-        visualizerStyleSheetOpen = false
+        // Sheet stays open on purpose: the newly picked style animates live
+        // behind it, so styles can be compared tap by tap. Dismiss by drag,
+        // scrim tap or Back when happy with the pick.
       },
       onToggleImmersive = {
         visualizerStyleSheetOpen = false
@@ -4989,6 +5063,21 @@ fun AudioPlayerControls(
         }
       },
       onDismissRequest = { visualizerStyleSheetOpen = false },
+    )
+  }
+
+  // Progress-bar style sheet, opened from the three-dot menu like the
+  // visualizer style. Stays open on selection: the bar behind it updates
+  // live, so styles can be compared tap by tap.
+  if (progressStyleSheetOpen) {
+    app.gyrolet.mpvrx.ui.player.controls.components.MusicProgressStyleSheet(
+      selectedStyle = musicProgressStyle,
+      onSelectStyle = { style ->
+        audioPreferences.musicProgressStyle.set(style)
+        // Picking a style always shows it, even if the premium bar was off.
+        if (!audioWavySeekbar) audioPreferences.audioWavySeekbar.set(true)
+      },
+      onDismissRequest = { progressStyleSheetOpen = false },
     )
   }
 
@@ -6007,8 +6096,8 @@ private fun RowScope.ExpressiveConnectedBarButton(
 }
 
 /**
- * Format/bitrate junk that download sites bake into titles, e.g.
- * "Die With A Smile (MP3_320K)" or "Song [FLAC 24bit]". It belongs in the
+ * Format/bitrate junk that download sites bake into titles, e.g. a title
+ * carrying "(MP3_320K)" or "[FLAC 24bit]". It belongs in the
  * format chip (see [extractTitleFormatTag]), never in the title itself.
  */
 private val titleFormatTagRegex =
@@ -6110,8 +6199,53 @@ private class ArtworkSwipeHandoff {
 }
 
 /**
+ * Vertical swipe between album artwork and visualizer, either direction.
+ *
+ * On the artwork ([requireFlick] = false) a deliberate vertical drag past the
+ * threshold fires once, mid-drag, so the visualizer answers the hand; the
+ * axis lock (|dy| clearly beating |dx|) keeps horizontal track-change swipes
+ * and pinch untouched. On the visualizer ([requireFlick] = true) only a fast
+ * vertical flick on release fires — slow drags stay free touch play
+ * (spin/bend/trail) and are never consumed or interrupted here.
+ */
+private fun Modifier.artworkVisualizerSwipe(
+  requireFlick: Boolean,
+  onSwipe: () -> Unit,
+): Modifier =
+  pointerInput(requireFlick) {
+    val thresholdPx = 64.dp.toPx()
+    awaitEachGesture {
+      val down = awaitFirstDown(requireUnconsumed = false)
+      var totalX = 0f
+      var totalY = 0f
+      var fired = false
+      while (true) {
+        val event = awaitPointerEvent()
+        val change = event.changes.firstOrNull { it.id == down.id } ?: break
+        if (event.changes.count { it.pressed } > 1) break
+        totalX = change.position.x - down.position.x
+        totalY = change.position.y - down.position.y
+        val vertical = abs(totalY) > thresholdPx && abs(totalY) > abs(totalX) * 1.4f
+        if (!requireFlick && vertical && !fired) {
+          fired = true
+          change.consume()
+          onSwipe()
+          break
+        }
+        if (!change.pressed) {
+          val durationMs = change.uptimeMillis - down.uptimeMillis
+          if (requireFlick && vertical && durationMs in 1..380L) {
+            onSwipe()
+          }
+          break
+        }
+      }
+    }
+  }
+
+/**
  * Horizontal drag that starts only once the gesture is clearly horizontal. A drag that leans
- * more vertical is left untouched for the sheet underneath (swipe down to minimise) instead of
+ * more vertical is left untouched for the artwork/visualizer swipe instead of
  * being claimed as a track change on a slight diagonal.
  */
 private suspend fun PointerInputScope.detectAxisLockedHorizontalDragGestures(

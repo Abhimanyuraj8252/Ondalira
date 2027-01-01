@@ -21,6 +21,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.gyrolet.mpvrx.R
 import app.gyrolet.mpvrx.domain.lyrics.LyricsProvider
+import app.gyrolet.mpvrx.domain.lyrics.LyricsSourceType
 import app.gyrolet.mpvrx.presentation.components.AppComboBoxChipAnchor
 import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
@@ -65,24 +66,41 @@ fun LyricsProviderPicker(
  *
  * This sits where the current-line strip sits when the lyrics are closed, so the
  * row under the track metadata always says something rather than leaving a gap.
+ *
+ * The credit follows the source actually standing on screen
+ * ([selectedSource]), never merely the last online provider that answered:
+ * with Embedded selected the line says "Embedded", not "Lyrics by
+ * LyricsPlus" for an online copy that is not being shown.
  */
 @Composable
 fun LyricsSourceLine(
+  selectedSource: LyricsSourceType,
   preferredProvider: LyricsProvider?,
   onlineProvider: LyricsProvider?,
   isLoading: Boolean,
   onOpenSheet: () -> Unit,
   modifier: Modifier = Modifier,
   hasSavedEdits: Boolean = false,
+  hasImportedLyrics: Boolean = false,
+  hasAutoSyncedLyrics: Boolean = false,
 ) {
   val provider = preferredProvider ?: onlineProvider
   val loadingLine = rememberPlaceholderLine(LyricsPlaceholders.LOADING, PLACEHOLDER_ROTATE_MS)
   val label =
     when {
       isLoading -> loadingLine
+      hasImportedLyrics -> stringResource(R.string.lyrics_source_imported)
       hasSavedEdits -> stringResource(R.string.lyrics_source_edited)
-      provider != null -> stringResource(R.string.lyrics_by, provider.label)
-      else -> stringResource(R.string.lyrics_provider_auto)
+      hasAutoSyncedLyrics -> stringResource(R.string.lyrics_source_saved_synced)
+      selectedSource == LyricsSourceType.ONLINE && provider != null ->
+        stringResource(R.string.lyrics_by, provider.label)
+      selectedSource == LyricsSourceType.ONLINE ->
+        stringResource(R.string.lyrics_source_online)
+      selectedSource == LyricsSourceType.LOCAL ->
+        stringResource(R.string.lyrics_source_local)
+      selectedSource == LyricsSourceType.IMPORTED ->
+        stringResource(R.string.lyrics_source_imported)
+      else -> stringResource(R.string.lyrics_source_embedded)
     }
 
   Row(

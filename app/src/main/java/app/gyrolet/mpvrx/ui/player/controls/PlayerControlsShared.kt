@@ -916,6 +916,18 @@ fun RenderPlayerButton(
         )
       }
 
+      PlayerButton.MEDIA_INFO -> {
+        // Same sheet the audio player's top-bar Info button opens; playback
+        // keeps running underneath it.
+        ControlsButton(
+          icon = button.icon,
+          onClick = { onOpenSheet(Sheets.MediaInfo) },
+          title = stringResource(R.string.ui_media_info),
+          color = if (borderless) controlColor else buttonContentColor,
+          modifier = Modifier.size(buttonSize),
+        )
+      }
+
       PlayerButton.MORE_OPTIONS -> {
         ControlsButton(
           Icons.RoundedFilled.MoreVert,
@@ -931,6 +943,19 @@ fun RenderPlayerButton(
           icon = button.icon,
           onClick = { viewModel.setAudioPlayerPresentation(true) },
           title = stringResource(R.string.player_switch_to_audio),
+          color = if (borderless) controlColor else buttonContentColor,
+          modifier = Modifier.size(buttonSize),
+        )
+      }
+
+      PlayerButton.VIDEO_PROGRESS_STYLE -> {
+        // Same selector sheet (with real previews) as the three-dot menu and
+        // the Player Layout style page — one shared setting, applied and
+        // remembered the moment a style is tapped.
+        ControlsButton(
+          icon = button.icon,
+          onClick = { onOpenSheet(Sheets.VideoProgressStyle) },
+          title = stringResource(R.string.btn_label_video_progress),
           color = if (borderless) controlColor else buttonContentColor,
           modifier = Modifier.size(buttonSize),
         )

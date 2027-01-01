@@ -87,7 +87,6 @@ fun TopPlayerControlsPortrait(
           PlayerTitlePill(
             title = mediaTitle,
             playlistInfo = viewModel.getPlaylistInfo(),
-            onOpenInfo = { onOpenSheet(Sheets.MediaInfo) },
             onOpenPlaylist = if (playlistModeEnabled) ({ onOpenSheet(Sheets.Playlist) }) else null,
             modifier = Modifier.padding(start = 4.dp).weight(1f),
           )

@@ -74,6 +74,7 @@ import app.gyrolet.mpvrx.ui.preferences.LocalPlayerSettingsConfigOptions
 import app.gyrolet.mpvrx.ui.preferences.LocalPlayerSettingsPanel
 import app.gyrolet.mpvrx.ui.preferences.PersistentStatusBarPreferencesScreen
 import app.gyrolet.mpvrx.ui.preferences.PlayerControlsPreferencesScreen
+import app.gyrolet.mpvrx.ui.preferences.VideoProgressStylePreferencesScreen
 import app.gyrolet.mpvrx.ui.preferences.PlayerPreferencesScreen
 import app.gyrolet.mpvrx.ui.preferences.SearchablePreference
 import app.gyrolet.mpvrx.ui.preferences.SearchablePreferences
@@ -123,6 +124,7 @@ private fun playerSettingsScreens(categories: List<SettingsCategory>): Set<Scree
   buildSet {
     categories.forEach { add(it.screen) }
     add(PersistentStatusBarPreferencesScreen)
+    add(VideoProgressStylePreferencesScreen)
     ControlRegion.entries.forEach { add(ControlLayoutEditorScreen(it)) }
   }
 
@@ -199,6 +201,10 @@ internal fun PlayerSettingsPanel(
               current == PersistentStatusBarPreferencesScreen ->
                 resources.getString(
                   R.string.pref_persistent_status_title,
+                )
+              current == VideoProgressStylePreferencesScreen ->
+                resources.getString(
+                  R.string.video_progress_style_title,
                 )
               current is ControlLayoutEditorScreen -> resources.getString(current.region.titleRes)
               else ->

@@ -85,27 +85,40 @@ internal class PopupBlur(
 internal fun rememberPopupBlur(
   containerColor: Color,
   shape: Shape? = null,
-  blurRadius: Dp = 24.dp,
+  blurRadius: Dp = 12.dp,
   enabled: Boolean = true,
 ): PopupBlur? {
   val backdrop = LocalPopupBackdrop.current
   // Frosted popups are part of the Liquid glass look; with it off they keep their plain surface.
   val liquidGlassEnabled = app.gyrolet.mpvrx.ui.theme.LocalSoftGlassActive.current
-  if (!enabled || !liquidGlassEnabled || backdrop == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return null
-  DisposableEffect(backdrop) {
-    backdrop.acquire()
-    onDispose { backdrop.release() }
-  }
+  // Low-end devices keep the plain (near-opaque glass-tinted) popup surface: a
+  // full-screen Haze capture + blur behind every dialog/sheet is exactly the
+  // hitch those devices feel, and the tint + rim still read as glass.
+  val lowEnd = app.gyrolet.mpvrx.ui.theme.rememberLowEndDevice()
+  val active =
+    enabled && liquidGlassEnabled && !lowEnd && backdrop != null &&
+      Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+  // Remembered: a fresh style instance per recomposition made Haze rebuild its blur
+  // pipeline while the popup content (e.g. a scrolling sheet) recomposed.
+  // HazeBlurStyle.Material3 is itself @Composable, so it cannot be built inside remember {}.
   val style =
     HazeBlurStyle.Material3(containerColor).then {
       blurRadius(blurRadius)
       noiseFactor(0f)
-      colorEffects(listOf(HazeColorEffect.tint(containerColor.copy(alpha = 0.72f))))
-      fallbackColorEffect(HazeColorEffect.tint(containerColor.copy(alpha = 0.94f)))
+      colorEffects(listOf(HazeColorEffect.tint(containerColor.copy(alpha = 0.36f))))
+      fallbackColorEffect(HazeColorEffect.tint(containerColor.copy(alpha = 0.82f)))
     }
+  val bd = if (active) backdrop else null
+  if (bd != null) {
+    DisposableEffect(bd) {
+      bd.acquire()
+      onDispose { bd.release() }
+    }
+  }
+  if (bd == null) return null
   val modifier =
     (if (shape != null) Modifier.clip(shape) else Modifier)
-      .hazeBlur(input = HazeInput.Sources(backdrop.hazeState), style = style)
+      .hazeBlur(input = HazeInput.Sources(bd.hazeState), style = style)
   return PopupBlur(
     modifier = modifier,
     surfaceColor = Color.Transparent,

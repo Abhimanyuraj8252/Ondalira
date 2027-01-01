@@ -21,6 +21,7 @@ internal object PortraitControlLayout {
       PlayerButton.AUDIO_TRACK,
       PlayerButton.SUBTITLES,
       PlayerButton.PLAYBACK_SPEED,
+      PlayerButton.MEDIA_INFO,
       PlayerButton.MORE_OPTIONS,
     )
 

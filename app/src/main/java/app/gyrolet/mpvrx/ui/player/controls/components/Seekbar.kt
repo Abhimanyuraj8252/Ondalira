@@ -97,6 +97,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import app.gyrolet.mpvrx.R
 import app.gyrolet.mpvrx.preferences.SeekbarStyle
+import app.gyrolet.mpvrx.preferences.VideoProgressStyle
 import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.liquidglass.DampedDragAnimation
@@ -484,6 +485,9 @@ internal fun SeekbarWithTimers(
   skipSegments: ImmutableList<SkipSegment>,
   paused: Boolean,
   seekbarStyle: SeekbarStyle = SeekbarStyle.Wavy,
+  // Video only: when set, one of the twelve cinema progress styles replaces
+  // the classic seekbar look (same gestures, timers and overlays).
+  videoProgressStyle: VideoProgressStyle? = null,
   useWavySeekbar: Boolean = true,
   showWavyVisualizer: Boolean = false,
   waveFeatures: AudioFeatures? = null,
@@ -553,6 +557,7 @@ internal fun SeekbarWithTimers(
       isPortrait = isPortrait,
       isUserInteracting = isUserInteracting,
       seekbarStyle = seekbarStyle,
+      videoProgressStyle = videoProgressStyle,
       useWavySeekbar = useWavySeekbar,
       showWavyVisualizer = showWavyVisualizer,
       waveFeatures = waveFeatures,
@@ -628,6 +633,7 @@ internal fun SeekbarWithTimers(
         isPortrait = isPortrait,
         isUserInteracting = isUserInteracting,
         seekbarStyle = seekbarStyle,
+        videoProgressStyle = videoProgressStyle,
         useWavySeekbar = useWavySeekbar,
         showWavyVisualizer = showWavyVisualizer,
         waveFeatures = waveFeatures,
@@ -771,6 +777,7 @@ private fun SeekbarContent(
   isPortrait: Boolean,
   isUserInteracting: Boolean,
   seekbarStyle: SeekbarStyle,
+  videoProgressStyle: VideoProgressStyle? = null,
   useWavySeekbar: Boolean,
   showWavyVisualizer: Boolean = false,
   waveFeatures: AudioFeatures? = null,
@@ -865,6 +872,7 @@ private fun SeekbarContent(
     remember(skipSegments, duration) {
       buildSeekbarSkipSpans(skipSegments, duration)
     }
+  val chapterStarts = remember(chapters) { chapters.map { it.start } }
 
   val isTelevision = DeviceFormFactor.isTelevision(LocalContext.current)
   // TV remote scrubbing: the underlying Seeker is a touch-only slider (rendered at alpha 0),
@@ -944,7 +952,23 @@ private fun SeekbarContent(
           .height(32.dp),
       contentAlignment = Alignment.Center,
     ) {
-      when (seekbarStyle) {
+      if (videoProgressStyle != null) {
+        // Cinema progress styles (video): visual layer only — the touch
+        // layer below, chapter snapping, timers and clip range are shared
+        // with every classic style, so scrubbing feels identical.
+        VideoProgressTrack(
+          style = videoProgressStyle,
+          positionProvider = positionProvider,
+          duration = duration,
+          chapterStarts = chapterStarts,
+          skipSpans = skipSpans,
+          bufferDuration = bufferDuration,
+          loopStart = loopStart,
+          loopEnd = loopEnd,
+          isScrubbing = isVisuallyInteracting,
+          whiteSeekBar = whiteSeekBar,
+        )
+      } else when (seekbarStyle) {
         SeekbarStyle.Normal -> {
           NormalSeekbar(
             positionProvider = positionProvider,

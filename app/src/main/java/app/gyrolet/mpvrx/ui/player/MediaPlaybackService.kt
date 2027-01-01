@@ -598,7 +598,13 @@ class MediaPlaybackService :
   @Volatile private var volumeBeforeDuck: Double? = null
   private var noisyReceiverRegistered = false
   private var playbackObserversStarted = false
-  private val pluginEventBridge = PluginPlaybackEventBridge(this)
+
+  // Lazy, never eager: a Service's base context is not attached during its
+  // constructor/property initializers, and the bridge dereferences
+  // context.applicationContext, which NPEs on the unattached wrapper and
+  // kills the service before onCreate. First access is in
+  // startPlaybackObservers() from onCreate, after attach.
+  private val pluginEventBridge by lazy { PluginPlaybackEventBridge(this) }
   private var handledEofGeneration: Long? = null
   private var eofValidationRetryJob: Job? = null
 
@@ -816,6 +822,14 @@ class MediaPlaybackService :
                 ::mediaSession.isInitialized
               ) {
                 mediaSession.controller.transportControls.seekTo(it)
+              }
+            },
+            toggleShuffle = {
+              // Same path as the notification shuffle button: the queue's own
+              // shuffle order drives next, previous walks the played history.
+              if (!mpvAccessReleased && canHandleTransportAction()) {
+                setShuffleFromControls(!PlaybackSession.queue.value.shuffleEnabled)
+                refreshTransportControls()
               }
             },
           )

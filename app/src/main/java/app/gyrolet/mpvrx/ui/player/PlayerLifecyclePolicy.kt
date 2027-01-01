@@ -103,19 +103,51 @@ internal object PlayerLifecyclePolicy {
     }
   }
 
-  /** Auto-PiP owns Home/Back navigation whenever a playable video can enter it. */
+  /**
+   * Whether playback counts as playing for the PiP rule. Buffering is not a user pause: mpv
+   * keeps `pause` off while it waits for cache, and [buffering] is only ever reported while
+   * unpaused, so a stalled-but-playing video still enters PiP instead of closing on Back.
+   */
+  fun isPlayingForPip(
+    paused: Boolean,
+    buffering: Boolean,
+  ): Boolean = !paused || buffering
+
+  /**
+   * Auto-PiP owns Home/Back navigation only while the video is actually playing. A paused
+   * video never shrinks into a floating window the user then has to dismiss by hand: Back
+   * closes the player outright and Home simply backgrounds the app. The explicit PiP button
+   * is not navigation and stays available while paused.
+   */
   fun shouldEnterPipOnNavigation(
     autoPipEnabled: Boolean,
     mediaReady: Boolean,
     isAudioMedia: Boolean,
     isActivityUnavailable: Boolean,
     isAlreadyInPip: Boolean,
+    isPlaying: Boolean,
   ): Boolean =
     autoPipEnabled &&
       mediaReady &&
       !isAudioMedia &&
       !isActivityUnavailable &&
-      !isAlreadyInPip
+      !isAlreadyInPip &&
+      isPlaying
+
+  /**
+   * The PiP window aspect for a video's display aspect, clamped into the range Android
+   * accepts (about 1/2.39 to 2.39, kept a hair inside so the Rational never lands outside
+   * it). Clamping instead of dropping the ratio matters: params without an aspect ratio
+   * make Android fall back to a default window shape, which letterboxes the video between
+   * large black bars. Null only when the aspect itself is unknown or invalid.
+   */
+  fun pipWindowAspect(displayAspect: Double?): Double? =
+    displayAspect
+      ?.takeIf { it.isFinite() && it > 0.0 }
+      ?.coerceIn(PIP_MIN_ASPECT, PIP_MAX_ASPECT)
+
+  private const val PIP_MIN_ASPECT = 0.42
+  private const val PIP_MAX_ASPECT = 2.38
 
   fun shouldKeepBackgroundPlaybackAliveOnDestroy(
     backgroundPlaybackEnabled: Boolean,

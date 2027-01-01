@@ -18,6 +18,10 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -449,12 +453,13 @@ data class VideoListScreen(
           app.gyrolet.mpvrx.ui.theme
             .wallpaperAwareBackgroundColor(),
         topBar = {
+          Column {
           if (internalIsSearching && !selectionManager.isInSelectionMode) {
             InlineSearchBar(
               query = internalSearchQuery,
               onQueryChange = { internalSearchQuery = it },
               onSearch = { },
-              modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+              modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp),
               inputFieldModifier = Modifier.focusRequester(focusRequester),
               placeholder = { Text(stringResource(R.string.ui_search_videos)) },
               leadingIcon = {
@@ -481,6 +486,48 @@ data class VideoListScreen(
           } else {
             BrowserTopBar(
               title = displayFolderName,
+              customTitle = {
+                Row(
+                  verticalAlignment = Alignment.CenterVertically,
+                  horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                  app.gyrolet.mpvrx.ui.browser.cards.FolderPlaceholderIcon(
+                    name = displayFolderName,
+                    path = videos.firstOrNull()?.path ?: "",
+                    customIcon = null,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.secondary,
+                    modifier = Modifier.size(40.dp),
+                  )
+                  Column {
+                    Text(
+                      text = displayFolderName,
+                      style = MaterialTheme.typography.titleLarge,
+                      fontWeight = FontWeight.ExtraBold,
+                      color = MaterialTheme.colorScheme.onSurface,
+                      maxLines = 1,
+                      overflow = TextOverflow.Ellipsis,
+                    )
+                    val totalSize = remember(videos) { videos.sumOf { it.size.coerceAtLeast(0L) } }
+                    Text(
+                      text =
+                        buildString {
+                          append("${videos.size} ${if (videos.size == 1) "item" else "items"}")
+                          if (totalSize > 0L) {
+                            append(
+                              " \u2022 " +
+                                app.gyrolet.mpvrx.utils.storage.VideoScanUtils.formatFileSize(totalSize),
+                            )
+                          }
+                        },
+                      style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                      color = MaterialTheme.colorScheme.onSurfaceVariant,
+                      maxLines = 1,
+                      overflow = TextOverflow.Ellipsis,
+                    )
+                  }
+                }
+              },
               isInSelectionMode = selectionManager.isInSelectionMode,
               selectedCount = selectionManager.selectedCount,
               totalCount = displayedVideosWithInfo.size,
@@ -533,6 +580,36 @@ data class VideoListScreen(
                 }
               },
             )
+          }
+          if (!internalIsSearching && !selectionManager.isInSelectionMode) {
+            Row(
+              modifier =
+                Modifier
+                  .fillMaxWidth()
+                  .padding(horizontal = 14.dp, vertical = 8.dp),
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+              app.gyrolet.mpvrx.ui.browser.components.OndaliraPillChip(
+                label = if (isAudio) "All Audio" else "All Videos",
+                icon = Icons.RoundedFilled.VideoLibrary,
+                showChevron = true,
+                onClick = { sortDialogOpen.value = true },
+              )
+              // No second "Sort:" chip here: sharing the row's weight with the spacer
+              // squeezed it until only an ellipsis dot showed. Sorting stays on the
+              // top-bar A-Z action and the All Videos chip above.
+              Spacer(modifier = Modifier.weight(1f))
+              app.gyrolet.mpvrx.ui.browser.components.OndaliraListGridToggle(
+                gridSelected = mediaLayoutMode == MediaLayoutMode.GRID,
+                onSelect = { grid ->
+                  browserPreferences.folderViewVideoLayoutMode.set(
+                    if (grid) MediaLayoutMode.GRID else MediaLayoutMode.LIST,
+                  )
+                },
+              )
+            }
+          }
           }
         },
         floatingActionButton = {
@@ -1077,7 +1154,7 @@ internal fun VideoListContent(
           ) {
             20.dp
           } else {
-            8.dp
+            14.dp
           }
         val itemSpacing = 2.dp
         val usableWidth = maxWidth - (contentHorizontalPadding * 2) - itemSpacing

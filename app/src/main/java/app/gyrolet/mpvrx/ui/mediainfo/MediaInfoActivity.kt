@@ -98,6 +98,7 @@ import app.gyrolet.mpvrx.R
 import app.gyrolet.mpvrx.domain.media.model.Video
 import app.gyrolet.mpvrx.preferences.AppearancePreferences
 import app.gyrolet.mpvrx.preferences.preference.collectAsState
+import app.gyrolet.mpvrx.presentation.components.AppBodyText
 import app.gyrolet.mpvrx.presentation.components.ConnectedInfoStatCard
 import app.gyrolet.mpvrx.ui.liquidglass.LocalPlayerGlassSurfaceActive
 import app.gyrolet.mpvrx.ui.liquidglass.playerGlassContainerColor
@@ -144,6 +145,34 @@ private val LocalValueDetailRequest =
 
 private val ChapterLanguageTag = Regex("^[a-z]{2,3}:")
 private val ChapterLanguageTaggedName = Regex("^[a-z]{2,3}:.*")
+private val ExcessBlankLines = Regex("\n{3,}")
+
+/**
+ * A value too long for a side-by-side label column or a half-width tile:
+ * lyrics, comments and descriptions must get the full width instead of
+ * wrapping inside a narrow column beside a mostly empty label.
+ */
+private fun isLongInfoValue(
+  value: String,
+  threshold: Int,
+): Boolean = value.contains('\n') || value.length > threshold
+
+/**
+ * MediaInfo flattens multi-line tag text (lyrics, comments, descriptions)
+ * into a single line joined with " / ", blank lines becoming "/ /".
+ * Restore the line structure for display so long text reads as proper
+ * lines with paragraph breaks, not one squeezed wall. Short values and
+ * format lists ("AC-3 / E-AC-3") are returned untouched; copying always
+ * uses the original value.
+ */
+private fun structuredInfoValue(value: String): String {
+  if (value.length <= 160 || " / " !in value) return value
+  return value
+    .split(" / ")
+    .joinToString("\n") { it.trim() }
+    .replace(ExcessBlankLines, "\n\n")
+    .trim()
+}
 
 class MediaInfoActivity : AppCompatActivity() {
   private val appearancePreferences by inject<AppearancePreferences>()
@@ -1431,6 +1460,8 @@ internal object MediaInfoDetails {
         // Each row grows to its content's natural intrinsic height. Both tiles share
         // that height, so multi-line codec values cannot leave staggered/broken borders.
         // On small screens we use a single full-width column, not compressed text.
+        // A row holding a long value (lyrics, description, comment) stacks its tiles
+        // full-width instead: long text never wraps inside a half-width tile.
         BoxWithConstraints(modifier = Modifier.fillMaxWidth().padding(12.dp)) {
           val columnCount = if (maxWidth < 300.dp) 1 else 2
           Column(
@@ -1438,25 +1469,40 @@ internal object MediaInfoDetails {
             verticalArrangement = Arrangement.spacedBy(AppConnectedShapeTokens.spacing),
           ) {
             properties.chunked(columnCount).forEachIndexed { rowIndex, pair ->
-              Row(
-                modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
-                horizontalArrangement = Arrangement.spacedBy(AppConnectedShapeTokens.spacing),
-              ) {
-                pair.forEachIndexed { columnIndex, (label, value) ->
-                  val isWide = pair.size == 1
-                  StatTile(
-                    label = label,
-                    value = value,
-                    index = rowIndex * columnCount + columnIndex,
-                    itemCount = properties.size,
-                    columns = if (isWide) 1 else columnCount,
-                    modifier =
-                      if (isWide) {
-                        Modifier.fillMaxWidth().fillMaxHeight()
-                      } else {
-                        Modifier.weight(1f).fillMaxHeight()
-                      },
-                  )
+              val wideRow =
+                pair.size == 1 ||
+                  pair.any { (_, value) -> isLongInfoValue(value, threshold = 56) }
+              if (wideRow) {
+                Column(
+                  modifier = Modifier.fillMaxWidth(),
+                  verticalArrangement = Arrangement.spacedBy(AppConnectedShapeTokens.spacing),
+                ) {
+                  pair.forEachIndexed { columnIndex, (label, value) ->
+                    StatTile(
+                      label = label,
+                      value = value,
+                      index = rowIndex * columnCount + columnIndex,
+                      itemCount = properties.size,
+                      columns = 1,
+                      modifier = Modifier.fillMaxWidth(),
+                    )
+                  }
+                }
+              } else {
+                Row(
+                  modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                  horizontalArrangement = Arrangement.spacedBy(AppConnectedShapeTokens.spacing),
+                ) {
+                  pair.forEachIndexed { columnIndex, (label, value) ->
+                    StatTile(
+                      label = label,
+                      value = value,
+                      index = rowIndex * columnCount + columnIndex,
+                      itemCount = properties.size,
+                      columns = columnCount,
+                      modifier = Modifier.weight(1f).fillMaxHeight(),
+                    )
+                  }
                 }
               }
             }
@@ -1498,16 +1544,27 @@ internal object MediaInfoDetails {
           color = MaterialTheme.colorScheme.onSurfaceVariant,
           softWrap = true,
         )
-        Text(
-          text = value,
-          style =
-            MaterialTheme.typography.bodyMedium.copy(
-              fontWeight = FontWeight.SemiBold,
-              fontFamily = FontFamily.Monospace,
-            ),
-          color = MaterialTheme.colorScheme.onSurface,
-          softWrap = true,
-        )
+        if (isLongInfoValue(value, threshold = 56)) {
+          // Long text (lyrics, description) reads as structured lines across
+          // the full tile width, not a monospace wall.
+          val displayValue = remember(value) { structuredInfoValue(value) }
+          AppBodyText(
+            text = displayValue,
+            modifier = Modifier.fillMaxWidth(),
+            color = MaterialTheme.colorScheme.onSurface,
+          )
+        } else {
+          Text(
+            text = value,
+            style =
+              MaterialTheme.typography.bodyMedium.copy(
+                fontWeight = FontWeight.SemiBold,
+                fontFamily = FontFamily.Monospace,
+              ),
+            color = MaterialTheme.colorScheme.onSurface,
+            softWrap = true,
+          )
+        }
       }
     }
   }
@@ -1696,12 +1753,13 @@ internal object MediaInfoDetails {
                       .padding(bottom = 10.dp),
                   verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
+                  // Full wrap: a long chapter name must never truncate with
+                  // no way to read the rest.
                   Text(
                     text = chapterName,
                     style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
                     color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
+                    softWrap = true,
                   )
                   Surface(
                     shape = RoundedCornerShape(6.dp),
@@ -1734,6 +1792,35 @@ internal object MediaInfoDetails {
   ) {
     val requestValueDetail = LocalValueDetailRequest.current
 
+    if (isLongInfoValue(value, threshold = 90)) {
+      // Long text (lyrics, comment, description): label as a heading, then
+      // the value structured across the full available width. Side-by-side
+      // columns squeezed it into half the screen beside an empty label.
+      val displayValue = remember(value) { structuredInfoValue(value) }
+      Column(
+        modifier =
+          Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(8.dp))
+            .clickable { requestValueDetail(label, value) }
+            .padding(vertical = 6.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+      ) {
+        Text(
+          text = label,
+          style = MaterialTheme.typography.labelLarge,
+          fontWeight = FontWeight.Bold,
+          color = MaterialTheme.colorScheme.primary,
+        )
+        AppBodyText(
+          text = displayValue,
+          modifier = Modifier.fillMaxWidth(),
+          color = MaterialTheme.colorScheme.onSurface,
+        )
+      }
+      return
+    }
+
     Row(
       modifier =
         Modifier
@@ -1751,7 +1838,7 @@ internal object MediaInfoDetails {
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier =
           Modifier
-            .weight(1f)
+            .weight(0.9f)
             .padding(end = 12.dp),
       )
 
@@ -1762,7 +1849,7 @@ internal object MediaInfoDetails {
             fontFamily = FontFamily.Monospace,
           ),
         color = MaterialTheme.colorScheme.onSurface,
-        modifier = Modifier.weight(1.5f),
+        modifier = Modifier.weight(1.6f),
       )
     }
   }
@@ -1784,14 +1871,16 @@ internal object MediaInfoDetails {
         )
       },
       text = {
+        // Same structured lines as the row it came from; copy stays original.
+        val displayValue = remember(value) { structuredInfoValue(value) }
         SelectionContainer {
-          Text(
-            text = value,
-            style = MaterialTheme.typography.bodyMedium,
+          AppBodyText(
+            text = displayValue,
             modifier =
               Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState()),
+            color = MaterialTheme.colorScheme.onSurface,
           )
         }
       },

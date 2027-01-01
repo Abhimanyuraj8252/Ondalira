@@ -1313,8 +1313,10 @@ class PlayerActivity :
       return
     }
 
-    // With auto-PiP and "Back enters picture-in-picture" on, Back shrinks a video into PiP instead
-    // of closing it. It keeps playing, so it is not an exit and skips the "press again to exit" check.
+    // With auto-PiP and "Back enters picture-in-picture" on, Back shrinks a playing video into
+    // PiP instead of closing it. It keeps playing, so it is not an exit and skips the "press
+    // again to exit" check. A paused video never enters PiP here (shouldEnterPipOnNavigation
+    // requires playing); it falls through and closes below.
     if (!isTelevision &&
       !isMiniPlayerEnabled() &&
       shouldEnterPipOnNavigation() &&
@@ -1328,10 +1330,14 @@ class PlayerActivity :
     // With video background playback and "Back keeps the video playing" on, Back keeps the video
     // playing in the background and returns to the previous screen, like Home. That is not an exit
     // either. Android TV has no notification shade to stop it from, so Back still closes it there.
+    // A paused video does not continue anywhere: Back closes the player fully instead of leaving
+    // a paused session (and its notification) behind. Audio and the audio presentation are not
+    // affected; they hand off to the mini player below exactly as before.
     val videoContinuesInBackground =
       !isTelevision &&
         !isMiniPlayerEnabled() &&
         isReady &&
+        isPlayingForPip() &&
         (playerPreferences.videoBackgroundPlayback.get() || isAudioPresentationActive()) &&
         playerPreferences.videoBackgroundOnBack.get()
 
@@ -2042,6 +2048,7 @@ class PlayerActivity :
         },
         isVideoLoaded = { isReady },
         allowAutoEnter = ::allowsAutoEnterPip,
+        isPlaying = ::isPlayingForPip,
       )
   }
 
@@ -2195,8 +2202,9 @@ class PlayerActivity :
   override fun onUserLeaveHint() {
     super.onUserLeaveHint()
     if (!mpvInitialized) return
-    // Enter PiP when Home sends the Activity away. A failed request is intentionally left to
-    // onStop(), which can still perform the configured background-playback fallback.
+    // Enter PiP when Home sends a playing video away; a paused one just backgrounds with
+    // no floating window. A failed request is intentionally left to onStop(), which can
+    // still perform the configured background-playback fallback.
     if (shouldEnterPipOnNavigation()) {
       enterPipModeSmoothly()
     }
@@ -2213,7 +2221,21 @@ class PlayerActivity :
       isAudioMedia = viewModel.isAudioOnly.value || isCurrentMediaKnownAudio() || isAudioLayoutShown(),
       isActivityUnavailable = isFinishing || isDestroyed || isUserFinishing,
       isAlreadyInPip = isInPictureInPictureMode,
+      // Playing only: a paused video closes on Back and backgrounds on Home, with no
+      // floating window left behind to dismiss.
+      isPlaying = isPlayingForPip(),
     )
+
+  /**
+   * Whether the video counts as playing for PiP-on-navigation. Buffering still counts: mpv
+   * leaves `pause` off while it waits for cache, so a stalled stream is playing, not paused.
+   * Loading needs no special case here because PiP already requires a ready video.
+   */
+  private fun isPlayingForPip(): Boolean {
+    val state = PlaybackSession.state.value
+    val paused = PlaybackSession.getPropertyBoolean("pause") ?: state.paused
+    return PlayerLifecyclePolicy.isPlayingForPip(paused = paused, buffering = state.isBuffering)
+  }
 
   private fun allowsAutoEnterPip(): Boolean = !backgroundPlaybackOnce && !popupPermissionRequestPending
 
@@ -5315,7 +5337,11 @@ class PlayerActivity :
     if (!isPaused) ensureAudioFocusWhilePlaying()
     updateKeepScreenOn(isPaused)
     runCatching {
-      if (isInPictureInPictureMode) {
+      // Refresh on every pause/play change, not only inside PiP: the params carry the
+      // auto-enter flag, and Android acts on the last params it was given. Without this a
+      // video paused after playing would still auto-enter PiP on the Home gesture, and a
+      // resumed video would not. Inside PiP this also swaps the play/pause action.
+      if (::pipHelper.isInitialized && ownsPlaybackSession()) {
         pipHelper.updatePictureInPictureParams()
       }
     }.onFailure { /* Silently ignore PiP update failures */ }
@@ -5654,6 +5680,11 @@ class PlayerActivity :
         handleFileLoaded(loadGeneration)
         scheduleDeferredUserMpvAssetRefresh()
         bindPlaybackService()
+        // The video is ready now, so refresh the PiP params with its real aspect ratio and
+        // playing state. The dimension-change refresh can land while the file is still
+        // loading, when the params carry neither, and Android auto-enter would then use
+        // that stale shape for the first Home/Back gesture.
+        if (::pipHelper.isInitialized) pipHelper.updatePictureInPictureParams()
       }
 
       MPVLib.MpvEvent.MPV_EVENT_PLAYBACK_RESTART -> {

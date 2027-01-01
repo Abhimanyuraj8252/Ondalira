@@ -81,6 +81,7 @@ fun MoreSheet(
   onEnterFiltersPanel: () -> Unit,
   onEnterLuaScriptsPanel: () -> Unit,
   onEnterEqualizerSheet: (() -> Unit)? = null,
+  onEnterProgressStyleSheet: (() -> Unit)? = null,
   onEnterSettingsPanel: (() -> Unit)? = null,
   anime4KUiState: Anime4KUiState,
   onAnime4KModeSelected: (Anime4KManager.Mode) -> Unit,
@@ -136,6 +137,14 @@ fun MoreSheet(
           enabled = equalizerEnabled,
         )
       }
+      if (onEnterProgressStyleSheet != null) {
+        MoreHeaderAction(
+          Icons.RoundedFilled.Movie,
+          stringResource(R.string.video_progress_style_title),
+          showActionLabels,
+          onEnterProgressStyleSheet,
+        )
+      }
       MoreHeaderAction(
         Icons.RoundedFilled.Tune,
         stringResource(R.string.player_sheets_filters_title),
@@ -171,6 +180,7 @@ fun MoreSheet(
         onOpenSleepTimerSheet = onOpenSleepTimerSheet,
         onEnterEqualizerSheet = onEnterEqualizerSheet,
         equalizerEnabled = equalizerEnabled,
+        onEnterProgressStyleSheet = onEnterProgressStyleSheet,
         onEnterFiltersPanel = onEnterFiltersPanel,
         filtersEnabled = filtersEnabled,
         onEnterLuaScriptsPanel = onEnterLuaScriptsPanel,
@@ -303,6 +313,7 @@ private fun MoreOverlayBody(
   onOpenSleepTimerSheet: () -> Unit,
   onEnterEqualizerSheet: (() -> Unit)?,
   equalizerEnabled: Boolean,
+  onEnterProgressStyleSheet: (() -> Unit)? = null,
   onEnterFiltersPanel: () -> Unit,
   filtersEnabled: Boolean,
   onEnterLuaScriptsPanel: () -> Unit,
@@ -349,6 +360,13 @@ private fun MoreOverlayBody(
           label = stringResource(R.string.btn_label_equalizer),
           onClick = onEnterEqualizerSheet,
           enabled = equalizerEnabled,
+        )
+      }
+      if (onEnterProgressStyleSheet != null) {
+        PlaybackActionRow(
+          icon = Icons.RoundedFilled.Movie,
+          label = stringResource(R.string.video_progress_style_title),
+          onClick = onEnterProgressStyleSheet,
         )
       }
       PlaybackActionRow(

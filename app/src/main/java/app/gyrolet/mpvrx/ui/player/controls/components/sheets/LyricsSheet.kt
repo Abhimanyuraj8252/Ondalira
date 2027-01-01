@@ -29,7 +29,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -88,6 +90,7 @@ fun LyricsSheet(
   // Following pauses while the reader swipes away to look around; it resumes
   // from the jump-to-current-line button, from a seek, or by swiping back.
   var followingActiveLine by remember { mutableStateOf(true) }
+  var showSyncTools by remember { mutableStateOf(false) }
   var lastFollowIndex by remember { mutableIntStateOf(-1) }
   val currentLyricsState by rememberUpdatedState(state)
   LaunchedEffect(state.lyrics) {
@@ -134,6 +137,9 @@ fun LyricsSheet(
       modifier =
         Modifier
           .fillMaxWidth()
+          // Scrollable so the sync-options card (untimed embedded
+          // lyrics) never pushes the lyrics/footer off a small phone.
+          .verticalScroll(rememberScrollState())
           .padding(horizontal = 20.dp, vertical = 8.dp),
       horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -197,13 +203,17 @@ fun LyricsSheet(
         FilterChip(
           shape = TrackShape,
           selected =
-            state.selectedSource == LyricsSourceType.EMBEDDED || state.selectedSource == LyricsSourceType.LOCAL,
+            state.selectedSource == LyricsSourceType.EMBEDDED ||
+              state.selectedSource == LyricsSourceType.LOCAL ||
+              state.selectedSource == LyricsSourceType.IMPORTED,
           onClick = { viewModel.switchLyricsSource(LyricsSourceType.EMBEDDED) },
           label = {
             Text(
               stringResource(
                 when {
+                  state.hasImportedLyrics -> R.string.lyrics_source_imported
                   state.hasSavedEdits -> R.string.lyrics_source_edited
+                  state.hasAutoSyncedLyrics -> R.string.lyrics_source_saved_synced
                   state.embeddedLyrics?.sourceType == LyricsSourceType.LOCAL -> R.string.lyrics_source_local
                   else -> R.string.lyrics_source_embedded
                 },
@@ -256,6 +266,15 @@ fun LyricsSheet(
         }
         Spacer(modifier = Modifier.height(8.dp))
       }
+
+      // Untimed embedded lyrics: the same one-tap sync options as the
+      // main lyrics screen (automatic / import / Tap-to-Sync / tools).
+      app.gyrolet.mpvrx.ui.player.controls.components.LyricsUnsyncedBanner(
+        viewModel = viewModel,
+        onOpenTapToSync = { viewModel.openLyricsEditor(Sheets.Lyrics) },
+        onOpenSyncTools = { showSyncTools = true },
+        modifier = Modifier.padding(top = 8.dp),
+      )
 
       state.errorMessage?.let { message ->
         Text(
@@ -428,27 +447,64 @@ fun LyricsSheet(
       // exist; lyrics_editor_earlier/later move a timestamp the
       // opposite way and must not be reused here.
       AnimatedVisibility(visible = state.lyrics?.synced?.isNotEmpty() == true) {
-        Row(
-          modifier = Modifier.fillMaxWidth(),
-          verticalAlignment = Alignment.CenterVertically,
-          horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
+        // Label on its own line and five equal-weight buttons: on a
+        // 360dp phone (or with a large font) one shared row squeezed
+        // the buttons and cut the text.
+        Column(modifier = Modifier.fillMaxWidth()) {
           Text(
             text = "Sync: ${if (state.syncOffsetMs >= 0) "+" else ""}${state.syncOffsetMs / 1000f}s",
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
           )
-
-          Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            TextButton(onClick = { viewModel.adjustLyricsSyncOffset(-500) }) { Text("-0.5s") }
-            TextButton(onClick = { viewModel.adjustLyricsSyncOffset(-100) }) { Text("-0.1s") }
-            TextButton(onClick = { viewModel.resetLyricsSyncOffset() }) { Text("0s") }
-            TextButton(onClick = { viewModel.adjustLyricsSyncOffset(100) }) { Text("+0.1s") }
-            TextButton(onClick = { viewModel.adjustLyricsSyncOffset(500) }) { Text("+0.5s") }
+          Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+          ) {
+            val buttonPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp)
+            TextButton(
+              onClick = { viewModel.adjustLyricsSyncOffset(-500) },
+              contentPadding = buttonPadding,
+              modifier = Modifier.weight(1f),
+            ) { Text("-0.5s", maxLines = 1) }
+            TextButton(
+              onClick = { viewModel.adjustLyricsSyncOffset(-100) },
+              contentPadding = buttonPadding,
+              modifier = Modifier.weight(1f),
+            ) { Text("-0.1s", maxLines = 1) }
+            TextButton(
+              onClick = { viewModel.resetLyricsSyncOffset() },
+              contentPadding = buttonPadding,
+              modifier = Modifier.weight(1f),
+            ) { Text("0s", maxLines = 1) }
+            TextButton(
+              onClick = { viewModel.adjustLyricsSyncOffset(100) },
+              contentPadding = buttonPadding,
+              modifier = Modifier.weight(1f),
+            ) { Text("+0.1s", maxLines = 1) }
+            TextButton(
+              onClick = { viewModel.adjustLyricsSyncOffset(500) },
+              contentPadding = buttonPadding,
+              modifier = Modifier.weight(1f),
+            ) { Text("+0.5s", maxLines = 1) }
           }
         }
       }
+      // Full sync surface: fine slider, sync-from-here, Tap-to-Sync,
+      // source comparison, export/backup and LRCLIB contribution.
+      TextButton(onClick = { showSyncTools = true }) {
+        Text(stringResource(R.string.lyrics_sync_setup_title), fontWeight = FontWeight.Bold)
+      }
     }
+  }
+  if (showSyncTools) {
+    LyricsSyncSheet(
+      viewModel = viewModel,
+      onDismiss = { showSyncTools = false },
+      onOpenTapToSync = {
+        showSyncTools = false
+        viewModel.openLyricsEditor(Sheets.Lyrics)
+      },
+    )
   }
 }
 

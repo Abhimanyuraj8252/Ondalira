@@ -67,6 +67,7 @@ fun PlaylistActionSheet(
   context: android.content.Context,
   modifier: Modifier = Modifier,
   savedXtreamServerUrls: List<String> = emptyList(),
+  existingPlaylistNames: List<String> = emptyList(),
 ) {
   var showCreateDialog by remember { mutableStateOf(false) }
   var showM3UDialog by remember { mutableStateOf(false) }
@@ -348,81 +349,46 @@ fun PlaylistActionSheet(
 
   // Create Playlist Dialog
   if (showCreateDialog) {
-    var playlistName by remember { mutableStateOf("") }
     val coroutineScope = rememberCoroutineScope()
-
-    AppAlertDialog(
-      onDismissRequest = { showCreateDialog = false },
-      title = {
-        Text(
-          text =
-            androidx.compose.ui.res
-              .stringResource(app.gyrolet.mpvrx.R.string.ui_create_playlist),
-          style = MaterialTheme.typography.headlineSmall,
-        )
-      },
-      text = {
-        Column(
-          modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
-          verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-          OutlinedTextField(
-            value = playlistName,
-            onValueChange = { playlistName = it },
-            label = {
-              Text(
-                androidx.compose.ui.res
-                  .stringResource(app.gyrolet.mpvrx.R.string.ui_playlist_name),
-              )
-            },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
-          )
-        }
-      },
-      dismissButton = {
-        TextButton(
-          onClick = { showCreateDialog = false },
-          shape = MaterialTheme.shapes.extraLarge,
-        ) {
-          Text(
-            androidx.compose.ui.res
-              .stringResource(app.gyrolet.mpvrx.R.string.generic_cancel),
-          )
-        }
-      },
-      confirmButton = {
-        TextButton(
-          onClick = {
-            if (playlistName.isNotBlank()) {
-              coroutineScope.launch {
-                try {
-                  val _ = onCreatePlaylist(playlistName.trim())
-                  app.gyrolet.mpvrx.ui.components.AppToast
-                    .makeText(
-                      context,
-                      context.getString(app.gyrolet.mpvrx.R.string.ui_playlist_created_successfully),
-                      app.gyrolet.mpvrx.ui.components.AppToast.LENGTH_SHORT,
-                    ).show()
-                  showCreateDialog = false
-                } catch (e: Exception) {
-                  app.gyrolet.mpvrx.ui.components.AppToast
-                    .makeText(
-                      context,
-                      "Failed to create playlist: ${e.message}",
-                      app.gyrolet.mpvrx.ui.components.AppToast.LENGTH_LONG,
-                    ).show()
-                }
-              }
+    app.gyrolet.mpvrx.ui.browser.playlist.PlaylistNameDialog(
+      title =
+        androidx.compose.ui.res
+          .stringResource(app.gyrolet.mpvrx.R.string.ui_create_playlist),
+      initialName = "",
+      confirmLabel =
+        androidx.compose.ui.res
+          .stringResource(app.gyrolet.mpvrx.R.string.ui_create),
+      existingNames = existingPlaylistNames,
+      onDismiss = { showCreateDialog = false },
+      onConfirm = { name ->
+        coroutineScope.launch {
+          try {
+            val id = onCreatePlaylist(name)
+            if (id > 0) {
+              app.gyrolet.mpvrx.ui.components.AppToast
+                .makeText(
+                  context,
+                  context.getString(app.gyrolet.mpvrx.R.string.ui_playlist_created_successfully),
+                  app.gyrolet.mpvrx.ui.components.AppToast.LENGTH_SHORT,
+                ).show()
+              showCreateDialog = false
+              onDismiss()
+            } else {
+              app.gyrolet.mpvrx.ui.components.AppToast
+                .makeText(
+                  context,
+                  context.getString(app.gyrolet.mpvrx.R.string.playlist_name_taken),
+                  app.gyrolet.mpvrx.ui.components.AppToast.LENGTH_LONG,
+                ).show()
             }
-          },
-          enabled = playlistName.isNotBlank(),
-          shape = MaterialTheme.shapes.extraLarge,
-        ) {
-          Text(
-            androidx.compose.ui.res
-              .stringResource(app.gyrolet.mpvrx.R.string.ui_create),
-          )
+          } catch (e: Exception) {
+            app.gyrolet.mpvrx.ui.components.AppToast
+              .makeText(
+                context,
+                "Failed to create playlist: ${e.message}",
+                app.gyrolet.mpvrx.ui.components.AppToast.LENGTH_LONG,
+              ).show()
+          }
         }
       },
     )

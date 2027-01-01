@@ -17,6 +17,7 @@ import java.net.URI
 import java.security.MessageDigest
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicLong
+import kotlinx.coroutines.CancellationException
 
 private val nextPlaybackQueueEntryId = AtomicLong(1L)
 
@@ -480,6 +481,36 @@ internal object PlaybackQueueReducer {
       shufflePosition = 0,
     )
   }
+}
+
+/**
+ * Runs [load] first and applies [commit] (a queue selection/replacement) only when the load
+ * was actually issued (generation >= 0). A failed load — negative generation or a thrown
+ * error — must never commit the candidate queue state: the previously playing queue stays
+ * exactly as it was instead of pointing at an item that never loaded. Load errors are
+ * reported through [onLoadFailure] (null for a negative generation) instead of propagating,
+ * so transport callers can simply treat the request as not handled.
+ */
+internal fun commitQueueChangeAfterLoad(
+  load: () -> Long,
+  commit: () -> Unit,
+  onLoadFailure: (Throwable?) -> Unit = {},
+): Boolean {
+  val generation =
+    try {
+      load()
+    } catch (error: CancellationException) {
+      throw error
+    } catch (error: Exception) {
+      onLoadFailure(error)
+      return false
+    }
+  if (generation < 0L) {
+    onLoadFailure(null)
+    return false
+  }
+  commit()
+  return true
 }
 
 object PlaybackIdentity {

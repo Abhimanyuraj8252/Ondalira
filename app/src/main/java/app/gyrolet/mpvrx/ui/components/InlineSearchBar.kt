@@ -89,7 +89,7 @@ fun InlineSearchBar(
   Surface(
     modifier = Modifier.windowInsetsPadding(windowInsets).then(modifier),
     shape = shape,
-    color = containerColor ?: app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardColor(elevated = true),
+    color = containerColor ?: app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardColor(selected = focused, elevated = true),
     border = app.gyrolet.mpvrx.ui.theme.OndaliraSurface.cardBorder(selected = focused),
     tonalElevation = tonalElevation,
     shadowElevation = shadowElevation,

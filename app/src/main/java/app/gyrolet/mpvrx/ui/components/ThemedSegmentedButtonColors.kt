@@ -13,26 +13,27 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedButtonColors
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.graphics.Color
-import app.gyrolet.mpvrx.ui.theme.LocalSoftGlassActive
 
 /**
  * Clean reference-matched colors for [androidx.compose.material3.SegmentedButton].
  * Active segment uses a crisp solid accent fill (matching approved File Browser,
- * Music, Network, Subtitle and System boards); inactive segments remain transparent.
+ * Music, Network, Subtitle and System boards). Both segments are fully opaque even in
+ * Liquid Glass: translucent segments let borders of the cards behind a sheet show
+ * through as a stray horizontal line across the control (seen across A-Z/Z-A).
  */
 @Composable
 fun themedSegmentedButtonColors(
-  activeContainerAlpha: Float = 1f,
   borderAlpha: Float = 0.50f,
 ): SegmentedButtonColors {
   val colorScheme = MaterialTheme.colorScheme
-  val glass = LocalSoftGlassActive.current
+  // Reference boards select in blue on the warm-cream canvas, cyan on navy/gray.
+  val active = colorScheme.primary
+  val onActive = colorScheme.onPrimary
   return SegmentedButtonDefaults.colors(
-    activeContainerColor = colorScheme.primary.copy(alpha = if (glass) 0.88f else activeContainerAlpha.coerceAtLeast(0.9f)),
-    activeContentColor = colorScheme.onPrimary,
-    activeBorderColor = colorScheme.primary.copy(alpha = 0.55f),
-    inactiveContainerColor = if (glass) colorScheme.surfaceContainer.copy(alpha = 0.45f) else colorScheme.surfaceContainer,
+    activeContainerColor = active.copy(alpha = 1f),
+    activeContentColor = onActive,
+    activeBorderColor = active.copy(alpha = 0.55f),
+    inactiveContainerColor = colorScheme.surfaceContainer.copy(alpha = 1f),
     inactiveContentColor = colorScheme.onSurfaceVariant,
     inactiveBorderColor = colorScheme.outlineVariant.copy(alpha = borderAlpha),
   )

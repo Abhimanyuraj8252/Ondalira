@@ -2089,10 +2089,37 @@ object PlaybackSession : MPVLib.EventObserver {
   fun selectQueueItem(index: Int): PlaybackItem? =
     nativeLock.withLock {
       val next = PlaybackQueueReducer.select(_queue.value, index) ?: return@withLock null
-      _queue.value = next
-      updateState { it.copy(currentItem = next.currentItem) }
+      commitQueueSelectionLocked(next)
       next.currentItem
     }
+
+  /** Publishes a candidate queue selection; call only once its item's load has succeeded. */
+  private fun commitQueueSelectionLocked(candidate: PlaybackQueueState) {
+    _queue.value = candidate
+    updateState { it.copy(currentItem = candidate.currentItem) }
+  }
+
+  /**
+   * Loads [item] and commits [candidate] as the queue only when that load is issued. On a
+   * failed load the current queue is left untouched, so it never points at an item that is
+   * not playing (the load-fail queue-commit bug).
+   */
+  private fun loadAndCommitQueueSelectionLocked(
+    candidate: PlaybackQueueState,
+    item: PlaybackItem,
+    load: () -> Long,
+  ): Boolean =
+    commitQueueChangeAfterLoad(
+      load = load,
+      commit = { commitQueueSelectionLocked(candidate) },
+      onLoadFailure = { error ->
+        if (error != null) {
+          Log.e(TAG, "Queue item load failed; keeping the current queue: ${item.originalUri}", error)
+        } else {
+          Log.w(TAG, "Queue item load was not issued; keeping the current queue: ${item.originalUri}")
+        }
+      },
+    )
 
   fun setRepeatMode(repeatMode: RepeatMode) {
     nativeLock.withLock {
@@ -2166,8 +2193,13 @@ object PlaybackSession : MPVLib.EventObserver {
       val index = _queue.value.items.indexOfFirst { it.audiobook == AudiobookPlaybackInfo(bookId, trackId) }
       if (index < 0) return@withLock false
       val paused = !resumePlayback && (MPVLib.getPropertyBoolean("pause") ?: current.paused)
-      val item = selectQueueItem(index) ?: return@withLock false
-      if (load(item, initialPositionSeconds = positionMs.coerceAtLeast(0) / 1000.0) < 0) return@withLock false
+      val candidate = PlaybackQueueReducer.select(_queue.value, index) ?: return@withLock false
+      val item = candidate.currentItem ?: return@withLock false
+      val committed =
+        loadAndCommitQueueSelectionLocked(candidate, item) {
+          load(item, initialPositionSeconds = positionMs.coerceAtLeast(0) / 1000.0)
+        }
+      if (!committed) return@withLock false
       setPropertyBoolean("pause", paused)
       true
     }
@@ -2182,23 +2214,29 @@ object PlaybackSession : MPVLib.EventObserver {
       ) {
         return@withLock null
       }
-      val item = selectQueueItem(index) ?: return@withLock null
-      load(item, resumeAudioPosition = true)
-      item
+      val candidate = PlaybackQueueReducer.select(_queue.value, index) ?: return@withLock null
+      val item = candidate.currentItem ?: return@withLock null
+      item.takeIf {
+        loadAndCommitQueueSelectionLocked(candidate, item) {
+          load(item, resumeAudioPosition = true)
+        }
+      }
     }
 
   fun playNext(): PlaybackItem? =
     nativeLock.withLock {
       if (PlaybackQueueReducer.peekNext(_queue.value)?.requiresTorrentResolution() == true) return@withLock null
-      val item = selectNext() ?: return@withLock null
-      item.takeIf { load(it) >= 0L }
+      val candidate = PlaybackQueueReducer.next(_queue.value) ?: return@withLock null
+      val item = candidate.currentItem ?: return@withLock null
+      item.takeIf { loadAndCommitQueueSelectionLocked(candidate, item) { load(item) } }
     }
 
   fun playPrevious(): PlaybackItem? =
     nativeLock.withLock {
       if (PlaybackQueueReducer.peekPrevious(_queue.value)?.requiresTorrentResolution() == true) return@withLock null
-      val item = selectPrevious() ?: return@withLock null
-      item.takeIf { load(it) >= 0L }
+      val candidate = PlaybackQueueReducer.previous(_queue.value) ?: return@withLock null
+      val item = candidate.currentItem ?: return@withLock null
+      item.takeIf { loadAndCommitQueueSelectionLocked(candidate, item) { load(item) } }
     }
 
   internal fun playPopupVideo(
@@ -2213,8 +2251,19 @@ object PlaybackSession : MPVLib.EventObserver {
       val selected = (if (next) PlaybackQueueReducer.next(queue) else PlaybackQueueReducer.previous(queue))
         ?: return@withLock null
       val item = selected.currentItem?.takeIf { it.queueEntryId == expectedQueueEntryId } ?: return@withLock null
-      if (load(item, initialPositionSeconds = startPositionSeconds, startWhenLoaded = true) < 0L) return@withLock null
-      _queue.value = selected
+      val committed =
+        commitQueueChangeAfterLoad(
+          load = { load(item, initialPositionSeconds = startPositionSeconds, startWhenLoaded = true) },
+          commit = { _queue.value = selected },
+          onLoadFailure = { error ->
+            if (error != null) {
+              Log.e(TAG, "Popup queue item load failed; keeping the current queue: ${item.originalUri}", error)
+            } else {
+              Log.w(TAG, "Popup queue item load was not issued; keeping the current queue: ${item.originalUri}")
+            }
+          },
+        )
+      if (!committed) return@withLock null
       item
     }
 

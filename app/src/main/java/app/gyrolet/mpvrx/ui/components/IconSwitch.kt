@@ -47,10 +47,21 @@ fun IconSwitch(
         checkedTrackColor = cs.primary,
         checkedBorderColor = cs.primary,
         checkedIconColor = cs.primary,
+        // Unchecked must read at a glance on pale light surfaces too:
+        // strong border + tinted track + solid thumb (was outlineVariant at
+        // 55% over surfaceContainerHighest, which vanished in light mode).
         uncheckedThumbColor = cs.onSurfaceVariant,
-        uncheckedTrackColor = cs.surfaceContainerHighest,
-        uncheckedBorderColor = cs.outlineVariant.copy(alpha = 0.55f),
-        uncheckedIconColor = cs.surfaceContainerHighest,
+        uncheckedTrackColor = cs.onSurfaceVariant.copy(alpha = 0.22f),
+        uncheckedBorderColor = cs.onSurfaceVariant,
+        uncheckedIconColor = cs.surface,
+        disabledCheckedThumbColor = cs.surface,
+        disabledCheckedTrackColor = cs.onSurface.copy(alpha = 0.38f),
+        disabledCheckedBorderColor = cs.onSurface.copy(alpha = 0.38f),
+        disabledCheckedIconColor = cs.onSurface.copy(alpha = 0.6f),
+        disabledUncheckedThumbColor = cs.onSurface.copy(alpha = 0.55f),
+        disabledUncheckedTrackColor = cs.onSurface.copy(alpha = 0.12f),
+        disabledUncheckedBorderColor = cs.onSurface.copy(alpha = 0.45f),
+        disabledUncheckedIconColor = cs.surface,
       ),
     thumbContent = {
       AnimatedIcon(

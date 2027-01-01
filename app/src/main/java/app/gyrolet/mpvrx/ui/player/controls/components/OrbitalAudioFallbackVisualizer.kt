@@ -33,6 +33,7 @@ import androidx.lifecycle.compose.currentStateAsState
 import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.player.visualizer.AudioFeatures
+import app.gyrolet.mpvrx.ui.player.visualizer.VisualizerTouch
 import app.gyrolet.mpvrx.ui.theme.AppMotion
 import app.gyrolet.mpvrx.ui.theme.LocalAccentGradient
 import app.gyrolet.mpvrx.ui.theme.rememberLowEndDevice
@@ -54,6 +55,12 @@ import kotlinx.coroutines.delay
  * Animation freezes on pause, when the screen is hidden/off, and under reduced motion.
  * Colours come from the user's accent gradient when set, else a primary/tertiary pair, over
  * theme surface discs, so it stays readable on solid and liquid-glass backdrops alike.
+ *
+ * Touch (when the viewport passes its shared [VisualizerTouch]): dragging spins
+ * the bar ring like a turntable with a gliding release, bars surge toward the
+ * finger, the whole disc parallaxes a touch and the orbits lean with the hand.
+ * Touch also wakes the tick while paused. The artwork-fallback caller passes
+ * no touch state and behaves exactly as before.
  */
 @Composable
 fun OrbitalAudioFallbackVisualizer(
@@ -62,13 +69,13 @@ fun OrbitalAudioFallbackVisualizer(
   accentColor: Color = MaterialTheme.colorScheme.primary,
   secondaryColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
   features: AudioFeatures? = null,
+  touch: VisualizerTouch? = null,
 ) {
   val colorScheme = MaterialTheme.colorScheme
   val reducedMotion = AppMotion.playerReducedMotion()
   val lowEnd = rememberLowEndDevice()
   val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
-  val shouldAnimate =
-    isPlaying && !reducedMotion && lifecycle.isAtLeast(Lifecycle.State.RESUMED)
+  val canAnimate = !reducedMotion && lifecycle.isAtLeast(Lifecycle.State.RESUMED)
   val isLight = colorScheme.background.luminance() >= 0.5f
 
   // User accent gradient when picked, else a harmonious primary/tertiary pair.
@@ -104,26 +111,39 @@ fun OrbitalAudioFallbackVisualizer(
   // only the Canvas (via [phase]). Without a live capture the bars still breathe gently on
   // a synthetic wave while playing, at a lower rate. Paused/hidden/reduced-motion cancels
   // the loop and the last frame stays frozen.
-  LaunchedEffect(shouldAnimate, features, lowEnd, barCount) {
-    if (!shouldAnimate) return@LaunchedEffect
+  LaunchedEffect(canAnimate, isPlaying, features, lowEnd, barCount, touch) {
+    if (!canAnimate) return@LaunchedEffect
     var localPhase = phase
     var localLevel = level
     var localBeat = beatPulse
     while (true) {
+      // Paused freezes the scene; a hand on it wakes the tick until it settles.
+      if (!isPlaying && touch?.isActiveOrRecent != true) {
+        delay(120L)
+        continue
+      }
+      touch?.advance()
       val liveFeatures =
         features?.takeIf { it.active && it.hasRecentCapture(500_000_000L) }
       val live = liveFeatures != null
       val spectrum = liveFeatures?.logSpectrum
       val targetLevel =
         if (liveFeatures != null) {
-          (liveFeatures.scaledBass() * 0.55f + liveFeatures.scaledEnergy() * 0.45f)
+          (liveFeatures.scaledSubBass() * 0.30f + liveFeatures.scaledBass() * 0.35f +
+            liveFeatures.scaledEnergy() * 0.20f + liveFeatures.scaledLoudness() * 0.15f)
             .coerceIn(0f, 1f)
         } else {
-          0.30f + 0.12f * sin(localPhase * 1.4f)
+          0.10f // no capture: near-still, no synthetic performance
         }
-      localLevel += (targetLevel - localLevel) * if (targetLevel > localLevel) 0.5f else 0.18f
+      localLevel += (targetLevel - localLevel) * if (targetLevel > localLevel) 0.55f else 0.16f
       val targetBeat = liveFeatures?.scaledBeat()?.coerceIn(0f, 1f) ?: 0f
-      localBeat += (targetBeat - localBeat) * if (targetBeat > localBeat) 0.65f else 0.16f
+      // Fast attack, ~160 ms release: the pulse lands on the hit, then settles.
+      localBeat =
+        if (targetBeat > localBeat) {
+          localBeat + (targetBeat - localBeat) * 0.85f
+        } else {
+          localBeat * kotlin.math.exp(-(if (lowEnd) 0.066f else 0.034f) / 0.16f)
+        }
 
       val attack = if (lowEnd) 0.70f else 0.55f
       val release = if (lowEnd) 0.32f else 0.20f
@@ -137,18 +157,25 @@ fun OrbitalAudioFallbackVisualizer(
         val target =
           if (spectrum != null && spectrum.isNotEmpty()) {
             // Mirrored log spectrum: bass at the top, treble meeting at the bottom.
+            // Pure spectrum (the old 32% synthetic rotating wave made the ring
+            // dance on its own regardless of the music); gamma widens the
+            // quiet-vs-loud difference instead of flooring everything up.
             val pos = if (i <= half) i else barCount - i
             val band = (pos * (spectrum.size - 1) / half).coerceIn(0, spectrum.size - 1)
             val spec = spectrum[band].coerceIn(0f, 1f)
-            0.16f + 0.84f * (0.68f * spec + 0.32f * wave)
+            0.05f + 0.95f * spec * (0.35f + 0.65f * spec)
           } else {
-            0.30f + 0.58f * wave * (0.72f + 0.28f * localLevel)
+            0.10f + 0.16f * wave
           }
         val current = amplitudes[i]
         amplitudes[i] = current + (target - current) * if (target > current) attack else release
       }
 
-      localPhase = (localPhase + if (lowEnd) 0.030f else 0.017f) % (2f * PI.toFloat())
+      // Orbit/ring motion rides the music: slow in quiet parts, hurrying on
+      // loud/beat-heavy parts, near-still with no capture. Touch still spins.
+      val drive = if (live) 0.25f + 1.15f * localLevel + 0.9f * localBeat else 0.18f
+      localPhase =
+        (localPhase + (if (lowEnd) 0.030f else 0.017f) * drive) % (2f * PI.toFloat())
       level = localLevel
       beatPulse = localBeat
       phase = localPhase
@@ -176,8 +203,10 @@ fun OrbitalAudioFallbackVisualizer(
     Canvas(modifier = Modifier.fillMaxSize()) {
       val minDim = size.minDimension
       if (minDim <= 0f) return@Canvas
-      val cx = size.width / 2f
-      val cy = size.height / 2f
+      val parallaxX = (touch?.let { (it.x - 0.5f) * it.strength } ?: 0f) * minDim * 0.05f
+      val parallaxY = (touch?.let { (it.y - 0.5f) * it.strength } ?: 0f) * minDim * 0.05f
+      val cx = size.width / 2f + parallaxX
+      val cy = size.height / 2f + parallaxY
       val centre = Offset(cx, cy)
       val outerRadius = minDim * 0.465f
       val barBaseRadius = minDim * 0.372f
@@ -196,13 +225,13 @@ fun OrbitalAudioFallbackVisualizer(
       )
 
       // Layered glow ring just inside the bar tips; widens slightly with the beat.
-      val glowRadius = minDim * (0.452f + 0.006f * pulse)
+      val glowRadius = minDim * (0.452f + 0.014f * pulse)
       for (layer in 0..2) {
         drawCircle(
           color = stops[layer % stops.size],
           radius = glowRadius,
           center = centre,
-          alpha = (0.05f + 0.05f * currentLevel) * (3 - layer),
+          alpha = (0.035f + 0.075f * currentLevel + 0.06f * pulse) * (3 - layer),
           style = Stroke(width = minDim * (0.030f - 0.009f * layer)),
         )
       }
@@ -217,12 +246,25 @@ fun OrbitalAudioFallbackVisualizer(
 
       // Gradient radial bars, slowly travelling around the ring; quiet bars fade toward
       // the muted tone instead of switching colour abruptly.
-      val ringOffset = currentPhase * 0.12f
+      val ringOffset = currentPhase * 0.12f + (touch?.spinAngle ?: 0f)
+      val fingerAngle =
+        touch?.let { kotlin.math.atan2(it.y - 0.5f, it.x - 0.5f) } ?: 0f
+      val touchStrength = touch?.strength ?: 0f
       val cosOffset = cos(ringOffset)
       val sinOffset = sin(ringOffset)
       val barSpan = outerRadius - barBaseRadius
       for (i in 0 until barCount) {
-        val amp = amplitudes[i].coerceIn(0.08f, 1f)
+        // Bars surge toward the finger, like the ring answering the hand.
+        val barAngleNow = barAngle(i, barCount) + ringOffset
+        val alignment = cos(barAngleNow - fingerAngle).coerceAtLeast(0f)
+        // Beat surge: every bar jumps outward on the hit, bass bars (top,
+        // low index) hardest, so the ring visibly pumps with the kick.
+        val bassWeight = 1f - (if (i <= barCount / 2) i else barCount - i).toFloat() /
+          (barCount / 2).coerceAtLeast(1)
+        val amp =
+          (amplitudes[i] * (1f + 0.22f * pulse * (0.4f + 0.6f * bassWeight)) +
+            alignment * alignment * alignment * 0.42f * touchStrength)
+            .coerceIn(0.05f, 1.22f)
         val cosA = baseCos[i] * cosOffset - baseSin[i] * sinOffset
         val sinA = baseCos[i] * sinOffset + baseSin[i] * cosOffset
         val rEnd = barBaseRadius + barSpan * amp
@@ -232,7 +274,7 @@ fun OrbitalAudioFallbackVisualizer(
           end = Offset(cx + cosA * rEnd, cy + sinA * rEnd),
           strokeWidth = barStroke,
           cap = StrokeCap.Round,
-          alpha = 0.38f + 0.62f * amp,
+          alpha = (0.30f + 0.70f * amp).coerceAtMost(1f),
         )
       }
 
@@ -242,7 +284,9 @@ fun OrbitalAudioFallbackVisualizer(
       val orbitTopLeft = Offset(cx - orbitW / 2f, cy - orbitH / 2f)
       val orbitSize = Size(orbitW, orbitH)
       val orbitStroke = Stroke(width = (minDim * 0.005f).coerceAtLeast(1.1f))
-      val sway = 16f * sin(currentPhase * 0.7f)
+      val sway =
+        16f * sin(currentPhase * 0.7f) +
+          (touch?.let { (it.x - 0.5f) * it.strength } ?: 0f) * 26f
       val orbitCount = if (lowEnd) 2 else 3
       for (orbit in 0 until orbitCount) {
         val baseDegrees =
@@ -264,7 +308,7 @@ fun OrbitalAudioFallbackVisualizer(
           val t = currentPhase * (0.55f + 0.22f * orbit) + orbit * 2.1f
           drawCircle(
             color = orbitColor,
-            radius = minDim * (0.011f + 0.005f * pulse),
+            radius = minDim * (0.011f + 0.009f * pulse),
             center =
               Offset(
                 cx + cos(t) * orbitW / 2f,
@@ -276,7 +320,10 @@ fun OrbitalAudioFallbackVisualizer(
       }
 
       // Centre emblem disc with a gradient-feel double ring; breathes a touch with level.
-      val centreRadius = minDim * (0.148f + 0.008f * currentLevel + 0.006f * pulse)
+      val centreRadius =
+        minDim *
+          (0.148f + 0.014f * currentLevel + 0.016f * pulse +
+            0.010f * (touch?.strength ?: 0f))
       drawCircle(color = centreDiscColor, radius = centreRadius, center = centre)
       drawCircle(
         color = stops[0],
@@ -302,9 +349,15 @@ fun OrbitalAudioFallbackVisualizer(
         Modifier
           .size(maxWidth * 0.175f)
           .graphicsLayer {
-            val scale = 1f + 0.05f * level + 0.04f * beatPulse
+            val scale =
+              1f + 0.07f * level + 0.10f * beatPulse + 0.05f * (touch?.strength ?: 0f)
             scaleX = scale
             scaleY = scale
+            // Ride the same touch parallax as the disc under the note.
+            translationX =
+              (touch?.let { (it.x - 0.5f) * it.strength } ?: 0f) * maxWidth.toPx() * 0.05f
+            translationY =
+              (touch?.let { (it.y - 0.5f) * it.strength } ?: 0f) * maxWidth.toPx() * 0.05f
           },
     )
   }

@@ -5,33 +5,32 @@
 package app.gyrolet.mpvrx.ui.player.controls.components
 
 import app.gyrolet.mpvrx.ui.theme.AppShapeScale
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
-import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -59,6 +58,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.State
@@ -83,11 +83,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
@@ -107,6 +105,7 @@ import app.gyrolet.mpvrx.domain.lyrics.SyncedLine
 import app.gyrolet.mpvrx.preferences.AudioPreferences
 import app.gyrolet.mpvrx.preferences.LyricsTranslationDisplayMode
 import app.gyrolet.mpvrx.preferences.preference.collectAsState
+import app.gyrolet.mpvrx.ui.icons.AppIcon
 import app.gyrolet.mpvrx.ui.icons.Icon
 import app.gyrolet.mpvrx.ui.icons.Icons
 import app.gyrolet.mpvrx.ui.liquidglass.LocalKyantPlayerBackdrop
@@ -137,9 +136,7 @@ import dev.chrisbanes.haze.blur.HazeColorEffect
 import dev.chrisbanes.haze.blur.hazeBlur
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.isActive
-import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 import kotlin.math.abs
 import kotlin.math.cos
@@ -221,6 +218,12 @@ fun LyricsView(
   val translationDisplayMode by audioPreferences.lyricsTranslationDisplayMode.collectAsState()
   val estimatedWordAnimation by audioPreferences.lyricsEstimatedWordAnimation.collectAsState()
   val state by viewModel.lyricsUiState.collectAsState()
+  // Lyrics on screen: keep the position poll at 100 ms so the highlight
+  // follows the singing instead of stepping at the 500 ms idle rate.
+  DisposableEffect(viewModel) {
+    viewModel.setLyricsVisibleForPolling(true)
+    onDispose { viewModel.setLyricsVisibleForPolling(false) }
+  }
   val playbackState by PlaybackSession.state.collectAsState()
   val isAudiobook = playbackState.currentItem?.audiobook != null
   val precisePosition = viewModel.precisePosition.collectAsState()
@@ -236,6 +239,7 @@ fun LyricsView(
   // PlayerSheets composable (no nested PlayerSheet scrim). Fall back to local state for
   // call-sites that do not wire the callback (e.g. the in-sheet lyrics panel).
   var showTranslateDialogLocal by remember { mutableStateOf(false) }
+  var showSyncToolsLocal by remember { mutableStateOf(false) }
   val openTranslateSheet: () -> Unit = onOpenTranslateSheet ?: { showTranslateDialogLocal = true }
 
   val paused by PlaybackSession.propBoolean["pause"].collectAsState()
@@ -331,6 +335,15 @@ fun LyricsView(
   val hasEmbedded = state.embeddedLyrics != null && state.embeddedLyrics?.isValid() == true
   val hasLyrics = state.lyrics?.let { !it.synced.isNullOrEmpty() || !it.plain.isNullOrEmpty() } == true
   val lyricsBackdrop = rememberHazeState()
+  // The controls sit in one transparent in-flow row below the lyrics,
+  // never floating over them and never inside an opaque card: a solid
+  // box there ate lyric lines and hid the words behind it.
+  val hasTimedLyricsForActions = state.lyrics?.synced?.isNotEmpty() == true
+  val autoSyncFooterVisible =
+    !isAudiobook && state.lyrics?.isValid() == true && !state.needsLyricsSyncOptions()
+  val showLyricsFooter =
+    hasTimedLyricsForActions || !isAudiobook || autoSyncFooterVisible ||
+      state.errorMessage != null
 
   Surface(
     modifier =
@@ -342,13 +355,20 @@ fun LyricsView(
         ) { onTap?.invoke() },
     color = Color.Transparent,
   ) {
-    Box(modifier = Modifier.fillMaxSize()) {
-      // Lyrics run edge to edge so they fill the sections the source chips and the
-      // action footer used to reserve; those controls float above the text instead.
+    Column(modifier = Modifier.fillMaxSize()) {
+    Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+      // Reserve a top band for the source chips (and title header when shown)
+      // so lyric lines never scroll underneath them; the chips sit in that
+      // band instead of overlapping the text. The action footer is in-flow
+      // below this box, so lines never scroll underneath it either.
+      val topReserve =
+        (if (showTitleHeader) 52.dp else 0.dp) +
+          (if (hasEmbedded || state.lyrics?.estimatedTiming == true) 48.dp else 0.dp)
       Box(
         modifier =
           Modifier
             .fillMaxSize()
+            .padding(top = topReserve)
             .onSizeChanged {
               lyricsViewportPx = it.height
               lyricsViewportWidthPx = it.width
@@ -861,7 +881,7 @@ fun LyricsView(
             LazyColumn(
               modifier = Modifier.fillMaxSize(),
               verticalArrangement = Arrangement.spacedBy(16.dp),
-              contentPadding = PaddingValues(top = 24.dp, bottom = 220.dp, start = 12.dp, end = 12.dp),
+              contentPadding = PaddingValues(top = 24.dp, bottom = 48.dp, start = 12.dp, end = 12.dp),
             ) {
               itemsIndexed(
                 items = activeLyrics.plain,
@@ -997,7 +1017,7 @@ fun LyricsView(
           Spacer(modifier = Modifier.height(4.dp))
         }
 
-        if (hasEmbedded) {
+        if (hasEmbedded || state.lyrics?.estimatedTiming == true) {
           val glassEnabled = liquidGlassActive() && LocalKyantPlayerBackdrop.current != null
           Row(
             modifier = Modifier.fillMaxWidth(),
@@ -1006,10 +1026,14 @@ fun LyricsView(
           ) {
             if (hasEmbedded) {
               val isEmbeddedSelected =
-                state.selectedSource == LyricsSourceType.EMBEDDED || state.selectedSource == LyricsSourceType.LOCAL
+                state.selectedSource == LyricsSourceType.EMBEDDED ||
+                  state.selectedSource == LyricsSourceType.LOCAL ||
+                  state.selectedSource == LyricsSourceType.IMPORTED
               val embeddedLabel =
                 when {
+                  state.hasImportedLyrics -> stringResource(R.string.lyrics_source_imported)
                   state.hasSavedEdits -> stringResource(R.string.lyrics_source_edited)
+                  state.hasAutoSyncedLyrics -> stringResource(R.string.lyrics_source_saved_synced)
                   state.embeddedLyrics?.sourceType == LyricsSourceType.LOCAL ->
                     stringResource(R.string.lyrics_source_local)
                   else -> stringResource(R.string.lyrics_source_embedded)
@@ -1104,6 +1128,30 @@ fun LyricsView(
               }
             }
 
+            // Honest, always-visible badge: these stamps were guessed
+            // on-device from untimed text, not supplied by the file or
+            // a provider. It stays even after the sync-options banner
+            // is dismissed, so estimated timing is never mistaken for
+            // exact sync.
+            if (state.lyrics?.estimatedTiming == true) {
+              Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.92f),
+                modifier = Modifier.height(32.dp),
+              ) {
+                Box(
+                  contentAlignment = Alignment.Center,
+                  modifier = Modifier.padding(horizontal = 12.dp),
+                ) {
+                  Text(
+                    text = stringResource(R.string.lyrics_estimated_badge),
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                    color = MaterialTheme.colorScheme.onTertiaryContainer,
+                  )
+                }
+              }
+            }
+
             if (state.isLoading) {
               Spacer(modifier = Modifier.width(6.dp))
               CircularProgressIndicator(
@@ -1116,14 +1164,41 @@ fun LyricsView(
         }
       }
 
-      // Error line and the edit / translate / sync footer sit on top of the lyrics.
+      // Compact way back to the sung line, centred at the foot of the
+      // lyrics area (above the in-flow footer, never on the Sync setup
+      // button), and hidden while the timer controls are open. It only
+      // shows while the reader has scrolled away from the sung line.
+      Box(modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp)) {
+        if (
+          !followingActiveLine &&
+            !isSyncExpanded &&
+            activeLineIndex >= 0 &&
+            state.lyrics?.synced?.isNotEmpty() == true
+        ) {
+          JumpToActiveLineButton(
+            listState = listState,
+            activeLineIndex = activeLineIndex,
+            onClick = { followingActiveLine = true },
+          )
+        }
+      }
+    }
+
+    // Transparent control row under the lyrics — no card, no black box.
+    // Edit / translate sit at the start; the permanent Sync setup button
+    // lives down here with the fullscreen and timer controls at the end,
+    // in the same single row as the other controls, never in the middle
+    // of the words. The row is in-flow, so the lyrics keep every line
+    // above it fully visible, and the buttons themselves are lightly
+    // translucent so the player backdrop shows through.
+    if (showLyricsFooter) {
       Column(
         modifier =
           Modifier
-            .align(Alignment.BottomCenter)
             .fillMaxWidth()
-            .padding(bottom = 4.dp),
+            .padding(horizontal = 12.dp, vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
       ) {
         state.errorMessage?.let { message ->
           Text(
@@ -1136,303 +1211,99 @@ fun LyricsView(
           )
         }
 
-        val hasTimedLyricsForActions = state.lyrics?.synced?.isNotEmpty() == true
+        // No untimed-lyrics card over the lines: the permanent Sync setup
+        // button in the control row below is the entry point, highlighted
+        // while the embedded lyrics have no timestamps. The Auto Sync
+        // pill/card sits in this transparent footer too, not over the text.
+        if (!isAudiobook) {
+          LyricsAutoSyncOverlay(
+            viewModel = viewModel,
+            modifier = Modifier.fillMaxWidth(),
+          )
+        }
+
         val showTranslateAction = hasTimedLyricsForActions && !app.gyrolet.mpvrx.BuildConfig.IS_PLAY_STORE_BUILD
         val leftActionCount = (if (isAudiobook) 0 else 1) + (if (showTranslateAction) 1 else 0)
+        val showFullscreenAction = onToggleLyricsFullscreen != null
+        val rightActionCount =
+          (if (showFullscreenAction) 1 else 0) + (if (hasTimedLyricsForActions) 1 else 0)
         val reduceFooterMotion = AppMotion.playerReducedMotion()
         AnimatedVisibility(
           visible = hasTimedLyricsForActions || !isAudiobook,
           enter = fadeIn(if (reduceFooterMotion) AppMotion.ReducedAlpha else AppMotion.Effect.Alpha),
           exit = fadeOut(if (reduceFooterMotion) AppMotion.ReducedAlpha else AppMotion.Effect.Alpha),
         ) {
-          Row(
-            modifier =
-              Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.Bottom,
-          ) {
-            if (leftActionCount > 0) {
-              Column(verticalArrangement = Arrangement.spacedBy(AppConnectedControlShapeTokens.spacing)) {
-                if (!isAudiobook) {
-                  app.gyrolet.mpvrx.ui.player.controls.components.sheets.LyricsEditAction(
-                    viewModel = viewModel,
-                    modifier = Modifier.size(40.dp),
-                    connectedIndex = 0,
-                    connectedCount = leftActionCount,
-                  )
-                }
-                if (showTranslateAction) {
-                  val translateInteraction = remember { MutableInteractionSource() }
-                  val translatePressed by translateInteraction.collectIsPressedAsState()
-                  val glassEnabled = liquidGlassActive() && LocalKyantPlayerBackdrop.current != null
-                  val translateShape =
-                    rememberConnectedShape(
-                      leftActionCount - 1,
-                      leftActionCount,
-                      ConnectedLayout.Vertical,
-                      tokens = AppConnectedControlShapeTokens,
-                      pressed = translatePressed,
-                      selected = state.isTranslationActive,
+          // Narrow widths (small phone, split-screen, large font): the
+          // Sync setup pill drops its label to icon-only so the row
+          // never clips text or squeezes the 40dp actions.
+          BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+            val compactFooter = maxWidth < 380.dp
+            Row(
+              modifier = Modifier.fillMaxWidth(),
+              verticalAlignment = Alignment.CenterVertically,
+            ) {
+              if (leftActionCount > 0) {
+                Row(
+                  horizontalArrangement = Arrangement.spacedBy(AppConnectedControlShapeTokens.spacing),
+                  verticalAlignment = Alignment.CenterVertically,
+                ) {
+                  if (!isAudiobook) {
+                    app.gyrolet.mpvrx.ui.player.controls.components.sheets.LyricsEditAction(
+                      viewModel = viewModel,
+                      modifier = Modifier.size(40.dp),
+                      connectedIndex = 0,
+                      connectedCount = leftActionCount,
+                      connectedLayout = ConnectedLayout.Horizontal,
                     )
-                  if (glassEnabled) {
-                    Box(
-                      modifier =
-                        Modifier
-                          .size(40.dp)
-                          .appPressFeedback(
-                            translateInteraction,
-                            enabled = !state.isLoading,
-                            pressedScale = 0.95f,
-                          ).lyricsLiquidGlassSurface(
-                            shape = translateShape,
-                            tintColor =
-                              MaterialTheme.colorScheme.surfaceContainerHigh.copy(
-                                alpha =
-                                  when {
-                                    state.isTranslationActive -> 0.50f
-                                    translatePressed -> 0.42f
-                                    else -> 0.34f
-                                  },
-                              ),
-                            glowStrength = if (!state.isLoading) 1f else 0.45f,
-                          ).clip(translateShape)
-                          .clickable(
-                            interactionSource = translateInteraction,
-                            indication = androidx.compose.material3.ripple(bounded = true),
-                            enabled = !state.isLoading,
-                            onClick = { openTranslateSheet() },
-                          ),
-                      contentAlignment = Alignment.Center,
-                    ) {
-                      if (state.isTranslating) {
-                        CircularProgressIndicator(
-                          modifier = Modifier.size(20.dp),
-                          strokeWidth = 2.5.dp,
-                          color = MaterialTheme.colorScheme.onSurface,
-                        )
-                      } else {
-                        Icon(
-                          imageVector = Icons.RoundedFilled.Translate,
-                          contentDescription = stringResource(R.string.lyrics_translate_title),
-                          tint =
-                            if (state.isTranslationActive) {
-                              MaterialTheme.colorScheme.onSurface
-                            } else {
-                              MaterialTheme.colorScheme.onSurfaceVariant
-                            },
-                          modifier = Modifier.size(22.dp),
-                        )
-                      }
-                    }
-                  } else {
-                    Surface(
-                      onClick = { openTranslateSheet() },
+                  }
+                  if (showTranslateAction) {
+                    LyricsFooterIconAction(
+                      icon = Icons.RoundedFilled.Translate,
+                      contentDescription = stringResource(R.string.lyrics_translate_title),
+                      selected = state.isTranslationActive,
                       enabled = !state.isLoading,
-                      shape = translateShape,
-                      interactionSource = translateInteraction,
-                      color =
-                        animatedConnectedContainerColor(
-                          selected = state.isTranslationActive,
-                          pressed = translatePressed,
-                          containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                          selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                        ),
-                      modifier =
-                        Modifier
-                          .size(40.dp)
-                          .appPressFeedback(
-                            translateInteraction,
-                            enabled = !state.isLoading,
-                            pressedScale = 0.95f,
-                          ),
-                    ) {
-                      Box(contentAlignment = Alignment.Center) {
-                        if (state.isTranslating) {
-                          CircularProgressIndicator(
-                            modifier = Modifier.size(20.dp),
-                            strokeWidth = 2.5.dp,
-                            color = MaterialTheme.colorScheme.primary,
-                          )
-                        } else {
-                          Icon(
-                            imageVector = Icons.RoundedFilled.Translate,
-                            contentDescription = stringResource(R.string.lyrics_translate_title),
-                            tint =
-                              if (state.isTranslationActive) {
-                                MaterialTheme.colorScheme.primary
-                              } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                              },
-                            modifier = Modifier.size(22.dp),
-                          )
-                        }
-                      }
-                    }
+                      connectedIndex = leftActionCount - 1,
+                      connectedCount = leftActionCount,
+                      showProgress = state.isTranslating,
+                      onClick = { openTranslateSheet() },
+                    )
                   }
                 }
               }
-              if (hasTimedLyricsForActions) Spacer(modifier = Modifier.width(8.dp))
-            }
 
-            // Sync Section on the Right (pinned to right when collapsed, expands leftwards across remaining space).
-            // The fullscreen toggle sits directly above the sync button as one connected shape
-            // pair, mirroring the edit/translate pair on the left.
-            if (hasTimedLyricsForActions) {
-              val showFullscreenAction = onToggleLyricsFullscreen != null
-              Column(
-                modifier = Modifier.weight(1f),
-                horizontalAlignment = Alignment.End,
-                verticalArrangement = Arrangement.spacedBy(AppConnectedControlShapeTokens.spacing),
-              ) {
-                if (showFullscreenAction) {
-                  val fullscreenInteraction = remember { MutableInteractionSource() }
-                  val fullscreenPressed by fullscreenInteraction.collectIsPressedAsState()
-                  val glassEnabled = liquidGlassActive() && LocalKyantPlayerBackdrop.current != null
-                  val fullscreenShape =
-                    rememberConnectedShape(
-                      0,
-                      2,
-                      ConnectedLayout.Vertical,
-                      tokens = AppConnectedControlShapeTokens,
-                      pressed = fullscreenPressed,
-                      selected = isLyricsFullscreen,
-                    )
-                  if (glassEnabled) {
-                    Box(
-                      modifier =
-                        Modifier
-                          .size(40.dp)
-                          .appPressFeedback(
-                            fullscreenInteraction,
-                            pressedScale = 0.95f,
-                          ).lyricsLiquidGlassSurface(
-                            shape = fullscreenShape,
-                            tintColor =
-                              MaterialTheme.colorScheme.surfaceContainerHigh.copy(
-                                alpha =
-                                  when {
-                                    isLyricsFullscreen -> 0.50f
-                                    fullscreenPressed -> 0.42f
-                                    else -> 0.34f
-                                  },
-                              ),
-                          ).clip(fullscreenShape)
-                          .clickable(
-                            interactionSource = fullscreenInteraction,
-                            indication = androidx.compose.material3.ripple(bounded = true),
-                            onClick = onToggleLyricsFullscreen,
-                          ),
-                      contentAlignment = Alignment.Center,
-                    ) {
-                      Icon(
-                        imageVector =
-                          if (isLyricsFullscreen) {
-                            Icons.RoundedFilled.FullscreenExit
-                          } else {
-                            Icons.RoundedFilled.Fullscreen
-                          },
-                        contentDescription =
-                          stringResource(
-                            if (isLyricsFullscreen) {
-                              R.string.lyrics_fullscreen_exit
-                            } else {
-                              R.string.lyrics_fullscreen_enter
-                            },
-                          ),
-                        tint =
-                          if (isLyricsFullscreen) {
-                            MaterialTheme.colorScheme.onSurface
-                          } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                          },
-                        modifier = Modifier.size(22.dp),
-                      )
-                    }
+              // Right-hand controls. Opening the timer swaps this cluster
+              // for the offset bar across the same row; closing the bar
+              // brings Sync setup, fullscreen and the timer straight back,
+              // so the permanent Sync setup button is never lost.
+              AnimatedContent(
+                targetState = isSyncExpanded && hasTimedLyricsForActions,
+                modifier =
+                  Modifier
+                    .weight(1f)
+                    .padding(start = if (leftActionCount > 0) 8.dp else 0.dp),
+                transitionSpec = {
+                  if (reduceFooterMotion) {
+                    fadeIn(AppMotion.ReducedAlpha) togetherWith fadeOut(AppMotion.ReducedAlpha)
                   } else {
-                    Surface(
-                      onClick = onToggleLyricsFullscreen,
-                      shape = fullscreenShape,
-                      interactionSource = fullscreenInteraction,
-                      color =
-                        animatedConnectedContainerColor(
-                          selected = isLyricsFullscreen,
-                          pressed = fullscreenPressed,
-                          containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                          selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                        ),
-                      modifier =
-                        Modifier
-                          .size(40.dp)
-                          .appPressFeedback(
-                            fullscreenInteraction,
-                            pressedScale = 0.95f,
-                          ),
-                    ) {
-                      Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                          imageVector =
-                            if (isLyricsFullscreen) {
-                              Icons.RoundedFilled.FullscreenExit
-                            } else {
-                              Icons.RoundedFilled.Fullscreen
-                            },
-                          contentDescription =
-                            stringResource(
-                              if (isLyricsFullscreen) {
-                                R.string.lyrics_fullscreen_exit
-                              } else {
-                                R.string.lyrics_fullscreen_enter
-                              },
-                            ),
-                          tint =
-                            if (isLyricsFullscreen) {
-                              MaterialTheme.colorScheme.primary
-                            } else {
-                              MaterialTheme.colorScheme.onSurfaceVariant
-                            },
-                          modifier = Modifier.size(22.dp),
-                        )
-                      }
-                    }
+                    (fadeIn(animationSpec = tween(220)) +
+                      slideInHorizontally(
+                        initialOffsetX = { it / 3 },
+                        animationSpec = spring(dampingRatio = 0.85f, stiffness = 350f),
+                      )) togetherWith fadeOut(animationSpec = tween(160))
                   }
-                }
-                Box(
-                  modifier =
-                    Modifier
-                      .fillMaxWidth()
-                      .height(40.dp),
-                  contentAlignment = Alignment.CenterEnd,
-                ) {
-                // When expanded, the sync control bar slides in from right to left, filling the remaining space
-                androidx.compose.animation.AnimatedVisibility(
-                  visible = isSyncExpanded,
-                  enter =
-                    if (reduceFooterMotion) {
-                      fadeIn(AppMotion.ReducedAlpha)
-                    } else {
-                      fadeIn(animationSpec = tween(220)) +
-                        slideInHorizontally(
-                          initialOffsetX = { it },
-                          animationSpec = spring(dampingRatio = 0.85f, stiffness = 350f),
-                        ) +
-                        expandHorizontally(
-                          expandFrom = Alignment.End,
-                          animationSpec = spring(dampingRatio = 0.85f, stiffness = 350f),
-                        )
-                    },
-                  exit =
-                    if (reduceFooterMotion) {
-                      fadeOut(AppMotion.ReducedAlpha)
-                    } else {
-                      fadeOut(animationSpec = tween(180)) +
-                        slideOutHorizontally(targetOffsetX = { it }, animationSpec = tween(180)) +
-                        shrinkHorizontally(shrinkTowards = Alignment.End, animationSpec = tween(180))
-                    },
-                ) {
+                },
+                contentAlignment = Alignment.CenterEnd,
+                label = "lyrics_footer_controls",
+              ) { offsetBarOpen ->
+                if (offsetBarOpen) {
                   Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+                    shape = RoundedCornerShape(20.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.55f),
+                    border =
+                      BorderStroke(
+                        1.dp,
+                        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f),
+                      ),
                     modifier =
                       Modifier
                         .fillMaxWidth()
@@ -1445,12 +1316,9 @@ fun LyricsView(
                           .padding(horizontal = 4.dp),
                       verticalAlignment = Alignment.CenterVertically,
                     ) {
-                      // Direction: positive offset = lyrics earlier, negative = lyrics
-                      // later. TODO(lyrics-sync-strings): label the direction in words
-                      // once strings exist (lyrics_sync_earlier / lyrics_sync_later and
-                      // lyrics_sync_earlier_by / lyrics_sync_later_by for accessibility);
-                      // lyrics_editor_earlier/later cannot be reused — they move a
-                      // timestamp the opposite way. Numeric labels stay until then.
+                      // Direction: positive offset = lyrics earlier, negative =
+                      // lyrics later. Numeric labels stay until direction
+                      // strings exist (see lyrics_sync_earlier / _later TODO).
                       SyncOffsetButton(
                         label = "-0.5s",
                         modifier = Modifier.weight(1f),
@@ -1477,7 +1345,6 @@ fun LyricsView(
                         modifier = Modifier.weight(1f),
                         onClick = { viewModel.adjustLyricsSyncOffset(500) },
                       )
-                      // Collapse close button
                       Box(
                         modifier =
                           Modifier
@@ -1489,144 +1356,78 @@ fun LyricsView(
                         Icon(
                           imageVector = Icons.RoundedFilled.Close,
                           contentDescription = stringResource(R.string.ui_close),
-                          tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                          tint = MaterialTheme.colorScheme.onSurface,
                           modifier = Modifier.size(16.dp),
                         )
                       }
                     }
                   }
-                }
-
-                // When collapsed, the sync icon button sits on the far right
-                androidx.compose.animation.AnimatedVisibility(
-                  visible = !isSyncExpanded,
-                  enter =
-                    if (reduceFooterMotion) {
-                      fadeIn(AppMotion.ReducedAlpha)
-                    } else {
-                      fadeIn(animationSpec = tween(220)) +
-                        expandHorizontally(
-                          expandFrom = Alignment.End,
-                          animationSpec = spring(dampingRatio = 0.85f, stiffness = 350f),
-                        )
-                    },
-                  exit =
-                    if (reduceFooterMotion) {
-                      fadeOut(AppMotion.ReducedAlpha)
-                    } else {
-                      fadeOut(animationSpec = tween(180)) +
-                        shrinkHorizontally(shrinkTowards = Alignment.End, animationSpec = tween(180))
-                    },
-                ) {
-                  val syncInteraction = remember { MutableInteractionSource() }
-                  val syncPressed by syncInteraction.collectIsPressedAsState()
-                  val glassEnabled = liquidGlassActive() && LocalKyantPlayerBackdrop.current != null
-                  val syncShape =
-                    if (showFullscreenAction) {
-                      rememberConnectedShape(
-                        1,
-                        2,
-                        ConnectedLayout.Vertical,
-                        tokens = AppConnectedControlShapeTokens,
-                        pressed = syncPressed,
-                        selected = state.syncOffsetMs != 0,
+                } else {
+                  Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically,
+                  ) {
+                    // Permanent Sync setup button, down in the control row
+                    // with the rest of the controls — always present, timed
+                    // or untimed, so it is found again after any card is
+                    // dismissed.
+                    if (!isAudiobook) {
+                      LyricsSyncSetupButton(
+                        viewModel = viewModel,
+                        onClick = { showSyncToolsLocal = true },
+                        showLabel = !compactFooter,
                       )
-                    } else {
-                      RoundedCornerShape(12.dp)
+                      if (rightActionCount > 0) Spacer(modifier = Modifier.width(8.dp))
                     }
-                  if (glassEnabled) {
-                    Box(
-                      modifier =
-                        Modifier
-                          .size(40.dp)
-                          .lyricsLiquidGlassSurface(
-                            shape = syncShape,
-                            tintColor =
-                              MaterialTheme.colorScheme.surfaceContainerHigh.copy(
-                                alpha =
-                                  when {
-                                    state.syncOffsetMs != 0 -> 0.50f
-                                    syncPressed -> 0.42f
-                                    else -> 0.34f
-                                  },
+                    if (rightActionCount > 0) {
+                      Row(
+                        horizontalArrangement =
+                          Arrangement.spacedBy(AppConnectedControlShapeTokens.spacing),
+                        verticalAlignment = Alignment.CenterVertically,
+                      ) {
+                        if (showFullscreenAction) {
+                          LyricsFooterIconAction(
+                            icon =
+                              if (isLyricsFullscreen) {
+                                Icons.RoundedFilled.FullscreenExit
+                              } else {
+                                Icons.RoundedFilled.Fullscreen
+                              },
+                            contentDescription =
+                              stringResource(
+                                if (isLyricsFullscreen) {
+                                  R.string.lyrics_fullscreen_exit
+                                } else {
+                                  R.string.lyrics_fullscreen_enter
+                                },
                               ),
-                          ).clip(syncShape)
-                          .clickable(
-                            interactionSource = syncInteraction,
-                            indication = androidx.compose.material3.ripple(bounded = true),
+                            selected = isLyricsFullscreen,
+                            connectedIndex = 0,
+                            connectedCount = rightActionCount,
+                            onClick = { onToggleLyricsFullscreen.invoke() },
+                          )
+                        }
+                        if (hasTimedLyricsForActions) {
+                          LyricsFooterIconAction(
+                            icon = Icons.RoundedFilled.Timer,
+                            contentDescription = stringResource(R.string.lyrics_sync_timing),
+                            selected = state.syncOffsetMs != 0,
+                            connectedIndex = rightActionCount - 1,
+                            connectedCount = rightActionCount,
                             onClick = { isSyncExpanded = true },
-                          ),
-                      contentAlignment = Alignment.Center,
-                    ) {
-                      Icon(
-                        imageVector = Icons.RoundedFilled.Timer,
-                        contentDescription = stringResource(R.string.lyrics_sync_timing),
-                        tint =
-                          if (state.syncOffsetMs != 0) {
-                            MaterialTheme.colorScheme.onSurface
-                          } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                          },
-                        modifier = Modifier.size(22.dp),
-                      )
-                    }
-                  } else {
-                    Surface(
-                      onClick = { isSyncExpanded = true },
-                      shape = syncShape,
-                      interactionSource = syncInteraction,
-                      color =
-                        if (state.syncOffsetMs != 0) {
-                          MaterialTheme.colorScheme.primaryContainer
-                        } else {
-                          MaterialTheme.colorScheme.surfaceVariant
-                        },
-                      modifier = Modifier.size(40.dp),
-                    ) {
-                      Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                          imageVector = Icons.RoundedFilled.Timer,
-                          contentDescription = stringResource(R.string.lyrics_sync_timing),
-                          tint =
-                            if (state.syncOffsetMs != 0) {
-                              MaterialTheme.colorScheme.primary
-                            } else {
-                              MaterialTheme.colorScheme.onSurfaceVariant
-                            },
-                          modifier = Modifier.size(22.dp),
-                        )
+                          )
+                        }
                       }
                     }
                   }
-                }
                 }
               }
             }
           }
         }
       }
-
-      // Compact way back to the sung line, sitting on the same row as the
-      // translate / timer controls, and hidden while the timer controls are open.
-      AnimatedVisibility(
-        visible =
-          !followingActiveLine &&
-            !isSyncExpanded &&
-            activeLineIndex >= 0 &&
-            state.lyrics?.synced?.isNotEmpty() == true,
-        enter = fadeIn(tween(160)) + slideInVertically(tween(160)) { it / 2 },
-        exit = fadeOut(tween(120)) + slideOutVertically(tween(120)) { it / 2 },
-        // The footer icons are 40.dp tall with 6.dp of row padding and 4.dp
-        // below, so their centre is 30.dp from the bottom. The chip is 28.dp
-        // tall, which 16.dp of bottom padding lines up with.
-        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp),
-      ) {
-        JumpToActiveLineButton(
-          listState = listState,
-          activeLineIndex = activeLineIndex,
-          onClick = { followingActiveLine = true },
-        )
-      }
+    }
     }
   }
 
@@ -1634,6 +1435,16 @@ fun LyricsView(
     LyricsTranslateDialog(
       viewModel = viewModel,
       onDismiss = { showTranslateDialogLocal = false },
+    )
+  }
+  if (showSyncToolsLocal) {
+    app.gyrolet.mpvrx.ui.player.controls.components.sheets.LyricsSyncSheet(
+      viewModel = viewModel,
+      onDismiss = { showSyncToolsLocal = false },
+      onOpenTapToSync = {
+        showSyncToolsLocal = false
+        viewModel.openLyricsEditor()
+      },
     )
   }
 }
@@ -1973,6 +1784,114 @@ private fun BackingVoice(
 }
 
 // One equal-weight segment of the sync offset pill; `emphasized` marks the center reset/readout segment.
+
+/**
+ * One lightly translucent icon control in the transparent lyrics footer
+ * row (translate / fullscreen / timer). No opaque box behind it: in solid
+ * mode a soft surface tint with a hairline rim, in Liquid Glass mode the
+ * glass material — readable on light, dark and glass backdrops while the
+ * player background shows through and no lyric line is covered.
+ */
+@Composable
+private fun LyricsFooterIconAction(
+  icon: AppIcon,
+  contentDescription: String,
+  selected: Boolean,
+  connectedIndex: Int,
+  connectedCount: Int,
+  onClick: () -> Unit,
+  enabled: Boolean = true,
+  showProgress: Boolean = false,
+) {
+  val interactionSource = remember { MutableInteractionSource() }
+  val pressed by interactionSource.collectIsPressedAsState()
+  val glassEnabled = liquidGlassActive() && LocalKyantPlayerBackdrop.current != null
+  val shape =
+    rememberConnectedShape(
+      connectedIndex,
+      connectedCount,
+      ConnectedLayout.Horizontal,
+      tokens = AppConnectedControlShapeTokens,
+      pressed = pressed,
+      selected = selected,
+    )
+  val iconTint =
+    when {
+      !enabled -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+      selected && !glassEnabled -> MaterialTheme.colorScheme.primary
+      else -> MaterialTheme.colorScheme.onSurface
+    }
+  val content: @Composable () -> Unit = {
+    if (showProgress) {
+      CircularProgressIndicator(
+        modifier = Modifier.size(20.dp),
+        strokeWidth = 2.5.dp,
+        color = if (glassEnabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.primary,
+      )
+    } else {
+      Icon(
+        imageVector = icon,
+        contentDescription = contentDescription,
+        tint = iconTint,
+        modifier = Modifier.size(22.dp),
+      )
+    }
+  }
+  if (glassEnabled) {
+    Box(
+      modifier =
+        Modifier
+          .size(40.dp)
+          .appPressFeedback(interactionSource, enabled = enabled, pressedScale = 0.95f)
+          .lyricsLiquidGlassSurface(
+            shape = shape,
+            tintColor =
+              MaterialTheme.colorScheme.surfaceContainerHigh.copy(
+                alpha =
+                  when {
+                    selected -> 0.50f
+                    pressed -> 0.46f
+                    else -> 0.40f
+                  },
+              ),
+            glowStrength = if (enabled) 1f else 0.45f,
+          ).clip(shape)
+          .clickable(
+            interactionSource = interactionSource,
+            indication = androidx.compose.material3.ripple(bounded = true),
+            enabled = enabled,
+            onClick = onClick,
+          ),
+      contentAlignment = Alignment.Center,
+    ) { content() }
+  } else {
+    Surface(
+      onClick = onClick,
+      enabled = enabled,
+      shape = shape,
+      interactionSource = interactionSource,
+      color =
+        animatedConnectedContainerColor(
+          selected = selected,
+          pressed = pressed,
+          containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.55f),
+          selectedContainerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.78f),
+        ),
+      border =
+        BorderStroke(
+          1.dp,
+          MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f),
+        ),
+      modifier =
+        Modifier
+          .size(40.dp)
+          .appPressFeedback(interactionSource, enabled = enabled, pressedScale = 0.95f),
+    ) {
+      Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { content() }
+    }
+  }
+}
+
 @Composable
 private fun SyncOffsetButton(
   label: String,
@@ -1993,7 +1912,7 @@ private fun SyncOffsetButton(
       style = MaterialTheme.typography.labelMedium,
       fontWeight = FontWeight.Bold,
       maxLines = 1,
-      color = if (emphasized) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+      color = if (emphasized) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
       textAlign = TextAlign.Center,
     )
   }

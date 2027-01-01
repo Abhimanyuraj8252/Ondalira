@@ -374,7 +374,7 @@ private fun PlayerControlPanelContent(
   BoxWithConstraints(Modifier.fillMaxWidth()) {
     val columnCount = if (maxWidth >= 480.dp) 4 else PANEL_COLUMN_COUNT
     val rowCount = ((buttons.size + columnCount - 1) / columnCount).coerceAtLeast(1)
-    val tileHeight = ((screenHeight - 160.dp) / rowCount.toFloat()).coerceIn(56.dp, 76.dp)
+    val tileHeight = ((screenHeight - 160.dp) / rowCount.toFloat()).coerceIn(68.dp, 88.dp)
 
     Column(
       modifier =
@@ -487,7 +487,7 @@ private fun PlayerControlTile(
       Box(
         modifier =
           Modifier
-            .size(if (compact) 40.dp else 48.dp)
+            .size(if (compact) 34.dp else 40.dp)
             .graphicsLayer {
               scaleX = if (compact) 1f else PANEL_ICON_SCALE
               scaleY = if (compact) 1f else PANEL_ICON_SCALE
@@ -499,11 +499,11 @@ private fun PlayerControlTile(
       Spacer(Modifier.height(if (compact) 0.dp else 4.dp))
       Text(
         text = getPlayerButtonLabel(button),
-        maxLines = if (compact) 1 else 2,
+        maxLines = 2,
         overflow = TextOverflow.Ellipsis,
         textAlign = TextAlign.Center,
-        style = MaterialTheme.typography.labelSmall,
-        fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+        style = MaterialTheme.typography.labelMedium,
+        fontWeight = FontWeight.Bold,
         modifier = Modifier.fillMaxWidth(),
       )
     }

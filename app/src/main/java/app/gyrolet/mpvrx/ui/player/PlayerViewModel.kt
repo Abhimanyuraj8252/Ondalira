@@ -233,6 +233,8 @@ class PlayerViewModel(
   private val introDbRepository: IntroDbRepository by inject()
   val syncplayManager: app.gyrolet.mpvrx.domain.syncplay.SyncplayManager by inject()
   private val lyricsRepository: app.gyrolet.mpvrx.repository.lyrics.LyricsRepository by inject()
+  private val lrclibClient: app.gyrolet.mpvrx.data.lyrics.LrclibClient by inject()
+  private val lyricsAutoSyncEngine: app.gyrolet.mpvrx.repository.lyrics.LyricsAutoSyncEngine by inject()
   private val lyricsTranslationService: app.gyrolet.mpvrx.data.lyrics.LyricsTranslationService by inject()
   private val introMarkerCachePrefs by lazy {
     appContext.getSharedPreferences(INTRO_MARKER_CACHE_PREFS, Context.MODE_PRIVATE)
@@ -353,6 +355,21 @@ class PlayerViewModel(
   private var playlistMetadataJob: Job? = null
   private var controlsVisibleForPolling = false
   private var seekBarVisibleForPolling = false
+
+  // Lyrics on screen need the 100 ms position poll even when the controls
+  // have auto-hidden: at 500 ms the highlight visibly steps instead of
+  // following the singing. Refcounted because more than one lyrics
+  // surface can be composed at once (pager + sheet); output-device
+  // latency is deliberately NOT folded into the per-song offset here.
+  @Volatile
+  private var lyricsVisibleCount = 0
+
+  fun setLyricsVisibleForPolling(visible: Boolean) {
+    synchronized(this) {
+      lyricsVisibleCount =
+        if (visible) lyricsVisibleCount + 1 else maxOf(0, lyricsVisibleCount - 1)
+    }
+  }
   private val skippedSegments = mutableSetOf<SkipSegment>()
   // Segments where the user pressed Undo after auto-skip: prevents auto-skip loops while keeping the manual button visible.
   private val autoSuppressedSegments = mutableSetOf<SkipSegment>()
@@ -1376,8 +1393,35 @@ class PlayerViewModel(
      */
     val syncOffsetMs: Int = 0,
     val errorMessage: String? = null,
+    /** Saved copy from the editor / Tap-to-Sync exists for this track. */
     val hasSavedEdits: Boolean = false,
-  )
+    /** Saved copy the user imported (file/paste) exists for this track. */
+    val hasImportedLyrics: Boolean = false,
+    /** Synced copy fetched online and saved for offline use exists. */
+    val hasAutoSyncedLyrics: Boolean = false,
+    /** An Auto Sync measurement is running (decode + estimate, background). */
+    val autoSyncRunning: Boolean = false,
+    /**
+     * Set when the current offset is Auto Sync's own work: carries the
+     * previous offset for one-tap Undo and the measured delay for the
+     * "Auto-synced" badge. Null for manual offsets.
+     */
+    val autoSyncProvenance:
+      app.gyrolet.mpvrx.repository.lyrics.LyricsAutoOffsetProvenance? = null,
+    /** Last Auto Sync result in plain words, shown on the lyrics surface. */
+    val autoSyncMessage: String? = null,
+    val autoSyncMessageIsError: Boolean = false,
+    /**
+     * The standing source was picked by the user by hand for this song.
+     * Automatic Auto Sync may still correct its offset, but it must
+     * never switch away from it on its own.
+     */
+    val sourceChosenByUser: Boolean = false,
+  ) {
+    /** Any per-song saved copy exists (restore-original removes it). */
+    val hasSavedLyricsCopy: Boolean
+      get() = hasSavedEdits || hasImportedLyrics || hasAutoSyncedLyrics
+  }
 
   val lyricsUiState = MutableStateFlow(LyricsUiState())
   private val lyricsPublisher = Any()
@@ -1425,7 +1469,10 @@ class PlayerViewModel(
       Toast.makeText(appContext, appContext.getString(R.string.lyrics_editor_unavailable), Toast.LENGTH_SHORT).show()
       return
     }
-    lyricsEditTarget.value = LyricsEditTarget(path, currentLyricsTitle(), state.originalLyrics, state.hasSavedEdits)
+    // Restore-original removes any saved copy (edited, imported or
+    // auto-synced), so the editor offers it for all three.
+    lyricsEditTarget.value =
+      LyricsEditTarget(path, currentLyricsTitle(), state.originalLyrics, state.hasSavedLyricsCopy)
     lyricsEditDraft.value = LyricsDraft.from(state.originalLyrics)
     lyricsEditPasteText.value = ""
     lyricsEditUiState.value = LyricsEditUiState()
@@ -1565,7 +1612,23 @@ class PlayerViewModel(
 
   private var lyricsLoadJob: Job? = null
   private var lyricsTranslateJob: Job? = null
+  private var lyricsAutoSyncJob: Job? = null
   private var lastLyricsLoadRequest: LyricsLoadRequest? = null
+
+  /**
+   * Song+source+fingerprint keys automatic Auto Sync already attempted
+   * this session. One decode per song+source is enough: a failed lock
+   * retries next session, a verified song is remembered on disk and
+   * never decoded again while its lyrics copy is unchanged.
+   */
+  private val autoSyncAttemptedKeys = LinkedHashSet<String>()
+
+  private fun markAutoSyncAttempted(key: String) {
+    autoSyncAttemptedKeys.add(key)
+    while (autoSyncAttemptedKeys.size > MAX_AUTO_SYNC_ATTEMPTED_KEYS) {
+      autoSyncAttemptedKeys.remove(autoSyncAttemptedKeys.first())
+    }
+  }
 
   /** The file the lyrics state on screen belongs to, so a track change nobody saw is noticed. */
   private var lyricsStatePath: String? = null
@@ -1587,6 +1650,7 @@ class PlayerViewModel(
     if (path == lyricsStatePath) return
     lyricsLoadJob?.cancel()
     lyricsTranslateJob?.cancel()
+    lyricsAutoSyncJob?.cancel()
     lastLyricsLoadRequest = null
     lyricsUiState.value = LyricsUiState(isLoading = true)
     loadLyricsForCurrentTrack()
@@ -1733,9 +1797,11 @@ class PlayerViewModel(
 
     // Cancel any in-flight lyrics load/translate for the previous track, otherwise a slow
     // fetch for the old song can resolve after the new song's fetch and overwrite it with
-    // stale (previous track's) lyrics.
+    // stale (previous track's) lyrics. A running Auto Sync measurement for
+    // the old track is cancelled with them; it must never land here.
     lyricsLoadJob?.cancel()
     lyricsTranslateJob?.cancel()
+    if (isNewTrack) lyricsAutoSyncJob?.cancel()
 
     lyricsLoadJob =
       viewModelScope.launch(Dispatchers.IO) {
@@ -1801,14 +1867,38 @@ class PlayerViewModel(
             failedProviders = result.failedProviders,
             onlineEnabled = allowOnline,
             syncOffsetMs = restoredOffsetMs,
+            autoSyncProvenance =
+              lyricsRepository.lyricsAutoOffsetProvenance(path, result.selectedSource, result.onlineProvider),
             hasSavedEdits = result.hasSavedEdits,
+            hasImportedLyrics = result.hasImportedLyrics,
+            hasAutoSyncedLyrics = result.hasAutoSyncedLyrics,
+            sourceChosenByUser = result.rememberedSourceChosenByUser || forceOnline,
           )
+
+        // "Search Online" is the user choosing the online source for
+        // this song: remember it, so the next play opens there with its
+        // saved offset instead of flipping back.
+        if (forceOnline && result.selectedSource == LyricsSourceType.ONLINE) {
+          lyricsRepository.rememberLyricsSource(
+            path,
+            LyricsSourceType.ONLINE,
+            result.onlineProvider,
+            chosenByUser = true,
+          )
+        }
 
         val hasSynced = result.activeLyrics?.synced?.isNotEmpty() == true
 
         if (autoTranslate && hasSynced) {
           translateLyrics(defaultTargetLang)
         }
+
+        // Automatic Auto Sync: measure in the background as soon as a
+        // song's lyrics land, whether the lyrics surface is open or
+        // not. The policy gates keep it to once per song+source (and
+        // never again once verified), off manual offsets, and off
+        // songs that are already in sync.
+        scheduleAutomaticAutoSync(path, generation)
       }
   }
 
@@ -1917,6 +2007,8 @@ class PlayerViewModel(
               isLoading = false,
               isTranslationActive = false,
               syncOffsetMs = restoredOffsetMs,
+              autoSyncProvenance =
+                lyricsRepository.lyricsAutoOffsetProvenance(path, if (online != null) LyricsSourceType.ONLINE else current.selectedSource, if (online != null) updated?.onlineProvider ?: fetched.provider else current.onlineProvider),
               onlineLyrics = online,
               lyrics = activeLyrics,
               originalLyrics = activeLyrics,
@@ -1936,8 +2028,21 @@ class PlayerViewModel(
               missingProviders = updated?.missingProviders ?: fetched.missing,
               failedProviders = updated?.failedProviders ?: fetched.failed,
               activeLineIndex = activeIndex,
+              sourceChosenByUser = online != null || current.sourceChosenByUser,
             )
 
+          if (online != null) {
+            // The user picked the online source for this song by hand:
+            // remember it (with its provider) and let automatic Auto
+            // Sync verify its offset in the background.
+            lyricsRepository.rememberLyricsSource(
+              path,
+              LyricsSourceType.ONLINE,
+              updated?.onlineProvider ?: fetched.provider,
+              chosenByUser = true,
+            )
+            scheduleAutomaticAutoSync(path, generation)
+          }
           if (autoTranslate && hasSynced) {
             translateLyrics(defaultTargetLang)
           }
@@ -1964,13 +2069,26 @@ class PlayerViewModel(
           isTranslationActive = false,
           selectedSource = updatedResult.selectedSource,
           syncOffsetMs = restoredOffsetMs,
+          autoSyncProvenance =
+            lyricsRepository.lyricsAutoOffsetProvenance(path, updatedResult.selectedSource, updatedResult.onlineProvider),
           activeLineIndex = activeIndex,
           fetchedProviders = updatedResult.onlineByProvider.keys,
           providerTimings = updatedResult.onlineByProvider.mapValues { it.value.timing() },
           missingProviders = updatedResult.missingProviders,
           failedProviders = updatedResult.failedProviders,
+          sourceChosenByUser = true,
         )
 
+      // Hand-picked source: remembered for this song so later plays
+      // open here with its saved offset; automatic Auto Sync may
+      // correct the offset but never switch away from it.
+      lyricsRepository.rememberLyricsSource(
+        path,
+        updatedResult.selectedSource,
+        updatedResult.onlineProvider,
+        chosenByUser = true,
+      )
+      scheduleAutomaticAutoSync(path, PlaybackSession.state.value.generation)
       if (autoTranslate && hasSynced) {
         translateLyrics(defaultTargetLang)
       }
@@ -2020,12 +2138,22 @@ class PlayerViewModel(
           missingProviders = cached.missingProviders,
           failedProviders = cached.failedProviders,
           syncOffsetMs = restoredOffsetMs,
+          autoSyncProvenance =
+            lyricsRepository.lyricsAutoOffsetProvenance(path, LyricsSourceType.ONLINE, cached.onlineProvider),
           activeLineIndex = currentActiveLineIndex(activeLyrics, restoredOffsetMs),
           availableSources =
             (current.availableSources + LyricsSourceType.ONLINE)
               .distinct(),
           errorMessage = null,
+          sourceChosenByUser = true,
         )
+      lyricsRepository.rememberLyricsSource(
+        path,
+        LyricsSourceType.ONLINE,
+        cached.onlineProvider,
+        chosenByUser = true,
+      )
+      scheduleAutomaticAutoSync(path, generation)
       if (autoTranslate && activeLyrics.synced?.isNotEmpty() == true) translateLyrics(defaultTargetLang)
       return
     }
@@ -2104,6 +2232,8 @@ class PlayerViewModel(
             missingProviders = missing,
             failedProviders = failed,
             syncOffsetMs = restoredOffsetMs,
+            autoSyncProvenance =
+              lyricsRepository.lyricsAutoOffsetProvenance(path, if (online == null) current.selectedSource else LyricsSourceType.ONLINE, if (online == null) current.onlineProvider else updated?.onlineProvider ?: fetched.provider),
             activeLineIndex = currentActiveLineIndex(activeLyrics, restoredOffsetMs),
             errorMessage =
               if (online == null && provider != null) {
@@ -2111,8 +2241,18 @@ class PlayerViewModel(
               } else {
                 null
               },
+            sourceChosenByUser = online != null || current.sourceChosenByUser,
           )
 
+        if (online != null) {
+          lyricsRepository.rememberLyricsSource(
+            path,
+            LyricsSourceType.ONLINE,
+            updated?.onlineProvider ?: fetched.provider,
+            chosenByUser = true,
+          )
+          scheduleAutomaticAutoSync(path, generation)
+        }
         if (autoTranslate && hasSynced) translateLyrics(defaultTargetLang)
       }
   }
@@ -2153,23 +2293,1168 @@ class PlayerViewModel(
    */
   fun adjustLyricsSyncOffset(deltaMs: Int) {
     val newOffset = persistLyricsSyncOffset(lyricsUiState.value.syncOffsetMs + deltaMs)
-    lyricsUiState.value = lyricsUiState.value.copy(syncOffsetMs = newOffset)
+    // Hand-dialled from here: Auto Sync provenance (badge + Undo) ends.
+    lyricsUiState.value =
+      lyricsUiState.value.copy(syncOffsetMs = newOffset, autoSyncProvenance = null)
     updateLyricsActiveLine()
   }
 
   fun resetLyricsSyncOffset() {
     persistLyricsSyncOffset(0)
-    lyricsUiState.value = lyricsUiState.value.copy(syncOffsetMs = 0)
+    lyricsUiState.value =
+      lyricsUiState.value.copy(syncOffsetMs = 0, autoSyncProvenance = null)
     updateLyricsActiveLine()
   }
 
+  /** Sets the offset directly (fine slider); applies instantly, no restart, saved per track+source. */
+  fun setLyricsSyncOffset(offsetMs: Int) {
+    val newOffset = persistLyricsSyncOffset(offsetMs)
+    if (newOffset != lyricsUiState.value.syncOffsetMs) {
+      lyricsUiState.value =
+        lyricsUiState.value.copy(syncOffsetMs = newOffset, autoSyncProvenance = null)
+      updateLyricsActiveLine()
+    }
+  }
+
+  /**
+   * One-tap "Sync from here": the line on screen is being sung *now*, so
+   * the timestamp shift is `currentPosition - line.originalTimestamp`
+   * and the stored offset is its negation (see LyricsSyncMath). Returns
+   * the applied offset, or null when no synced line is active.
+   */
+  fun syncLyricsFromHere(): Int? {
+    val state = lyricsUiState.value
+    val line = state.lyrics?.synced?.getOrNull(state.activeLineIndex) ?: return null
+    val positionMs = (precisePosition.value * 1000).toLong()
+    val offset =
+      app.gyrolet.mpvrx.repository.lyrics.LyricsSyncMath
+        .syncFromHereStoredOffsetMs(positionMs, line.time.toLong())
+    setLyricsSyncOffset(offset)
+    return lyricsUiState.value.syncOffsetMs
+  }
+
+  /** Identity of the track whose lyrics are on screen, for export/contribute/comparison. */
+  fun currentLyricsTrackRef(): app.gyrolet.mpvrx.repository.lyrics.LyricsTrackRef? {
+    val path = lyricsStatePath ?: currentLyricsPath() ?: return null
+    if (path.isBlank()) return null
+    val duration =
+      PlaybackSession.state.value.currentItem?.durationSeconds?.takeIf { it > 0 }
+        ?: PlaybackSession.getPropertyDouble("duration")?.toInt() ?: 0
+    return app.gyrolet.mpvrx.repository.lyrics.LyricsTrackRef(
+      mediaUri = path,
+      title = currentLyricsTitle(),
+      artist = currentLyricsArtist(),
+      album =
+        PlaybackSession.getPropertyString("metadata/by-key/Album")
+          ?: PlaybackSession.getPropertyString("metadata/by-key/album"),
+      durationSeconds = duration,
+    )
+  }
+
+  /**
+   * Imports user-supplied timestamped lyrics (file or pasted text, e.g.
+   * stamped by an AI tool) for the current song.
+   *
+   * Validation runs first ([app.gyrolet.mpvrx.repository.lyrics.LyricsImporter]):
+   * a rejected import changes nothing — the lyrics on screen and any
+   * saved copy stay exactly as they were. A valid import is saved
+   * per-song on the device (permanent, offline, wins over embedded
+   * tags on later plays) and applied immediately, so the sync
+   * highlight runs without a restart. [onOutcome] is called on the
+   * main thread with the timed-line count or the failure reason.
+   */
+  fun importLyrics(
+    text: String,
+    onOutcome: (app.gyrolet.mpvrx.repository.lyrics.LyricsImportOutcome) -> Unit,
+  ) {
+    val path = lyricsStatePath ?: currentLyricsPath()
+    if (path.isNullOrBlank()) {
+      onOutcome(
+        app.gyrolet.mpvrx.repository.lyrics.LyricsImportOutcome.Failure(
+          app.gyrolet.mpvrx.repository.lyrics.LyricsImportFailure.NO_TRACK,
+        ),
+      )
+      return
+    }
+    val durationSeconds = currentLyricsTrackRef()?.durationSeconds ?: 0
+    viewModelScope.launch {
+      val outcome =
+        kotlinx.coroutines.withContext(Dispatchers.Default) {
+          app.gyrolet.mpvrx.repository.lyrics.LyricsImporter.validate(text, durationSeconds)
+        }
+      if (outcome !is app.gyrolet.mpvrx.repository.lyrics.LyricsImportOutcome.Success) {
+        onOutcome(outcome)
+        return@launch
+      }
+      try {
+        lyricsRepository.saveImportedLyrics(path, outcome.lyrics)
+      } catch (error: java.io.IOException) {
+        Log.e(TAG, "Unable to save imported lyrics.", error)
+        onOutcome(
+          app.gyrolet.mpvrx.repository.lyrics.LyricsImportOutcome.Failure(
+            app.gyrolet.mpvrx.repository.lyrics.LyricsImportFailure.SAVE_FAILED,
+          ),
+        )
+        return@launch
+      }
+      // Saved for the song it belongs to even if playback moved on;
+      // only the screen apply is skipped then.
+      if (currentLyricsPath() == path && lyricsStatePath == path) {
+        applySavedLyricsToState(path, outcome.lyrics, LyricsSourceType.IMPORTED, imported = true)
+      }
+      onOutcome(outcome)
+    }
+  }
+
+  /** The other synced lyrics copy that could stand for this song, if one exists. */
+  private data class AutoSyncCandidate(
+    val source: LyricsSourceType,
+    val provider: app.gyrolet.mpvrx.domain.lyrics.LyricsProvider?,
+    val lyrics: app.gyrolet.mpvrx.domain.lyrics.Lyrics,
+  )
+
+  private fun otherSyncedCandidate(state: LyricsUiState): AutoSyncCandidate? {
+    val candidate =
+      if (state.selectedSource == LyricsSourceType.ONLINE) {
+        val embedded = state.embeddedLyrics ?: return null
+        if (embedded.sourceType == LyricsSourceType.ONLINE) return null
+        AutoSyncCandidate(embedded.sourceType, null, embedded)
+      } else {
+        val online = state.onlineLyrics ?: return null
+        AutoSyncCandidate(LyricsSourceType.ONLINE, state.onlineProvider, online)
+      }
+    val lyrics = candidate.lyrics
+    return candidate.takeIf {
+      lyrics.isValid() &&
+        !lyrics.estimatedTiming &&
+        lyrics.timing() >= app.gyrolet.mpvrx.domain.lyrics.LyricsTiming.LINE
+    }
+  }
+
+  /**
+   * Automatic Auto Sync trigger: called whenever a song's lyrics land
+   * (track load, source switch), open lyrics surface or not. The
+   * policy decides whether a measurement may run at all — local file,
+   * real synced timing, no manual offset, not already attempted this
+   * session, not already verified for this exact lyrics copy — so a
+   * settled song costs no decode and no click on later plays, and a
+   * perfect song is measured once, found clean, and left untouched.
+   * The job is the shared Auto Sync job: a track switch or a manual
+   * Auto Sync tap cancels it, so a result can never land on the wrong
+   * song or fight the user.
+   */
+  private fun scheduleAutomaticAutoSync(
+    path: String,
+    generation: Long,
+  ) {
+    val state = lyricsUiState.value
+    if (state.isLoading || state.autoSyncRunning) return
+    if (lyricsStatePath != path || currentLyricsPath() != path) return
+    val lyrics = state.lyrics?.takeIf { it.isValid() } ?: return
+    val fingerprint =
+      app.gyrolet.mpvrx.domain.lyrics.LyricsAutoSyncPolicy.fingerprint(lyrics)
+    val key = "$path|${state.selectedSource}|${state.onlineProvider}|$fingerprint"
+    val hasManualOffset = state.syncOffsetMs != 0 && state.autoSyncProvenance == null
+    val trigger =
+      app.gyrolet.mpvrx.domain.lyrics.LyricsAutoSyncPolicy.trigger(
+        isLocalFile =
+          app.gyrolet.mpvrx.repository.lyrics.LyricsAutoSyncEngine.isLocalMedia(path),
+        lyrics = lyrics,
+        hasManualOffset = hasManualOffset,
+        attemptedThisSession = key in autoSyncAttemptedKeys,
+        verifiedFingerprint =
+          lyricsRepository.lyricsAutoSyncVerifiedFingerprint(
+            path,
+            state.selectedSource,
+            state.onlineProvider,
+          ),
+      )
+    if (trigger != app.gyrolet.mpvrx.domain.lyrics.LyricsAutoSyncTrigger.MEASURE) return
+    markAutoSyncAttempted(key)
+    lyricsAutoSyncJob?.cancel()
+    val standingSource = state.selectedSource
+    val standingProvider = state.onlineProvider
+    lyricsAutoSyncJob =
+      viewModelScope.launch {
+        runAutomaticAutoSync(path, generation, fingerprint, standingSource, standingProvider)
+      }
+  }
+
+  private suspend fun runAutomaticAutoSync(
+    path: String,
+    generation: Long,
+    fingerprint: String,
+    standingSource: LyricsSourceType,
+    standingProvider: app.gyrolet.mpvrx.domain.lyrics.LyricsProvider?,
+  ) {
+    val standing = lyricsUiState.value
+    val standingLyrics = standing.lyrics?.takeIf { it.isValid() } ?: return
+    val candidate = otherSyncedCandidate(standing)
+    // One decode measures the standing source and the other synced
+    // candidate together; the candidate is only used if the standing
+    // source cannot lock onto the audio at all.
+    val measures =
+      lyricsAutoSyncEngine.measureAll(
+        path,
+        listOf(standingLyrics) + listOfNotNull(candidate?.lyrics),
+      )
+    if (!isAutomaticAutoSyncStillCurrent(path, generation, fingerprint, standingSource, standingProvider)) return
+    val fresh = lyricsUiState.value
+    val hasManualOffset = fresh.syncOffsetMs != 0 && fresh.autoSyncProvenance == null
+    if (hasManualOffset) return
+
+    val standingMeasure = measures.firstOrNull() ?: return
+    val standingEstimate =
+      (standingMeasure as? app.gyrolet.mpvrx.repository.lyrics.LyricsAutoSyncMeasure.Measured)
+        ?.estimate
+    // Streaming / undecodable file: the candidate would fail the same
+    // way, so there is nothing to switch to and nothing to change.
+    if (standingMeasure ==
+      app.gyrolet.mpvrx.repository.lyrics.LyricsAutoSyncMeasure.NotLocalFile ||
+      standingMeasure ==
+      app.gyrolet.mpvrx.repository.lyrics.LyricsAutoSyncMeasure.DecodeFailed
+    ) {
+      return
+    }
+    val standingDecision =
+      app.gyrolet.mpvrx.domain.lyrics.LyricsAutoSyncPolicy.decide(
+        standingEstimate,
+        fresh.syncOffsetMs,
+        hasManualOffset = false,
+      )
+    when (standingDecision.application) {
+      app.gyrolet.mpvrx.domain.lyrics.LyricsAutoSyncApplication.APPLY,
+      app.gyrolet.mpvrx.domain.lyrics.LyricsAutoSyncApplication.ALREADY_IN_SYNC,
+      -> {
+        applyAutomaticAutoSyncDecision(
+          path = path,
+          source = fresh.selectedSource,
+          provider = fresh.onlineProvider,
+          lyrics = standingLyrics,
+          decision = standingDecision,
+          estimate = standingEstimate,
+          currentOffsetMs = fresh.syncOffsetMs,
+          previousProvenance = fresh.autoSyncProvenance,
+          chosenByUser = fresh.sourceChosenByUser,
+          announce = standingDecision.application ==
+            app.gyrolet.mpvrx.domain.lyrics.LyricsAutoSyncApplication.APPLY,
+        )
+        return
+      }
+      else -> Unit
+    }
+
+    // The standing source could not lock (low confidence / drift / too
+    // few lines). Only now may the other synced candidate take over,
+    // and only if it measured clean or confidently correctable and the
+    // user did not pick the standing source by hand.
+    var switchCandidate = candidate
+    var candidateMeasure = measures.getOrNull(1)
+    var fetchedCandidateResult:
+      app.gyrolet.mpvrx.repository.lyrics.OnlineLyricsResult? = null
+    if (switchCandidate == null &&
+      fresh.selectedSource != LyricsSourceType.ONLINE &&
+      fresh.onlineEnabled &&
+      audioPreferences.lyricsAutoFetchOnline.get()
+    ) {
+      // No online candidate on the device yet (embedded synced lyrics
+      // never delayed the load for a network race). One bounded fetch,
+      // only on this failure path, respecting the auto-fetch setting.
+      val track = currentLyricsTrackRef() ?: return
+      val fetched =
+        lyricsRepository.fetchOnlineLyrics(
+          rawTitle = track.title,
+          rawArtist = track.artist,
+          durationSeconds = track.durationSeconds,
+          provider = lyricsRepository.preferredProvider,
+          album = track.album,
+          mediaPath = path,
+        )
+      if (!isAutomaticAutoSyncStillCurrent(path, generation, fingerprint, standingSource, standingProvider)) return
+      val fetchedLyrics =
+        fetched.lyrics?.takeIf {
+          it.isValid() &&
+            !it.estimatedTiming &&
+            it.timing() >= app.gyrolet.mpvrx.domain.lyrics.LyricsTiming.LINE
+        } ?: return
+      // Not merged yet: merging selects the online source in the
+      // repository cache, which must only happen if this candidate
+      // actually proves itself and takes over below.
+      fetchedCandidateResult = fetched
+      switchCandidate =
+        AutoSyncCandidate(LyricsSourceType.ONLINE, fetched.provider, fetchedLyrics)
+      candidateMeasure = lyricsAutoSyncEngine.measure(path, fetchedLyrics)
+      if (!isAutomaticAutoSyncStillCurrent(path, generation, fingerprint, standingSource, standingProvider)) return
+    }
+    val resolvedCandidate = switchCandidate ?: return
+    val candidateEstimate =
+      (candidateMeasure as? app.gyrolet.mpvrx.repository.lyrics.LyricsAutoSyncMeasure.Measured)
+        ?.estimate ?: return
+    val candidateOffsetMs =
+      lyricsRepository.lyricsSyncOffset(path, resolvedCandidate.source, resolvedCandidate.provider)
+    val candidateProvenance =
+      lyricsRepository.lyricsAutoOffsetProvenance(
+        path,
+        resolvedCandidate.source,
+        resolvedCandidate.provider,
+      )
+    val candidateHasManualOffset = candidateOffsetMs != 0 && candidateProvenance == null
+    val candidateDecision =
+      app.gyrolet.mpvrx.domain.lyrics.LyricsAutoSyncPolicy.decide(
+        candidateEstimate,
+        candidateOffsetMs,
+        candidateHasManualOffset,
+      )
+    if (!app.gyrolet.mpvrx.domain.lyrics.LyricsAutoSyncPolicy.shouldSwitchToCandidate(
+        current = standingDecision.application,
+        candidate = candidateDecision.application,
+        currentSourceChosenByUser = lyricsUiState.value.sourceChosenByUser,
+      )
+    ) {
+      // Neither source locks confidently: keep the previous timing
+      // exactly as it was. Automatic failure is silent; the manual
+      // Auto Sync tap still explains why.
+      return
+    }
+
+    // Keep the repository cache on the same source the screen shows.
+    val fetchedResult = fetchedCandidateResult
+    if (fetchedResult != null) {
+      lyricsRepository.mergeOnline(path, fetchedResult, allowOnline = true)
+    } else {
+      lyricsRepository.switchSource(path, resolvedCandidate.source, allowOnline = true)
+    }
+    val current = lyricsUiState.value
+    lyricsUiState.value =
+      current.copy(
+        lyrics = resolvedCandidate.lyrics,
+        originalLyrics = resolvedCandidate.lyrics,
+        embeddedLyrics =
+          if (resolvedCandidate.source == LyricsSourceType.ONLINE) {
+            current.embeddedLyrics
+          } else {
+            resolvedCandidate.lyrics
+          },
+        onlineLyrics =
+          if (resolvedCandidate.source == LyricsSourceType.ONLINE) {
+            resolvedCandidate.lyrics
+          } else {
+            current.onlineLyrics
+          },
+        selectedSource = resolvedCandidate.source,
+        availableSources =
+          (current.availableSources + resolvedCandidate.source).distinct(),
+        onlineProvider =
+          if (resolvedCandidate.source == LyricsSourceType.ONLINE) {
+            resolvedCandidate.provider
+          } else {
+            current.onlineProvider
+          },
+        syncOffsetMs = candidateOffsetMs,
+        autoSyncProvenance = candidateProvenance,
+        sourceChosenByUser = false,
+        activeLineIndex =
+          activeLineIndexAtCurrentPosition(resolvedCandidate.lyrics.synced, candidateOffsetMs),
+      )
+    applyAutomaticAutoSyncDecision(
+      path = path,
+      source = resolvedCandidate.source,
+      provider = resolvedCandidate.provider,
+      lyrics = resolvedCandidate.lyrics,
+      decision = candidateDecision,
+      estimate = candidateEstimate,
+      currentOffsetMs = candidateOffsetMs,
+      previousProvenance = candidateProvenance,
+      chosenByUser = false,
+      announce = true,
+    )
+  }
+
+  private fun isAutomaticAutoSyncStillCurrent(
+    path: String,
+    generation: Long,
+    fingerprint: String,
+    standingSource: LyricsSourceType,
+    standingProvider: app.gyrolet.mpvrx.domain.lyrics.LyricsProvider?,
+  ): Boolean {
+    if (!PlaybackSession.isCurrentGeneration(generation)) return false
+    if (currentLyricsPath() != path || lyricsStatePath != path) return false
+    val state = lyricsUiState.value
+    // The user switching source mid-measurement retires this run: its
+    // result belongs to the source it measured, never the new one.
+    if (state.selectedSource != standingSource) return false
+    if (standingSource == LyricsSourceType.ONLINE &&
+      state.onlineProvider != standingProvider
+    ) {
+      return false
+    }
+    val lyrics = state.lyrics ?: return false
+    return app.gyrolet.mpvrx.domain.lyrics.LyricsAutoSyncPolicy.fingerprint(lyrics) ==
+      fingerprint
+  }
+
+  /**
+   * Applies one automatic decision: APPLY saves the measured offset
+   * with provenance (Undo restores the previous offset exactly) and
+   * shows the badge; ALREADY_IN_SYNC changes no offset at all. Both
+   * remember the settled source and mark this exact lyrics copy
+   * verified, so later plays open in sync with no click and no decode.
+   */
+  private fun applyAutomaticAutoSyncDecision(
+    path: String,
+    source: LyricsSourceType,
+    provider: app.gyrolet.mpvrx.domain.lyrics.LyricsProvider?,
+    lyrics: app.gyrolet.mpvrx.domain.lyrics.Lyrics,
+    decision: app.gyrolet.mpvrx.domain.lyrics.LyricsAutoSyncPolicy.Decision,
+    estimate: app.gyrolet.mpvrx.domain.lyrics.LyricsOffsetEstimate?,
+    currentOffsetMs: Int,
+    previousProvenance:
+      app.gyrolet.mpvrx.repository.lyrics.LyricsAutoOffsetProvenance?,
+    chosenByUser: Boolean,
+    announce: Boolean,
+  ) {
+    lyricsRepository.rememberLyricsSource(path, source, provider, chosenByUser)
+    lyricsRepository.markLyricsAutoSyncVerified(
+      path,
+      source,
+      provider,
+      app.gyrolet.mpvrx.domain.lyrics.LyricsAutoSyncPolicy.fingerprint(lyrics),
+    )
+    if (decision.application !=
+      app.gyrolet.mpvrx.domain.lyrics.LyricsAutoSyncApplication.APPLY ||
+      estimate == null
+    ) {
+      if (announce) {
+        setAutoSyncMessage(
+          appContext.getString(
+            R.string.lyrics_auto_sync_already,
+            formatAutoSyncSeconds(
+              app.gyrolet.mpvrx.domain.lyrics.LyricsAutoSyncGate.MIN_APPLY_MS,
+            ),
+          ),
+          isError = false,
+        )
+      }
+      return
+    }
+    val appliedOffsetMs =
+      lyricsRepository.saveLyricsSyncOffset(
+        path,
+        source,
+        provider,
+        decision.newOffsetMs,
+        fromAutoSync = true,
+      )
+    val provenance =
+      app.gyrolet.mpvrx.repository.lyrics.LyricsAutoOffsetProvenance(
+        previousOffsetMs = previousProvenance?.previousOffsetMs ?: currentOffsetMs,
+        appliedOffsetMs = appliedOffsetMs,
+        singingDelayMs = estimate.offsetMs,
+      )
+    lyricsRepository.recordLyricsAutoOffset(path, source, provider, provenance)
+    val current = lyricsUiState.value
+    if (current.selectedSource == source &&
+      (source != LyricsSourceType.ONLINE || current.onlineProvider == provider)
+    ) {
+      lyricsUiState.value =
+        current.copy(
+          syncOffsetMs = appliedOffsetMs,
+          autoSyncProvenance = provenance,
+          autoSyncMessage = autoSyncedBadgeText(estimate.offsetMs),
+          autoSyncMessageIsError = false,
+        )
+      updateLyricsActiveLine()
+    }
+  }
+
+  /**
+   * One-tap Auto Sync (Phase A, no model): measure the on-screen lyrics
+   * against the local audio and correct a constant timing error.
+   *
+   * - Timed lyrics: envelope + cross-correlation measurement, then the
+   *   confidence gate decides — apply, already-in-sync (change nothing),
+   *   drift / low confidence (change nothing, say why), or a manual
+   *   offset the user dialled in (never overwritten). Applying records
+   *   provenance so the badge can show what was wrong and Undo can put
+   *   the previous offset back in one tap.
+   * - Untimed/estimated lyrics: fetch synced lyrics online, measure
+   *   them against the audio, and only then save them (see
+   *   [syncLyricsAutomatically]); if none are found, fall back to
+   *   on-device estimated timing for this session.
+   *
+   * Runs in the background; a track switch cancels the measurement so a
+   * result for the previous song can never land on the next one.
+   */
+  fun autoSyncLyrics() {
+    val state = lyricsUiState.value
+    if (state.autoSyncRunning || state.isLoading) return
+    val track = currentLyricsTrackRef()
+    val lyrics = state.lyrics?.takeIf { it.isValid() }
+    if (track == null || lyrics == null) {
+      setAutoSyncMessage(appContext.getString(R.string.lyrics_auto_sync_no_lyrics), isError = true)
+      return
+    }
+    val timed =
+      !lyrics.estimatedTiming &&
+        lyrics.timing() >= app.gyrolet.mpvrx.domain.lyrics.LyricsTiming.LINE
+    if (!timed) {
+      setAutoSyncRunning(true)
+      syncLyricsAutomatically { outcome ->
+        when (outcome) {
+          is app.gyrolet.mpvrx.repository.lyrics.LyricsAutoSyncOutcome.Applied,
+          is app.gyrolet.mpvrx.repository.lyrics.LyricsAutoSyncOutcome.AppliedSessionOnly,
+          -> {
+            setAutoSyncRunning(false)
+            setAutoSyncMessage(autoSyncOutcomeMessage(outcome), isError = false)
+          }
+          app.gyrolet.mpvrx.repository.lyrics.LyricsAutoSyncOutcome.NotFound,
+          app.gyrolet.mpvrx.repository.lyrics.LyricsAutoSyncOutcome.Unavailable,
+          app.gyrolet.mpvrx.repository.lyrics.LyricsAutoSyncOutcome.PlainOnly,
+          -> fallbackEstimatedAutoSync(track, lyrics)
+          else -> {
+            setAutoSyncRunning(false)
+            setAutoSyncMessage(autoSyncOutcomeMessage(outcome), isError = true)
+          }
+        }
+      }
+      return
+    }
+
+    val path = track.mediaUri
+    val generation = PlaybackSession.state.value.generation
+    lyricsAutoSyncJob?.cancel()
+    setAutoSyncRunning(true)
+    lyricsAutoSyncJob =
+      viewModelScope.launch {
+        try {
+          val measured = lyricsAutoSyncEngine.measure(path, lyrics)
+          if (!PlaybackSession.isCurrentGeneration(generation) ||
+            currentLyricsPath() != path ||
+            lyricsStatePath != path
+          ) {
+            return@launch
+          }
+          val current = lyricsUiState.value
+          when (measured) {
+            is app.gyrolet.mpvrx.repository.lyrics.LyricsAutoSyncMeasure.Measured -> {
+              val estimate = measured.estimate
+              val hasManualOffset =
+                current.syncOffsetMs != 0 && current.autoSyncProvenance == null
+              // Remaining-error policy: a song an earlier Auto Sync
+              // already corrected measures as delayed on its raw
+              // stamps, but with its offset in place it is in sync and
+              // must be left exactly as it is.
+              val decision =
+                app.gyrolet.mpvrx.domain.lyrics.LyricsAutoSyncPolicy.decide(
+                  estimate,
+                  current.syncOffsetMs,
+                  hasManualOffset,
+                )
+              when (decision.application) {
+                app.gyrolet.mpvrx.domain.lyrics.LyricsAutoSyncApplication.APPLY -> {
+                  val previousOffsetMs =
+                    current.autoSyncProvenance?.previousOffsetMs ?: current.syncOffsetMs
+                  val appliedOffsetMs =
+                    persistLyricsSyncOffset(decision.newOffsetMs, fromAutoSync = true)
+                  val provenance =
+                    app.gyrolet.mpvrx.repository.lyrics.LyricsAutoOffsetProvenance(
+                      previousOffsetMs = previousOffsetMs,
+                      appliedOffsetMs = appliedOffsetMs,
+                      singingDelayMs = estimate.offsetMs,
+                    )
+                  lyricsRepository.recordLyricsAutoOffset(
+                    path,
+                    current.selectedSource,
+                    current.onlineProvider,
+                    provenance,
+                  )
+                  lyricsRepository.rememberLyricsSource(
+                    path,
+                    current.selectedSource,
+                    current.onlineProvider,
+                    chosenByUser = current.sourceChosenByUser,
+                  )
+                  lyricsRepository.markLyricsAutoSyncVerified(
+                    path,
+                    current.selectedSource,
+                    current.onlineProvider,
+                    app.gyrolet.mpvrx.domain.lyrics.LyricsAutoSyncPolicy
+                      .fingerprint(lyrics),
+                  )
+                  lyricsUiState.value =
+                    current.copy(
+                      syncOffsetMs = appliedOffsetMs,
+                      autoSyncProvenance = provenance,
+                      autoSyncRunning = false,
+                      autoSyncMessage = autoSyncedBadgeText(estimate.offsetMs),
+                      autoSyncMessageIsError = false,
+                    )
+                  updateLyricsActiveLine()
+                }
+                app.gyrolet.mpvrx.domain.lyrics.LyricsAutoSyncApplication.ALREADY_IN_SYNC -> {
+                  // In sync with the current offset in place (a perfect
+                  // song, or one already corrected): change no offset.
+                  // Remember the settled source and mark this copy
+                  // verified so later plays need no click or decode.
+                  lyricsRepository.rememberLyricsSource(
+                    path,
+                    current.selectedSource,
+                    current.onlineProvider,
+                    chosenByUser = current.sourceChosenByUser,
+                  )
+                  lyricsRepository.markLyricsAutoSyncVerified(
+                    path,
+                    current.selectedSource,
+                    current.onlineProvider,
+                    app.gyrolet.mpvrx.domain.lyrics.LyricsAutoSyncPolicy
+                      .fingerprint(lyrics),
+                  )
+                  setAutoSyncMessage(
+                    appContext.getString(
+                      R.string.lyrics_auto_sync_already,
+                      formatAutoSyncSeconds(
+                        app.gyrolet.mpvrx.domain.lyrics.LyricsAutoSyncGate.MIN_APPLY_MS,
+                      ),
+                    ),
+                    isError = false,
+                  )
+                }
+                app.gyrolet.mpvrx.domain.lyrics.LyricsAutoSyncApplication.DRIFT ->
+                  setAutoSyncMessage(
+                    appContext.getString(R.string.lyrics_auto_sync_drift),
+                    isError = true,
+                  )
+                app.gyrolet.mpvrx.domain.lyrics.LyricsAutoSyncApplication.MANUAL_OFFSET_KEPT ->
+                  setAutoSyncMessage(
+                    appContext.getString(R.string.lyrics_auto_sync_manual_kept),
+                    isError = false,
+                  )
+                app.gyrolet.mpvrx.domain.lyrics.LyricsAutoSyncApplication.LOW_CONFIDENCE,
+                app.gyrolet.mpvrx.domain.lyrics.LyricsAutoSyncApplication.INSUFFICIENT_DATA,
+                ->
+                  setAutoSyncMessage(
+                    appContext.getString(R.string.lyrics_auto_sync_low_confidence),
+                    isError = true,
+                  )
+              }
+            }
+            app.gyrolet.mpvrx.repository.lyrics.LyricsAutoSyncMeasure.NotLocalFile ->
+              setAutoSyncMessage(
+                appContext.getString(R.string.lyrics_auto_sync_not_local),
+                isError = true,
+              )
+            app.gyrolet.mpvrx.repository.lyrics.LyricsAutoSyncMeasure.DecodeFailed ->
+              setAutoSyncMessage(
+                appContext.getString(R.string.lyrics_auto_sync_decode_failed),
+                isError = true,
+              )
+            app.gyrolet.mpvrx.repository.lyrics.LyricsAutoSyncMeasure.InsufficientLines ->
+              setAutoSyncMessage(
+                appContext.getString(R.string.lyrics_auto_sync_no_lyrics),
+                isError = true,
+              )
+          }
+        } finally {
+          if (lyricsUiState.value.autoSyncRunning &&
+            currentLyricsPath() == path &&
+            lyricsStatePath == path
+          ) {
+            setAutoSyncRunning(false)
+          }
+        }
+      }
+  }
+
+  /**
+   * No synced lyrics online for untimed embedded text: estimate the
+   * timing from the audio itself (envelope aligner) for this session.
+   * Estimated timing is never saved as if it were exact sync.
+   */
+  private fun fallbackEstimatedAutoSync(
+    track: app.gyrolet.mpvrx.repository.lyrics.LyricsTrackRef,
+    plain: app.gyrolet.mpvrx.domain.lyrics.Lyrics,
+  ) {
+    val generation = PlaybackSession.state.value.generation
+    lyricsAutoSyncJob?.cancel()
+    lyricsAutoSyncJob =
+      viewModelScope.launch {
+        setAutoSyncRunning(true)
+        try {
+          val aligned = lyricsAutoSyncEngine.align(track, plain)
+          if (!PlaybackSession.isCurrentGeneration(generation) ||
+            currentLyricsPath() != track.mediaUri ||
+            lyricsStatePath != track.mediaUri
+          ) {
+            return@launch
+          }
+          if (aligned != null && aligned.synced.orEmpty().size >= 2) {
+            val current = lyricsUiState.value
+            lyricsUiState.value =
+              current.copy(
+                lyrics = aligned,
+                originalLyrics = aligned,
+                activeLineIndex =
+                  activeLineIndexAtCurrentPosition(aligned.synced, current.syncOffsetMs),
+              )
+            setAutoSyncMessage(
+              appContext.getString(R.string.lyrics_auto_sync_estimated_applied),
+              isError = false,
+            )
+          } else {
+            setAutoSyncMessage(
+              appContext.getString(
+                if (
+                  app.gyrolet.mpvrx.repository.lyrics.LyricsAutoSyncEngine
+                    .isLocalMedia(track.mediaUri)
+                ) {
+                  R.string.lyrics_auto_sync_low_confidence
+                } else {
+                  R.string.lyrics_auto_sync_not_local
+                },
+              ),
+              isError = true,
+            )
+          }
+        } finally {
+          setAutoSyncRunning(false)
+        }
+      }
+  }
+
+  /**
+   * Applies Smart Align estimated timing for this session only. Returns
+   * false when the track moved on; estimated timing is never saved as
+   * exact sync.
+   */
+  fun applySmartAlignedLyrics(
+    aligned: app.gyrolet.mpvrx.domain.lyrics.Lyrics,
+  ): Boolean {
+    val path = lyricsStatePath ?: return false
+    if (currentLyricsPath() != path || aligned.synced.orEmpty().size < 2) return false
+    val current = lyricsUiState.value
+    lyricsUiState.value =
+      current.copy(
+        lyrics = aligned,
+        originalLyrics = aligned,
+        activeLineIndex = activeLineIndexAtCurrentPosition(aligned.synced, current.syncOffsetMs),
+      )
+    return true
+  }
+
+  /** One-tap Undo for an Auto Sync offset: the previous offset comes back exactly. */
+  fun undoAutoSyncLyrics() {
+    val state = lyricsUiState.value
+    val provenance = state.autoSyncProvenance ?: return
+    // The verified marker for this lyrics copy deliberately stays:
+    // automatic Auto Sync must not re-apply the offset the user just
+    // undid on the next play. A manual Auto Sync tap can still
+    // measure again whenever the user asks.
+    val restored = persistLyricsSyncOffset(provenance.previousOffsetMs)
+    lyricsUiState.value =
+      state.copy(
+        syncOffsetMs = restored,
+        autoSyncProvenance = null,
+        autoSyncMessage = appContext.getString(R.string.lyrics_auto_sync_undone),
+        autoSyncMessageIsError = false,
+      )
+    updateLyricsActiveLine()
+  }
+
+  fun dismissAutoSyncMessage() {
+    if (lyricsUiState.value.autoSyncMessage != null) {
+      lyricsUiState.value = lyricsUiState.value.copy(autoSyncMessage = null)
+    }
+  }
+
+  private fun setAutoSyncRunning(running: Boolean) {
+    if (lyricsUiState.value.autoSyncRunning != running) {
+      lyricsUiState.value = lyricsUiState.value.copy(autoSyncRunning = running)
+    }
+  }
+
+  private fun setAutoSyncMessage(
+    message: String,
+    isError: Boolean,
+  ) {
+    lyricsUiState.value =
+      lyricsUiState.value.copy(
+        autoSyncRunning = false,
+        autoSyncMessage = message,
+        autoSyncMessageIsError = isError,
+      )
+  }
+
+  /** "Auto-synced · lyrics were 1.2s ahead/behind the singing" for a measured delay. */
+  fun autoSyncedBadgeText(singingDelayMs: Int): String =
+    appContext.getString(
+      if (singingDelayMs >= 0) {
+        R.string.lyrics_auto_sync_badge_ahead
+      } else {
+        R.string.lyrics_auto_sync_badge_behind
+      },
+      formatAutoSyncSeconds(kotlin.math.abs(singingDelayMs)),
+    )
+
+  private fun formatAutoSyncSeconds(ms: Int): String =
+    String.format(Locale.US, "%.1f", ms / 1000f)
+
+  private fun autoSyncOutcomeMessage(
+    outcome: app.gyrolet.mpvrx.repository.lyrics.LyricsAutoSyncOutcome,
+  ): String =
+    when (outcome) {
+      is app.gyrolet.mpvrx.repository.lyrics.LyricsAutoSyncOutcome.Applied ->
+        appContext.getString(
+          when {
+            outcome.manualOffsetKept -> R.string.lyrics_auto_sync_applied_manual
+            outcome.alreadyInSync -> R.string.lyrics_auto_sync_applied_already
+            else -> R.string.lyrics_auto_sync_applied_measured
+          },
+          outcome.timedLineCount,
+          outcome.sourceLabel,
+        )
+      is app.gyrolet.mpvrx.repository.lyrics.LyricsAutoSyncOutcome.AppliedSessionOnly ->
+        appContext.getString(
+          R.string.lyrics_auto_sync_session_only,
+          outcome.timedLineCount,
+          outcome.sourceLabel,
+        )
+      is app.gyrolet.mpvrx.repository.lyrics.LyricsAutoSyncOutcome.DurationMismatch ->
+        appContext.getString(R.string.lyrics_auto_sync_mismatch_short)
+      app.gyrolet.mpvrx.repository.lyrics.LyricsAutoSyncOutcome.PlainOnly ->
+        appContext.getString(R.string.lyrics_auto_sync_plain_only)
+      app.gyrolet.mpvrx.repository.lyrics.LyricsAutoSyncOutcome.NotFound ->
+        appContext.getString(R.string.lyrics_auto_sync_not_found)
+      app.gyrolet.mpvrx.repository.lyrics.LyricsAutoSyncOutcome.Unavailable ->
+        appContext.getString(R.string.lyrics_auto_sync_unavailable)
+      app.gyrolet.mpvrx.repository.lyrics.LyricsAutoSyncOutcome.NoTrack ->
+        appContext.getString(R.string.lyrics_auto_sync_no_track)
+      app.gyrolet.mpvrx.repository.lyrics.LyricsAutoSyncOutcome.SaveFailed ->
+        appContext.getString(R.string.lyrics_auto_sync_save_failed)
+    }
+
+  /**
+   * One-tap "Sync automatically" for songs whose embedded lyrics have
+   * no timestamps: fetch synced lyrics from LRCLIB with the duration
+   * gate, measure them against the local audio, and only then save
+   * them per-song for offline use.
+   *
+   * - Fetched timing is never saved unmeasured: a confident measurement
+   *   saves the copy with its correcting offset (or as already-in-sync,
+   *   or keeping a manual offset untouched); an unverifiable one is
+   *   applied for this session only and reported as such.
+   * - A duration-mismatched LRCLIB record is never applied or saved
+   *   blindly; it comes back as
+   *   [app.gyrolet.mpvrx.repository.lyrics.LyricsAutoSyncOutcome.DurationMismatch]
+   *   for the warning badge + explicit Apply ([applyAutoSyncCandidate]),
+   *   which still measures before saving.
+   * - Every failure keeps the current lyrics untouched.
+   */
+  fun syncLyricsAutomatically(
+    onOutcome: (app.gyrolet.mpvrx.repository.lyrics.LyricsAutoSyncOutcome) -> Unit,
+  ) {
+    val track = currentLyricsTrackRef()
+    if (track == null) {
+      onOutcome(app.gyrolet.mpvrx.repository.lyrics.LyricsAutoSyncOutcome.NoTrack)
+      return
+    }
+    val state = lyricsUiState.value
+    val onlineSynced =
+      state.onlineLyrics?.takeIf {
+        it.isValid() && it.timing() >= app.gyrolet.mpvrx.domain.lyrics.LyricsTiming.LINE
+      }
+    lyricsAutoSyncJob?.cancel()
+    setAutoSyncRunning(true)
+    lyricsAutoSyncJob =
+      viewModelScope.launch {
+        try {
+          if (onlineSynced != null) {
+            onOutcome(
+              measureAndPersistAutoSyncedLyrics(
+                track.mediaUri,
+                onlineSynced,
+                state.onlineProvider?.label ?: "Online",
+              ),
+            )
+            return@launch
+          }
+          val fetched =
+            lrclibClient.fetch(track.title, track.artist, track.album, track.durationSeconds)
+          when (fetched) {
+            is app.gyrolet.mpvrx.data.lyrics.LrclibClient.FetchResult.UseCache ->
+              onOutcome(app.gyrolet.mpvrx.repository.lyrics.LyricsAutoSyncOutcome.Unavailable)
+            is app.gyrolet.mpvrx.data.lyrics.LrclibClient.FetchResult.Found -> {
+              val parsed =
+                kotlinx.coroutines.withContext(Dispatchers.Default) {
+                  app.gyrolet.mpvrx.utils.media.LyricsUtils.parseLyrics(
+                    fetched.record.syncedLyrics ?: fetched.record.plainLyrics.orEmpty(),
+                    sourceType = LyricsSourceType.ONLINE,
+                  )
+                }
+              when {
+                !parsed.isValid() ->
+                  onOutcome(app.gyrolet.mpvrx.repository.lyrics.LyricsAutoSyncOutcome.NotFound)
+                parsed.timing() < app.gyrolet.mpvrx.domain.lyrics.LyricsTiming.LINE ->
+                  onOutcome(app.gyrolet.mpvrx.repository.lyrics.LyricsAutoSyncOutcome.PlainOnly)
+                !fetched.autoAcceptable ->
+                  onOutcome(
+                    app.gyrolet.mpvrx.repository.lyrics.LyricsAutoSyncOutcome.DurationMismatch(
+                      candidate =
+                        app.gyrolet.mpvrx.repository.lyrics.LyricsCandidate(
+                          source = app.gyrolet.mpvrx.repository.lyrics.LyricsSyncSource.LRCLIB,
+                          lyrics = parsed,
+                          candidateDurationSeconds = fetched.record.duration.takeIf { it > 0 },
+                          label = "LRCLIB",
+                        ),
+                      trackDurationSeconds = track.durationSeconds,
+                    ),
+                  )
+                else ->
+                  onOutcome(
+                    measureAndPersistAutoSyncedLyrics(track.mediaUri, parsed, "LRCLIB"),
+                  )
+              }
+            }
+          }
+        } finally {
+          setAutoSyncRunning(false)
+        }
+      }
+  }
+
+  /**
+   * Explicit Apply for a duration-mismatched candidate the user was
+   * warned about. The user's tap chooses these lyrics, but their timing
+   * is still measured before anything is saved permanently.
+   */
+  fun applyAutoSyncCandidate(
+    candidate: app.gyrolet.mpvrx.repository.lyrics.LyricsCandidate,
+    onOutcome: (app.gyrolet.mpvrx.repository.lyrics.LyricsAutoSyncOutcome) -> Unit,
+  ) {
+    val path = lyricsStatePath ?: currentLyricsPath()
+    if (path.isNullOrBlank()) {
+      onOutcome(app.gyrolet.mpvrx.repository.lyrics.LyricsAutoSyncOutcome.NoTrack)
+      return
+    }
+    lyricsAutoSyncJob?.cancel()
+    setAutoSyncRunning(true)
+    lyricsAutoSyncJob =
+      viewModelScope.launch {
+        try {
+          onOutcome(measureAndPersistAutoSyncedLyrics(path, candidate.lyrics, candidate.label))
+        } finally {
+          setAutoSyncRunning(false)
+        }
+      }
+  }
+
+  /**
+   * Measures fetched synced [lyrics] against the local audio and saves
+   * them as the song's auto-synced copy only when the timing checks
+   * out. Unverifiable timing is applied for this session only — the old
+   * save-first path made wrong timing permanent, which is exactly what
+   * this closes.
+   */
+  private suspend fun measureAndPersistAutoSyncedLyrics(
+    path: String,
+    lyrics: app.gyrolet.mpvrx.domain.lyrics.Lyrics,
+    sourceLabel: String,
+  ): app.gyrolet.mpvrx.repository.lyrics.LyricsAutoSyncOutcome {
+    val timedLineCount = lyrics.synced.orEmpty().count { it.line.isNotBlank() }
+    fun sessionOnly(
+      reason: app.gyrolet.mpvrx.repository.lyrics.LyricsAutoSyncSessionReason,
+    ): app.gyrolet.mpvrx.repository.lyrics.LyricsAutoSyncOutcome {
+      if (currentLyricsPath() == path && lyricsStatePath == path) {
+        applySavedLyricsToState(
+          path,
+          lyrics.copy(
+            areFromRemote = false,
+            sourceType = LyricsSourceType.LOCAL,
+          ),
+          LyricsSourceType.LOCAL,
+          imported = false,
+          savedCopy = false,
+        )
+      }
+      return app.gyrolet.mpvrx.repository.lyrics.LyricsAutoSyncOutcome.AppliedSessionOnly(
+        timedLineCount = timedLineCount,
+        sourceLabel = sourceLabel,
+        reason = reason,
+      )
+    }
+
+    val measured = lyricsAutoSyncEngine.measure(path, lyrics)
+    val estimate =
+      when (measured) {
+        is app.gyrolet.mpvrx.repository.lyrics.LyricsAutoSyncMeasure.Measured ->
+          measured.estimate
+        app.gyrolet.mpvrx.repository.lyrics.LyricsAutoSyncMeasure.NotLocalFile ->
+          return sessionOnly(
+            app.gyrolet.mpvrx.repository.lyrics.LyricsAutoSyncSessionReason.NOT_LOCAL_FILE,
+          )
+        app.gyrolet.mpvrx.repository.lyrics.LyricsAutoSyncMeasure.DecodeFailed ->
+          return sessionOnly(
+            app.gyrolet.mpvrx.repository.lyrics.LyricsAutoSyncSessionReason.DECODE_FAILED,
+          )
+        app.gyrolet.mpvrx.repository.lyrics.LyricsAutoSyncMeasure.InsufficientLines ->
+          return sessionOnly(
+            app.gyrolet.mpvrx.repository.lyrics.LyricsAutoSyncSessionReason.LOW_CONFIDENCE,
+          )
+      }
+
+    // The saved copy lives in the LOCAL source slot; its existing offset
+    // (manual or an earlier Auto Sync's) is the one the gate protects.
+    val existingOffsetMs =
+      lyricsRepository.lyricsSyncOffset(path, LyricsSourceType.LOCAL, null)
+    val existingProvenance =
+      lyricsRepository.lyricsAutoOffsetProvenance(path, LyricsSourceType.LOCAL, null)
+    val hasManualOffset = existingOffsetMs != 0 && existingProvenance == null
+    // Remaining-error policy, as everywhere: an offset already in
+    // this slot that is doing its job reads as in sync, not as a
+    // stale correction to strip or re-apply.
+    val decision =
+      app.gyrolet.mpvrx.domain.lyrics.LyricsAutoSyncPolicy.decide(
+        estimate,
+        existingOffsetMs,
+        hasManualOffset,
+      )
+    when (decision.application) {
+      app.gyrolet.mpvrx.domain.lyrics.LyricsAutoSyncApplication.DRIFT ->
+        return sessionOnly(
+          app.gyrolet.mpvrx.repository.lyrics.LyricsAutoSyncSessionReason.DRIFT,
+        )
+      app.gyrolet.mpvrx.domain.lyrics.LyricsAutoSyncApplication.LOW_CONFIDENCE,
+      app.gyrolet.mpvrx.domain.lyrics.LyricsAutoSyncApplication.INSUFFICIENT_DATA,
+      ->
+        return sessionOnly(
+          app.gyrolet.mpvrx.repository.lyrics.LyricsAutoSyncSessionReason.LOW_CONFIDENCE,
+        )
+      else -> Unit
+    }
+
+    val saved =
+      lyrics.copy(
+        areFromRemote = false,
+        sourceType = LyricsSourceType.LOCAL,
+      )
+    try {
+      lyricsRepository.saveAutoSyncedLyrics(path, saved)
+    } catch (error: java.io.IOException) {
+      Log.e(TAG, "Unable to save auto-synced lyrics.", error)
+      return app.gyrolet.mpvrx.repository.lyrics.LyricsAutoSyncOutcome.SaveFailed
+    }
+    // Verified copy + settled source: later plays open on this saved
+    // synced copy with its offset, no click and no re-measurement.
+    lyricsRepository.markLyricsAutoSyncVerified(
+      path,
+      LyricsSourceType.LOCAL,
+      null,
+      app.gyrolet.mpvrx.domain.lyrics.LyricsAutoSyncPolicy.fingerprint(saved),
+    )
+    when (decision.application) {
+      app.gyrolet.mpvrx.domain.lyrics.LyricsAutoSyncApplication.APPLY -> {
+        val appliedOffsetMs =
+          lyricsRepository.saveLyricsSyncOffset(
+            path,
+            LyricsSourceType.LOCAL,
+            null,
+            decision.newOffsetMs,
+            fromAutoSync = true,
+          )
+        lyricsRepository.recordLyricsAutoOffset(
+          path,
+          LyricsSourceType.LOCAL,
+          null,
+          app.gyrolet.mpvrx.repository.lyrics.LyricsAutoOffsetProvenance(
+            previousOffsetMs = existingProvenance?.previousOffsetMs ?: existingOffsetMs,
+            appliedOffsetMs = appliedOffsetMs,
+            singingDelayMs = estimate.offsetMs,
+          ),
+        )
+      }
+      app.gyrolet.mpvrx.domain.lyrics.LyricsAutoSyncApplication.ALREADY_IN_SYNC -> {
+        // In sync with the offset already in this slot: keep it
+        // exactly. Stripping it would break a corrected song.
+      }
+      else -> Unit // MANUAL_OFFSET_KEPT: the user's offset stays exactly as set.
+    }
+    if (currentLyricsPath() == path && lyricsStatePath == path) {
+      applySavedLyricsToState(path, saved, LyricsSourceType.LOCAL, imported = false)
+    }
+    return app.gyrolet.mpvrx.repository.lyrics.LyricsAutoSyncOutcome.Applied(
+      timedLineCount = timedLineCount,
+      sourceLabel = sourceLabel,
+      measuredDelayMs = estimate.offsetMs,
+      alreadyInSync =
+        decision.application ==
+          app.gyrolet.mpvrx.domain.lyrics.LyricsAutoSyncApplication.ALREADY_IN_SYNC,
+      manualOffsetKept =
+        decision.application ==
+          app.gyrolet.mpvrx.domain.lyrics.LyricsAutoSyncApplication.MANUAL_OFFSET_KEPT,
+    )
+  }
+
+  /**
+   * Makes a just-saved per-song copy the lyrics on screen right away:
+   * highlight/scroll follow it from the current position, no restart
+   * and no reload. In-flight loads for the old lyrics are cancelled so
+   * they cannot land afterwards and overwrite the saved copy.
+   */
+  private fun applySavedLyricsToState(
+    path: String,
+    lyrics: app.gyrolet.mpvrx.domain.lyrics.Lyrics,
+    sourceType: LyricsSourceType,
+    imported: Boolean,
+    savedCopy: Boolean = true,
+  ) {
+    lyricsLoadJob?.cancel()
+    lyricsTranslateJob?.cancel()
+    lastLyricsLoadRequest = null
+    val restoredOffsetMs = lyricsRepository.lyricsSyncOffset(path, sourceType, null)
+    val current = lyricsUiState.value
+    lyricsUiState.value =
+      current.copy(
+        isLoading = false,
+        isTranslating = false,
+        isTranslationActive = false,
+        lyrics = lyrics,
+        originalLyrics = lyrics,
+        // Session-only lyrics never become the song's saved/embedded
+        // copy on screen either: the untimed original stays the truth
+        // until a measured copy is actually saved.
+        embeddedLyrics = if (savedCopy) lyrics else current.embeddedLyrics,
+        selectedSource = sourceType,
+        availableSources =
+          (current.availableSources.filter { it == LyricsSourceType.ONLINE } + sourceType).distinct(),
+        activeLineIndex = activeLineIndexAtCurrentPosition(lyrics.synced, restoredOffsetMs),
+        syncOffsetMs = restoredOffsetMs,
+        autoSyncProvenance =
+          lyricsRepository.lyricsAutoOffsetProvenance(path, sourceType, null),
+        errorMessage = null,
+        hasSavedEdits = if (savedCopy) false else current.hasSavedEdits,
+        hasImportedLyrics = if (savedCopy) imported else current.hasImportedLyrics,
+        hasAutoSyncedLyrics = if (savedCopy) !imported else current.hasAutoSyncedLyrics,
+        // Imported by hand = the user's source; auto-synced/session
+        // copies were settled by measurement, not by a hand pick.
+        sourceChosenByUser = if (savedCopy) imported else current.sourceChosenByUser,
+      )
+  }
+
   /** Clamps and saves [offsetMs] for the track+source on screen; returns the stored value. */
-  private fun persistLyricsSyncOffset(offsetMs: Int): Int {
+  private fun persistLyricsSyncOffset(
+    offsetMs: Int,
+    fromAutoSync: Boolean = false,
+  ): Int {
     val state = lyricsUiState.value
     val path = lyricsStatePath ?: currentLyricsPath()
     // Nothing loaded yet means no source to key the offset to; clamp only.
     val keyPath = if (state.lyrics == null) "" else path.orEmpty()
-    return lyricsRepository.saveLyricsSyncOffset(keyPath, state.selectedSource, state.onlineProvider, offsetMs)
+    return lyricsRepository.saveLyricsSyncOffset(
+      keyPath,
+      state.selectedSource,
+      state.onlineProvider,
+      offsetMs,
+      fromAutoSync,
+    )
   }
 
   fun updateLyricsActiveLine() {
@@ -3000,6 +4285,9 @@ class PlayerViewModel(
         .collectLatest {
           lyricsLoadJob?.cancel()
           lyricsTranslateJob?.cancel()
+          // Automatic/manual Auto Sync measurement belongs to the old
+          // track: cancel it so it can never land on the next song.
+          lyricsAutoSyncJob?.cancel()
           lastLyricsLoadRequest = null
           lyricsStatePath = null
           lyricsStateGeneration = 0L
@@ -3095,7 +4383,7 @@ class PlayerViewModel(
             paused == true -> 1000L // Reduce polling frequency when paused to conserve CPU/battery
             // 100 ms is below the threshold where seek-bar motion reads as stepped, while halving
             // the JNI reads and state emissions a 50 ms loop caused while controls are visible.
-            seekBarVisibleForPolling || controlsVisibleForPolling -> 100L
+            seekBarVisibleForPolling || controlsVisibleForPolling || lyricsVisibleCount > 0 -> 100L
             else -> 500L
           }
         delay(intervalMs)
@@ -3794,6 +5082,8 @@ class PlayerViewModel(
     lyricsLoadJob = null
     lyricsTranslateJob?.cancel()
     lyricsTranslateJob = null
+    lyricsAutoSyncJob?.cancel()
+    lyricsAutoSyncJob = null
     lastLyricsLoadRequest = null
     lyricsStatePath = null
     lyricsUiState.value = LyricsUiState()
@@ -4383,6 +5673,7 @@ class PlayerViewModel(
 
   private companion object {
     const val TAG = "PlayerViewModel"
+    const val MAX_AUTO_SYNC_ATTEMPTED_KEYS = 256
     const val AUTO_SHOW_SKIP_CHIP_DURATION = 10.0
     const val CHAPTER_SEEK_LANDING_TOLERANCE_SECONDS = 0.25f
 

@@ -45,6 +45,7 @@ class MPVPipHelper(
   private val isAudioPlayer: () -> Boolean = { false },
   private val isVideoLoaded: () -> Boolean = { false },
   private val allowAutoEnter: () -> Boolean = { true },
+  private val isPlaying: () -> Boolean = { true },
 ) : KoinComponent {
   constructor(
     activity: AppCompatActivity,
@@ -52,7 +53,8 @@ class MPVPipHelper(
     isAudioPlayer: () -> Boolean = { false },
     isVideoLoaded: () -> Boolean = { false },
     allowAutoEnter: () -> Boolean = { true },
-  ) : this(activity, { mpvView }, isAudioPlayer, isVideoLoaded, allowAutoEnter)
+    isPlaying: () -> Boolean = { true },
+  ) : this(activity, { mpvView }, isAudioPlayer, isVideoLoaded, allowAutoEnter, isPlaying)
 
   private val playerPreferences: PlayerPreferences by inject()
   private var pipReceiver: BroadcastReceiver? = null
@@ -129,8 +131,17 @@ class MPVPipHelper(
         }
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+          // Auto-enter is navigation (Home/Back gesture), so it follows the playing rule:
+          // a paused video must not shrink into PiP. The params are refreshed on every
+          // pause/play change, so this never carries a stale "was playing" state into a
+          // later gesture. The explicit PiP button goes through enterPipMode() instead
+          // and is not gated here.
           val autoPipAllowed =
-            allowAutoEnter() && playerPreferences.autoPiPOnNavigation.get() && !isAudioPlayer() && isVideoLoaded()
+            allowAutoEnter() &&
+              playerPreferences.autoPiPOnNavigation.get() &&
+              !isAudioPlayer() &&
+              isVideoLoaded() &&
+              isPlaying()
           setAutoEnterEnabled(autoPipAllowed)
           // Video surfaces can resize continuously, so let Android morph the
           // full-screen frame into and out of PiP instead of cross-fading it.
@@ -144,38 +155,52 @@ class MPVPipHelper(
         setActions(createPipActions())
       }.build()
 
-  private fun getVideoAspectRatio(): Rational? {
-    val playback = PlaybackSession.state.value
-    if (
-      activity.isFinishing ||
-      activity.isDestroyed ||
-      isAudioPlayer() ||
-      !isVideoLoaded() ||
-      !playback.surfaceAttached ||
-      playback.phase !in setOf(PlaybackPhase.READY, PlaybackPhase.BACKGROUND)
-    ) {
-      return null
-    }
+  /**
+   * Last aspect ratio that was read from a real video. Params without an aspect ratio make
+   * Android fall back to a default window shape, which letterboxes the picture between large
+   * black bars, so once a ratio is known it is kept across the moments the live one cannot
+   * be read: the video output detaching, the next file still loading, or a params refresh
+   * that lands before the new file reports its dimensions.
+   */
+  private var lastKnownAspectRatio: Rational? = null
 
-    // video-out-params/dw and dh are valid mpv properties, but they disappear as soon as the
-    // video output is detached. Prefer the already-observed source metadata so PiP layout
-    // updates during exit/foreground transitions never poll an unavailable VO property.
-    val width = PlaybackSession.propInt["video-params/w"].value ?: return null
-    val height = PlaybackSession.propInt["video-params/h"].value ?: return null
+  private fun getVideoAspectRatio(): Rational? {
+    if (activity.isFinishing || activity.isDestroyed || isAudioPlayer()) return null
+    val fresh = if (isVideoLoaded()) freshVideoAspectRatio() else null
+    if (fresh != null) lastKnownAspectRatio = fresh
+    return fresh ?: lastKnownAspectRatio
+  }
+
+  private fun freshVideoAspectRatio(): Rational? {
+    // video-out-params disappear as soon as the video output is detached, so gate on the
+    // already-observed source dimensions (container width/height before the first decoded
+    // frame) instead of trusting the geometry fallback blindly.
+    val width =
+      PlaybackSession.propInt["video-params/w"].value
+        ?: PlaybackSession.getPropertyInt("width")
+        ?: return null
+    val height =
+      PlaybackSession.propInt["video-params/h"].value
+        ?: PlaybackSession.getPropertyInt("height")
+        ?: return null
     if (width <= 0 || height <= 0) return null
 
-    val sourceAspect =
-      PlaybackSession.propDouble["video-params/aspect"]
-        .value
-        ?.takeIf { it.isFinite() && it > 0.0 }
-        ?: (width.toDouble() / height.toDouble())
-    val rotation = (PlaybackSession.getPropertyInt("video-params/rotate") ?: 0).mod(360)
-    val displayedAspect = if (rotation == 90 || rotation == 270) 1.0 / sourceAspect else sourceAspect
-    if (!displayedAspect.isFinite() || displayedAspect !in 0.5..2.39) return null
+    // The effective display aspect is what is actually on screen: post-crop, pixel aspect
+    // and rotation included, so the PiP window hugs the picture instead of the raw stored
+    // frame. Clamp into Android's accepted range rather than dropping the ratio for very
+    // tall or very wide videos (a 9:19.5 portrait video is below the old 0.5 floor).
+    val displayedAspect =
+      VideoAspectGeometry.currentEffectiveDisplayAspect()
+        ?: run {
+          val rotation = (PlaybackSession.getPropertyInt("video-params/rotate") ?: 0).mod(360)
+          val storedAspect = width.toDouble() / height.toDouble()
+          if (rotation == 90 || rotation == 270) 1.0 / storedAspect else storedAspect
+        }
+    val windowAspect = PlayerLifecyclePolicy.pipWindowAspect(displayedAspect) ?: return null
 
     // Android accepts integer Rational only; retaining 1/10000 aspect precision avoids
     // passing distorted ratios to PiP for anamorphic or rotated content.
-    return Rational((displayedAspect * 10_000).toInt().coerceAtLeast(1), 10_000)
+    return Rational((windowAspect * 10_000).toInt().coerceAtLeast(1), 10_000)
   }
 
   private fun calculateSourceRect(aspectRatio: Rational): Rect? {

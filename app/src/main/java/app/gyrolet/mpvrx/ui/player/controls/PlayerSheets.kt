@@ -666,6 +666,8 @@ private fun PlayerSheetContent(
         onEnterSettingsPanel =
           if (!isTelevision && !isAudioOnly) ({ onOpenPanel(Panels.PlayerSettings) }) else null,
         onEnterEqualizerSheet = { onShowSheet(Sheets.Equalizer) },
+        onEnterProgressStyleSheet =
+          if (!isAudioOnly) ({ onShowSheet(Sheets.VideoProgressStyle) }) else null,
         anime4KUiState = anime4KUiState,
         onAnime4KModeSelected = viewModel::selectAnime4KMode,
         filtersEnabled = MpvConfigOverride.VIDEO_FILTERS.optionNames.any { it !in configOwnedOptions },
@@ -690,6 +692,17 @@ private fun PlayerSheetContent(
             app.gyrolet.mpvrx.ui.preferences.PluginRequestSurface(includeNavigation = false)
           }
         },
+      )
+    }
+
+    Sheets.VideoProgressStyle -> {
+      val appearancePreferences =
+        koinInject<app.gyrolet.mpvrx.preferences.AppearancePreferences>()
+      val videoProgressStyle by appearancePreferences.videoProgressStyle.collectAsState()
+      app.gyrolet.mpvrx.ui.player.controls.components.VideoProgressStyleSheet(
+        selectedStyle = videoProgressStyle,
+        onSelectStyle = { style -> appearancePreferences.videoProgressStyle.set(style) },
+        onDismissRequest = onDismissRequest,
       )
     }
 
@@ -1200,7 +1213,13 @@ private fun ChaptersSheetWithBookmarks(
             }) { androidx.compose.material3.Text(if (replay == null) "Replay current line" else "Stop replay") }
           }
           // Only player.chapters-slot actions render here; player.more /
-          // player.panel actions live in the More sheet.
+          // player.panel actions live in the More sheet. Tagged so the
+          // Developer Mode inspector identifies this slot on tap.
+          androidx.compose.foundation.layout.Box(
+            androidx.compose.ui.Modifier.extensionPoint(
+              BundleActions.SLOT_PLAYER_CHAPTERS,
+            ),
+          )
           PluginBundleActionButtons(
             viewModel = viewModel,
             slots = setOf(BundleActions.SLOT_PLAYER_CHAPTERS),

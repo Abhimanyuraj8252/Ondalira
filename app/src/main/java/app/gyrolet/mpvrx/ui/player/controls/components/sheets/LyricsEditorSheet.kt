@@ -5,6 +5,7 @@
 package app.gyrolet.mpvrx.ui.player.controls.components.sheets
 
 import app.gyrolet.mpvrx.ui.theme.AppShapeScale
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -35,6 +36,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -101,6 +103,8 @@ import app.gyrolet.mpvrx.ui.theme.animatedConnectedContainerColor
 import app.gyrolet.mpvrx.ui.theme.appPressFeedback
 import app.gyrolet.mpvrx.ui.theme.fontFamilyForText
 import app.gyrolet.mpvrx.ui.theme.rememberConnectedShape
+import androidx.compose.runtime.mutableStateListOf
+import app.gyrolet.mpvrx.repository.lyrics.LyricsSyncMath
 import app.gyrolet.mpvrx.utils.media.LyricsExporter
 import app.gyrolet.mpvrx.utils.media.LyricsUtils
 import kotlinx.coroutines.launch
@@ -115,6 +119,7 @@ fun LyricsEditAction(
   modifier: Modifier = Modifier,
   connectedIndex: Int? = null,
   connectedCount: Int = 1,
+  connectedLayout: ConnectedLayout = ConnectedLayout.Vertical,
 ) {
   val state by viewModel.lyricsUiState.collectAsState()
   val editState by viewModel.lyricsEditUiState.collectAsState()
@@ -139,14 +144,14 @@ fun LyricsEditAction(
       rememberConnectedShape(
         connectedIndex,
         connectedCount,
-        ConnectedLayout.Vertical,
+        connectedLayout,
         tokens = AppConnectedControlShapeTokens,
         pressed = pressed,
       )
     val glowStrength = if (enabled) 1f else 0.45f
     if (glassEnabled && backdrop != null) {
       val tintColor =
-        MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = if (pressed) 0.42f else 0.34f)
+        MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = if (pressed) 0.48f else 0.40f)
       Box(
         modifier =
           modifier
@@ -196,7 +201,7 @@ fun LyricsEditAction(
           contentDescription = stringResource(R.string.lyrics_editor_title),
           tint =
             if (enabled) {
-              MaterialTheme.colorScheme.onSurfaceVariant
+              MaterialTheme.colorScheme.onSurface
             } else {
               MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
             },
@@ -214,14 +219,16 @@ fun LyricsEditAction(
             selected = false,
             pressed = pressed,
             enabled = enabled,
-            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+            containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f),
           ),
         contentColor =
           if (enabled) {
-            MaterialTheme.colorScheme.onSecondaryContainer
+            MaterialTheme.colorScheme.onSurface
           } else {
             MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
           },
+        border =
+          BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f)),
         modifier = modifier.appPressFeedback(interactionSource, enabled, pressedScale = 0.95f),
       ) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -270,6 +277,10 @@ fun LyricsEditorSheet(
   var timeText by rememberSaveable { mutableStateOf("") }
   var timeError by rememberSaveable { mutableStateOf(false) }
   var optionsExpanded by remember { mutableStateOf(false) }
+  // Tap-to-Sync: undo stack of (line index, previous stamp) and the
+  // optional -0.2s reaction-latency compensation for late taps.
+  val stampUndoStack = remember(target.mediaPath) { mutableStateListOf<Pair<Int, Int?>>() }
+  var latencyCompensation by rememberSaveable(target.mediaPath) { mutableStateOf(false) }
   val editState by viewModel.lyricsEditUiState.collectAsState()
   val playback by PlaybackSession.state.collectAsStateWithLifecycle()
   val rawPosition = viewModel.precisePosition.collectAsStateWithLifecycle()
@@ -742,6 +753,32 @@ fun LyricsEditorSheet(
         }
         Row(
           modifier = Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.SpaceBetween,
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          TextButton(
+            enabled = stampUndoStack.isNotEmpty() && !editState.isSaving,
+            onClick = {
+              val (index, previousTime) = stampUndoStack.removeAt(stampUndoStack.lastIndex)
+              viewModel.lyricsEditDraft.update { it.setTime(index, previousTime) }
+              selected = index
+              validationError = null
+            },
+          ) { Text("Undo stamp") }
+          Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+              "-0.2s tap latency",
+              style = MaterialTheme.typography.labelMedium,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Switch(
+              checked = latencyCompensation,
+              onCheckedChange = { latencyCompensation = it },
+            )
+          }
+        }
+        Row(
+          modifier = Modifier.fillMaxWidth(),
           horizontalArrangement = Arrangement.spacedBy(AppConnectedControlShapeTokens.spacing),
           verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -780,13 +817,21 @@ fun LyricsEditorSheet(
             enabled = canTime,
             onClick = {
               if (viewModel.isLyricsEditTrackCurrent(target)) {
-                val time = ((positionMs.value + 5) / 10 * 10).coerceIn(0, Int.MAX_VALUE.toLong()).toInt()
+                // Tap-to-Sync stamps the exact current position (minus
+                // the optional -0.2s latency compensation), never a
+                // rounded one, and remembers the previous stamp for Undo.
+                val time =
+                  LyricsSyncMath
+                    .tapStampMs(positionMs.value, latencyCompensation)
+                    .coerceAtMost(Int.MAX_VALUE.toLong())
+                    .toInt()
+                stampUndoStack.add(selected to viewModel.lyricsEditDraft.value.lines[selected].timeMs)
                 viewModel.lyricsEditDraft.update { it.setTime(selected, time) }
                 if (selected < viewModel.lyricsEditDraft.value.lines.lastIndex) selected++
                 validationError = null
               }
             },
-          ) { Text(stringResource(R.string.lyrics_editor_set_time)) }
+          ) { Text("Next Line") }
           FilledTonalButton(
             modifier = Modifier.weight(1f),
             shape =

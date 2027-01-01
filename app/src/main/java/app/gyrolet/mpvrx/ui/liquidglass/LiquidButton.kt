@@ -78,6 +78,9 @@ fun LiquidButton(
   content: @Composable RowScope.() -> Unit,
 ) {
   val reducedMotion = AppMotion.shouldReduceMotion()
+  // Demand-gated captures (e.g. the layout preview) only record while a surface
+  // samples them; player captures record unconditionally and ignore this.
+  app.gyrolet.mpvrx.presentation.components.GlassBackdropDemand(backdrop, active = backdrop != null)
   val animatePress = enabled && !reducedMotion
   val interactionSource = remember { MutableInteractionSource() }
   val animationScope = rememberCoroutineScope()

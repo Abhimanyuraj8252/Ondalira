@@ -37,7 +37,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -80,7 +79,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -461,21 +459,12 @@ fun PermissionDeniedState(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp),
           ) {
-            Surface(
-              modifier = Modifier.size(56.dp),
-              shape = AppShapeScale.largeIncreased,
-              color = OndaliraSurface.cardColor(glass = false),
-              border = OndaliraSurface.cardBorder(glass = false),
-            ) {
-              Image(
-                painter = painterResource(R.drawable.ondalira_dragon),
-                contentDescription = stringResource(R.string.app_name),
-                modifier =
-                  Modifier
-                    .fillMaxSize()
-                    .padding(5.dp),
-              )
-            }
+            // Shared logo directly on the page background — no card/box
+            // behind it, same as every other header.
+            app.gyrolet.mpvrx.presentation.components.OndaliraLogo(
+              size = 56.dp,
+              contentDescription = stringResource(R.string.app_name),
+            )
             Column(modifier = Modifier.weight(1f)) {
               Text(
                 text = stringResource(R.string.app_name),

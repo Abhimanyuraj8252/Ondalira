@@ -1,3 +1,12 @@
+/*
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as published
+ * by the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ */
+
 package app.gyrolet.mpvrx.ui.liquidglass
 
 import android.graphics.RuntimeShader
@@ -194,6 +203,12 @@ internal fun collectGlassSettings(hdrVideoOutput: Boolean): LiquidGlassSettings 
   val highlightWidth by preferences.liquidGlassHighlightWidth.collectAsState()
   val highlightBlur by preferences.liquidGlassHighlightBlur.collectAsState()
   val lowEnd = app.gyrolet.mpvrx.ui.theme.rememberLowEndDevice()
+  // Mid-range (<=6 GB class) devices are not "low end", but Auto glass at flagship
+  // strength is what made scrolling stutter on them; they get the lighter chain.
+  val constrained =
+    remember {
+      app.gyrolet.mpvrx.utils.device.DevicePerformance.isConstrained
+    }
 
   fun Float.bounded(
     default: Float,
@@ -203,19 +218,29 @@ internal fun collectGlassSettings(hdrVideoOutput: Boolean): LiquidGlassSettings 
   val modeFactor =
     when (mode) {
       app.gyrolet.mpvrx.preferences.LiquidGlassMode.Solid -> 0f
-      app.gyrolet.mpvrx.preferences.LiquidGlassMode.Balanced -> 0.72f
-      app.gyrolet.mpvrx.preferences.LiquidGlassMode.Auto -> if (lowEnd) 0.55f else 0.90f
+      app.gyrolet.mpvrx.preferences.LiquidGlassMode.Balanced -> 0.85f
+      app.gyrolet.mpvrx.preferences.LiquidGlassMode.Auto ->
+        when {
+          lowEnd -> 0.65f
+          constrained -> 0.80f
+          else -> 1f
+        }
       app.gyrolet.mpvrx.preferences.LiquidGlassMode.Full -> 1f
     }
+  // The lens pass re-samples the captured backdrop with distortion on every scroll
+  // frame behind the floating bars; on constrained (<=6 GB class) devices in Auto
+  // that is the pass that drops frames, while blur + tint + specular rim already
+  // carry the optical look. Balanced/Full are explicit user choices and keep it.
   val allowLiveRefraction =
     !hdrVideoOutput &&
       Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
       mode != app.gyrolet.mpvrx.preferences.LiquidGlassMode.Solid &&
-      !(lowEnd && mode == app.gyrolet.mpvrx.preferences.LiquidGlassMode.Auto)
+      !((lowEnd || constrained) && mode == app.gyrolet.mpvrx.preferences.LiquidGlassMode.Auto)
 
   return remember(
     mode,
     lowEnd,
+    constrained,
     opacity,
     blur,
     refractionHeight,
@@ -240,12 +265,14 @@ internal fun collectGlassSettings(hdrVideoOutput: Boolean): LiquidGlassSettings 
       depthEffect && allowLiveRefraction,
       // Restrained optical glass: avoid harsh neon chromatic fringes in Balanced/Auto.
       chromaticAberration && mode == app.gyrolet.mpvrx.preferences.LiquidGlassMode.Full && allowLiveRefraction,
-      vibrancy && mode != app.gyrolet.mpvrx.preferences.LiquidGlassMode.Solid,
+      // Vibrancy is a whole extra shader pass over the backdrop for a subtle saturation
+      // lift; only Full mode pays for it. Auto/Balanced keep the tint + blur + rim look.
+      vibrancy && mode == app.gyrolet.mpvrx.preferences.LiquidGlassMode.Full,
       saturation.bounded(1f),
       brightness.bounded(0f, -1f..1f),
       contrast.bounded(1f),
       highlightStyle,
-      highlightStrength.bounded(0.7f).coerceAtMost(1.25f),
+      (highlightStrength.bounded(0.7f) * 1.2f).coerceAtMost(1.4f),
       highlightWidth.bounded(0.7f).coerceAtMost(1.4f),
       highlightBlur.bounded(0.8f),
       allowRefraction = allowLiveRefraction,
@@ -266,7 +293,12 @@ fun BackdropEffectScope.liquidGlassEffects(
   // produce muddy, stretched-looking glass. Keep a soft blur and the surface tint instead.
   if (settings.allowRefraction) {
     if (vibrant && settings.vibrancy) vibrancy()
-    colorControls(settings.brightness, settings.contrast, settings.saturation)
+    // Default brightness/contrast/saturation are neutral, yet this used to run a full
+    // color-controls pass over every glass surface on every frame. Only pay for it
+    // when the user actually moved a slider.
+    if (settings.brightness != 0f || settings.contrast != 1f || settings.saturation != 1f) {
+      colorControls(settings.brightness, settings.contrast, settings.saturation)
+    }
   }
   if (settings.blur > 0f) blur(blurRadius * settings.blur)
   if (refractionEnabled &&
@@ -338,13 +370,25 @@ fun Modifier.connectedGlassRim(
   connectionProgress: Float = 1f,
 ): Modifier =
   drawWithCache {
-    val edge = Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.27f), Color.White.copy(alpha = 0.02f)))
-    val strokeWidth = 0.75.dp.toPx()
+    val edge =
+      Brush.verticalGradient(
+        0f to Color.White.copy(alpha = 0.85f),
+        0.4f to Color.White.copy(alpha = 0.32f),
+        1f to Color.White.copy(alpha = 0.52f),
+      )
+    val innerGlow =
+      Brush.verticalGradient(
+        0f to Color.White.copy(alpha = 0.20f),
+        0.5f to Color.Transparent,
+        1f to Color.White.copy(alpha = 0.12f),
+      )
+    val strokeWidth = 1.dp.toPx()
     val outline = shape.createOutline(size, layoutDirection, this)
     val inset = strokeWidth * connectionProgress.coerceIn(0f, 1f)
     onDrawWithContent {
       drawContent()
       clipRect(top = if (joinedAtTop) inset else 0f, bottom = size.height - if (joinedAtTop) 0f else inset) {
+        drawOutline(outline, brush = innerGlow, style = Stroke(3.dp.toPx()), alpha = strength)
         drawOutline(outline, brush = edge, style = Stroke(strokeWidth), alpha = strength)
       }
     }

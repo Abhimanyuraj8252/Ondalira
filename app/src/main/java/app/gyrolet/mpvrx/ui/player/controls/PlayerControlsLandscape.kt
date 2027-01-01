@@ -70,7 +70,6 @@ fun TopLeftPlayerControlsLandscape(
         PlayerTitlePill(
           title = mediaTitle,
           playlistInfo = viewModel.getPlaylistInfo(),
-          onOpenInfo = { onOpenSheet(Sheets.MediaInfo) },
           onOpenPlaylist = if (playlistModeEnabled) ({ onOpenSheet(Sheets.Playlist) }) else null,
           modifier =
             Modifier.layout { measurable, constraints ->

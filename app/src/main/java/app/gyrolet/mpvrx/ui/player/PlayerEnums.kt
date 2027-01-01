@@ -207,6 +207,7 @@ enum class Sheets {
   AudiobookSleepTimer,
   MediaInfo,
   AudioOutput,
+  VideoProgressStyle,
 }
 
 enum class Panels {

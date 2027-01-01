@@ -133,7 +133,6 @@ import app.gyrolet.mpvrx.preferences.GesturePreferences
 import app.gyrolet.mpvrx.preferences.PlaybackControlsPlacement
 import app.gyrolet.mpvrx.preferences.PlayerButton
 import app.gyrolet.mpvrx.preferences.PlayerPreferences
-import app.gyrolet.mpvrx.preferences.allPlayerButtons
 import app.gyrolet.mpvrx.preferences.preference.collectAsState
 import app.gyrolet.mpvrx.preferences.preference.minusAssign
 import app.gyrolet.mpvrx.preferences.preference.plusAssign
@@ -746,6 +745,8 @@ fun PlayerControls(
       PlayerButton.CURRENT_CHAPTER -> portrait || chapters.isNotEmpty()
       PlayerButton.PICTURE_IN_PICTURE,
       PlayerButton.POPUP_PLAY,
+      // The video progress-bar style only exists on the video seekbar.
+      PlayerButton.VIDEO_PROGRESS_STYLE,
       -> !isAudioOnly
       PlayerButton.SHUFFLE -> hasPlaylistSupport
       else -> true
@@ -764,17 +765,29 @@ fun PlayerControls(
     }
   val portraitHasConfiguredQualityButton =
     PlayerButton.VIDEO_QUALITY in portraitBottomButtons || PlayerButton.VIDEO_QUALITY in portraitTopButtons
+  // Drawer options are user-edited in the Controls Drawer section of Player
+  // Layout (add/remove/reorder); ONE list serves portrait and landscape, and
+  // the configured order is the drawer order. Options that cannot work right
+  // now stay hidden without being removed.
+  val drawerControlsPref by appearancePreferences.drawerControls.collectAsState()
   val playerDrawerButtons =
     remember(
+      drawerControlsPref,
       showVideoQualitySelector,
       chapters,
       isAudioOnly,
       hasPlaylistSupport,
     ) {
-      allPlayerButtons.filter { button ->
+      val configured =
+        appearancePreferences.parseButtons(
+          drawerControlsPref,
+          mutableSetOf(),
+        )
+      configured.filter { button ->
         when (button) {
           PlayerButton.PICTURE_IN_PICTURE,
           PlayerButton.POPUP_PLAY,
+          PlayerButton.VIDEO_PROGRESS_STYLE,
           -> !isAudioOnly
           PlayerButton.VIDEO_QUALITY -> showVideoQualitySelector
           PlayerButton.SHUFFLE -> hasPlaylistSupport
@@ -2366,6 +2379,7 @@ fun PlayerControls(
                 val remaining by PlaybackSession.propFloat["playtime-remaining"].collectAsStateWithLifecycle()
                 val playbackSpeed by PlaybackSession.propFloat["speed"].collectAsStateWithLifecycle()
                 val seekbarStyle by appearancePreferences.seekbarStyle.collectAsState()
+                val videoProgressStyle by appearancePreferences.videoProgressStyle.collectAsState()
                 val useWavySeekbar by playerPreferences.useWavySeekbar.collectAsState()
                 val relativeSeek by gesturePreferences.useRelativeSeeking.collectAsState()
                 val displayedSeekbarPosition = precisePosition
@@ -2430,6 +2444,8 @@ fun PlayerControls(
                   skipSegments = skipSegmentsImmutable,
                   paused = paused ?: false,
                   seekbarStyle = seekbarStyle,
+                  // Cinema progress styles are video-only; audio keeps its own bar.
+                  videoProgressStyle = if (isAudioOnly) null else videoProgressStyle,
                   useWavySeekbar = useWavySeekbar,
                   timerTextColor = Color.White,
                   loopStart = abLoopA?.toFloat(),

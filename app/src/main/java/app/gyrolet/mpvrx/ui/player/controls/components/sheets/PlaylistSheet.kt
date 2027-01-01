@@ -9,7 +9,6 @@
 
 package app.gyrolet.mpvrx.ui.player.controls.components.sheets
 
-import app.gyrolet.mpvrx.presentation.components.TrackShape
 import android.net.Uri
 import android.view.ViewConfiguration
 import androidx.compose.animation.core.LinearEasing
@@ -19,19 +18,23 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -42,6 +45,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -75,7 +79,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -249,7 +252,12 @@ private fun PlaylistThumbnail(
   }
 
   LaunchedEffect(thumbnailKey) {
-    if (!hasArtwork && bitmap == null) {
+    // Bounded retry while visible: a transient extraction failure must not
+    // leave the fallback up for the whole session (repository throttles 20s).
+    var attempt = 0
+    while (!hasArtwork && bitmap == null && attempt < 3) {
+      if (attempt > 0) kotlinx.coroutines.delay(if (attempt == 1) 21_000L else 45_000L)
+      attempt++
       bitmap =
         withContext(Dispatchers.IO) {
           val connectionId = item.networkConnectionId
@@ -267,7 +275,13 @@ private fun PlaylistThumbnail(
     }
   }
 
-  val currentImageBitmap = remember(bitmap) { bitmap?.asImageBitmap() }
+  // A frame grabbed from a black intro/fade must never render as an empty black box:
+  // treat a (near-)uniform black bitmap as missing so the premium fallback shows instead.
+  val nearBlackFrame = remember(bitmap) { bitmap?.let { isNearBlackFrame(it) } ?: false }
+  val currentImageBitmap =
+    remember(bitmap, nearBlackFrame) {
+      if (nearBlackFrame) null else bitmap?.asImageBitmap()
+    }
   val isEdgeToEdge = item.isAudio || isYouTubeArtwork
   if (hasArtwork) {
     RemoteImage(
@@ -287,8 +301,38 @@ private fun PlaylistThumbnail(
   }
 }
 
-private const val PLAYLIST_THUMBNAIL_WIDTH = 512
-private const val PLAYLIST_THUMBNAIL_HEIGHT = 288
+/**
+ * Cheap sampled check (at most 24x14 pixels) for a uniformly black extracted frame.
+ * Strict thresholds keep genuinely dark scenes; hardware bitmaps that cannot be sampled
+ * are assumed to be real artwork.
+ */
+private fun isNearBlackFrame(bitmap: android.graphics.Bitmap): Boolean =
+  runCatching {
+    val columns = 24
+    val rows = 14
+    var luminanceSum = 0L
+    var luminanceMax = 0
+    var samples = 0
+    for (row in 0 until rows) {
+      val y = ((row + 0.5f) * bitmap.height / rows).toInt().coerceIn(0, bitmap.height - 1)
+      for (column in 0 until columns) {
+        val x = ((column + 0.5f) * bitmap.width / columns).toInt().coerceIn(0, bitmap.width - 1)
+        val pixel = bitmap.getPixel(x, y)
+        val luminance =
+          (android.graphics.Color.red(pixel) * 299 +
+            android.graphics.Color.green(pixel) * 587 +
+            android.graphics.Color.blue(pixel) * 114) / 1000
+        luminanceSum += luminance
+        if (luminance > luminanceMax) luminanceMax = luminance
+        samples++
+      }
+    }
+    samples > 0 && luminanceSum / samples < 12 && luminanceMax < 40
+  }.getOrDefault(false)
+
+// Bounded decode size for the full-width 16:9 card artwork (low-end friendly).
+private const val PLAYLIST_THUMBNAIL_WIDTH = 640
+private const val PLAYLIST_THUMBNAIL_HEIGHT = 360
 
 // Inset plus thumbnail radius equals the connected outer corner, so the end items round concentrically.
 private val PlaylistItemInset = 12.dp
@@ -529,6 +573,7 @@ fun PlaylistSheet(
                       isDragging = isDragging,
                       feedback = reorderFeedback,
                       onDragStart = { dragInProgress = true },
+                      onArtwork = true,
                     )
                   },
                 )
@@ -633,6 +678,9 @@ private fun DragHandle(
   feedback: ReorderFeedback,
   onDragStart: () -> Unit = {},
   modifier: Modifier = Modifier,
+  // Sitting on artwork needs a near-opaque container so the handle stays readable
+  // over any thumbnail, in light, dark and glass modes alike.
+  onArtwork: Boolean = false,
 ) {
   Box(
     modifier =
@@ -641,10 +689,10 @@ private fun DragHandle(
           .size(40.dp)
           .clip(RoundedCornerShape(14.dp))
           .background(
-            if (isDragging) {
-              MaterialTheme.colorScheme.primaryContainer
-            } else {
-              playlistUnselectedRowColor()
+            when {
+              isDragging -> MaterialTheme.colorScheme.primaryContainer
+              onArtwork -> MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f)
+              else -> playlistUnselectedRowColor()
             },
           ).draggableHandle(
             interactionSource = feedback.interactions,
@@ -660,12 +708,191 @@ private fun DragHandle(
       imageVector = Icons.RoundedFilled.DragHandle,
       contentDescription = "Drag to reorder",
       tint =
-        if (isDragging) {
-          MaterialTheme.colorScheme.primary
-        } else {
-          MaterialTheme.colorScheme.onSurfaceVariant
+        when {
+          isDragging -> MaterialTheme.colorScheme.primary
+          onArtwork -> MaterialTheme.colorScheme.onSurface
+          else -> MaterialTheme.colorScheme.onSurfaceVariant
         },
       modifier = Modifier.size(24.dp),
+    )
+  }
+}
+
+/**
+ * Artwork frame shared by the list card and the grid card: full-width thumbnail on top
+ * with a premium gradient + monogram fallback underneath, so a missing or black frame
+ * never shows as an empty black box. Badges/handles are overlaid via [content].
+ */
+@Composable
+private fun PlaylistArtworkFrame(
+  item: PlaylistItem,
+  thumbnailRepository: ThumbnailRepository,
+  skipThumbnail: Boolean,
+  isAudioItem: Boolean,
+  accentColor: Color,
+  modifier: Modifier = Modifier,
+  content: @Composable BoxScope.() -> Unit = {},
+) {
+  val colors = MaterialTheme.colorScheme
+  // Deterministic per-title gradient so fallback cards still feel distinct, not templated.
+  val gradient =
+    remember(item.title, colors) {
+      val palettes =
+        listOf(
+          colors.primaryContainer to colors.secondaryContainer,
+          colors.secondaryContainer to colors.tertiaryContainer,
+          colors.tertiaryContainer to colors.primaryContainer,
+        )
+      val (start, end) = palettes[(item.title.hashCode() and Int.MAX_VALUE) % palettes.size]
+      Brush.linearGradient(listOf(start, end))
+    }
+  val monogram =
+    remember(item.title) {
+      item.title.stripExtension().firstOrNull { it.isLetterOrDigit() }?.uppercaseChar()?.toString()
+    }
+  Box(
+    modifier =
+      modifier
+        .clip(RoundedCornerShape(PlaylistThumbnailCorner))
+        .background(gradient),
+    contentAlignment = Alignment.Center,
+  ) {
+    Box(
+      modifier =
+        Modifier
+          .size(64.dp)
+          .clip(CircleShape)
+          .background(colors.onSurface.copy(alpha = 0.08f)),
+      contentAlignment = Alignment.Center,
+    ) {
+      if (monogram != null) {
+        Text(
+          text = monogram,
+          style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
+          color = accentColor.copy(alpha = 0.85f),
+          maxLines = 1,
+          softWrap = false,
+        )
+      } else {
+        Icon(
+          imageVector = if (isAudioItem) Icons.RoundedFilled.Audiotrack else Icons.RoundedFilled.Videocam,
+          contentDescription = null,
+          tint = colors.onSurfaceVariant.copy(alpha = 0.8f),
+          modifier = Modifier.size(32.dp),
+        )
+      }
+    }
+    if (!skipThumbnail) {
+      PlaylistThumbnail(
+        item = item,
+        thumbnailRepository = thumbnailRepository,
+        contentDescription = stringResource(R.string.ui_thumbnail),
+        modifier = Modifier.matchParentSize(),
+        contentScale = ContentScale.Crop,
+      )
+    }
+    // Watched progress along the artwork's bottom edge; overlay only, never resizes the card.
+    if (item.progressPercent > 1f && item.progressPercent < 99f) {
+      Box(
+        modifier =
+          Modifier
+            .align(Alignment.BottomStart)
+            .fillMaxWidth()
+            .height(3.dp)
+            .background(Color.White.copy(alpha = 0.35f)),
+      ) {
+        Box(
+          modifier =
+            Modifier
+              .fillMaxWidth((item.progressPercent / 100f).coerceIn(0f, 1f))
+              .height(3.dp)
+              .background(accentColor),
+        )
+      }
+    }
+    content()
+  }
+}
+
+/** Queue position badge overlaid on the artwork; readable over any thumbnail. */
+@Composable
+private fun PlaylistNumberBadge(
+  position: Int,
+  isPlaying: Boolean,
+  accentColor: Color,
+  modifier: Modifier = Modifier,
+) {
+  Surface(
+    modifier = modifier,
+    color = if (isPlaying) accentColor else Color.Black.copy(alpha = 0.55f),
+    shape = RoundedCornerShape(50),
+  ) {
+    Text(
+      text = "${position + 1}",
+      modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
+      style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+      color = if (isPlaying) MaterialTheme.colorScheme.onPrimary else Color.White,
+      maxLines = 1,
+      softWrap = false,
+    )
+  }
+}
+
+/** "Now Playing" pill overlaid on the artwork; the playing card keeps the same size. */
+@Composable
+private fun PlaylistPlayingPill(
+  accentColor: Color,
+  modifier: Modifier = Modifier,
+) {
+  val paused by PlaybackSession.propBoolean["pause"].collectAsState()
+  Surface(
+    modifier = modifier,
+    color = accentColor,
+    shape = RoundedCornerShape(50),
+  ) {
+    Row(
+      modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+      MiniAudioVisualizer(
+        isPlaying = paused != true,
+        color = MaterialTheme.colorScheme.onPrimary,
+        modifier = Modifier.size(width = 16.dp, height = 14.dp),
+      )
+      Text(
+        text = stringResource(R.string.ui_now_playing),
+        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+        color = MaterialTheme.colorScheme.onPrimary,
+        maxLines = 1,
+        softWrap = false,
+      )
+    }
+  }
+}
+
+/** Duration/resolution chip: one line, never wraps (e.g. "718x1280" stays whole). */
+@Composable
+private fun PlaylistMetaChip(
+  text: String,
+  isPlaying: Boolean,
+  accentColor: Color,
+) {
+  Surface(
+    color = playlistChipColor(isPlaying),
+    shape = RoundedCornerShape(6.dp),
+  ) {
+    Text(
+      text = text,
+      modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+      style =
+        MaterialTheme.typography.labelSmall.copy(
+          fontSize = 11.sp,
+          fontWeight = FontWeight.Medium,
+        ),
+      color = if (isPlaying) accentColor else MaterialTheme.colorScheme.onSurfaceVariant,
+      maxLines = 1,
+      softWrap = false,
     )
   }
 }
@@ -776,77 +1003,71 @@ fun PlaylistTrackListItem(
         playlistUnselectedRowColor()
       },
     shape = shape,
+    // Premium playing highlight that does not change the card's size.
+    border = if (item.isPlaying) BorderStroke(1.5.dp, accentColor) else null,
   ) {
-    Row(
+    // Card layout: full-width 16:9 artwork on top, then the title at full width and a
+    // single meta line below. Nothing shares the title's row, so the title can never be
+    // squeezed by the thumbnail, number, badges or drag handle (the old horizontal row
+    // starved it on narrow sheets and wrapped the chips character by character).
+    Column(
       modifier =
         Modifier
           .fillMaxWidth()
           .padding(PlaylistItemInset),
-      verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small),
+      verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-      // Thumbnail with simple background, episode number, and progress
-      Box(
+      PlaylistArtworkFrame(
+        item = effectiveItem,
+        thumbnailRepository = thumbnailRepository,
+        skipThumbnail = skipThumbnail,
+        isAudioItem = isAudioItem,
+        accentColor = accentColor,
         modifier =
           Modifier
-            .then(
-              if (isAudioItem) {
-                Modifier.size(56.dp)
-              } else {
-                Modifier.width(100.dp).height(56.dp)
-              },
-            ).clip(RoundedCornerShape(PlaylistThumbnailCorner))
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh),
-        contentAlignment = Alignment.Center,
+            .fillMaxWidth()
+            .aspectRatio(16f / 9f),
       ) {
-        Icon(
-          imageVector = if (isAudioItem) Icons.RoundedFilled.Audiotrack else Icons.RoundedFilled.Videocam,
-          contentDescription = null,
-          tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-          modifier = Modifier.size(24.dp),
+        PlaylistNumberBadge(
+          position = displayPosition,
+          isPlaying = item.isPlaying,
+          accentColor = accentColor,
+          modifier =
+            Modifier
+              .align(Alignment.TopStart)
+              .padding(8.dp),
         )
-        if (!skipThumbnail) {
-          PlaylistThumbnail(
-            item = effectiveItem,
-            thumbnailRepository = thumbnailRepository,
-            contentDescription =
-              androidx.compose.ui.res
-                .stringResource(app.gyrolet.mpvrx.R.string.ui_thumbnail),
-            modifier = Modifier.matchParentSize(),
-            contentScale = ContentScale.Crop,
+        Box(
+          modifier =
+            Modifier
+              .align(Alignment.TopEnd)
+              .padding(8.dp),
+        ) {
+          dragHandle()
+        }
+        if (item.isPlaying) {
+          PlaylistPlayingPill(
+            accentColor = accentColor,
+            modifier =
+              Modifier
+                .align(Alignment.BottomStart)
+                .padding(8.dp),
           )
         }
-
       }
 
-      // Track number in its own column between artwork and title (kept off the artwork).
-      Text(
-        text = "${displayPosition + 1}",
-        modifier = Modifier.width(28.dp),
-        textAlign = TextAlign.Center,
-        style =
-          MaterialTheme.typography.labelLarge.copy(
-            fontWeight = if (item.isPlaying) FontWeight.Bold else FontWeight.Medium,
-          ),
-        color =
-          if (item.isPlaying) {
-            accentColor
-          } else {
-            MaterialTheme.colorScheme.onSurfaceVariant
-          },
-        maxLines = 1,
-      )
-
-      // Title and info
       Column(
-        modifier = Modifier.weight(1f),
+        modifier = Modifier.padding(horizontal = 2.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
       ) {
+        // Full-width title, always exactly two lines tall so every card — playing or
+        // not — is the same height.
         Text(
           text = item.title.stripExtension(),
           style =
-            MaterialTheme.typography.bodyMedium.copy(
-              fontWeight = if (item.isPlaying) FontWeight.Bold else FontWeight.Normal,
+            MaterialTheme.typography.bodyLarge.copy(
+              fontWeight = if (item.isPlaying) FontWeight.Bold else FontWeight.SemiBold,
+              lineHeight = 22.sp,
               color =
                 if (item.isPlaying) {
                   accentColor
@@ -856,6 +1077,7 @@ fun PlaylistTrackListItem(
                   MaterialTheme.colorScheme.onSurface
                 },
             ),
+          minLines = 2,
           maxLines = 2,
           overflow = TextOverflow.Ellipsis,
         )
@@ -870,76 +1092,26 @@ fun PlaylistTrackListItem(
           )
         }
 
+        // One meta line: duration + resolution chips, never wrapping.
         // Missing metadata is not a loading state once probing has finished.
         Row(
+          modifier = Modifier.heightIn(min = 24.dp),
           horizontalArrangement = Arrangement.spacedBy(6.dp),
+          verticalAlignment = Alignment.CenterVertically,
         ) {
-          // Duration chip
           if (item.duration.isNotEmpty()) {
-            Surface(
-              color = playlistChipColor(item.isPlaying),
-              shape = RoundedCornerShape(4.dp),
-            ) {
-              Text(
-                text = item.duration,
-                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                style =
-                  MaterialTheme.typography.labelSmall.copy(
-                    fontSize = 10.sp,
-                  ),
-                color = if (item.isPlaying) accentColor else MaterialTheme.colorScheme.onSurfaceVariant,
-              )
-            }
+            PlaylistMetaChip(item.duration, item.isPlaying, accentColor)
           } else if (item.metadataLoading) {
             LoadingChip(width = 40.dp)
           }
 
-          // Resolution chip
           if (item.resolution.isNotEmpty()) {
-            Surface(
-              color = playlistChipColor(item.isPlaying),
-              shape = RoundedCornerShape(4.dp),
-            ) {
-              Text(
-                text = item.resolution,
-                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                style =
-                  MaterialTheme.typography.labelSmall.copy(
-                    fontSize = 10.sp,
-                  ),
-                color = if (item.isPlaying) accentColor else MaterialTheme.colorScheme.onSurfaceVariant,
-              )
-            }
+            PlaylistMetaChip(item.resolution, item.isPlaying, accentColor)
           } else if (!item.isAudio && item.metadataLoading) {
             LoadingChip(width = 60.dp)
           }
         }
       }
-
-      // Status badges
-      when {
-        item.isPlaying -> {
-          val paused by PlaybackSession.propBoolean["pause"].collectAsState()
-          val isPlaybackActive = paused != true
-          Surface(
-            color = accentColor.copy(alpha = 0.15f),
-            shape = TrackShape,
-          ) {
-            Box(
-              modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-              contentAlignment = Alignment.Center,
-            ) {
-              MiniAudioVisualizer(
-                isPlaying = isPlaybackActive,
-                color = accentColor,
-                modifier = Modifier.size(width = 16.dp, height = 14.dp),
-              )
-            }
-          }
-        }
-      }
-
-      dragHandle()
     }
   }
 }
@@ -963,7 +1135,7 @@ fun PlaylistTrackGridItem(
 
   val accentColor = MaterialTheme.colorScheme.primary
 
-  // YouTube-style vertical card
+  // YouTube-style vertical card, same artwork/title/meta structure as the list card.
   Surface(
     modifier =
       modifier
@@ -977,47 +1149,37 @@ fun PlaylistTrackGridItem(
         playlistUnselectedRowColor()
       },
     shape = shape,
+    border = if (item.isPlaying) BorderStroke(1.5.dp, accentColor) else null,
   ) {
     Column(
       modifier = Modifier.padding(PlaylistItemInset),
       verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.smaller),
     ) {
-      // Thumbnail with 1:1 aspect ratio for audio, fixed height for video
-      Box(
+      PlaylistArtworkFrame(
+        item = effectiveItem,
+        thumbnailRepository = thumbnailRepository,
+        skipThumbnail = skipThumbnail,
+        isAudioItem = isAudioItem,
+        accentColor = accentColor,
         modifier =
           Modifier
             .fillMaxWidth()
             .then(
-              if (isAudioItem) {
-                Modifier.aspectRatio(1f)
-              } else if (cardWidth == Dp.Unspecified || cardWidth < 200.dp) {
-                Modifier.aspectRatio(16f / 9f)
-              } else {
-                Modifier.height(112.dp)
-              },
-            ).clip(RoundedCornerShape(PlaylistThumbnailCorner))
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh),
-        contentAlignment = Alignment.Center,
+              // Album art stays square in the landscape grid; video is always 16:9.
+              if (isAudioItem) Modifier.aspectRatio(1f) else Modifier.aspectRatio(16f / 9f),
+            ),
       ) {
-        Icon(
-          imageVector = if (isAudioItem) Icons.RoundedFilled.Audiotrack else Icons.RoundedFilled.Videocam,
-          contentDescription = null,
-          tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-          modifier = Modifier.size(32.dp),
+        PlaylistNumberBadge(
+          position = item.index,
+          isPlaying = item.isPlaying,
+          accentColor = accentColor,
+          modifier =
+            Modifier
+              .align(Alignment.TopStart)
+              .padding(6.dp),
         )
-        if (!skipThumbnail) {
-          PlaylistThumbnail(
-            item = effectiveItem,
-            thumbnailRepository = thumbnailRepository,
-            contentDescription =
-              androidx.compose.ui.res
-                .stringResource(app.gyrolet.mpvrx.R.string.ui_thumbnail),
-            modifier = Modifier.matchParentSize(),
-            contentScale = ContentScale.Crop,
-          )
-        }
 
-        // Duration badge in bottom-right
+        // Duration badge in bottom-right, never wraps.
         if (item.duration.isNotEmpty()) {
           Box(
             modifier =
@@ -1037,10 +1199,11 @@ fun PlaylistTrackGridItem(
                   fontWeight = FontWeight.Medium,
                 ),
               color = Color.White,
+              maxLines = 1,
+              softWrap = false,
             )
           }
         } else if (item.metadataLoading) {
-          // Loading duration badge
           Box(
             modifier =
               Modifier
@@ -1051,33 +1214,22 @@ fun PlaylistTrackGridItem(
           }
         }
 
-        // Playing indicator overlay
         if (item.isPlaying) {
-          Box(
+          PlaylistPlayingPill(
+            accentColor = accentColor,
             modifier =
               Modifier
-                .matchParentSize()
-                .background(
-                  brush =
-                    Brush.verticalGradient(
-                      colors =
-                        listOf(
-                          accentColor.copy(alpha = 0.3f),
-                          accentColor.copy(alpha = 0.1f),
-                        ),
-                    ),
-                ),
+                .align(Alignment.BottomStart)
+                .padding(6.dp),
           )
         }
       }
 
-      // Title and metadata
       Column(
         verticalArrangement = Arrangement.spacedBy(4.dp),
       ) {
         Text(
           text = item.title.stripExtension(),
-          modifier = Modifier.height(44.dp),
           style =
             MaterialTheme.typography.bodyMedium.copy(
               fontWeight = if (item.isPlaying) FontWeight.Bold else FontWeight.Medium,
@@ -1091,6 +1243,7 @@ fun PlaylistTrackGridItem(
                   MaterialTheme.colorScheme.onSurface
                 },
             ),
+          minLines = 2,
           maxLines = 2,
           overflow = TextOverflow.Ellipsis,
         )
@@ -1105,67 +1258,19 @@ fun PlaylistTrackGridItem(
           )
         }
 
-        // Resolution and status
+        // One meta line; the chip never wraps and missing metadata is not a
+        // permanent loading shimmer once probing has finished.
         Row(
+          modifier = Modifier.heightIn(min = 24.dp),
           horizontalArrangement = Arrangement.spacedBy(6.dp),
           verticalAlignment = Alignment.CenterVertically,
         ) {
-          // Track number beside the metadata chips (kept off the artwork).
-          Text(
-            text = "${item.index + 1}",
-            style =
-              MaterialTheme.typography.labelSmall.copy(
-                fontWeight = if (item.isPlaying) FontWeight.Bold else FontWeight.Medium,
-                fontSize = 11.sp,
-              ),
-            color =
-              if (item.isPlaying) {
-                accentColor
-              } else {
-                MaterialTheme.colorScheme.onSurfaceVariant
-              },
-            maxLines = 1,
-          )
-
-          // Resolution chip
           if (item.resolution.isNotEmpty()) {
-            Surface(
-              color = playlistChipColor(item.isPlaying),
-              shape = RoundedCornerShape(4.dp),
-            ) {
-              Text(
-                text = item.resolution,
-                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                style =
-                  MaterialTheme.typography.labelSmall.copy(
-                    fontSize = 10.sp,
-                  ),
-                color = if (item.isPlaying) accentColor else MaterialTheme.colorScheme.onSurfaceVariant,
-              )
-            }
-          } else if (!item.isAudio) {
+            PlaylistMetaChip(item.resolution, item.isPlaying, accentColor)
+          } else if (!item.isAudio && item.metadataLoading) {
             LoadingChip(width = 60.dp)
           }
-
-          if (item.isPlaying) {
-            val paused by PlaybackSession.propBoolean["pause"].collectAsState()
-            val isPlaybackActive = paused != true
-            Surface(
-              color = accentColor.copy(alpha = 0.15f),
-              shape = RoundedCornerShape(4.dp),
-            ) {
-              Box(
-                modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
-                contentAlignment = Alignment.Center,
-              ) {
-                MiniAudioVisualizer(
-                  isPlaying = isPlaybackActive,
-                  color = accentColor,
-                  modifier = Modifier.size(width = 14.dp, height = 12.dp),
-                )
-              }
-            }
-          }
+          Spacer(Modifier.weight(1f))
         }
       }
     }
