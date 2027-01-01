@@ -28,18 +28,38 @@ class PluginLayoutTest {
     val original = prefs.getInt(QuickScene.HASH, 0)
     prefs.edit().putInt(QuickScene.HASH, 2).commit()
     val host = test.startActivitySync(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as MainActivity
-    fun find(text: String): AccessibilityNodeInfo {
+    fun find(text: String, requireClickable: Boolean = false): AccessibilityNodeInfo {
       val seen = mutableSetOf<String>()
-      fun visit(node: AccessibilityNodeInfo): AccessibilityNodeInfo? {
-        val label = node.text?.toString().orEmpty()
-        val description = node.contentDescription?.toString().orEmpty()
-        if (label.isNotEmpty()) seen += label.take(48)
-        if (label.contains(text, ignoreCase = true) || description.contains(text, ignoreCase = true)) return node
-        for (index in 0 until node.childCount) {
-          val child = node.getChild(index) ?: continue
-          visit(child)?.let { return it }
+      fun hasClickableAncestor(node: AccessibilityNodeInfo): Boolean {
+        var current: AccessibilityNodeInfo? = node
+        while (current != null) {
+          if (current.isClickable) return true
+          current = current.parent
         }
-        return null
+        return false
+      }
+      fun visit(node: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+        // Collect every match, not just the first: a heading can share its text
+        // with the clickable row below it (About's "Legal" section header vs
+        // its "Legal" row), and a click must land on the row, not the heading.
+        val matches = mutableListOf<AccessibilityNodeInfo>()
+        fun collect(node: AccessibilityNodeInfo) {
+          val label = node.text?.toString().orEmpty()
+          val description = node.contentDescription?.toString().orEmpty()
+          if (label.isNotEmpty()) seen += label.take(48)
+          if (label.contains(text, ignoreCase = true) || description.contains(text, ignoreCase = true)) matches += node
+          for (index in 0 until node.childCount) {
+            val child = node.getChild(index) ?: continue
+            collect(child)
+          }
+        }
+        collect(node)
+        val candidates = if (requireClickable) matches.filter(::hasClickableAncestor) else matches
+        // Prefer an exact label over a longer label that merely contains the text.
+        return candidates.firstOrNull {
+          it.text?.toString().equals(text, ignoreCase = true) ||
+            it.contentDescription?.toString().equals(text, ignoreCase = true)
+        } ?: candidates.firstOrNull()
       }
       fun scroll(node: AccessibilityNodeInfo, direction: Int): Boolean {
         if (node.isScrollable && node.performAction(direction)) return true
@@ -68,14 +88,14 @@ class PluginLayoutTest {
         }
         Thread.sleep(250)
       }
-      error("Missing control: $text. Labels: " + seen.take(30).joinToString())
+      error("Missing ${if (requireClickable) "clickable " else ""}control: $text. Labels: " + seen.take(30).joinToString())
     }
     fun click(text: String) {
-      var node = find(text)
+      var node = find(text, requireClickable = true)
       val bounds = android.graphics.Rect()
       node.getBoundsInScreen(bounds)
       check(!bounds.isEmpty)
-      while (!node.isClickable) node = checkNotNull(node.parent)
+      while (!node.isClickable) node = checkNotNull(node.parent) { "No clickable ancestor for: $text" }
       check(node.performAction(AccessibilityNodeInfo.ACTION_CLICK))
     }
     fun capture(name: String) {
@@ -203,7 +223,8 @@ class PluginLayoutTest {
       test.runOnMainSync { page.value = "about" }
       find("Abhimanyu Raj")
       capture("about")
-      click("Legal")
+      // The subtitle is unique; "Legal" alone also matches the section heading.
+      click("Trademark policy and source license")
       find("Ondalira Trademark Policy")
       capture("legal")
       test.runOnMainSync { page.value = "profile" }

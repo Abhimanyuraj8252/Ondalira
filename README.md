@@ -4,9 +4,9 @@
 
 # Ondalira
 
-**A high-performance, offline-first Android media platform engineered for privacy, visual craft, and extensibility.**
+**A high-performance, offline-first Android media player engineered for privacy, visual craft, and extensibility.**
 
-Built in Kotlin & Jetpack Compose over a native `libmpv` core — combining flagship local playback, anime & subtitle workstations, resumable downloads, private analytics, and a sandboxed `.vqp` plugin platform inside one cohesive app.
+Built in Kotlin and Jetpack Compose over a native `libmpv` core — flagship local playback for video and music, synced lyrics, a private media library, network streaming, resumable downloads, and a sandboxed plugin platform with its own SDK, all inside one cohesive app.
 
 <p>
   <a href="https://github.com/Abhimanyuraj8252/Ondalira/releases/latest">
@@ -15,93 +15,177 @@ Built in Kotlin & Jetpack Compose over a native `libmpv` core — combining flag
   <a href="https://github.com/Abhimanyuraj8252/Ondalira/actions/workflows/android.yml">
     <img src="https://img.shields.io/github/actions/workflow/status/Abhimanyuraj8252/Ondalira/android.yml?branch=main&label=CI&color=7C3AED&style=for-the-badge" alt="CI Status" />
   </a>
-  <img src="https://img.shields.io/badge/Android-8.0%2B%20(API%2026%E2%80%9336)-10B981?style=for-the-badge&logo=android&logoColor=white" alt="Android 8+" />
-  <img src="https://img.shields.io/badge/Kotlin-Compose%20M3E-7F52FF?style=for-the-badge&logo=kotlin&logoColor=white" alt="Kotlin and Compose" />
+  <img src="https://img.shields.io/badge/Android-8.0%2B%20(API%2026%E2%80%9336)-10B981?style=for-the-badge&logo=android&logoColor=white" alt="Android 8.0 and above" />
+  <img src="https://img.shields.io/badge/Kotlin-Jetpack%20Compose%20M3-7F52FF?style=for-the-badge&logo=kotlin&logoColor=white" alt="Kotlin and Jetpack Compose" />
   <a href="LICENSE">
     <img src="https://img.shields.io/badge/License-AGPL--3.0-E5C787?style=for-the-badge" alt="AGPL-3.0 License" />
   </a>
 </p>
 
 <p>
-  <a href="#-highlights">Highlights</a> ·
-  <a href="#-architecture">Architecture</a> ·
-  <a href="#-engineering-deep-dives">Engineering Deep Dives</a> ·
-  <a href="#-plugin-sdk-vqp">Plugin SDK</a> ·
-  <a href="#-build--verify">Build &amp; Verify</a> ·
-  <a href="#-license--attribution">Attribution</a>
+  <a href="#screenshots">Screenshots</a> ·
+  <a href="#features">Features</a> ·
+  <a href="#plugin-platform">Plugin Platform</a> ·
+  <a href="#architecture">Architecture</a> ·
+  <a href="#engineering-notes">Engineering Notes</a> ·
+  <a href="#build--verify">Build &amp; Verify</a> ·
+  <a href="#license--attribution">License &amp; Attribution</a>
 </p>
 
 </div>
 
 ---
 
-## ✨ Why Ondalira Stands Out
+## About
 
-Ondalira is an independently branded, deeply re-engineered Android media player created by **[Abhimanyu Raj](https://github.com/Abhimanyuraj8252)** on top of [mpvRx](https://github.com/Riteshp2001/mpvRx). Instead of shipping a reskinned clone, Ondalira introduces a bespoke **Obsidian · Glacial Cyan · Amethyst · Lyre Gold** design system aligned with its original dragon identity, fixes deep privacy and playback ergonomics gaps, and layers in a resilient download pipeline and versioned plugin platform.
+Ondalira is an Android media player created by **[Abhimanyu Raj](https://github.com/Abhimanyuraj8252)**, developed as a deeply re-engineered fork of the open-source [mpvRx](https://github.com/Riteshp2001/mpvRx) player (see [License & Attribution](#license--attribution)). It is not a reskin: Ondalira adds its own design system and dragon identity, a full music experience with synced lyrics, a privacy-hardened library, a resilient download engine, and — its defining feature — a versioned, sandboxed **plugin platform** that lets anyone extend the player without forking it.
 
-| Pillar | What It Delivers |
-| --- | --- |
-| **🎬 Native Playback Engine** | Single-owner `libmpv` playback session surviving rotation, PiP, and background handoff with hardware/software decoding, HDR tone mapping, Anime4K shaders, frame stepping, A–B repeat, and customizable gestures. |
-| **🔒 Privacy-First Media Library** | Orthogonal A–Z visibility filters (`Show hidden folders and files` vs `Show .nomedia Folders`), PIN/biometric Secure Folder vault, and strict exclusion of hidden/vault/marker/blacklisted media from **Recents**, **Most Played**, **Watch Statistics**, and playlist history. |
-| **🎨 Bespoke Visual Identity** | Ground-up visual language derived from the original dragon artwork — Obsidian midnight surfaces (`#070A12`), Glacial Cyan (`#22D3EE`), Amethyst Violet (`#A78BFA`), and Champagne Gold (`#E5C787`) — with true AMOLED, Light, Dynamic, and high-contrast themes. |
-| **🎛️ Zero-Lag Player Controls** | High-contrast luminous glass drawer edge handle designed to stay unmistakably visible on both pure `#000000` black and bright white video frames — with **zero live blur cost** during playback. |
-| **📥 Resilient Download Engine** | Unified downloader supporting direct HTTP, Jellyfin, and extractor workflows with strong-ETag byte-range resume, atomic checkpointed staging, offline storage planner, and batch link review. |
-| **🧩 Sandboxed Plugin Platform (`.vqp`)** | Dedicated Plugins destination with built-in offline samples, capability-scoped grants (`Allow once`, enable/disable, quarantine), JSON/VQP package inspection, optional Ed25519 catalog verification, and a desktop CLI (`sdk/vqp`). |
-| **🌏 Anime, Subtitles & Streaming** | Intro/outro auto-skip with always-visible Skip chip and 6-second Undo, dual subtitles with ASS styling and dialogue seek, plus SMB, FTP, SFTP, WebDAV, HLS/DASH, IPTV M3U/EPG, Jellyfin, Subsonic, Syncplay, and Cast support. |
-| **🔄 Built-in GitHub Auto-Updater** | Automatically checks GitHub releases on launch (and on demand in Settings → About), selects the exact ABI/variant APK for the user's phone, displays Markdown changelogs, and downloads/installs directly with progress and verification. |
-| **📦 Portable Backup & Release Hygiene** | Selective XML backup/restore with integrity checks and credential exclusion, reproducible multi-ABI APK splits, SHA-256 verification, and CycloneDX 1.5 runtime SBOM generation. |
+Everything runs on-device and offline-first. Your library, history, and statistics stay on your phone; network features only connect to servers you add yourself.
+
+**Requirements:** Android 8.0 (API 26) or newer. Per-ABI and universal APKs are published on the [Releases](https://github.com/Abhimanyuraj8252/Ondalira/releases/latest) page, and the app can check for and install updates itself.
 
 ---
 
-## 📸 Screenshots
+## Screenshots
 
-Clean captures from the Android 15 release build (`tools_grid.png`, `settings.png`, `plugins.png`, `liquid_glass.png`, `liquid_glass_sliders.png`, `gestures.png`, `ai_integration.png`, `about.png`) — zero setup screens, zero personal media:
+<table>
+  <tr>
+    <td align="center" width="25%"><img src="docs/screenshots/ondalira-home-list.jpg" alt="Home — folder list" width="200" /><br /><sub><b>Home</b> — folders with counts, sizes, and NEW badges</sub></td>
+    <td align="center" width="25%"><img src="docs/screenshots/ondalira-now-playing.jpg" alt="Now Playing" width="200" /><br /><sub><b>Now Playing</b> — artwork, live lyric line, queue, speed, equalizer</sub></td>
+    <td align="center" width="25%"><img src="docs/screenshots/ondalira-tools-hub.jpg" alt="Tools hub" width="200" /><br /><sub><b>Tools</b> — 19 on-device tools, plugins first</sub></td>
+    <td align="center" width="25%"><img src="docs/screenshots/ondalira-network.jpg" alt="Network" width="200" /><br /><sub><b>Network</b> — play a link, saved servers, SMB/FTP/SFTP/WebDAV/DLNA</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/screenshots/ondalira-music-songs.jpg" alt="Music — songs list" width="200" /><br /><sub><b>Music · Songs</b> — list or grid, durations, per-track actions</sub></td>
+    <td align="center"><img src="docs/screenshots/ondalira-lyrics-synced.jpg" alt="Synced lyrics" width="200" /><br /><sub><b>Lyrics</b> — embedded or online, line-by-line sync highlighting</sub></td>
+    <td align="center"><img src="docs/screenshots/ondalira-profile.jpg" alt="Profile" width="200" /><br /><sub><b>Profile</b> — recently played, recently added, playlists</sub></td>
+    <td align="center"><img src="docs/screenshots/ondalira-preferences.jpg" alt="Preferences" width="200" /><br /><sub><b>Preferences</b> — searchable, category-wise; Plugins &amp; Developer first</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/screenshots/ondalira-home-grid.jpg" alt="Home — folder grid" width="200" /><br /><sub><b>Home · Grid</b> — the same library as a folder grid</sub></td>
+    <td align="center"><img src="docs/screenshots/ondalira-music-folders.jpg" alt="Music — folders" width="200" /><br /><sub><b>Music · Folders</b> — browse audio by folder, album, artist, or playlist</sub></td>
+    <td align="center"><img src="docs/screenshots/ondalira-appearance-themes.jpg" alt="Appearance and themes" width="200" /><br /><sub><b>Appearance</b> — Dark/Light/System/Gray, app themes, wallpaper, Liquid Glass</sub></td>
+    <td align="center"><img src="docs/screenshots/ondalira-supported-codecs.jpg" alt="Supported codecs" width="200" /><br /><sub><b>Supported Codecs</b> — hardware vs. software decoders on your device</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/screenshots/ondalira-advanced-backup.jpg" alt="Advanced settings" width="200" /><br /><sub><b>Advanced</b> — backup &amp; restore, storage root, mpv.conf / input.conf, Lua/JS scripts</sub></td>
+    <td align="center"><img src="docs/screenshots/ondalira-export-settings.jpg" alt="Export settings dialog" width="200" /><br /><sub><b>Export Settings</b> — selective XML export; credentials never included</sub></td>
+    <td align="center" colspan="2"><sub>More screens — plugin studio, downloads, Liquid Glass tuning, gestures — are covered in the <a href="docs/GUIDE.md">user guide</a>.</sub></td>
+  </tr>
+</table>
 
-<p align="center">
-  <img src="docs/screenshots/tools_grid.png" alt="Ondalira Tools Hub - Grid View" width="210" />
-  &nbsp;&nbsp;
-  <img src="docs/screenshots/settings.png" alt="Ondalira Clean Bento Preferences" width="210" />
-  &nbsp;&nbsp;
-  <img src="docs/screenshots/plugins.png" alt="Ondalira Custom Action & Macro Builder" width="210" />
-</p>
-<p align="center">
-  <img src="docs/screenshots/liquid_glass.png" alt="Ondalira Liquid Glass Live Preview" width="210" />
-  &nbsp;&nbsp;
-  <img src="docs/screenshots/liquid_glass_sliders.png" alt="Ondalira Liquid Glass Sliders" width="210" />
-  &nbsp;&nbsp;
-  <img src="docs/screenshots/gestures.png" alt="Ondalira Gestures & Neutral Cards" width="210" />
-</p>
-<p align="center">
-  <img src="docs/screenshots/ai_integration.png" alt="Ondalira AI Integration - Calm ON Toggles & Live API Gating" width="210" />
-  &nbsp;&nbsp;
-  <img src="docs/screenshots/tools_list.png" alt="Ondalira Tools Hub - List View with Guides" width="210" />
-  &nbsp;&nbsp;
-  <img src="docs/screenshots/about.png" alt="Ondalira About & Built-in Auto-Updater" width="210" />
-</p>
-
-<p align="center">
-  <sub><em>Top:</em> Tools Hub (Grid) · Clean Preferences · Plugins &amp; Macro Builder &nbsp;|&nbsp; <em>Middle:</em> Liquid Glass Preview · Optical Sliders · Gestures &nbsp;|&nbsp; <em>Bottom:</em> AI Integration · Tools Hub (List) · About &amp; Auto-Updater</sub>
-</p>
+<table>
+  <tr>
+    <td align="center" width="50%"><img src="docs/screenshots/ondalira-video-player.jpg" alt="Video player" width="440" /><br /><sub><b>Video Player</b> — codec badges, chapter-aware seek bar, luminous controls-drawer handle</sub></td>
+    <td align="center" width="50%"><img src="docs/screenshots/ondalira-controls-drawer.jpg" alt="Controls drawer" width="440" /><br /><sub><b>Controls Drawer</b> — chapters, speed, decoder, HDR, PiP, popup play, Cast, clips, and more</sub></td>
+  </tr>
+</table>
 
 ---
 
-## 🏛 Architecture
+## Features
 
-Ondalira keeps UI, state, native media rendering, storage scanning, background transfers, and extensions separated behind clean, testable boundaries so expensive work never blocks the main or decoder thread.
+### Playback engine
+- Native **`libmpv`** core with hardware and software decoding, HDR tone mapping, and Anime4K GLSL shaders.
+- A single-owner playback session that survives rotation, picture-in-picture, popup play, and background handoff without restarting the stream.
+- Frame stepping, A–B repeat, chapters and bookmarks, customizable gestures, fully adjustable playback speed, aspect-ratio and zoom controls, and a compact controls drawer that stays visible on pure-black and bright-white frames alike — with zero live-blur cost during playback.
+- **Anime-friendly:** intro/outro auto-skip with an always-visible Skip chip and 6-second Undo, dual subtitles with ASS styling, and dialogue seek.
+- Direct access for power users: editable `mpv.conf` / `input.conf`, Lua/JS scripts, and a Supported Codecs screen that reports exactly which hardware and software decoders your device exposes.
+
+### Music and lyrics
+- A complete music library — Songs, Albums, Artists, Playlists, and Folders — in list or grid form.
+- **Synced lyrics** from embedded tags or online sources, with line-by-line highlight tracking, per-track sync offset correction, and a live lyric line inside Now Playing.
+- Now Playing with artwork, queue, playback speed, equalizer, and touch-reactive visualizers; swipe between artwork and visualizer.
+- Multiple seek-bar styles, selectable from the player menu.
+
+### Library and privacy
+- Folder, folder-tree, and library views with search, A–Z sorting, and independent visibility switches for hidden (dot-prefixed) folders and `.nomedia` subtrees.
+- **Secure Folder** vault protected by PIN/biometrics.
+- Hidden, vault, marker, and blacklisted media are excluded — on both read and write — from Recents, Most Played, Watch Statistics, and playlist history, so private files never leak into rankings.
+- Private, on-device watch statistics and profile (recently played, recently added, playlists). No account, no tracking, no ads.
+
+### Network and streaming
+- Browse and stream from your own servers over **SMB, FTP, SFTP, WebDAV, and DLNA**; play any stream URL directly (HLS/DASH included).
+- Dedicated **Jellyfin** client, Subsonic support, IPTV M3U/EPG, **Syncplay** watch-together rooms, and Cast.
+- LAN sharing to play or hand off media across devices on your local network.
+
+### Tools and downloads
+- A searchable **Tools hub** (19 tools) that works entirely on-device: Local Media Studio (clip trim, remux, audio extraction, subtitles, contact sheets), Watch Inbox, Safe Link Analyzer (strips tracking parameters, batch-inspects links), download templates, and more.
+- A resilient **download engine** for direct HTTP, Jellyfin, and extractor workflows, with strong-ETag byte-range resume, atomic checkpointed staging, an offline storage planner, and batch link review — interrupted downloads resume instead of restarting.
+- **Selective backup/restore** as plain XML with integrity checks; server credentials are never written into an export.
+
+### Appearance
+- A bespoke design system derived from the original dragon artwork — Obsidian surfaces, Glacial Cyan, Amethyst Violet, and Champagne Gold — with Dark, Light, System, and Gray modes, true AMOLED black, Material You dynamic color, and high-contrast options.
+- **Liquid Glass** optical surfaces (opt-in): realistic glass with refraction-style highlights that automatically falls back to a frosted, zero-lag surface on low-end hardware or reduced motion. The solid UI is fully designed in its own right — glass is an enhancement, never a requirement.
+- Wallpapers (including anime and manga sets, plus your own images), multi-color gradient accents with contrast protection, custom themes, text-color choice, and a font-family selector using fonts already on the device.
+- Adaptive layouts for phones, tablets, and TV D-pad navigation; smooth on low-end hardware is a design requirement, not an afterthought.
+
+### Updates
+- Built-in **GitHub auto-updater**: checks on launch and on demand (Settings → About), selects the exact ABI/variant APK for your device, shows the Markdown changelog, and downloads and installs with progress and verification.
+
+---
+
+## Plugin Platform
+
+Ondalira's defining feature is a **versioned, sandboxed plugin platform** (`.vqp` packages) designed to bring VS Code-level extensibility to a media player. Plugins can render their own UI inside the app, react to playback events, and drive the player through host commands — without forking the app, and without ever getting ambient access to your files, network, or credentials.
+
+### What a plugin can do
+
+| Surface | Count | Examples |
+| --- | ---: | --- |
+| UI extension points | 11 | Render buttons, text, toggles, and sliders — with your own colors — at stable points across Home, Music, Tools, Network, Profile, Settings, and the player |
+| Player action slots | 3 | Add your own actions directly into the player |
+| Playback events | 6 | React automatically to play, pause, seek, position, and track changes |
+| Host commands | 21 | Seek, bookmark, queue, notify, and more, returned from your plugin code |
+| Capability snapshots | 12 | Read scoped `ctx` data (queue, library, position…) only with the matching permission |
+| Permissions | 20 | Every capability is permission-gated and enforced by the host |
+
+### Three ways to build one
+
+1. **No-code — Plugin Studio (in the app).** Settings → Plugins → Plugin Studio: pick an extension point, compose the UI with a live preview, set conditions and colors, and install — no code at all.
+2. **Low-code — edit the generated JavaScript.** Start from a Studio plugin and refine its logic by hand.
+3. **Code — the SDK.** Write a manifest plus a single-file JavaScript entry (`onAction`, `onPosition`, or `onEvent`) and package it with the zero-dependency Python CLI in [`sdk/`](sdk/README.md):
+
+```sh
+python3 sdk/vqp init my-action.json --template action \
+  --id my-action --title "Mark for later" --label "Review" --operation bookmark
+python3 sdk/vqp validate my-action.json
+python3 sdk/vqp test my-action.json --position-ms 72345
+python3 sdk/vqp pack my-action.json
+python3 sdk/vqp inspect my-action.vqp
+```
+
+Sample bundles covering actions, player buttons, chapter actions, bookmark presets, Lua chapters, and more live in [`sdk/samples/`](sdk/samples/). An offline visual editor (`sdk/studio.html`) and optional Ed25519-signed catalogs are included.
+
+### Developer Mode and the Inspector
+
+Turn on **Developer Mode** in Settings and tap any element in the app: the Inspector shows that element's extension-point ID on the spot, so you never guess where a plugin can attach. The complete catalog — every ID, where it lives, and how to build against it — is documented in [`docs/PLUGIN_SYSTEM.md`](docs/PLUGIN_SYSTEM.md) and browsable in-app (Settings → Plugins → All Extension IDs).
+
+### Security model
+
+- Plugins run in an **isolated AndroidX JavaScriptSandbox**: 32 MiB isolate heap, 750 ms evaluation budget, capped return size, single-file entry (`async`/`import` rejected), and **no ambient filesystem, network, or DOM access**.
+- Capabilities are granted per plugin — *Allow once*, enable/disable, and quarantine for misbehaving packages — with JSON/`.vqp` package inspection before anything is enabled.
+- Catalogs can be verified with **Ed25519 signatures**, so a signed catalog's plugins are exactly the ones its publisher shipped.
+
+---
+
+## Architecture
+
+UI, state, native rendering, storage scanning, background transfers, and extensions are separated behind clean, testable boundaries, so expensive work never blocks the main or decoder thread.
 
 ```mermaid
 flowchart TB
-    subgraph UI["Presentation Layer · Jetpack Compose + M3 Expressive"]
+    subgraph UI["Presentation Layer · Jetpack Compose + Material 3"]
         Shell["MainScreen & Adaptive Navigation<br/>(Phone Floating Bar / Tablet Rail / TV D-Pad)"]
         Library["Browser, Search & A–Z Filters<br/>(Folder / Tree / Library)"]
-        PlayerUI["PlayerActivity & High-Contrast Controls<br/>(Luminous Drawer Handle, Sheets, Gestures)"]
-        Hubs["Profile, Watch Stats, Downloads,<br/>Folder Tools, Plugins & About"]
+        PlayerUI["PlayerActivity & Controls<br/>(Drawer Handle, Sheets, Gestures)"]
+        Hubs["Music, Tools, Network, Jellyfin,<br/>Profile, Downloads, Plugins"]
     end
 
     subgraph Core["Session & Domain Layer"]
         Session["PlaybackSession (Single Owner)<br/>Lifecycle · Queue · PiP · Audio Focus"]
-        Privacy["HiddenHistory & HiddenPath<br/>Dot · %2E · # · .nomedia · Custom Markers · Vault"]
-        Actions["ActionStudio & .vqp Capability Broker<br/>Grants · Timeouts · Quarantine"]
+        Privacy["HiddenHistory & HiddenPath<br/>Dot · %2E · # · .nomedia · Markers · Vault"]
+        Actions["Plugin Host & .vqp Capability Broker<br/>Grants · Timeouts · Quarantine"]
         Transfers["Download Coordinator & Storage Planner<br/>ETag Resume · Staging · Verification"]
     end
 
@@ -124,138 +208,97 @@ flowchart TB
 
 ---
 
-## 🔬 Engineering Deep Dives
+## Engineering Notes
 
-Real engineering challenges solved in this codebase (useful context for code reviewers & technical interviews):
+Real problems solved in this codebase — useful context for reviewers and technical interviews.
 
-### 1. Eliminating Hidden Media Leaks Across Statistics & Rankings
-- **Problem:** Files inside dot-prefixed folders, `.nomedia` subtrees, custom hidden markers, blacklisted folders, or the PIN-protected Secure Folder (`/files/secure_media/`) could still leak into **Most Played** / watch rankings even when excluded from Recently Played.
-- **Root Causes Uncovered:**
-  - `SecureFolder` launches skipped `RecentlyPlayedOps`, but `WatchStatsRepository` tracked sessions from `PlaybackSession.state` independently without vault-path awareness.
-  - `HiddenHistory` checked only literal `.nomedia` markers and missed custom `hiddenFolderMarkerNames`, `blacklistedFolders`, percent-encoded dots (`%2E`), and `file://` URIs containing `#` fragments.
-  - On Android 10–15 Scoped Storage, `MediaStore.MediaColumns.DATA` can be null; without a `RELATIVE_PATH` + `DISPLAY_NAME` fallback, marker ancestry checks silently returned `false`.
-- **Solution:** Hardened `HiddenPath` (safe percent decoding + `#`-safe `file://` conversion + vault path detection), expanded `HiddenHistory` (custom markers + excluded folders + normalized ancestry walk), added vault-root checks in `WatchStatsRepository` with retroactive purging on read, and added `RELATIVE_PATH` reconstruction in `RecentlyPlayedOps`. Verified with focused JVM unit tests (`HiddenHistoryTest`) and Room instrumentation tests (`HiddenPlaybackTest`).
+### 1. Eliminating hidden-media leaks across statistics and rankings
+Files inside dot-prefixed folders, `.nomedia` subtrees, custom hidden markers, blacklisted folders, or the PIN-protected Secure Folder could still surface in **Most Played** rankings even when excluded from Recently Played. Root causes: `WatchStatsRepository` tracked sessions independently of vault-path awareness; `HiddenHistory` missed custom markers, percent-encoded dots (`%2E`), and `#` fragments in `file://` URIs; and on Android 10–15 scoped storage, a null `MediaStore` `DATA` column silently disabled marker-ancestry checks. The fix hardened `HiddenPath` (safe percent-decoding, `#`-safe URI conversion, vault detection), expanded `HiddenHistory` with normalized ancestry walks, added retroactive purging on read, and reconstructed paths from `RELATIVE_PATH` + `DISPLAY_NAME`. Verified with JVM unit tests (`HiddenHistoryTest`) and Room instrumentation tests (`HiddenPlaybackTest`).
 
-### 2. Always-Visible Player Controls Drawer Handle (Zero Live Blur Cost)
-- **Problem:** During playback, the bare right-edge chevron vanished completely against pure black frames and lacked clear drag affordance.
-- **Solution:** Replaced the floating icon in `PlayerControlDrawer.kt` with a docked obsidian glass pill featuring a dual-tone Cyan→White→Amethyst gradient rim, outer luminous grip strip, tactile horizontal pull expansion, haptic threshold tick, full `52 dp` touch target, and **zero runtime blur overhead** so 60/120 fps playback stays smooth on constrained hardware.
+### 2. An always-visible controls handle at zero blur cost
+The player's bare edge chevron vanished against pure-black frames. It was replaced with a docked obsidian-glass pill — dual-tone gradient rim, luminous grip strip, tactile pull expansion, haptic threshold tick, full 52 dp touch target — drawn without any runtime blur, so 60/120 fps playback stays smooth on constrained hardware.
 
-### 3. Orthogonal A–Z Visibility Filters & Predictable `NEW` State
-- Dot-prefixed files/folders and `.nomedia` subtrees are controlled by independent switches right inside the `A–Z` sheet (`Audio Files`, `Show hidden folders and files`, `Show .nomedia Folders`).
-- `NEW` status, playback resume position, and watched completion are stored separately — previewing a file clears `NEW` without erasing resume progress or marking it watched, and bulk edits execute transactionally with Undo.
+### 3. Orthogonal visibility filters and a predictable NEW state
+Dot-prefixed media and `.nomedia` subtrees are controlled by independent switches inside the A–Z sheet. `NEW` status, resume position, and watched completion are stored separately: previewing a file clears `NEW` without erasing progress or marking it watched, and bulk edits run transactionally with Undo.
 
-### 4. Dragon-Inspired Design System & Zero-Lag Liquid Glass
-- Centralized tokens in `Color.kt`, `AppTheme.kt`, `Theme.kt`, `Type.kt`, `PageHeader.kt`, `CardPreferences.kt`, `PreferencesScreen.kt`, `AboutScreen.kt`, and `PlaybackOverlayTheme.kt` align every screen (Home, Music, Network, Jellyfin, Profile, Settings, dialogs, and player sheets) to Ondalira's original artwork:
-  - **Dark Canvas:** Obsidian Void `#070A12` (AMOLED `#000000` with stepped `#0B0F18` → `#1C2436` cards)
-  - **Accents:** Glacial Cyan `#22D3EE` · Amethyst Violet `#A78BFA` · Champagne Lyre Gold `#E5C787`
-  - **Light Canvas:** Glacial Mist `#F4F7FC` with accessible Sapphire `#0369A1` and Royal Amethyst `#6D28D9`
-  - **Sculpted Zero-Overhead Cards:** `PreferenceCard` and `ExpressivePreferenceTile` draw subtle `0.85 dp` rims inside `drawWithCache` (zero extra Compose layout nodes).
-  - **Adaptive Liquid Glass:** `LiquidGlassSurface` and `NavigationGlassSurface` automatically switch to a frosted translucent surface + luminous rim border on low-end devices or reduced motion — preserving the glossy look with zero offscreen blur lag.
+### 4. Design system and zero-lag Liquid Glass
+Centralized tokens (`Color.kt`, `AppTheme.kt`, `Theme.kt`, `Type.kt`, and shared header/card components) keep every screen — Home, Music, Network, Jellyfin, Profile, Settings, dialogs, player sheets — in one visual language. Preference cards draw their rims inside `drawWithCache` (zero extra layout nodes), and Liquid Glass surfaces automatically degrade to frosted translucent panels with luminous rims on low-end devices, preserving the look with no offscreen-blur lag.
 
-### 5. Supply-Chain & Release Engineering
-- Automated CI (`android.yml`) validates branding asset SHA-256 integrity (`docs/branding.sha256`), Python SDK package security rejection checks, download queue recovery simulations, Gradle unit tests, multi-ABI APK verification (`apksigner`, `aapt2`, `zipalign`), and API 35 emulator smoke tests.
-- Generates a **CycloneDX 1.5 runtime SBOM** (`scripts/release/sbom.py`) directly from the resolved Gradle release classpath.
+### 5. Reliable intro/outro skip and device-matched updates
+Auto-suppressed segments are tracked separately from skipped ones, so pressing Undo stops auto-skip loops without hiding the manual Skip button; 0.25 s boundary tolerance and fallback position reading cover `time-pos` lag at transitions, and markers arriving mid-intro re-evaluate immediately (`SkipMarkerResolverTest`). The in-app updater matches the exact installed ABI/variant (`arm64-v8a` / `armeabi-v7a` / `x86_64` / `universal`) before offering an APK.
 
-### 6. Reliable Intro/Outro Auto-Skip & Device-Matched GitHub Updates
-- **Anime & Movie Skip Reliability:** Separated `autoSuppressedSegments` from `skippedSegments` so pressing Undo stops auto-skip loops without hiding the manual **Skip Intro / Skip Outro** button. Added `0.25s` boundary tolerance + fallback position reading when `time-pos` lags on transition, and immediate re-evaluation inside `mergeSkipSegments()` when online markers arrive mid-intro. Verified with `SkipMarkerResolverTest`.
-- **In-App GitHub Updater:** Enabled automatic startup update checks by default (`UpdateViewModel`), kept manual **Check for updates now** in About, matched the exact installed ABI/variant (`arm64-v8a` / `armeabi-v7a` / `x86_64` / `universal`), and redesigned `UpdateSheet` with version transition chips, device package pills, formatted Markdown changelogs, download progress, and direct installation.
+### 6. Supply-chain and release hygiene
+CI validates branding-asset SHA-256 integrity (`docs/branding.sha256`), SDK package-security rejection checks, download-queue recovery simulations, unit tests, multi-ABI APK verification (`apksigner`, `aapt2`, `zipalign`), and emulator smoke tests. Each release generates a **CycloneDX 1.5 runtime SBOM** (`scripts/release/sbom.py`) from the resolved Gradle release classpath, with SHA-256 checksums for every APK.
 
 ---
 
-## 🧩 Plugin SDK (`.vqp`)
-
-Ondalira includes a versioned plugin specification, offline visual builder (`sdk/studio.html`), sample bundles (`sdk/samples/`), and a zero-dependency desktop CLI (`sdk/vqp`).
-
-```sh
-# Create, validate, test, pack, inspect, and sign a plugin bundle
-python3 sdk/vqp init my-action.json --template action \
-  --id my-action --title "Mark for later" --label "Review" --operation bookmark
-python3 sdk/vqp validate my-action.json
-python3 sdk/vqp test my-action.json --position-ms 72345
-python3 sdk/vqp pack my-action.json
-python3 sdk/vqp inspect my-action.vqp
-```
-
-See [`sdk/README.md`](sdk/README.md) for the full contract, JS formatter sandbox limits (32 MiB isolate heap / 750 ms timeout / 512 B return cap), bookmark presets, and Ed25519 signature verification.
-
-### Extension points & Plugin Studio
-
-Plugins can render their own UI (button/text/toggle/slider, own colors) at
-stable extension points across the app, react to playback events, and call
-host commands. Build one without code in the in-app **Plugin Studio**
-(Settings → Plugins → Plugin Studio), browse every ID in the app
-(Settings → Plugins → All Extension IDs), or read the complete catalog —
-every ID, where it lives, and how to build a plugin — in
-[`docs/PLUGIN_SYSTEM.md`](docs/PLUGIN_SYSTEM.md). Turn on **Developer Mode**
-in Settings to tap any element in the app and get its extension-point ID.
-
----
-
-## 🛠 Tech Stack
+## Tech Stack
 
 | Layer | Technologies |
 | --- | --- |
-| **Language & Runtime** | Kotlin, Java 17, Coroutines, Flow, C++ / JNI (CMake) |
-| **UI & Design** | Jetpack Compose, Material 3 Expressive, Navigation 3, Adaptive Layouts, Haze / Backdrop |
-| **Media Engine** | `libmpv` (standard / noVulkan / FongMi), AndroidX Media3, TagLib, MediaInfo, Anime4K GLSL |
-| **Persistence & DI** | Room (KSP), `AtomicFile`, Koin, Kotlinx Serialization |
-| **Networking & Protocols** | OkHttp, SMBJ / DCERPC, JSch (SFTP), Commons Net (FTP), Sardine (WebDAV), NanoHTTPD, Cast, `libtorrent4j` |
-| **Build & QA** | Gradle Kotlin DSL, ABI Splits, R8 / ProGuard, JUnit, AndroidX Test, CycloneDX SBOM, GitHub Actions |
+| Language & runtime | Kotlin, Java 17, Coroutines, Flow, C++ / JNI (CMake) |
+| UI & design | Jetpack Compose, Material 3, Navigation 3, adaptive layouts, Haze / Backdrop |
+| Media engine | `libmpv` (standard / noVulkan / FongMi variants), AndroidX Media3, TagLib, MediaInfo, Anime4K GLSL |
+| Persistence & DI | Room (KSP), `AtomicFile`, Koin, Kotlinx Serialization |
+| Networking | OkHttp, SMBJ / DCERPC, JSch (SFTP), Commons Net (FTP), Sardine (WebDAV), NanoHTTPD, Cast, `libtorrent4j` |
+| Plugins | `.vqp` packages, AndroidX JavaScriptSandbox, Ed25519 catalog signing, Python SDK CLI |
+| Build & QA | Gradle Kotlin DSL, ABI splits, R8 / ProGuard, JUnit, AndroidX Test, CycloneDX SBOM, GitHub Actions |
 
 ---
 
-## 🚀 Build & Verify
+## Build & Verify
 
 ### Prerequisites
-- **JDK 17+** (tested with OpenJDK 17 & 21)
+- **JDK 17+** (tested with OpenJDK 17 and 21)
 - **Android SDK** Platform `37.2` and Build-Tools `37.0.0`
 
-### Local Commands
+### Commands
 ```sh
 # 1. Verify official branding integrity
 sha256sum -c docs/branding.sha256
 
-# 2. Run SDK, download queue, SBOM, and studio tests
+# 2. Run SDK, download-queue, SBOM, and studio tests
 python3 sdk/test_packages.py
 python3 scripts/test-download-queue.py
 python3 scripts/release/test_sbom.py
 node sdk/test_studio.mjs
 
-# 3. Run Android unit tests & build debug APK
+# 3. Run Android unit tests and build a debug APK
 ./gradlew :app:testStandardDebugUnitTest :app:assembleStandardDebug
 
 # 4. Build minified release APKs (per-ABI + universal)
 ./gradlew :app:assembleStandardRelease
 ```
 
-### APK Variants
-- `Ondalira-arm64-v8a` — Recommended for modern 64-bit Android phones & tablets.
-- `Ondalira-armeabi-v7a` — Older 32-bit ARM devices.
-- `Ondalira-x86_64` / `Ondalira-x86` — Emulators and x86 hardware.
-- `Ondalira-universal` — Single APK containing all ABIs.
+### APK variants
+- `Ondalira-arm64-v8a` — recommended for modern 64-bit Android phones and tablets.
+- `Ondalira-armeabi-v7a` — older 32-bit ARM devices.
+- `Ondalira-x86_64` / `Ondalira-x86` — emulators and x86 hardware.
+- `Ondalira-universal` — a single APK containing all ABIs.
 
 ---
 
-## 📚 Project Documentation
+## Documentation
 
-- [`docs/STATUS.md`](docs/STATUS.md) — Verified engineering milestones & status
-- [`docs/GUIDE.md`](docs/GUIDE.md) — User & testing walkthrough
-- [`docs/PRIVACY.md`](docs/PRIVACY.md) — Offline-first privacy guarantees
-- [`docs/RELEASE.md`](docs/RELEASE.md) — Release gates, signing & CycloneDX SBOM
-- [`docs/TEST_MATRIX.md`](docs/TEST_MATRIX.md) — Coverage & device QA matrix
-- [`docs/features.csv`](docs/features.csv) — Feature parity tracker
-- [`sdk/README.md`](sdk/README.md) — Plugin platform & `.vqp` CLI reference
+- [`docs/PLUGIN_SYSTEM.md`](docs/PLUGIN_SYSTEM.md) — the complete plugin platform: model, runtimes, manifest format, extension-point catalog, security
+- [`sdk/README.md`](sdk/README.md) — `.vqp` SDK and CLI reference
+- [`docs/GUIDE.md`](docs/GUIDE.md) — user and testing walkthrough
+- [`docs/PRIVACY.md`](docs/PRIVACY.md) — offline-first privacy guarantees
+- [`docs/PERFORMANCE.md`](docs/PERFORMANCE.md) — performance engineering notes
+- [`docs/RELEASE.md`](docs/RELEASE.md) — release gates, signing, and CycloneDX SBOM
+- [`docs/TEST_MATRIX.md`](docs/TEST_MATRIX.md) — coverage and device QA matrix
+- [`docs/STATUS.md`](docs/STATUS.md) — verified engineering milestones
+- [`docs/features.csv`](docs/features.csv) — feature parity tracker
 
 ---
 
-## ⚖ License & Attribution
+## License & Attribution
 
-- **Source Code:** Licensed under **[GNU Affero General Public License v3.0 or later (AGPL-3.0-or-later)](LICENSE)**.
-- **Modification notice:** Modified by Abhimanyu Raj, 2026 — based on mpvRx.
-- **Bundled font:** Google Sans Flex is licensed under the SIL Open Font License 1.1; see [`app/src/main/assets/fonts/LICENSE-OFL.txt`](app/src/main/assets/fonts/LICENSE-OFL.txt).
-- **Upstream Attribution:** Ondalira is built upon **[mpvRx](https://github.com/Riteshp2001/mpvRx)** by Ritesh Pandit and contributors, and leverages open-source components including **mpv**, **libplacebo**, **FFmpeg**, **Media3**, and **yt-dlp**.
-- **Brand Policy:** The **Ondalira** name and original dragon artwork files under `branding/ondalira/` are governed separately by **[`TRADEMARK.md`](TRADEMARK.md)**. They are preserved byte-for-byte; third-party forks distributing modified builds should substitute their own branding and package identity.
+- **Source code:** licensed under the **[GNU Affero General Public License v3.0 or later (AGPL-3.0-or-later)](LICENSE)**.
+- **Upstream:** Ondalira is a modified work based on **[mpvRx](https://github.com/Riteshp2001/mpvRx)** by Ritesh Pandit and contributors, used and redistributed under the AGPL-3.0. Modification notice: modified by Abhimanyu Raj, 2026. Ondalira also builds on open-source components including **mpv**, **libplacebo**, **FFmpeg**, **AndroidX Media3**, and **yt-dlp**; each retains its own license.
+- **Bundled font:** Google Sans Flex, licensed under the SIL Open Font License 1.1 — see [`app/src/main/assets/fonts/LICENSE-OFL.txt`](app/src/main/assets/fonts/LICENSE-OFL.txt).
+- **Brand policy:** the **Ondalira** name and the original dragon artwork under `branding/ondalira/` are governed separately by **[`TRADEMARK.md`](TRADEMARK.md)** and preserved byte-for-byte. Forks distributing modified builds should substitute their own branding and package identity.
 
 <div align="center">
-  <sub>Crafted with care by <strong>Abhimanyu Raj</strong> · Built for people who care how their media player feels, performs, and protects their privacy.</sub>
+  <sub>Created by <strong>Abhimanyu Raj</strong> · Built for people who care how their media player feels, performs, and protects their privacy.</sub>
 </div>
