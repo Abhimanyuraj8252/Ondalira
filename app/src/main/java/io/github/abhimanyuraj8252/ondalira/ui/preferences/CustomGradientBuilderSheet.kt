@@ -153,6 +153,7 @@ internal fun CustomGradientBuilderSheet(
       )
     }
   val savedToast = stringResource(R.string.gradient_builder_saved_toast)
+  val fallbackName = stringResource(R.string.gradient_builder_default_name, saved.size + 1)
 
   AppPickerSheet(
     onDismissRequest = onDismiss,
@@ -409,8 +410,7 @@ internal fun CustomGradientBuilderSheet(
         )
         OutlinedButton(
           onClick = {
-            val fallback =
-              context.getString(R.string.gradient_builder_default_name, saved.size + 1)
+            val fallback = fallbackName
             val gradient =
               SavedGradient(
                 name = sanitizeSavedGradientName(name).ifBlank { fallback },
