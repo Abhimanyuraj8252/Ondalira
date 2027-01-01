@@ -39,6 +39,20 @@ object LyricsUtils {
   private val LRC_METADATA_PATTERN = Pattern.compile("^\\[[a-zA-Z]+:.*]$")
   private val LYRIC_WORD_REGEX = Regex("\\S+")
 
+  // Defensive bounds for untrusted lyric text (sidecars, tags, provider
+  // payloads): past this a "lyrics" file is not a song, it is a memory
+  // problem. TTML is exempt from the text cap — word-timed TTML for a
+  // long song legitimately exceeds it, and its parser is structural.
+  internal const val MAX_LRC_TEXT_CHARS = 512 * 1024
+  private const val MAX_LRC_LINES = 5_000
+
+  // Timestamp-shaped brackets, valid or not: `[99:99.00]`, `[-00:05]`,
+  // `[00:10.1234]`. The strict regexes above would either misread these
+  // (99 seconds) or leak them into the displayed text; the sanitiser
+  // below drops the bad stamps before the real parse sees the line.
+  private val LRC_STAMP_LIKE_REGEX = Regex("""\[(-?\d{1,4}):(-?\d{1,3})(?:[.:](-?\d{1,4}))?]""")
+  private val LRC_WORD_TAG_LIKE_REGEX = Regex("""<(-?\d{1,4}):(-?\d{1,3})(?:[.:](-?\d{1,4}))?>""")
+
   // A sung line is followed by at least this much silence before the next vocal
   // earns an instrumental-dots line; shorter pauses are pacing between phrases.
   private const val GAP_MIN_MS = 7_000L
@@ -77,14 +91,23 @@ object LyricsUtils {
       )
     }
 
+    // Bound untrusted LRC/plain/cue text before any line work. Truncate
+    // at a line boundary so the tail is dropped whole, never half a stamp.
+    val boundedText = truncateLyricsText(lyricsText)
+
+    // Some taggers embed SRT/WebVTT cues in the lyrics tag instead of LRC;
+    // read those as the synced lyrics they are instead of plain text.
+    parseCueLyrics(boundedText, sourceType)?.let { return it }
+
     val syncedLines = mutableListOf<SyncedLine>()
     val plainLines = mutableListOf<String>()
     var isSynced = false
     // The offset tag normally sits in the header, but nothing guarantees that; read it before
     // the lines so it applies to the whole file wherever it was written. First tag wins.
     val lrcOffsetMs =
-      lyricsText
+      boundedText
         .lineSequence()
+        .take(MAX_LRC_LINES)
         .mapNotNull { raw -> LRC_OFFSET_REGEX.matchEntire(raw.trim().trim('\uFEFF')) }
         .firstOrNull()
         ?.groupValues
@@ -92,15 +115,20 @@ object LyricsUtils {
         ?.toIntOrNull()
         ?.coerceIn(-MAX_LRC_OFFSET_MS, MAX_LRC_OFFSET_MS) ?: 0
 
-    lyricsText.lines().forEach { rawLine ->
+    boundedText.lineSequence().take(MAX_LRC_LINES).forEach { rawLine ->
       // Embedded tags sometimes prefix each lyric with a vocalist channel (for example "v1:").
       // Treat that as metadata, and leave online/user-edited lyrics untouched.
-      val line =
+      val cleaned = rawLine.trim().trim('\uFEFF', '\u200B').trim()
+      val unsanitised =
         if (sourceType == LyricsSourceType.EMBEDDED) {
-          stripEmbeddedVocalistPrefix(rawLine.trim())
+          stripEmbeddedVocalistPrefix(cleaned)
         } else {
-          rawLine.trim()
+          cleaned
         }
+      // Malformed leading stamps (`[99:99.xx]`, negative, over-long
+      // fractions) are dropped; a line left with no valid stamp is
+      // skipped instead of leaking the stamp into the UI as text.
+      val line = sanitizeLrcLine(unsanitised) ?: return@forEach
       if (line.isEmpty() || LRC_METADATA_PATTERN.matcher(line).matches()) return@forEach
 
       val lineMatcher = LRC_LINE_REGEX.matcher(line)
@@ -132,6 +160,12 @@ object LyricsUtils {
         var explicitEndTimeMs: Int? = null
         if (rawText.contains(LRC_WORD_TAG_REGEX)) {
           val parts = rawText.split(LRC_WORD_SPLIT_REGEX)
+          // A token starts a new word when the previous token's raw
+          // text ended in whitespace (`<t>Hel<t>lo <t>world`): syllable
+          // tags stay glued, word tags keep their space. The old code
+          // marked only the first token, gluing every later word to
+          // its neighbour on export/render.
+          var previousEndedWithSpace = true
           for (part in parts) {
             if (part.isEmpty()) continue
             val wordMatcher = LRC_WORD_REGEX.matcher(part)
@@ -139,11 +173,19 @@ object LyricsUtils {
               val wMin = wordMatcher.group(1)?.toLong() ?: 0
               val wSec = wordMatcher.group(2)?.toLong() ?: 0
               val wMillis = fractionToMillis(wordMatcher.group(3))
-              val wText = (wordMatcher.group(4) ?: "").trim()
+              val rawWordText = wordMatcher.group(4) ?: ""
+              val wText = rawWordText.trim()
               val wTime = (wMin * 60 * 1000 + wSec * 1000 + wMillis).toInt()
 
               if (wText.isNotEmpty()) {
-                words.add(SyncedWord(time = wTime, word = wText, startsNewWord = words.isEmpty()))
+                words.add(
+                  SyncedWord(
+                    time = wTime,
+                    word = wText,
+                    startsNewWord = words.isEmpty() || previousEndedWithSpace,
+                  ),
+                )
+                previousEndedWithSpace = rawWordText.lastOrNull()?.isWhitespace() == true
               } else if (words.isNotEmpty() && wTime > lineTimestamp) {
                 explicitEndTimeMs = wTime
               }
@@ -151,6 +193,7 @@ object LyricsUtils {
               val leadingText = part.trim()
               if (leadingText.isNotEmpty() && words.isEmpty()) {
                 words.add(SyncedWord(time = lineTimestamp, word = leadingText, startsNewWord = true))
+                previousEndedWithSpace = part.lastOrNull()?.isWhitespace() == true
               }
             }
           }
@@ -240,7 +283,11 @@ object LyricsUtils {
     return if (isSynced && syncedLines.isNotEmpty()) {
       val sorted = syncedLines.sortedBy { it.time }
       val wordSynced =
-        sorted.mapIndexed { index, line ->
+        sorted.mapIndexed { index, rawLine ->
+          // Broken word stamps (running backwards, minutes away from
+          // their line) fall back to plain line sync for that line
+          // instead of dragging the highlight around wrongly.
+          val line = withValidWordTimings(rawLine)
           if (!line.words.isNullOrEmpty() || line.line.isBlank()) {
             line
           } else {
@@ -270,6 +317,97 @@ object LyricsUtils {
     }
   }
 
+  private val CUE_TIME_REGEX =
+    Regex("""(?:(\d{1,2}):)?(\d{1,2}):(\d{2})[.,](\d{1,3})\s*-->\s*(?:(\d{1,2}):)?(\d{1,2}):(\d{2})[.,](\d{1,3})""")
+  private val CUE_TAG_REGEX = Regex("<[^>]+>")
+
+  /**
+   * SRT/WebVTT cues embedded as lyrics text, or null when the text is not
+   * cue-shaped. At least two cues with real text are required, so a plain
+   * lyric that merely contains an arrow is never mistaken for subtitles.
+   */
+  private fun parseCueLyrics(
+    lyricsText: String,
+    sourceType: LyricsSourceType,
+  ): Lyrics? {
+    if (!lyricsText.contains("-->")) return null
+    fun cueMs(hours: String, minutes: String, seconds: String, fraction: String): Long =
+      ((hours.toLongOrNull() ?: 0) * 3600 +
+        (minutes.toLongOrNull() ?: 0) * 60 +
+        (seconds.toLongOrNull() ?: 0)) * 1000 +
+        fractionToMillis(fraction.takeIf { it.isNotEmpty() })
+
+    val cues = mutableListOf<SyncedLine>()
+    var pendingStartMs: Long? = null
+    var pendingEndMs: Long? = null
+    val pendingText = mutableListOf<String>()
+    fun flush() {
+      val start = pendingStartMs
+      val text =
+        pendingText
+          .map { CUE_TAG_REGEX.replace(it, "").trim() }
+          .filter { it.isNotBlank() }
+          .joinToString(" ")
+      if (start != null && text.isNotBlank()) {
+        cues +=
+          SyncedLine(
+            time = start.coerceIn(0L, Int.MAX_VALUE.toLong()).toInt(),
+            line = text,
+            endTime =
+              pendingEndMs
+                ?.takeIf { it > start }
+                ?.coerceIn(0L, Int.MAX_VALUE.toLong())
+                ?.toInt(),
+          )
+      }
+      pendingStartMs = null
+      pendingEndMs = null
+      pendingText.clear()
+    }
+    for (rawLine in lyricsText.lineSequence().take(MAX_LRC_LINES)) {
+      val line = rawLine.trim().trim('\uFEFF', '\u200B').trim()
+      val cue = CUE_TIME_REGEX.find(line)
+      when {
+        cue != null -> {
+          flush()
+          val g = cue.groupValues
+          // `[99:99]`-style cue stamps are malformed, not 99 seconds in.
+          if ((g[3].toIntOrNull() ?: 99) <= 59 && (g[7].toIntOrNull() ?: 99) <= 59) {
+            pendingStartMs = cueMs(g[1], g[2], g[3], g[4])
+            pendingEndMs = cueMs(g[5], g[6], g[7], g[8])
+          }
+        }
+        line.isEmpty() -> flush()
+        pendingStartMs != null -> pendingText += line
+        // Cue numbers, WEBVTT header and NOTE blocks before the first cue
+        // (or between cues) carry no lyric text.
+        else -> Unit
+      }
+    }
+    flush()
+    if (cues.size < 2) return null
+    val sorted = cues.sortedBy { it.time }
+    val wordSynced =
+      sorted.mapIndexed { index, line ->
+        val estimated = estimateWordTimings(line, sorted.getOrNull(index + 1)?.time)
+        if (estimated == null) {
+          line
+        } else {
+          line.copy(
+            words = estimated.first,
+            endTime = line.endTime ?: estimated.second,
+          )
+        }
+      }
+    val withGaps = withInstrumentalGaps(wordSynced)
+    return Lyrics(
+      synced = withGaps,
+      plain = withGaps.map { it.line },
+      areFromRemote = sourceType == LyricsSourceType.ONLINE,
+      sourceType = sourceType,
+    )
+  }
+
   /**
    * Removes leading embedded vocal-track labels such as "v1:", "V2 :" or
    * repeated channel labels. Only a numeric v-channel token at line start is
@@ -286,6 +424,79 @@ object LyricsUtils {
       2 -> fraction.toLong() * 10L
       else -> fraction.toLong()
     }
+
+  /** Caps lyric text at [MAX_LRC_TEXT_CHARS], cutting at a line boundary. */
+  internal fun truncateLyricsText(text: String): String {
+    if (text.length <= MAX_LRC_TEXT_CHARS) return text
+    val cut = text.substring(0, MAX_LRC_TEXT_CHARS)
+    val lastNewline = cut.lastIndexOf('\n')
+    return if (lastNewline > 0) cut.substring(0, lastNewline) else cut
+  }
+
+  private fun isValidStampParts(
+    minutes: String,
+    seconds: String,
+    fraction: String,
+  ): Boolean {
+    val minuteValue = minutes.toIntOrNull() ?: return false
+    val secondValue = seconds.toIntOrNull() ?: return false
+    if (minuteValue !in 0..999 || secondValue !in 0..59) return false
+    if (fraction.isEmpty()) return true
+    return fraction.length <= 3 && (fraction.toIntOrNull() ?: -1) >= 0
+  }
+
+  /**
+   * Drops malformed leading timestamps from one LRC line, keeping any
+   * valid ones (`[00:10][99:99]chorus` keeps the chorus at 0:10).
+   * Returns null when the line carried only malformed stamps, so the
+   * caller skips it. Lines without leading stamps (plain text,
+   * metadata, section headers) pass through untouched. Inside a timed
+   * line, one malformed enhanced-LRC word tag strips every word tag:
+   * the line falls back to line sync rather than trusting half a
+   * word timeline.
+   */
+  internal fun sanitizeLrcLine(line: String): String? {
+    var rest = line
+    val validStamps = StringBuilder()
+    var sawStamp = false
+    while (rest.startsWith("[")) {
+      val match = LRC_STAMP_LIKE_REGEX.matchAt(rest, 0) ?: break
+      sawStamp = true
+      if (isValidStampParts(match.groupValues[1], match.groupValues[2], match.groupValues[3])) {
+        validStamps.append(match.value)
+      }
+      rest = rest.substring(match.value.length)
+    }
+    if (!sawStamp) return line
+    if (validStamps.isEmpty()) return null
+    val hasMalformedWordTag =
+      LRC_WORD_TAG_LIKE_REGEX.findAll(rest).any { tag ->
+        !isValidStampParts(tag.groupValues[1], tag.groupValues[2], tag.groupValues[3])
+      }
+    val body = if (hasMalformedWordTag) LRC_WORD_TAG_LIKE_REGEX.replace(rest, "") else rest
+    return validStamps.toString() + body
+  }
+
+  /**
+   * [line] with its word timings kept only when they are believable:
+   * non-negative, non-decreasing, and within a generous window of the
+   * line stamp. Otherwise the words are dropped (line-sync fallback);
+   * the caller may re-estimate display timings from the line stamp.
+   */
+  internal fun withValidWordTimings(line: SyncedLine): SyncedLine {
+    val words = line.words ?: return line
+    val real = words.filter { !it.estimated && it.word.isNotBlank() }
+    if (real.isEmpty()) return line
+    val believable =
+      real.all { it.time >= 0 } &&
+        real.zipWithNext().all { (previous, next) -> next.time >= previous.time } &&
+        real.first().time >= line.time - WORD_EARLY_TOLERANCE_MS &&
+        real.last().time <= line.time.toLong() + WORD_LATE_TOLERANCE_MS
+    return if (believable) line else line.copy(words = null)
+  }
+
+  private const val WORD_EARLY_TOLERANCE_MS = 2_000
+  private const val WORD_LATE_TOLERANCE_MS = 120_000L
 
   /**
    * Guesses word timings for a line that only carries a line stamp, and the
@@ -668,7 +879,10 @@ class LyricsPositionClock(
     /** Wall-time extrapolation budget between polls, before speed scaling. */
     const val EXTRAPOLATION_CAP_WALL_MS = 800.0
     const val SNAP_THRESHOLD_MS = 400.0
-    private const val CORRECTION_TAU_MS = 120.0
+    // 60 ms: with the 100 ms poll while lyrics are visible, a 120 ms tau
+    // left the rendered position visibly trailing each sample; 60 ms
+    // settles inside one poll interval while still smoothing jitter.
+    private const val CORRECTION_TAU_MS = 60.0
     private const val MAX_FRAME_DELTA_MS = 50.0
     private const val MIN_SPEED = 0.01
     private const val MAX_SPEED = 100.0

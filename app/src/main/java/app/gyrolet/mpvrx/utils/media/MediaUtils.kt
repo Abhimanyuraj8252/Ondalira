@@ -29,6 +29,7 @@ import app.gyrolet.mpvrx.ui.player.PlaybackSession
 import app.gyrolet.mpvrx.ui.player.PlayerActivity
 import app.gyrolet.mpvrx.ui.player.PlayerLookupHints
 import app.gyrolet.mpvrx.ui.player.PreparedPlaybackLaunchStore
+import app.gyrolet.mpvrx.ui.player.commitQueueChangeAfterLoad
 import app.gyrolet.mpvrx.ui.torrent.torrentSelectionActivityClass
 import app.gyrolet.mpvrx.utils.storage.FileTypeUtils
 import `is`.xyz.mpv.Utils
@@ -102,13 +103,33 @@ object MediaUtils {
       )
       return
     }
-    PlaybackSession.replaceQueue(queueItems, selectedIndex, isExplicitQueue = true)
     val item = queueItems[selectedIndex]
-    PlaybackSession.load(
-      item,
-      resumeAudioPosition = true,
-      forceResumeAudioPosition = forceResumeAudioPosition,
-    )
+    // Load first, commit the new queue only once that load is issued: a failed load must
+    // not replace the queue that is still playing with one that never started.
+    val committed =
+      commitQueueChangeAfterLoad(
+        load = {
+          PlaybackSession.load(
+            item,
+            resumeAudioPosition = true,
+            forceResumeAudioPosition = forceResumeAudioPosition,
+          )
+        },
+        commit = {
+          PlaybackSession.replaceQueue(queueItems, selectedIndex, isExplicitQueue = true)
+        },
+        onLoadFailure = { error ->
+          app.gyrolet.mpvrx.utils.logging.Log
+            .e("MediaUtils", "Mini-player load failed; keeping the current queue: ${item.originalUri}", error)
+          app.gyrolet.mpvrx.ui.components.AppToast
+            .makeText(
+              context,
+              app.gyrolet.mpvrx.R.string.toast_playback_load_failed,
+              app.gyrolet.mpvrx.ui.components.AppToast.LENGTH_LONG,
+            ).show()
+        },
+      )
+    if (!committed) return
     PlaybackSession.setPropertyBoolean("pause", false)
     PlaybackSession.markBackground()
     NavigationBarState.isMiniPlayerVisible = true

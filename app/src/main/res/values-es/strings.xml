@@ -2022,12 +2022,6 @@ Reinicia la aplicación para que se apliquen todos los cambios.</string>
   <string name="wallpaper_presets_label">Fondos de pantalla</string>
   <string name="wallpaper_preset_none">Ninguno</string>
   <string name="wallpaper_preset_custom">Personalizado</string>
-  <string name="wallpaper_preset_aurora">Aurora</string>
-  <string name="wallpaper_preset_sunset">Atardecer</string>
-  <string name="wallpaper_preset_ocean">Océano</string>
-  <string name="wallpaper_preset_midnight">Medianoche</string>
-  <string name="wallpaper_preset_mist">Neblina</string>
-  <string name="wallpaper_preset_blossom">Flores</string>
   <string name="wallpaper_none_hint">Sin fondo de pantalla</string>
   <string name="pref_appearance_custom_wallpaper_preview_locked">Vista previa bloqueada</string>
   <string name="pref_appearance_custom_wallpaper_preview_unlocked">Vista previa desbloqueada</string>

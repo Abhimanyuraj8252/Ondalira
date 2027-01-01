@@ -2022,12 +2022,6 @@ Bitte starten Sie die App neu, damit alle Änderungen wirksam werden.</string>
   <string name="wallpaper_presets_label">Hintergrundbilder</string>
   <string name="wallpaper_preset_none">Keins</string>
   <string name="wallpaper_preset_custom">Eigenes</string>
-  <string name="wallpaper_preset_aurora">Aurora</string>
-  <string name="wallpaper_preset_sunset">Sonnenuntergang</string>
-  <string name="wallpaper_preset_ocean">Ozean</string>
-  <string name="wallpaper_preset_midnight">Mitternacht</string>
-  <string name="wallpaper_preset_mist">Nebel</string>
-  <string name="wallpaper_preset_blossom">Blüten</string>
   <string name="wallpaper_none_hint">Kein Hintergrundbild</string>
   <string name="pref_appearance_custom_wallpaper_preview_locked">Vorschau gesperrt</string>
   <string name="pref_appearance_custom_wallpaper_preview_unlocked">Vorschau entsperrt</string>

@@ -2022,12 +2022,6 @@ Reinicie o aplicativo para que todas as alterações entrem em vigor.</string>
   <string name="wallpaper_presets_label">Papéis de parede</string>
   <string name="wallpaper_preset_none">Nenhum</string>
   <string name="wallpaper_preset_custom">Personalizado</string>
-  <string name="wallpaper_preset_aurora">Aurora</string>
-  <string name="wallpaper_preset_sunset">Pôr do sol</string>
-  <string name="wallpaper_preset_ocean">Oceano</string>
-  <string name="wallpaper_preset_midnight">Meia-noite</string>
-  <string name="wallpaper_preset_mist">Névoa</string>
-  <string name="wallpaper_preset_blossom">Flores</string>
   <string name="wallpaper_none_hint">Sem papel de parede</string>
   <string name="pref_appearance_custom_wallpaper_preview_locked">Pré-visualização bloqueada</string>
   <string name="pref_appearance_custom_wallpaper_preview_unlocked">Pré-visualização desbloqueada</string>

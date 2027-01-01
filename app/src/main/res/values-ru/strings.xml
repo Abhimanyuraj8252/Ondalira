@@ -2040,12 +2040,6 @@
   <string name="wallpaper_presets_label">Обои</string>
   <string name="wallpaper_preset_none">Нет</string>
   <string name="wallpaper_preset_custom">Свои</string>
-  <string name="wallpaper_preset_aurora">Сияние</string>
-  <string name="wallpaper_preset_sunset">Закат</string>
-  <string name="wallpaper_preset_ocean">Океан</string>
-  <string name="wallpaper_preset_midnight">Полночь</string>
-  <string name="wallpaper_preset_mist">Туман</string>
-  <string name="wallpaper_preset_blossom">Цветение</string>
   <string name="wallpaper_none_hint">Без обоев</string>
   <string name="pref_appearance_custom_wallpaper_preview_locked">Предпросмотр заблокирован</string>
   <string name="pref_appearance_custom_wallpaper_preview_unlocked">Предпросмотр разблокирован</string>

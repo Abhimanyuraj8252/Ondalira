@@ -2022,12 +2022,6 @@ Veuillez redémarrer l’application pour appliquer toutes les modifications.</s
   <string name="wallpaper_presets_label">Fonds d’écran</string>
   <string name="wallpaper_preset_none">Aucun</string>
   <string name="wallpaper_preset_custom">Personnalisé</string>
-  <string name="wallpaper_preset_aurora">Aurore</string>
-  <string name="wallpaper_preset_sunset">Coucher de soleil</string>
-  <string name="wallpaper_preset_ocean">Océan</string>
-  <string name="wallpaper_preset_midnight">Minuit</string>
-  <string name="wallpaper_preset_mist">Brume</string>
-  <string name="wallpaper_preset_blossom">Fleurs</string>
   <string name="wallpaper_none_hint">Aucun fond d’écran</string>
   <string name="pref_appearance_custom_wallpaper_preview_locked">Aperçu verrouillé</string>
   <string name="pref_appearance_custom_wallpaper_preview_unlocked">Aperçu déverrouillé</string>

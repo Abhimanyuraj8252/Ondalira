@@ -2013,12 +2013,6 @@
   <string name="wallpaper_presets_label">壁紙</string>
   <string name="wallpaper_preset_none">なし</string>
   <string name="wallpaper_preset_custom">カスタム</string>
-  <string name="wallpaper_preset_aurora">オーロラ</string>
-  <string name="wallpaper_preset_sunset">夕焼け</string>
-  <string name="wallpaper_preset_ocean">オーシャン</string>
-  <string name="wallpaper_preset_midnight">ミッドナイト</string>
-  <string name="wallpaper_preset_mist">霧</string>
-  <string name="wallpaper_preset_blossom">桜</string>
   <string name="wallpaper_none_hint">壁紙なし</string>
   <string name="pref_appearance_custom_wallpaper_preview_locked">プレビューがロックされています</string>
   <string name="pref_appearance_custom_wallpaper_preview_unlocked">プレビューのロックが解除されました</string>

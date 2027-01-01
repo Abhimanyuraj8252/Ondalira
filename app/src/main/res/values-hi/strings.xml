@@ -1938,12 +1938,6 @@
   <string name="wallpaper_presets_label">वॉलपेपर</string>
   <string name="wallpaper_preset_none">कोई नहीं</string>
   <string name="wallpaper_preset_custom">कस्टम</string>
-  <string name="wallpaper_preset_aurora">ऑरोरा</string>
-  <string name="wallpaper_preset_sunset">सूर्यास्त</string>
-  <string name="wallpaper_preset_ocean">महासागर</string>
-  <string name="wallpaper_preset_midnight">मध्यरात्रि</string>
-  <string name="wallpaper_preset_mist">कोहरा</string>
-  <string name="wallpaper_preset_blossom">फूल</string>
   <string name="wallpaper_none_hint">कोई वॉलपेपर नहीं</string>
   <string name="pref_appearance_custom_wallpaper_preview_locked">प्रीव्यू लॉक है</string>
   <string name="pref_appearance_custom_wallpaper_preview_unlocked">प्रीव्यू अनलॉक है</string>

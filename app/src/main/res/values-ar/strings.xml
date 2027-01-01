@@ -2060,12 +2060,6 @@
   <string name="wallpaper_presets_label">الخلفيات</string>
   <string name="wallpaper_preset_none">بلا</string>
   <string name="wallpaper_preset_custom">مخصصة</string>
-  <string name="wallpaper_preset_aurora">الشفق القطبي</string>
-  <string name="wallpaper_preset_sunset">الغروب</string>
-  <string name="wallpaper_preset_ocean">المحيط</string>
-  <string name="wallpaper_preset_midnight">منتصف الليل</string>
-  <string name="wallpaper_preset_mist">الضباب</string>
-  <string name="wallpaper_preset_blossom">الأزهار</string>
   <string name="wallpaper_none_hint">بلا خلفية</string>
   <string name="pref_appearance_custom_wallpaper_preview_locked">المعاينة مقفلة</string>
   <string name="pref_appearance_custom_wallpaper_preview_unlocked">المعاينة غير مقفلة</string>
