@@ -204,6 +204,7 @@ private fun SelectionInfoPage(
 
   val summary = remember(resolvedVideos) { resolvedVideos?.let(::summarizeSelection) }
   val unknown = stringResource(R.string.generic_unknown)
+  val fpsFormat = stringResource(R.string.selection_info_fps_value)
   val configuration = LocalConfiguration.current
   val dateFormat =
     remember(configuration) {
@@ -293,7 +294,7 @@ private fun SelectionInfoPage(
             addBreakdown(codecsLabel, videoFiles) { it.videoCodec }
             addBreakdown(stringResource(R.string.selection_info_frame_rates), videoFiles) {
               if (it.fps.isFinite() && it.fps > 0) {
-                stringResource(R.string.selection_info_fps_value, it.fps)
+                String.format(configuration.locales[0], fpsFormat, it.fps)
               } else {
                 ""
               }
