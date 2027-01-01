@@ -46,40 +46,79 @@ Everything runs on-device and offline-first. Your library, history, and statisti
 
 ---
 
+## ⭐ The Core: A Real Plugin Platform
+
+> **Ondalira is not just a player — it is a platform.** A versioned, sandboxed **plugin system** (`.vqp` packages) lets anyone extend the player without forking it: render custom UI at stable extension points across the app, react to playback events, and drive the player through host commands — with per-plugin permissions, an isolated JavaScript sandbox, and zero ambient access to files, network, or credentials.
+>
+> Build one three ways: **no-code** in the in-app Plugin Studio with live preview, **low-code** by editing the generated JavaScript, or **full code** with the zero-dependency SDK CLI. Turn on Developer Mode and tap any element — the Inspector shows its extension-point ID on the spot.
+>
+> 👉 Full details: [Plugin Platform](#plugin-platform) · [`docs/PLUGIN_SYSTEM.md`](docs/PLUGIN_SYSTEM.md)
+
+---
+
 ## Screenshots
 
-<table>
-  <tr>
-    <td align="center" width="25%"><img src="docs/screenshots/ondalira-home-list.jpg" alt="Home — folder list" width="200" /><br /><sub><b>Home</b> — folders with counts, sizes, and NEW badges</sub></td>
-    <td align="center" width="25%"><img src="docs/screenshots/ondalira-now-playing.jpg" alt="Now Playing" width="200" /><br /><sub><b>Now Playing</b> — artwork, live lyric line, queue, speed, equalizer</sub></td>
-    <td align="center" width="25%"><img src="docs/screenshots/ondalira-tools-hub.jpg" alt="Tools hub" width="200" /><br /><sub><b>Tools</b> — 19 on-device tools, plugins first</sub></td>
-    <td align="center" width="25%"><img src="docs/screenshots/ondalira-network.jpg" alt="Network" width="200" /><br /><sub><b>Network</b> — play a link, saved servers, SMB/FTP/SFTP/WebDAV/DLNA</sub></td>
-  </tr>
-  <tr>
-    <td align="center"><img src="docs/screenshots/ondalira-music-songs.jpg" alt="Music — songs list" width="200" /><br /><sub><b>Music · Songs</b> — list or grid, durations, per-track actions</sub></td>
-    <td align="center"><img src="docs/screenshots/ondalira-lyrics-synced.jpg" alt="Synced lyrics" width="200" /><br /><sub><b>Lyrics</b> — embedded or online, line-by-line sync highlighting</sub></td>
-    <td align="center"><img src="docs/screenshots/ondalira-profile.jpg" alt="Profile" width="200" /><br /><sub><b>Profile</b> — recently played, recently added, playlists</sub></td>
-    <td align="center"><img src="docs/screenshots/ondalira-preferences.jpg" alt="Preferences" width="200" /><br /><sub><b>Preferences</b> — searchable, category-wise; Plugins &amp; Developer first</sub></td>
-  </tr>
-  <tr>
-    <td align="center"><img src="docs/screenshots/ondalira-home-grid.jpg" alt="Home — folder grid" width="200" /><br /><sub><b>Home · Grid</b> — the same library as a folder grid</sub></td>
-    <td align="center"><img src="docs/screenshots/ondalira-music-folders.jpg" alt="Music — folders" width="200" /><br /><sub><b>Music · Folders</b> — browse audio by folder, album, artist, or playlist</sub></td>
-    <td align="center"><img src="docs/screenshots/ondalira-appearance-themes.jpg" alt="Appearance and themes" width="200" /><br /><sub><b>Appearance</b> — Dark/Light/System/Gray, app themes, wallpaper, Liquid Glass</sub></td>
-    <td align="center"><img src="docs/screenshots/ondalira-supported-codecs.jpg" alt="Supported codecs" width="200" /><br /><sub><b>Supported Codecs</b> — hardware vs. software decoders on your device</sub></td>
-  </tr>
-  <tr>
-    <td align="center"><img src="docs/screenshots/ondalira-advanced-backup.jpg" alt="Advanced settings" width="200" /><br /><sub><b>Advanced</b> — backup &amp; restore, storage root, mpv.conf / input.conf, Lua/JS scripts</sub></td>
-    <td align="center"><img src="docs/screenshots/ondalira-export-settings.jpg" alt="Export settings dialog" width="200" /><br /><sub><b>Export Settings</b> — selective XML export; credentials never included</sub></td>
-    <td align="center" colspan="2"><sub>More screens — plugin studio, downloads, Liquid Glass tuning, gestures — are covered in the <a href="docs/GUIDE.md">user guide</a>.</sub></td>
-  </tr>
-</table>
+<p align="center">
+  <img src="docs/screenshots/ondalira-home-list.jpg" alt="Home" width="48%" />
+  <img src="docs/screenshots/ondalira-now-playing.jpg" alt="Now Playing" width="48%" />
+</p>
 
-<table>
-  <tr>
-    <td align="center" width="50%"><img src="docs/screenshots/ondalira-video-player.jpg" alt="Video player" width="440" /><br /><sub><b>Video Player</b> — codec badges, chapter-aware seek bar, luminous controls-drawer handle</sub></td>
-    <td align="center" width="50%"><img src="docs/screenshots/ondalira-controls-drawer.jpg" alt="Controls drawer" width="440" /><br /><sub><b>Controls Drawer</b> — chapters, speed, decoder, HDR, PiP, popup play, Cast, clips, and more</sub></td>
-  </tr>
-</table>
+<p align="center"><sub><b>Home</b> — folders with counts, sizes, and NEW badges &nbsp;·&nbsp; <b>Now Playing</b> — artwork, live lyric line, queue, speed, equalizer</sub></p>
+
+<p align="center">
+  <img src="docs/screenshots/ondalira-music-songs.jpg" alt="Music · Songs" width="48%" />
+  <img src="docs/screenshots/ondalira-lyrics-synced.jpg" alt="Synced Lyrics" width="48%" />
+</p>
+
+<p align="center"><sub><b>Music · Songs</b> — list or grid, durations, per-track actions &nbsp;·&nbsp; <b>Synced Lyrics</b> — embedded or online, line-by-line highlight tracking</sub></p>
+
+<p align="center">
+  <img src="docs/screenshots/ondalira-tools-hub.jpg" alt="Tools" width="48%" />
+  <img src="docs/screenshots/ondalira-network.jpg" alt="Network" width="48%" />
+</p>
+
+<p align="center"><sub><b>Tools</b> — 19 on-device tools, plugins first &nbsp;·&nbsp; <b>Network</b> — play a link, saved servers, SMB/FTP/SFTP/WebDAV/DLNA</sub></p>
+
+<p align="center">
+  <img src="docs/screenshots/ondalira-profile.jpg" alt="Profile" width="48%" />
+  <img src="docs/screenshots/ondalira-preferences.jpg" alt="Preferences" width="48%" />
+</p>
+
+<p align="center"><sub><b>Profile</b> — recently played, recently added, playlists &nbsp;·&nbsp; <b>Preferences</b> — searchable and category-wise; Plugins & Developer first</sub></p>
+
+<p align="center">
+  <img src="docs/screenshots/ondalira-home-grid.jpg" alt="Home · Grid" width="48%" />
+  <img src="docs/screenshots/ondalira-music-folders.jpg" alt="Music · Folders" width="48%" />
+</p>
+
+<p align="center"><sub><b>Home · Grid</b> — the same library as a folder grid &nbsp;·&nbsp; <b>Music · Folders</b> — browse audio by folder, album, artist, or playlist</sub></p>
+
+<p align="center">
+  <img src="docs/screenshots/ondalira-appearance-themes.jpg" alt="Appearance" width="48%" />
+  <img src="docs/screenshots/ondalira-supported-codecs.jpg" alt="Supported Codecs" width="48%" />
+</p>
+
+<p align="center"><sub><b>Appearance</b> — Dark/Light/System/Gray, app themes, wallpaper, Liquid Glass &nbsp;·&nbsp; <b>Supported Codecs</b> — hardware vs. software decoders on your device</sub></p>
+
+<p align="center">
+  <img src="docs/screenshots/ondalira-advanced-backup.jpg" alt="Advanced" width="48%" />
+  <img src="docs/screenshots/ondalira-export-settings.jpg" alt="Export Settings" width="48%" />
+</p>
+
+<p align="center"><sub><b>Advanced</b> — backup & restore, storage root, mpv.conf / input.conf, Lua/JS scripts &nbsp;·&nbsp; <b>Export Settings</b> — selective XML export; credentials never included</sub></p>
+
+<p align="center">
+  <img src="docs/screenshots/ondalira-video-player.jpg" alt="Video Player" width="100%" />
+</p>
+<p align="center"><sub><b>Video Player</b> — codec badges, chapter-aware seek bar, luminous controls-drawer handle</sub></p>
+
+<p align="center">
+  <img src="docs/screenshots/ondalira-controls-drawer.jpg" alt="Controls Drawer" width="100%" />
+</p>
+<p align="center"><sub><b>Controls Drawer</b> — chapters, speed, decoder, HDR, PiP, popup play, Cast, clips, and more</sub></p>
+
+
+More screens — plugin studio, downloads, Liquid Glass tuning, gestures — are covered in the [user guide](docs/GUIDE.md).
 
 ---
 
@@ -174,36 +213,42 @@ Turn on **Developer Mode** in Settings and tap any element in the app: the Inspe
 UI, state, native rendering, storage scanning, background transfers, and extensions are separated behind clean, testable boundaries, so expensive work never blocks the main or decoder thread.
 
 ```mermaid
+%%{init: {"theme": "dark", "themeVariables": {"primaryColor": "#0B2A3C", "primaryTextColor": "#E6F6FF", "primaryBorderColor": "#22D3EE", "lineColor": "#7DD3FC", "fontSize": "15px"}}}%%
 flowchart TB
-    subgraph UI["Presentation Layer · Jetpack Compose + Material 3"]
-        Shell["MainScreen & Adaptive Navigation<br/>(Phone Floating Bar / Tablet Rail / TV D-Pad)"]
-        Library["Browser, Search & A–Z Filters<br/>(Folder / Tree / Library)"]
-        PlayerUI["PlayerActivity & Controls<br/>(Drawer Handle, Sheets, Gestures)"]
-        Hubs["Music, Tools, Network, Jellyfin,<br/>Profile, Downloads, Plugins"]
+    subgraph UI["🎨 Presentation · Jetpack Compose + Material 3"]
+        Shell["Adaptive Navigation<br/>Phone bar · Tablet rail · TV D-Pad"]
+        Library["Browser · Search · A–Z Filters"]
+        PlayerUI["Player Controls<br/>Drawer · Sheets · Gestures"]
+        Hubs["Music · Tools · Network<br/>Jellyfin · Profile · Plugins"]
     end
-
-    subgraph Core["Session & Domain Layer"]
-        Session["PlaybackSession (Single Owner)<br/>Lifecycle · Queue · PiP · Audio Focus"]
-        Privacy["HiddenHistory & HiddenPath<br/>Dot · %2E · # · .nomedia · Markers · Vault"]
-        Actions["Plugin Host & .vqp Capability Broker<br/>Grants · Timeouts · Quarantine"]
-        Transfers["Download Coordinator & Storage Planner<br/>ETag Resume · Staging · Verification"]
+    subgraph Core["🧠 Session & Domain"]
+        Session["PlaybackSession — single owner<br/>Queue · PiP · Audio focus"]
+        Privacy["Privacy Guard<br/>Hidden · Vault · .nomedia"]
+        Plugin["⭐ Plugin Host<br/>Capability broker · Quarantine"]
+        Transfers["Downloads<br/>ETag resume · Verification"]
     end
-
-    subgraph Data["Data & Native Layer"]
-        MPV["libmpv + Media3 + FFmpeg<br/>(HW/SW Decode · HDR · Anime4K)"]
-        DB["Room Database & AtomicFile Stores<br/>(PlaybackState · History · WatchStats)"]
-        Storage["MediaStore + SAF Tree Scanners<br/>(Scoped Storage + Direct FS)"]
-        Net["Network & Media Clients<br/>(SMB · SFTP · WebDAV · Jellyfin · yt-dlp)"]
+    subgraph Data["💾 Data & Native"]
+        MPV["libmpv + Media3 + FFmpeg<br/>HW/SW decode · HDR · Anime4K"]
+        DB["Room Database<br/>History · Stats · Playlists"]
+        Storage["MediaStore + SAF Scanners"]
+        Net["Network Clients<br/>SMB · SFTP · WebDAV · Jellyfin"]
     end
-
     Shell --> Library & Hubs
-    Library --> Storage & DB & Privacy
-    PlayerUI --> Session
-    Session --> MPV & DB & Privacy
-    Hubs --> Transfers & Actions & DB
-    Transfers --> Net & Storage
-    Actions --> Session
+    PlayerUI --> Session --> MPV
+    Library --> Storage & DB
+    Hubs --> Plugin & Transfers
+    Plugin --> Session
+    Transfers --> Net
     Privacy -. "enforced on read & write" .-> DB
+    classDef ui fill:#083344,stroke:#22D3EE,color:#ECFEFF,stroke-width:2px
+    classDef core fill:#2E1065,stroke:#A78BFA,color:#F5F3FF,stroke-width:2px
+    classDef data fill:#451A03,stroke:#FBBF24,color:#FFFBEB,stroke-width:2px
+    class Shell,Library,PlayerUI,Hubs ui
+    class Session,Privacy,Plugin,Transfers core
+    class MPV,DB,Storage,Net data
+    style UI fill:#082F49,stroke:#0EA5E9,color:#E0F2FE
+    style Core fill:#3B0764,stroke:#8B5CF6,color:#EDE9FE
+    style Data fill:#451A03,stroke:#D97706,color:#FEF3C7
 ```
 
 ---
