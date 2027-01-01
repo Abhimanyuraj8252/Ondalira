@@ -2263,7 +2263,7 @@ Reinicie o aplicativo para que todas as alterações entrem em vigor.</string>
     <item quantity="other">Remover %1$d vídeos da playlist?</item>
   </plurals>
   <plurals name="playlist_remove_dialog_message">
-    <item quantity="one">O vídeo selecionado (%1$d) será removido desta playlist. O arquivo original não será excluído.</item>
+    <item quantity="one">O vídeo selecionado será removido desta playlist. O arquivo original não será excluído.</item>
     <item quantity="other">Os vídeos selecionados serão removidos desta playlist. Os arquivos originais não serão excluídos.</item>
   </plurals>
   <string name="playlist_connect_source_title">Nenhuma fonte conectada</string>
