@@ -145,7 +145,7 @@ class PluginKernelTest {
     val libraryEdit = bundle(manifest(permissions = listOf("player.read", "ui.action", "library.edit")))
     assertTrue(PluginPermissionBroker.isAllowed(libraryEdit, "library.edit"))
     assertTrue("library.read" in PluginPermissionBroker.enforcedPermissions)
-    assertEquals(20, PluginPermissionBroker.enforcedPermissions.size)
+    assertEquals(22, PluginPermissionBroker.enforcedPermissions.size)
     assertEquals(0, PluginPermissionBroker.declarativePermissions.size)
     assertEquals(
       PluginPlatformV2.knownPermissions,

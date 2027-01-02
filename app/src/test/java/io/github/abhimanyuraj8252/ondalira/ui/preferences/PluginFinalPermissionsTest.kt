@@ -51,8 +51,8 @@ class PluginFinalPermissionsTest {
   )
 
   @Test
-  fun allTwentyPermissionsEnforcedNoneDeclarative() {
-    assertEquals(20, PluginPermissionBroker.enforcedPermissions.size)
+  fun allTwentyTwoPermissionsEnforcedNoneDeclarative() {
+    assertEquals(22, PluginPermissionBroker.enforcedPermissions.size)
     assertTrue(PluginPermissionBroker.declarativePermissions.isEmpty())
     assertEquals(
       PluginPlatformV2.knownPermissions,

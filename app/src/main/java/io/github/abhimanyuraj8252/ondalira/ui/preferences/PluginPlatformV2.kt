@@ -63,6 +63,20 @@ data class PluginManifestV2(
   val settings: List<PluginSettingSpec> = emptyList(),
   /** Dynamic UI elements rendered at extension points (ExtensionPointRegistry). */
   val contributions: List<PluginContribution> = emptyList(),
+  /**
+   * Whole-screen replacements (ui.screen + ui.action): each names a stock
+   * screen and a top-level `page` contribution. The host forces
+   * [ScreenReplacement.pluginId] to this manifest's id, so authors may omit
+   * it or repeat it; a different id is rejected at install. Nothing replaces
+   * anything until the user approves that exact replacement in Plugins.
+   */
+  val screenReplacements: List<ScreenReplacement> = emptyList(),
+  /**
+   * Bottom-navigation tabs (ui.navTab + ui.action): label, package icon
+   * asset and a top-level `page` contribution, shown only after per-tab
+   * user approval in Plugins. [PluginNavTab.pluginId] is host-forced as above.
+   */
+  val navTabs: List<PluginNavTab> = emptyList(),
 )
 
 /**
@@ -149,6 +163,8 @@ object PluginPlatformV2 {
       "ui.panel",
       "ui.action",
       "ui.theme",
+      "ui.screen",
+      "ui.navTab",
       "subtitles.read",
       "subtitles.write",
       "downloads.read",
@@ -243,6 +259,41 @@ object PluginPlatformV2 {
           it.type in setOf("boolean", "string", "number")
       },
     ) { "Invalid setting declaration (key, title or type)." }
+    // UI power declarations: permission-gated, page-bound, structurally
+    // valid. pluginId is host-forced to the manifest id; declaring another
+    // plugin's id is an impersonation attempt and is rejected, not rewritten.
+    if (manifest.screenReplacements.isNotEmpty()) {
+      require("ui.screen" in manifest.permissions && "ui.action" in manifest.permissions) {
+        "Manifest declares screenReplacements but not the ui.screen + ui.action permissions."
+      }
+      require(manifest.screenReplacements.all { it.pluginId.isBlank() || it.pluginId == manifest.id }) {
+        "Screen replacement pluginId must be this plugin's id (${manifest.id})."
+      }
+      val normalized = manifest.screenReplacements.map { it.copy(pluginId = manifest.id) }
+      val issues = PluginScreenReplacements.validateAll(normalized)
+      require(issues.isEmpty()) { issues.joinToString(" ") }
+      require(
+        normalized.all { replacement ->
+          manifest.contributions.any { it.id == replacement.pageId && it.type == "page" }
+        },
+      ) { "Every screen replacement must name a top-level page contribution in this manifest." }
+    }
+    if (manifest.navTabs.isNotEmpty()) {
+      require("ui.navTab" in manifest.permissions && "ui.action" in manifest.permissions) {
+        "Manifest declares navTabs but not the ui.navTab + ui.action permissions."
+      }
+      require(manifest.navTabs.all { it.pluginId.isBlank() || it.pluginId == manifest.id }) {
+        "Navigation tab pluginId must be this plugin's id (${manifest.id})."
+      }
+      val normalized = manifest.navTabs.map { it.copy(pluginId = manifest.id) }
+      val issues = PluginNavTabs.validateAll(normalized)
+      require(issues.isEmpty()) { issues.joinToString(" ") }
+      require(
+        normalized.all { tab ->
+          manifest.contributions.any { it.id == tab.pageId && it.type == "page" }
+        },
+      ) { "Every navigation tab must name a top-level page contribution in this manifest." }
+    }
     require(isSafeArchivePath(manifest.entry)) { "Unsafe entry path: ${manifest.entry}" }
   }
 
@@ -326,6 +377,11 @@ object PluginPlatformV2 {
       val manifest = json.decodeFromString(PluginManifestV2.serializer(), manifestRaw)
       validateManifest(manifest)
       require(manifest.entry in names) { "Manifest entry file not found in archive: ${manifest.entry}" }
+      manifest.navTabs.forEach { tab ->
+        require(tab.iconAsset in names) {
+          "Navigation tab icon '${tab.iconAsset}' is not in the package."
+        }
+      }
       val entryBytes = readEntryBytes(openStream, manifest.entry)
         ?: error("Manifest entry file not found in archive: ${manifest.entry}")
       val entryPreview =
@@ -336,11 +392,16 @@ object PluginPlatformV2 {
           // for real at import so enabling can apply it live without ever
           // half-applying malformed colors. Eligibility (ui.theme only, no
           // actions/contributions) is surfaced in the manager, not hidden.
-          require(entryBytes.size <= PluginThemeBundle.MAX_ENTRY_BYTES) {
-            "Theme entry is larger than ${PluginThemeBundle.MAX_ENTRY_BYTES / 1024} KiB; a theme is two colors."
+          require(entryBytes.size <= PluginFullTheme.MAX_ENTRY_BYTES) {
+            "Theme entry is larger than ${PluginFullTheme.MAX_ENTRY_BYTES / 1024} KiB; a theme is tokens, not data."
           }
           val text = entryBytes.decodeToString(throwOnInvalidSequence = true)
-          PluginThemeBundle.parseTokens(manifest.id, text).getOrThrow()
+          // Full token document (accent/surface/background/onSurface/
+          // primary/secondary/error/cornerRadiusDp/fontAsset/iconPack),
+          // strictly validated; font/icon assets must exist in the package.
+          // Asset bytes are magic-validated when extracted for use.
+          val parsedTheme = PluginFullTheme.parse(manifest.id, text, names).getOrThrow()
+          require(parsedTheme.pluginId == manifest.id) { "Theme plugin mismatch." }
           text.take(2000)
         } else {
           val text = entryBytes.decodeToString(throwOnInvalidSequence = false)
@@ -502,6 +563,7 @@ object PluginBundleV2Store {
         PluginRegistry.dependenciesSatisfied(record, catalog)
     if (!shouldApply) {
       PluginThemeStore.clearOwnedByHost(context, record.manifest.id)
+      PluginFullThemeStore.clearOwnedByHost(context, record.manifest.id)
       return
     }
     runCatching {
@@ -513,20 +575,52 @@ object PluginBundleV2Store {
         checkNotNull(PluginPlatformV2.readEntryBytes(packageFile, record.manifest.entry)) {
           "Theme entry missing from installed package."
         }
-      require(entryBytes.size <= PluginThemeBundle.MAX_ENTRY_BYTES) { "Theme entry too large." }
+      require(entryBytes.size <= PluginFullTheme.MAX_ENTRY_BYTES) { "Theme entry too large." }
       val tokens =
-        PluginThemeBundle
-          .parseTokens(record.manifest.id, entryBytes.decodeToString(throwOnInvalidSequence = true))
+        PluginFullTheme
+          .parse(
+            record.manifest.id,
+            entryBytes.decodeToString(throwOnInvalidSequence = true),
+            record.files.toSet(),
+          )
           .getOrThrow()
-      PluginThemeStore.apply(context, record, tokens).getOrThrow()
+      // Extract + magic-validate font/icon assets now (apply time, already
+      // doing file work) so Theme/nav rendering is a cache hit; a bad asset
+      // fails the whole theme instead of half-applying.
+      tokens.fontAsset?.let { asset ->
+        checkNotNull(PluginUiPowerHost.extractAsset(context, record, asset, font = true)) {
+          "Theme font asset '$asset' is not a valid ttf/otf font."
+        }
+      }
+      tokens.iconPack.values.forEach { asset ->
+        checkNotNull(PluginUiPowerHost.extractAsset(context, record, asset, font = false)) {
+          "Theme icon asset '$asset' is not a valid png/webp/svg icon."
+        }
+      }
+      PluginFullThemeStore.apply(context, record, tokens).getOrThrow()
+      // Legacy two-token store keeps the existing accent derivation; a full
+      // theme without accent clears any legacy tokens this bundle owned.
+      val legacy = tokens.toLegacyTokens()
+      if (legacy != null) {
+        PluginThemeStore.apply(context, record, legacy).getOrThrow()
+      } else {
+        PluginThemeStore.clearOwnedByHost(context, record.manifest.id)
+      }
       PluginActivityLog.record(
         context,
         record.manifest.id,
         "theme_applied",
-        "Accent ${tokens.accentHex}" + (tokens.surfaceHex?.let { " · surface $it" } ?: ""),
+        listOfNotNull(
+          tokens.accentHex?.let { "Accent $it" },
+          tokens.surfaceHex?.let { "surface $it" },
+          tokens.backgroundHex?.let { "background $it" },
+          tokens.fontAsset?.let { "font $it" },
+          tokens.iconPack.takeIf { it.isNotEmpty() }?.let { "${it.size} icon(s)" },
+        ).joinToString(" · ").ifBlank { "Full theme tokens applied" },
       )
     }.onFailure { err ->
       PluginThemeStore.clearOwnedByHost(context, record.manifest.id)
+      PluginFullThemeStore.clearOwnedByHost(context, record.manifest.id)
       PluginActivityLog.record(
         context,
         record.manifest.id,
@@ -753,6 +847,7 @@ object PluginBundleV2Store {
     val next = all(context).filterNot { it.manifest.id == pluginId }
     saveAll(context, next)
     PluginThemeStore.clearOwnedByHost(context, pluginId)
+    PluginFullThemeStore.clearOwnedByHost(context, pluginId)
     PluginInvocationBroker.clearQuarantine(pluginId)
     PluginActivityLog.record(context, pluginId, "uninstalled", if (deleteData) "Removed package & private data" else "Removed package (kept data)")
     return next
@@ -780,6 +875,7 @@ object PluginBundleV2Store {
     val next = all(context).map { it.copy(enabled = false) }
     saveAll(context, next)
     PluginThemeStore.clearAllByHost(context)
+    PluginFullThemeStore.clearAllByHost(context)
     PluginActivityLog.record(context, "host", "safe_mode", "Disabled all V2 plugin bundles")
     return next
   }
@@ -797,6 +893,8 @@ object PluginBundleV2Store {
     val next = all(context).map { it.copy(enabled = false, grantScope = "Deny") }
     saveAll(context, next)
     PluginThemeStore.clearAllByHost(context)
+    PluginFullThemeStore.clearAllByHost(context)
+    PluginUiPowerApprovals.restoreAll(context)
     PluginPendingRequests.clear()
     PluginPanelState.clear()
     PluginSafeMode.set(context, true)

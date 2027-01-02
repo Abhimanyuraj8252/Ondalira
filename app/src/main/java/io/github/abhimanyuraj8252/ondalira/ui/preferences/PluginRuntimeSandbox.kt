@@ -20,8 +20,8 @@ object PluginRuntimeSandbox {
       RuntimeCompatEntry("recipe-json", "Visual Recipe (JSON)", "Active", true, "Runs authorized chapter/bookmark recipes (1–4 actions) in Chapters."),
       RuntimeCompatEntry("js-module", "JS Module (.mjs)", "Bounded (Sandbox)", true, "Isolated AndroidX JavaScriptSandbox supporting onPosition(positionMs) & onAction(ctx, action); 32 MiB heap, 750 ms budget, no ambient network/FS (network only via the mediated allowedDomains-gated network.request command). No fixed script/package size cap."),
       RuntimeCompatEntry("theme-json", "Theme Tokens (JSON)", "Applies Live", true, "Declarative accent/surface colors (ui.theme only, no actions). Executes no code; enabling applies the colors live, disabling restores the stock theme."),
-      RuntimeCompatEntry("lua-restricted", "Lua Restricted SDK", "Import / Static-Check Only", false, "Static-checked on import; host mpv Lua runs only in the trusted Developer zone."),
-      RuntimeCompatEntry("wasm", "WebAssembly (.wasm)", "Preview Contract Only", false, "Manifest validated only; no in-app WASM execution runtime."),
+      RuntimeCompatEntry("lua-restricted", "Lua Restricted SDK", "Bounded (Interpreter)", true, "Runs in the in-app restricted Lua interpreter: onAction(ctx, action) / onPosition(positionMs), ondalira.command bridge, fuel-bounded, no os/io/require. Legacy mpv Lua remains the separate trusted Developer zone."),
+      RuntimeCompatEntry("wasm", "WebAssembly (.wasm)", "Bounded (Interpreter)", true, "Runs in the in-app metered WASM interpreter: onAction/onPosition/main/run exports, ondalira.command/position_ms host imports, fuel and memory caps. SIMD/GC/atomics not supported."),
       RuntimeCompatEntry("aidl-companion", "Android Companion APK", "Contract Only", false, "External signed companion APK contract; never loads DEX into player."),
     )
 

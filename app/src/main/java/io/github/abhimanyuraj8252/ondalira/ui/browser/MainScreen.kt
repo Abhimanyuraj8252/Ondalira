@@ -150,6 +150,15 @@ import io.github.abhimanyuraj8252.ondalira.ui.tv.TvEdgeToEdgeScreen
 import io.github.abhimanyuraj8252.ondalira.ui.tv.TvFocusMemory
 import io.github.abhimanyuraj8252.ondalira.ui.tv.TvSafeArea
 import io.github.abhimanyuraj8252.ondalira.ui.tv.tryRequestFocus
+import io.github.abhimanyuraj8252.ondalira.ui.preferences.PluginBundleV2Store
+import io.github.abhimanyuraj8252.ondalira.ui.preferences.PluginIconPackIcon
+import io.github.abhimanyuraj8252.ondalira.ui.preferences.PluginNavTab
+import io.github.abhimanyuraj8252.ondalira.ui.preferences.PluginNavTabIcon
+import io.github.abhimanyuraj8252.ondalira.ui.preferences.PluginPageContent
+import io.github.abhimanyuraj8252.ondalira.ui.preferences.PluginReplaceableScreen
+import io.github.abhimanyuraj8252.ondalira.ui.preferences.PluginScreenGate
+import io.github.abhimanyuraj8252.ondalira.ui.preferences.PluginUiPowerApprovals
+import io.github.abhimanyuraj8252.ondalira.ui.preferences.PluginUiPowerHost
 import io.github.abhimanyuraj8252.ondalira.ui.utils.LocalBackStack
 import io.github.abhimanyuraj8252.ondalira.ui.utils.NavigationPageRetention
 import io.github.abhimanyuraj8252.ondalira.ui.utils.NavigationPager
@@ -294,6 +303,35 @@ object MainScreen : Screen, TvEdgeToEdgeScreen {
         )
       }
     val navigationTabs = visibleTabs.takeIf { it.size > 1 }.orEmpty()
+    // Bars normally hide with a single stock tab, but approved plugin tabs
+    // still need the bar — and the lone stock destination stays reachable.
+    val barTabs = navigationTabs.ifEmpty { visibleTabs }
+    // Approved plugin navigation tabs (ui.navTab), appended after the stock
+    // tabs in both bars. Resolution re-runs on any bundle/approval change, so
+    // revoke/disable/Safe Mode removes them immediately.
+    val pluginNavContext = androidx.compose.ui.platform.LocalContext.current
+    val pluginBundleGeneration = PluginBundleV2Store.generation
+    val pluginApprovalGeneration = PluginUiPowerApprovals.generation
+    val pluginNavTabs =
+      remember(pluginNavContext, pluginBundleGeneration, pluginApprovalGeneration) {
+        PluginUiPowerHost.resolveNavTabs(pluginNavContext).visible
+      }
+    var selectedPluginTabId by rememberSaveable { mutableStateOf<String?>(null) }
+    val selectedPluginTab = pluginNavTabs.firstOrNull { it.qualifiedId == selectedPluginTabId }
+    LaunchedEffect(pluginNavTabs, selectedPluginTabId) {
+      if (selectedPluginTabId != null && selectedPluginTab == null) {
+        selectedPluginTabId = null
+      }
+    }
+    val selectedPluginPage =
+      remember(pluginNavContext, selectedPluginTab, pluginBundleGeneration) {
+        selectedPluginTab?.let { tab ->
+          val catalog = PluginBundleV2Store.all(pluginNavContext)
+          val bundle = PluginUiPowerHost.bundleFor(catalog, tab.pluginId)
+          val page = bundle?.let { PluginUiPowerHost.pageFor(it, tab.pageId) }
+          if (bundle != null && page != null) bundle to page else null
+        }
+      }
     // Fresh starts open on the first tab in the user's order; a tab the user has actually
     // visited is restored across recreation via rememberSaveable.
     var persistentSelectedTab by
@@ -310,7 +348,7 @@ object MainScreen : Screen, TvEdgeToEdgeScreen {
     val showBottomNavigation =
       !isTelevision &&
         !hideNavigationBar &&
-        navigationTabs.isNotEmpty() &&
+        (navigationTabs.isNotEmpty() || pluginNavTabs.isNotEmpty()) &&
         !isPermissionDenied &&
         !(legacyNavigationBar && isImeOpen)
     val showTvRail = isTelevision && visibleTabs.isNotEmpty() && !isPermissionDenied
@@ -459,6 +497,7 @@ object MainScreen : Screen, TvEdgeToEdgeScreen {
     val navigationSelectedTab = pendingTab?.takeIf { it in visibleTabs } ?: selectedTab
 
     val onTabSelected: (MainScreen.MainTab) -> Unit = { tab ->
+      selectedPluginTabId = null
       val targetIndex = visibleTabs.indexOf(tab)
       val isAlreadySettled =
         targetIndex >= 0 &&
@@ -551,6 +590,11 @@ object MainScreen : Screen, TvEdgeToEdgeScreen {
       }
     }
 
+    val onPluginTabSelected: (PluginNavTab) -> Unit = { tab ->
+      selectedPluginTabId = tab.qualifiedId
+      NavigationBarState.expandNavLabels()
+    }
+
     val shouldReturnHome by remember(pagerState) {
       derivedStateOf {
         pagerState.settledPage != 0 || pagerState.currentPage != 0 || pagerState.isScrollInProgress
@@ -564,7 +608,8 @@ object MainScreen : Screen, TvEdgeToEdgeScreen {
     }
     // Register before page content: selection, search and nested navigation handle Back first.
     NavigationPredictiveBackHandler(
-      enabled = backStack.lastOrNull() == MainScreen && shouldReturnHome,
+      enabled =
+        backStack.lastOrNull() == MainScreen && shouldReturnHome && selectedPluginTab == null,
       onProgress = { event ->
         if (!reduceMotion) {
           tabBackDirection = backDirection(event.swipeEdge, readingDirection)
@@ -578,6 +623,10 @@ object MainScreen : Screen, TvEdgeToEdgeScreen {
         onTabSelected(visibleTabs.firstOrNull() ?: MainTab.HOME)
       },
     )
+    // Back from a plugin tab returns to the stock tab underneath it.
+    BackHandler(enabled = selectedPluginTab != null && backStack.lastOrNull() == MainScreen) {
+      selectedPluginTabId = null
+    }
     // TV: Back from page content first moves focus to the side rail (NuvioTV behaviour); once the
     // rail owns focus, Back falls through to the return-home handler above and then exits.
     BackHandler(enabled = showTvRail && backStack.lastOrNull() == MainScreen && !isTvRailFocused) {
@@ -617,18 +666,24 @@ object MainScreen : Screen, TvEdgeToEdgeScreen {
     val mainNavBar = @Composable { modifier: Modifier ->
       if (legacyNavigationBar) {
         LegacyMaterialNavigationBar(
-          visibleTabs = navigationTabs,
+          visibleTabs = barTabs,
           selectedTab = navigationSelectedTab,
           onTabSelected = onTabSelected,
+          pluginTabs = pluginNavTabs,
+          selectedPluginTabId = selectedPluginTabId,
+          onPluginTabSelected = onPluginTabSelected,
           modifier = modifier,
           kyantBackdrop = liquidNavigationBackdrop,
           liquidGlassEnabled = liquidGlassEnabled,
         )
       } else {
         ExpressivePillNavigationBar(
-          visibleTabs = navigationTabs,
+          visibleTabs = barTabs,
           selectedTab = navigationSelectedTab,
           onTabSelected = onTabSelected,
+          pluginTabs = pluginNavTabs,
+          selectedPluginTabId = selectedPluginTabId,
+          onPluginTabSelected = onPluginTabSelected,
           pagerState = pagerState,
           hazeBackdrop = navigationBackdrop,
           kyantBackdrop = liquidNavigationBackdrop,
@@ -725,7 +780,9 @@ object MainScreen : Screen, TvEdgeToEdgeScreen {
               LocalMainNavigationBar provides mainNavBar,
               LocalIsMainTabPage provides true,
             ) {
-              FolderListScreen.Content()
+              PluginScreenGate(PluginReplaceableScreen.HOME) {
+                FolderListScreen.Content()
+              }
             }
           }
         } else {
@@ -786,8 +843,12 @@ object MainScreen : Screen, TvEdgeToEdgeScreen {
             ) { page ->
               val tab = visibleTabs.getOrNull(page) ?: return@NavigationPager
               when (tab) {
-                MainTab.HOME -> FolderListScreen.Content()
-                MainTab.MUSIC -> {
+                MainTab.HOME ->
+                  PluginScreenGate(PluginReplaceableScreen.HOME) {
+                    FolderListScreen.Content()
+                  }
+                MainTab.MUSIC ->
+                  PluginScreenGate(PluginReplaceableScreen.AUDIO) {
                   if (musicSourceProvider == MusicSourceProvider.JELLYFIN) {
                     val jellyfinUiState by jellyfinViewModel.uiState.collectAsStateWithLifecycle()
                     if (jellyfinUiState.activeServer == null) {
@@ -973,10 +1034,12 @@ object MainScreen : Screen, TvEdgeToEdgeScreen {
                       navidromeViewModel = navidromeViewModel,
                     )
                   }
-                }
+                  }
                 MainTab.TOOLS ->
-                  io.github.abhimanyuraj8252.ondalira.ui.preferences.ToolsHubScreen
-                    .Content()
+                  PluginScreenGate(PluginReplaceableScreen.TOOLS) {
+                    io.github.abhimanyuraj8252.ondalira.ui.preferences.ToolsHubScreen
+                      .Content()
+                  }
                 MainTab.NETWORK -> NetworkStreamingScreen.Content()
                 MainTab.JELLYFIN ->
                   io.github.abhimanyuraj8252.ondalira.ui.browser.jellyfin
@@ -987,6 +1050,16 @@ object MainScreen : Screen, TvEdgeToEdgeScreen {
               }
             }
           }
+        }
+
+        // Selected plugin tab page, inline over the stock pager (which stays
+        // composed underneath, so returning to a stock tab loses nothing).
+        if (selectedPluginTab != null && selectedPluginPage != null) {
+          PluginPageContent(
+            bundle = selectedPluginPage.first,
+            page = selectedPluginPage.second,
+            modifier = Modifier.fillMaxSize(),
+          )
         }
 
         if (showTvRail) {
@@ -1073,9 +1146,12 @@ object MainScreen : Screen, TvEdgeToEdgeScreen {
               ) {
                 if (legacyNavigationBar) {
                   LegacyMaterialNavigationBar(
-                    visibleTabs = navigationTabs,
+                    visibleTabs = barTabs,
                     selectedTab = navigationSelectedTab,
                     onTabSelected = onTabSelected,
+                    pluginTabs = pluginNavTabs,
+                    selectedPluginTabId = selectedPluginTabId,
+                    onPluginTabSelected = onPluginTabSelected,
                     modifier = Modifier.fillMaxWidth(),
                     kyantBackdrop = liquidNavigationBackdrop,
                     liquidGlassEnabled = liquidGlassEnabled,
@@ -1144,9 +1220,12 @@ object MainScreen : Screen, TvEdgeToEdgeScreen {
                       }
 
                   ExpressivePillNavigationBar(
-                    visibleTabs = navigationTabs,
+                    visibleTabs = barTabs,
                     selectedTab = navigationSelectedTab,
                     onTabSelected = onTabSelected,
+                    pluginTabs = pluginNavTabs,
+                    selectedPluginTabId = selectedPluginTabId,
+                    onPluginTabSelected = onPluginTabSelected,
                     pagerState = pagerState,
                     hazeBackdrop = navigationBackdrop,
                     kyantBackdrop = liquidNavigationBackdrop,
@@ -1200,27 +1279,42 @@ internal fun ExpressivePillNavigationBar(
   selectedTab: MainScreen.MainTab,
   onTabSelected: (MainScreen.MainTab) -> Unit,
   modifier: Modifier = Modifier,
+  pluginTabs: List<PluginNavTab> = emptyList(),
+  selectedPluginTabId: String? = null,
+  onPluginTabSelected: (PluginNavTab) -> Unit = {},
   pagerState: PagerState? = null,
   hazeBackdrop: HazeState? = null,
   kyantBackdrop: Backdrop? = null,
   liquidGlassEnabled: Boolean = false,
 ) {
-  if (visibleTabs.isEmpty()) return
+  if (visibleTabs.isEmpty() && pluginTabs.isEmpty()) return
+  // Plugin tabs append after stock tabs in the same pill/motion system.
+  val totalTabs = visibleTabs.size + pluginTabs.size
+  val selectedPluginIndex = pluginTabs.indexOfFirst { it.qualifiedId == selectedPluginTabId }
 
   val glassSettings = rememberLiquidGlassSettings()
   val initialFocusRequester = rememberTvInitialFocusRequester(visibleTabs.isNotEmpty())
   val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
   val selectedIndex =
-    pagerState?.targetPage?.takeIf { it in visibleTabs.indices }
-      ?: visibleTabs.indexOf(selectedTab).coerceAtLeast(0)
-  val labels = visibleTabs.map { tab -> mainNavigationLabel(tab) }
+    if (selectedPluginIndex >= 0) {
+      visibleTabs.size + selectedPluginIndex
+    } else {
+      pagerState?.targetPage?.takeIf { it in visibleTabs.indices }
+        ?: visibleTabs.indexOf(selectedTab).coerceAtLeast(0)
+    }
+  val labels = visibleTabs.map { tab -> mainNavigationLabel(tab) } + pluginTabs.map { it.label }
 
-  fun visualIndex(index: Int) = if (isRtl) visibleTabs.lastIndex - index else index
-  val motion = remember(visibleTabs, isRtl) { NavigationJellyMotion(visualIndex(selectedIndex), visibleTabs.size) }
+  fun visualIndex(index: Int) = if (isRtl) totalTabs - 1 - index else index
+  val motion =
+    remember(visibleTabs, pluginTabs, isRtl) {
+      NavigationJellyMotion(visualIndex(selectedIndex), totalTabs)
+    }
   val reducedMotion = AppMotion.shouldReduceMotion()
   val density = LocalDensity.current
   val currentSelectedTab by rememberUpdatedState(selectedTab)
   val currentOnTabSelected by rememberUpdatedState(onTabSelected)
+  val currentSelectedPluginTabId by rememberUpdatedState(selectedPluginTabId)
+  val currentOnPluginTabSelected by rememberUpdatedState(onPluginTabSelected)
   val appearancePreferences = koinInject<AppearancePreferences>()
   val navigationHaptics =
     io.github.abhimanyuraj8252.ondalira.ui.utils
@@ -1243,8 +1337,9 @@ internal fun ExpressivePillNavigationBar(
       .toFloat()
   var barWidthDp by remember { mutableStateOf(estimatedBarWidthDp) }
   val labelLineCount = if (density.fontScale > 1.3f) 2 else 1
-  val longestLabelChars = labels.maxOfOrNull { it.length }?.coerceAtLeast(1) ?: 1
-  val tabWidthDp = ((barWidthDp - 8f) / visibleTabs.size.coerceAtLeast(1)).coerceAtLeast(36f)
+  val longestLabelChars =
+    labels.take(visibleTabs.size).maxOfOrNull { it.length }?.coerceAtLeast(1) ?: 1
+  val tabWidthDp = ((barWidthDp - 8f) / totalTabs.coerceAtLeast(1)).coerceAtLeast(36f)
   val fittedLabelSp =
     if (labelLineCount > 1) {
       11.5f
@@ -1287,7 +1382,7 @@ internal fun ExpressivePillNavigationBar(
         }
       }
     }.value
-  LaunchedEffect(selectedTab) { NavigationBarState.expandNavLabels() }
+  LaunchedEffect(selectedTab, selectedPluginTabId) { NavigationBarState.expandNavLabels() }
   LaunchedEffect(selectedIndex, motion, reducedMotion) {
     if (reducedMotion) motion.snapTo(visualIndex(selectedIndex)) else motion.select(visualIndex(selectedIndex))
   }
@@ -1372,6 +1467,49 @@ internal fun ExpressivePillNavigationBar(
           }
         }
       }
+      pluginTabs.forEachIndexed { pluginIndex, tab ->
+        key(tab.qualifiedId) {
+          val label = labels[visibleTabs.size + pluginIndex]
+          val contentColor = if (active) selectedContent else mutedColor
+          Box(
+            modifier =
+              Modifier
+                .weight(1f)
+                .fillMaxHeight()
+                .graphicsLayer {
+                  val contentScale = if (active) motion.frame.contentScale else 1f
+                  scaleX = contentScale
+                  scaleY = contentScale
+                },
+            contentAlignment = Alignment.Center,
+          ) {
+            Column(
+              horizontalAlignment = Alignment.CenterHorizontally,
+              verticalArrangement = Arrangement.Center,
+            ) {
+              Box(Modifier.size(iconSize)) {
+                PluginNavTabIcon(tab, contentColor, null, iconSize)
+              }
+              Box(
+                Modifier.animatedHeight { labelHeight * labelFraction }.fillMaxWidth().clipToBounds().graphicsLayer {
+                  alpha = labelFraction
+                },
+              ) {
+                Text(
+                  text = label,
+                  style = if (active) activeLabelStyle else labelStyle,
+                  color = contentColor,
+                  maxLines = 1,
+                  softWrap = false,
+                  overflow = TextOverflow.Ellipsis,
+                  textAlign = TextAlign.Center,
+                  modifier = Modifier.fillMaxWidth().padding(horizontal = 3.dp),
+                )
+              }
+            }
+          }
+        }
+      }
     }
   }
 
@@ -1438,16 +1576,36 @@ internal fun ExpressivePillNavigationBar(
                   if (!change.pressed) {
                     val target = motion.finish()
                     finished = true
-                    val targetTab = visibleTabs[if (isRtl) visibleTabs.lastIndex - target else target]
-                    if (targetTab != currentSelectedTab) navigationHaptics.selection(true)
-                    currentOnTabSelected(targetTab)
+                    val logical = if (isRtl) totalTabs - 1 - target else target
+                    if (logical in visibleTabs.indices) {
+                      val targetTab = visibleTabs[logical]
+                      if (targetTab != currentSelectedTab ||
+                        currentSelectedPluginTabId != null
+                      ) {
+                        navigationHaptics.selection(true)
+                      }
+                      currentOnTabSelected(targetTab)
+                    } else {
+                      pluginTabs.getOrNull(logical - visibleTabs.size)?.let { tab ->
+                        if (tab.qualifiedId != currentSelectedPluginTabId) {
+                          navigationHaptics.selection(true)
+                        }
+                        currentOnPluginTabSelected(tab)
+                      }
+                    }
                     change.consume()
                     break
                   }
                 }
               } finally {
                 if (!finished) {
-                  val restoreIndex = visualIndex(visibleTabs.indexOf(currentSelectedTab).coerceAtLeast(0))
+                  val restoreLogical =
+                    pluginTabs
+                      .indexOfFirst { it.qualifiedId == currentSelectedPluginTabId }
+                      .takeIf { it >= 0 }
+                      ?.let { visibleTabs.size + it }
+                      ?: visibleTabs.indexOf(currentSelectedTab).coerceAtLeast(0)
+                  val restoreIndex = visualIndex(restoreLogical)
                   if (reducedMotion) motion.snapTo(restoreIndex) else motion.select(restoreIndex)
                 }
               }
@@ -1537,14 +1695,14 @@ internal fun ExpressivePillNavigationBar(
       ) {
         Box(
           Modifier.matchParentSize().drawWithContent {
-            clipPath(navigationJellyPath(motion.frame, visibleTabs.size), ClipOp.Difference) {
+            clipPath(navigationJellyPath(motion.frame, totalTabs), ClipOp.Difference) {
               this@drawWithContent.drawContent()
             }
           },
         ) { tabRow(false) }
         Box(
           Modifier.matchParentSize().drawWithContent {
-            val pillPath = navigationJellyPath(motion.frame, visibleTabs.size)
+            val pillPath = navigationJellyPath(motion.frame, totalTabs)
             if (accentGradient != null) {
               drawPath(pillPath, accentGradient.brush())
             } else {
@@ -1570,10 +1728,38 @@ internal fun ExpressivePillNavigationBar(
                   interactionSource = remember { MutableInteractionSource() },
                   indication = null,
                 ) {
-                  if (tab != selectedTab) navigationHaptics.selection(true)
+                  if (tab != selectedTab || selectedPluginTabId != null) {
+                    navigationHaptics.selection(true)
+                  }
                   if (reducedMotion) motion.snapTo(visualIndex(index)) else motion.select(visualIndex(index))
                   onTabSelected(tab)
                 }.semantics { contentDescription = labels[index] },
+            )
+          }
+          pluginTabs.forEachIndexed { pluginIndex, tab ->
+            val logicalIndex = visibleTabs.size + pluginIndex
+            Box(
+              Modifier
+                .weight(1f)
+                .fillMaxHeight()
+                .tvFocusHighlight(CircleShape, focusedScale = 1.04f)
+                .clip(CircleShape)
+                .selectable(
+                  selected = tab.qualifiedId == selectedPluginTabId,
+                  role = Role.Tab,
+                  interactionSource = remember { MutableInteractionSource() },
+                  indication = null,
+                ) {
+                  if (tab.qualifiedId != selectedPluginTabId) {
+                    navigationHaptics.selection(true)
+                  }
+                  if (reducedMotion) {
+                    motion.snapTo(visualIndex(logicalIndex))
+                  } else {
+                    motion.select(visualIndex(logicalIndex))
+                  }
+                  onPluginTabSelected(tab)
+                }.semantics { contentDescription = labels[logicalIndex] },
             )
           }
         }
@@ -1620,8 +1806,12 @@ private fun LegacyMaterialNavigationBar(
   modifier: Modifier = Modifier,
   kyantBackdrop: Backdrop? = null,
   liquidGlassEnabled: Boolean = false,
+  pluginTabs: List<PluginNavTab> = emptyList(),
+  selectedPluginTabId: String? = null,
+  onPluginTabSelected: (PluginNavTab) -> Unit = {},
 ) {
-  if (visibleTabs.isEmpty()) return
+  if (visibleTabs.isEmpty() && pluginTabs.isEmpty()) return
+  val totalTabs = visibleTabs.size + pluginTabs.size
   val density = LocalDensity.current
   val appearancePreferences = koinInject<AppearancePreferences>()
   val navigationHaptics =
@@ -1642,7 +1832,7 @@ private fun LegacyMaterialNavigationBar(
   val topCorner =
     16.dp * (1f - dockProgress) + NavigationBarState.connectedDockCorner * dockProgress
   val barShape = RoundedCornerShape(topStart = topCorner, topEnd = topCorner)
-  val labels = visibleTabs.map { tab -> mainNavigationLabel(tab) }
+  val labels = visibleTabs.map { tab -> mainNavigationLabel(tab) } + pluginTabs.map { it.label }
   val navLight = io.github.abhimanyuraj8252.ondalira.ui.theme.OndaliraSurface.isLight
   val selectedSurface =
     if (navLight) {
@@ -1730,9 +1920,10 @@ private fun LegacyMaterialNavigationBar(
     ) {
       // Same label fitting as the floating pill: longest label whole inside its slot
       // at any phone width / font scale, two lines only at very large font scales.
-      val slotWidthDp = (maxWidth.value / visibleTabs.size.coerceAtLeast(1)).coerceAtLeast(36f)
+      val slotWidthDp = (maxWidth.value / totalTabs.coerceAtLeast(1)).coerceAtLeast(36f)
       val labelLineCount = if (density.fontScale > 1.3f) 2 else 1
-      val longestLabelChars = labels.maxOfOrNull { it.length }?.coerceAtLeast(1) ?: 1
+      val longestLabelChars =
+        labels.take(visibleTabs.size).maxOfOrNull { it.length }?.coerceAtLeast(1) ?: 1
       val fittedLabelSp =
         if (labelLineCount > 1) {
           11.5f
@@ -1772,7 +1963,7 @@ private fun LegacyMaterialNavigationBar(
       ) {
         visibleTabs.forEachIndexed { index, tab ->
           key(tab) {
-            val selected = tab == selectedTab
+            val selected = tab == selectedTab && selectedPluginTabId == null
             val contentColor = if (selected) selectedContent else mutedColor
             Box(
               modifier =
@@ -1826,6 +2017,65 @@ private fun LegacyMaterialNavigationBar(
             }
           }
         }
+        pluginTabs.forEachIndexed { pluginIndex, tab ->
+          key(tab.qualifiedId) {
+            val selected = tab.qualifiedId == selectedPluginTabId
+            val contentColor = if (selected) selectedContent else mutedColor
+            Box(
+              modifier =
+                Modifier
+                  .weight(1f)
+                  .fillMaxHeight()
+                  .selectable(
+                    selected = selected,
+                    role = Role.Tab,
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                  ) {
+                    if (!selected) navigationHaptics.selection(true)
+                    onPluginTabSelected(tab)
+                  }.semantics {
+                    contentDescription = labels[visibleTabs.size + pluginIndex]
+                  },
+              contentAlignment = Alignment.Center,
+            ) {
+              Box(
+                modifier =
+                  Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 4.dp, vertical = 6.dp)
+                    .then(
+                      if (!selected) {
+                        Modifier
+                      } else if (accentGradient != null) {
+                        Modifier.background(accentGradient.brush(), RoundedCornerShape(18.dp))
+                      } else {
+                        Modifier.background(selectedSurface, RoundedCornerShape(18.dp))
+                      },
+                    ),
+                contentAlignment = Alignment.Center,
+              ) {
+                Column(
+                  horizontalAlignment = Alignment.CenterHorizontally,
+                  verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                  PluginNavTabIcon(tab, contentColor, null, 24.dp)
+                  Text(
+                    text = labels[visibleTabs.size + pluginIndex],
+                    style =
+                      if (selected) labelStyle.copy(fontWeight = FontWeight.Bold) else labelStyle,
+                    color = contentColor,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp),
+                  )
+                }
+              }
+            }
+          }
+        }
       }
     }
   }
@@ -1838,6 +2088,17 @@ internal fun MainTabIcon(
   contentDescription: String?,
   iconSize: androidx.compose.ui.unit.Dp = MainNavigationIconSize,
 ) {
+  // Active plugin full-theme icon pack may override stock tab icons.
+  val packName =
+    when (tab) {
+      MainScreen.MainTab.HOME -> "home"
+      MainScreen.MainTab.MUSIC -> "music"
+      MainScreen.MainTab.TOOLS -> "tools"
+      MainScreen.MainTab.NETWORK -> "network"
+      MainScreen.MainTab.PROFILE -> "profile"
+      MainScreen.MainTab.JELLYFIN -> null
+    }
+  if (packName != null && PluginIconPackIcon(packName, contentDescription, iconSize)) return
   val icon =
     when (tab) {
       MainScreen.MainTab.HOME -> Icons.RoundedFilled.Home

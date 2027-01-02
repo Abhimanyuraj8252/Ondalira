@@ -9,7 +9,7 @@ import kotlinx.serialization.Serializable
  * isolation for V2 bundles. Pure logic (no Android types) so it is unit-testable
  * and reusable by every execution path.
  *
- * Permission enforcement status: 20 of 20 enforced with real host
+ * Permission enforcement status: 22 of 22 enforced with real host
  * capabilities (network.request included, via PluginNetworkBridge);
  * no declarative-only or enforced-by-absence permissions remain.
  * ENFORCED in the existing execution paths (checked before the action runs;
@@ -51,6 +51,12 @@ import kotlinx.serialization.Serializable
  *  - `events.subscribe`— bundle may run an `onEvent(ctx, event)` entry point.
  *  - `tools.run`      — mediated request to open a whitelisted in-app tool
  *                       (ToolsHubCatalog IDs) after user confirmation.
+ *  - `ui.screen`      — replace a hosted stock screen (home/audio/tools/
+ *                       settings) with an approved declarative page; per-screen
+ *                       user approval, Safe Mode / revoke restores stock, and
+ *                       settings keeps a host-drawn stock escape hatch.
+ *  - `ui.navTab`      — contribute an approved bottom-navigation tab rendering
+ *                       a declarative page inline; capped, Safe Mode hides it.
  *  - `network.request`— mediated https GET/POST bridge (PluginNetworkBridge):
  *                       only manifest `allowedDomains` hosts (exact or
  *                       `*.domain`), redirects re-validated per hop, private/
@@ -75,6 +81,7 @@ internal object PluginPermissionBroker {
       "markers.write", "subtitles.read", "subtitles.write", "downloads.read",
       "downloads.enqueue", "settings.own", "storage.private",
       "events.subscribe", "tools.run", "network.request",
+      "ui.screen", "ui.navTab",
     )
 
   val declarativePermissions: Set<String> =

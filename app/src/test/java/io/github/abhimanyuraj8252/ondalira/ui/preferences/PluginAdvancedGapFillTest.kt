@@ -148,7 +148,8 @@ class PluginAdvancedGapFillTest {
     assertTrue(BundleActions.activatable(themeManifest()))
     assertFalse("theme must never enter execution paths", BundleActions.supported(themeManifest()))
     assertTrue(BundleActions.activatable(manifest()))
-    assertFalse(
+    assertTrue(
+      "wasm executes in the bounded in-app interpreter",
       BundleActions.activatable(
         manifest(runtime = "wasm", permissions = listOf("player.read", "ui.action")),
       ),
@@ -263,7 +264,7 @@ class PluginAdvancedGapFillTest {
       PluginHealth.summarize(catalog, themeOwnerId = "dev.test.theme-b", safeModeActive = false)
     assertEquals(6, summary.total)
     assertEquals(1, summary.quarantined)
-    assertEquals(1, summary.importOnly)
+    assertEquals(0, summary.importOnly) // wasm executes now
     assertTrue(summary.themeConflict)
     assertEquals(listOf("dev.test.theme-a", "dev.test.theme-b"), summary.enabledThemes)
     // active + failing (still enabled/granting, not yet quarantined) + 2 themes
