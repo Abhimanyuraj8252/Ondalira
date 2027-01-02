@@ -406,49 +406,33 @@ private fun SwipeActionPreview(
   zonePercent: Int,
   isAudio: Boolean,
 ) {
-  val density = LocalDensity.current
-  // Offset follows the zone width but is capped so the row (and its title)
-  // never slides off the card and gets cut (owner screenshot 2 Jan).
-  val offset by animateFloatAsState(
-    targetValue =
-      if (action == VideoSwipeAction.None) 0f
-      else with(density) { (28 + zonePercent).coerceAtMost(72).dp.toPx() } * if (right) 1f else -1f,
-    animationSpec = AppMotion.spatial(AppMotion.Spatial.ExpressiveFast, snap()),
-    label = "swipePreviewOffset",
-  )
   val background by animateColorAsState(
     targetValue = action.containerColor(),
     animationSpec = AppMotion.spatial(AppMotion.Effect.Color, snap()),
     label = "swipePreviewColor",
   )
-  val zoneColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)
-  Box(
-    Modifier
-      .fillMaxWidth()
-      .height(88.dp)
-      .clip(RoundedCornerShape(20.dp))
-      .background(background)
-      .clearAndSetSemantics { },
-  ) {
-    // Revealed action: icon + label, centred in the exposed strip.
+  val actionRail: @Composable () -> Unit = {
     Crossfade(
       targetState = action,
       animationSpec = AppMotion.spatial(AppMotion.Effect.Alpha, snap()),
-      modifier =
-        Modifier
-          .align(if (right) AbsoluteAlignment.CenterLeft else AbsoluteAlignment.CenterRight)
-          .width(76.dp),
+      modifier = Modifier.width(92.dp).height(112.dp),
       label = "swipePreviewAction",
     ) { previewAction ->
       Column(
-        Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+        Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(3.dp),
+        verticalArrangement = Arrangement.Center,
       ) {
-        Icon(previewAction.icon(), null, tint = previewAction.contentColor(), modifier = Modifier.size(28.dp))
+        Box(
+          Modifier.size(46.dp).background(previewAction.contentColor().copy(alpha = 0.16f), RoundedCornerShape(15.dp)),
+          contentAlignment = Alignment.Center,
+        ) {
+          Icon(previewAction.icon(), null, tint = previewAction.contentColor(), modifier = Modifier.size(27.dp))
+        }
+        Spacer(Modifier.height(7.dp))
         Text(
           stringResource(previewAction.labelRes(null)),
-          style = MaterialTheme.typography.labelSmall,
+          style = MaterialTheme.typography.labelMedium,
           fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
           color = previewAction.contentColor(),
           maxLines = 2,
@@ -456,68 +440,75 @@ private fun SwipeActionPreview(
         )
       }
     }
-    // The media row itself: inset card so nothing touches the edge.
+  }
+  val mediaCard: @Composable (Modifier) -> Unit = { modifier ->
     Row(
-      modifier =
-        Modifier
-          .fillMaxSize()
-          .padding(6.dp)
-          .graphicsLayer { translationX = offset }
-          .clip(RoundedCornerShape(16.dp))
-          .background(OndaliraSurface.insetColor())
-          .padding(horizontal = 14.dp, vertical = 10.dp),
+      modifier = modifier.height(112.dp).clip(RoundedCornerShape(20.dp))
+        .background(OndaliraSurface.insetColor())
+        .padding(horizontal = 16.dp, vertical = 14.dp),
       verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.spacedBy(12.dp),
+      horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
       Box(
-        Modifier.size(48.dp).background(OndaliraSurface.wellColor(), RoundedCornerShape(14.dp)),
+        Modifier.size(58.dp).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f), RoundedCornerShape(18.dp)),
         contentAlignment = Alignment.Center,
       ) {
         Icon(
           if (isAudio) Icons.RoundedFilled.Audiotrack else Icons.RoundedFilled.PlayArrow,
           null,
           tint = MaterialTheme.colorScheme.primary,
-          modifier = Modifier.size(26.dp),
+          modifier = Modifier.size(30.dp),
         )
       }
-      Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+      Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
         Text(
           if (isAudio) "Song title" else "Video title",
-          style = MaterialTheme.typography.titleMedium,
+          style = MaterialTheme.typography.titleLarge,
           fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
           color = MaterialTheme.colorScheme.onSurface,
           maxLines = 2,
         )
         Text(
           stringResource(action.labelRes(null)),
-          style = MaterialTheme.typography.bodySmall,
+          style = MaterialTheme.typography.bodyMedium,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
           maxLines = 2,
         )
-      }
-      Surface(
-        shape = RoundedCornerShape(50),
-        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
-      ) {
-        Text(
-          if (isAudio) "3:45" else "12:30",
-          style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
-          fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
-          color = MaterialTheme.colorScheme.primary,
-          maxLines = 1,
-          modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-        )
+        Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)) {
+          Text(
+            if (isAudio) "3:45" else "12:30",
+            style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+            fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+            color = MaterialTheme.colorScheme.primary,
+            maxLines = 1,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+          )
+        }
       }
     }
-    // Zone edge: a clear line + soft shade at the swipe-zone boundary.
+  }
+  Column(
+    Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(background)
+      .padding(8.dp).clearAndSetSemantics { },
+    verticalArrangement = Arrangement.spacedBy(8.dp),
+  ) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+      if (right) {
+        actionRail()
+        mediaCard(Modifier.weight(1f))
+      } else {
+        mediaCard(Modifier.weight(1f))
+        actionRail()
+      }
+    }
     if (zonePercent > 0) {
-      Box(
-        Modifier
-          .align(if (right) AbsoluteAlignment.CenterLeft else AbsoluteAlignment.CenterRight)
-          .fillMaxWidth(zonePercent / 100f)
-          .height(88.dp)
-          .background(zoneColor),
-      )
+      Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f))) {
+        Box(
+          Modifier.fillMaxWidth(zonePercent / 100f).height(6.dp)
+            .align(if (right) AbsoluteAlignment.CenterLeft else AbsoluteAlignment.CenterRight)
+            .clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.primary),
+        )
+      }
     }
   }
 }
