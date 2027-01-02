@@ -245,7 +245,7 @@ private fun AudioScanFacts(result: AudioFileAnalysis) {
       AudioInfoFact(R.string.audio_info_decoded_format, stringResource(result.format.encodingLabel())),
       AudioInfoFact(
         R.string.media_info_stat_channels,
-        context.resources.getQuantityString(
+        resources.getQuantityString(
           R.plurals.audio_info_channel_count,
           result.format.channelCount,
           result.format.channelCount,

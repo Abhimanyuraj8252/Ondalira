@@ -216,7 +216,7 @@ object AppearancePreferencesScreen : ScrollableSettingsScreen {
                   Toast
                     .makeText(
                       context,
-                      context.resources.getString(
+                      resources.getString(
                         R.string.pref_thumbnail_cache_clear_failed,
                         error.message ?: "Unknown error",
                       ),

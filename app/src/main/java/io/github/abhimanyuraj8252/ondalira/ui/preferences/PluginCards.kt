@@ -54,6 +54,7 @@ internal fun pluginChipColors() =
 internal fun PluginHashText(label: String, hash: String, modifier: Modifier = Modifier) {
   val colors = MaterialTheme.colorScheme
   val context = LocalContext.current
+  val resources = androidx.compose.ui.platform.LocalResources.current
   val copyLabel = stringResource(R.string.ui_copy)
   Surface(
     shape = RoundedCornerShape(12.dp),
@@ -75,7 +76,7 @@ internal fun PluginHashText(label: String, hash: String, modifier: Modifier = Mo
           onClick = {
             val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
             cm.setPrimaryClip(ClipData.newPlainText(label, hash))
-            AppToast.makeText(context, context.getString(R.string.plugin_checksum_copied), AppToast.LENGTH_SHORT).show()
+            AppToast.makeText(context, resources.getString(R.string.plugin_checksum_copied), AppToast.LENGTH_SHORT).show()
           },
           modifier = Modifier.size(36.dp),
         ) {

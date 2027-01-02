@@ -478,6 +478,7 @@ fun LyricsSyncAutomaticallySection(
   showBody: Boolean = true,
 ) {
   val context = LocalContext.current
+  val resources = androidx.compose.ui.platform.LocalResources.current
   var busy by remember(trackKey) { mutableStateOf(false) }
   var status by remember(trackKey) { mutableStateOf<String?>(null) }
   var statusIsError by remember(trackKey) { mutableStateOf(false) }
@@ -494,7 +495,7 @@ fun LyricsSyncAutomaticallySection(
       is LyricsAutoSyncOutcome.Applied -> {
         mismatch = null
         statusIsError = false
-        status = context.getString(
+        status = resources.getString(
           when {
             outcome.manualOffsetKept -> R.string.lyrics_auto_sync_applied_manual
             outcome.alreadyInSync -> R.string.lyrics_auto_sync_applied_already
@@ -508,7 +509,7 @@ fun LyricsSyncAutomaticallySection(
       is LyricsAutoSyncOutcome.AppliedSessionOnly -> {
         mismatch = null
         statusIsError = true
-        status = context.getString(
+        status = resources.getString(
           R.string.lyrics_auto_sync_session_only,
           outcome.timedLineCount,
           outcome.sourceLabel,
@@ -517,7 +518,7 @@ fun LyricsSyncAutomaticallySection(
       is LyricsAutoSyncOutcome.DurationMismatch -> {
         mismatch = outcome.candidate
         statusIsError = true
-        status = context.getString(
+        status = resources.getString(
           R.string.lyrics_auto_sync_mismatch,
           formatTrackDuration(outcome.candidate.candidateDurationSeconds ?: 0.0),
           formatTrackDuration(outcome.trackDurationSeconds.toDouble()),
@@ -525,23 +526,23 @@ fun LyricsSyncAutomaticallySection(
       }
       LyricsAutoSyncOutcome.PlainOnly -> {
         statusIsError = true
-        status = context.getString(R.string.lyrics_auto_sync_plain_only)
+        status = resources.getString(R.string.lyrics_auto_sync_plain_only)
       }
       LyricsAutoSyncOutcome.NotFound -> {
         statusIsError = true
-        status = context.getString(R.string.lyrics_auto_sync_not_found)
+        status = resources.getString(R.string.lyrics_auto_sync_not_found)
       }
       LyricsAutoSyncOutcome.Unavailable -> {
         statusIsError = true
-        status = context.getString(R.string.lyrics_auto_sync_unavailable)
+        status = resources.getString(R.string.lyrics_auto_sync_unavailable)
       }
       LyricsAutoSyncOutcome.NoTrack -> {
         statusIsError = true
-        status = context.getString(R.string.lyrics_auto_sync_no_track)
+        status = resources.getString(R.string.lyrics_auto_sync_no_track)
       }
       LyricsAutoSyncOutcome.SaveFailed -> {
         statusIsError = true
-        status = context.getString(R.string.lyrics_auto_sync_save_failed)
+        status = resources.getString(R.string.lyrics_auto_sync_save_failed)
       }
     }
   }
@@ -655,6 +656,7 @@ fun LyricsImportContent(
 ) {
   val state by viewModel.lyricsUiState.collectAsState()
   val context = LocalContext.current
+  val resources = androidx.compose.ui.platform.LocalResources.current
   val clipboard = LocalClipboard.current
   val scope = rememberCoroutineScope()
 
@@ -682,7 +684,7 @@ fun LyricsImportContent(
     when (outcome) {
       is LyricsImportOutcome.Success -> {
         statusIsError = false
-        val formatLabel = context.getString(
+        val formatLabel = resources.getString(
           when (outcome.format) {
             LyricsImportFormat.LRC -> R.string.lyrics_import_format_lrc
             LyricsImportFormat.ELRC -> R.string.lyrics_import_format_elrc
@@ -693,14 +695,14 @@ fun LyricsImportContent(
         status = buildString {
           append(
             if (outcome.untimedLineCount > 0) {
-              context.getString(
+              resources.getString(
                 R.string.lyrics_import_success_untimed,
                 outcome.timedLineCount,
                 formatLabel,
                 outcome.untimedLineCount,
               )
             } else {
-              context.getString(
+              resources.getString(
                 R.string.lyrics_import_success,
                 outcome.timedLineCount,
                 formatLabel,
@@ -709,14 +711,14 @@ fun LyricsImportContent(
           )
           if (outcome.beyondDurationWarning) {
             append("\n")
-            append(context.getString(R.string.lyrics_import_beyond_duration))
+            append(resources.getString(R.string.lyrics_import_beyond_duration))
           }
         }
         pasteText = ""
       }
       is LyricsImportOutcome.Failure -> {
         statusIsError = true
-        status = context.getString(
+        status = resources.getString(
           when (outcome.reason) {
             LyricsImportFailure.EMPTY -> R.string.lyrics_import_error_empty
             LyricsImportFailure.TOO_LARGE -> R.string.lyrics_import_error_too_large
@@ -754,9 +756,9 @@ fun LyricsImportContent(
       }
       statusIsError = !saved
       status = if (saved) {
-        context.getString(R.string.lyrics_import_downloaded, pending.second)
+        resources.getString(R.string.lyrics_import_downloaded, pending.second)
       } else {
-        context.getString(R.string.lyrics_import_download_failed)
+        resources.getString(R.string.lyrics_import_download_failed)
       }
     }
   }
@@ -787,7 +789,7 @@ fun LyricsImportContent(
       if (text == null) {
         busy = false
         statusIsError = true
-        status = context.getString(R.string.lyrics_import_error_unreadable)
+        status = resources.getString(R.string.lyrics_import_error_unreadable)
       } else {
         startImport(text)
       }
@@ -855,7 +857,7 @@ fun LyricsImportContent(
             // options above remain available.
           }
           statusIsError = false
-          status = context.getString(R.string.lyrics_import_copied)
+          status = resources.getString(R.string.lyrics_import_copied)
         }
       },
       enabled = currentLyrics != null && !busy,
@@ -910,7 +912,7 @@ fun LyricsImportContent(
         // lyrics stay untouched.
         if (LyricsImporter.exceedsSizeCap(newText)) {
           statusIsError = true
-          status = context.getString(R.string.lyrics_import_error_paste_too_large)
+          status = resources.getString(R.string.lyrics_import_error_paste_too_large)
         } else {
           pasteText = newText
         }

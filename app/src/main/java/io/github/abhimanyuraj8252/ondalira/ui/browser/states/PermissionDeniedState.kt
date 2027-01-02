@@ -304,7 +304,7 @@ fun PermissionDeniedState(
                   restoredSettings = true
                   val skipped = result.importStats.failed
                   if (skipped > 0) {
-                    context.resources.getQuantityString(
+                    resources.getQuantityString(
                       R.plurals.onboarding_configuration_restored_partial,
                       skipped,
                       result.fileName,
