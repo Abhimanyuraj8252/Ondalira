@@ -29,7 +29,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -536,8 +535,16 @@ object PluginsScreen : ScrollableSettingsScreen {
                   "it, deny it or turn on Safe Mode and the stock theme returns. " +
                   "Only one plugin theme can be live at a time.",
               )
-              PluginThemeBundle.parseTokens(m.id, candidate.bundle.entryPreview)
-                .getOrNull()?.let { tokens -> PluginThemeSwatches(tokens) }
+              PluginFullTheme.parse(m.id, candidate.bundle.entryPreview)
+                .getOrNull()?.let { tokens -> PluginFullThemeSwatches(tokens) }
+            } else if (PluginUiPowerHost.hasUiPowerDeclarations(m)) {
+              AppNotice(
+                "This plugin asks to replace a stock screen and/or add a " +
+                  "navigation tab. Installing and enabling change nothing by " +
+                  "themselves — you approve each screen/tab separately in " +
+                  "Plugins → Installed → Screen & Tab Approvals, and revoking " +
+                  "or Safe Mode restores the stock UI.",
+              )
             } else if (!BundleActions.supported(m)) {
               PluginImportOnlyBadge()
               AppNotice(
@@ -847,149 +854,42 @@ object PluginsScreen : ScrollableSettingsScreen {
         verticalArrangement = Arrangement.spacedBy(12.dp),
       ) {
         val glass = io.github.abhimanyuraj8252.ondalira.ui.theme.LocalSoftGlassActive.current
-        // ── 1 · Create a plugin (compact: header, steps pill, actions) ──
-        // Was a tall card with three long step paragraphs; the detail lives
-        // in the Plugin guide and Studio, so the card only needs the shape
-        // of the flow and the three actions, arranged tight.
-        Surface(
-          shape = RoundedCornerShape(20.dp),
-          color = cs.primaryContainer,
-          contentColor = cs.onPrimaryContainer,
-          modifier = Modifier.fillMaxWidth(),
-        ) {
-          Column(
-            Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-          ) {
-            Row(
-              verticalAlignment = Alignment.CenterVertically,
-              horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-              Surface(
-                shape = androidx.compose.foundation.shape.CircleShape,
-                color = cs.primary,
-                contentColor = cs.onPrimary,
-                modifier = Modifier.size(40.dp),
-              ) {
-                Box(contentAlignment = Alignment.Center) {
-                  Icon(
-                    Icons.RoundedFilled.Add,
-                    contentDescription = null,
-                    modifier = Modifier.size(21.dp),
-                  )
-                }
-              }
-              Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                Text(
-                  "Create a plugin",
-                  style = io.github.abhimanyuraj8252.ondalira.ui.theme.OndaliraText.cardTitle,
-                  maxLines = 1,
-                  softWrap = false,
-                  overflow = TextOverflow.Visible,
-                )
-                Text(
-                  "Your own button, card or dialog anywhere in the app. No code needed.",
-                  style = io.github.abhimanyuraj8252.ondalira.ui.theme.OndaliraText.rowSummary,
-                  color = cs.onPrimaryContainer.copy(alpha = 0.88f),
-                )
-              }
-            }
-            // The whole flow in one pill: 1 Pick a place · 2 Design · 3 Install
-            Surface(
-              shape = androidx.compose.foundation.shape.CircleShape,
-              color = cs.surface.copy(alpha = 0.55f),
-              contentColor = cs.onSurface,
-              modifier = Modifier.fillMaxWidth(),
-            ) {
-              Row(
-                modifier = Modifier.padding(horizontal = 8.dp, vertical = 7.dp),
-                verticalAlignment = Alignment.CenterVertically,
-              ) {
-                listOf("Pick a place", "Design it", "Install").forEachIndexed { index, step ->
-                  if (index > 0) {
-                    Text(
-                      "\u00b7",
-                      style = MaterialTheme.typography.labelLarge,
-                      fontWeight = FontWeight.ExtraBold,
-                      color = cs.onSurfaceVariant,
-                    )
-                  }
-                  Row(
-                    modifier = Modifier.weight(step.length + 4f),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically,
-                  ) {
-                    Text(
-                      "${index + 1} ",
-                      style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
-                      fontWeight = FontWeight.ExtraBold,
-                      color = cs.primary,
-                      maxLines = 1,
-                      softWrap = false,
-                    )
-                    Text(
-                      step,
-                      style = MaterialTheme.typography.labelLarge,
-                      fontWeight = FontWeight.Bold,
-                      maxLines = 1,
-                      softWrap = false,
-                      overflow = TextOverflow.Visible,
-                    )
-                  }
-                }
-              }
-            }
-            Button(
-              onClick = { stack.navigateTo(PluginStudioScreen()) },
-              modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-            ) {
-              Text(
-                "Create plugin in Plugin Studio",
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-                softWrap = false,
-                overflow = TextOverflow.Visible,
-              )
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-              // Unequal weights + tighter padding: "Browse extension IDs" was
-              // truncating to "Browse extens..." in an equal half.
-              FilledTonalButton(
-                onClick = { stack.navigateTo(ExtensionCatalogScreen) },
-                modifier = Modifier.weight(1.35f).heightIn(min = 44.dp),
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 8.dp),
-              ) {
-                Text(
-                  "Browse extension IDs",
-                  style = MaterialTheme.typography.labelLarge,
-                  fontWeight = FontWeight.Bold,
-                  maxLines = 1,
-                  softWrap = false,
-                  overflow = TextOverflow.Visible,
-                )
-              }
-              FilledTonalButton(
-                onClick = { guideOpen = true },
-                modifier = Modifier.weight(1f).heightIn(min = 44.dp),
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 8.dp),
-              ) {
-                Text(
-                  "Plugin guide",
-                  style = MaterialTheme.typography.labelLarge,
-                  fontWeight = FontWeight.Bold,
-                  maxLines = 1,
-                  softWrap = false,
-                  overflow = TextOverflow.Visible,
-                )
-              }
-            }
-          }
-        }
+        // ── Entry: the five-step journey, then the three starting actions
+        // in order. The old compact card squeezed the flow into one pill
+        // ("1 Pick · 2 Design · 3 Install") next to equal buttons, so a new
+        // user could not tell what to tap first. Now the order IS the UI:
+        // read the journey, then tap Step 1, 2 or 3 top to bottom.
+        PluginJourneyCard(
+          currentStep = 1,
+          title = "Make your own plugin",
+          subtitle =
+            "Your own button, card or page anywhere in the app — no code " +
+              "needed. Follow the five steps in order; start with Step 1.",
+        )
+        PluginStepAction(
+          step = 1,
+          title = "Understand — read the guide first",
+          subtitle = "Two minutes. What a plugin is, with simple examples.",
+          onClick = { guideOpen = true },
+        )
+        PluginStepAction(
+          step = 2,
+          title = "Choose a place",
+          subtitle = "Pick where your plugin will appear, from every place in the app.",
+          onClick = { stack.navigateTo(ExtensionCatalogScreen) },
+        )
+        PluginStepAction(
+          step = 3,
+          title = "Build it in Plugin Studio",
+          subtitle = "Design it with a simple form. Then test (Step 4) and install (Step 5) inside Studio.",
+          onClick = { stack.navigateTo(PluginStudioScreen()) },
+          primary = true,
+        )
 
-        // ── 2 · Developer tools (one row each, one line on what it does) ──
+        // ── Optional tools (not part of the five steps) ──
         AppSectionHeader(
-          "Developer tools",
-          subtitle = "Build, inspect and understand plugins.",
+          "Optional · Learn & inspect",
+          subtitle = "Extra tools for when you want to go deeper. Not needed for your first plugin.",
           modifier = Modifier.padding(top = 8.dp),
         )
         Surface(
@@ -1041,10 +941,10 @@ object PluginsScreen : ScrollableSettingsScreen {
           }
         }
 
-        // ── 3 · My Plugins (installed, discover/import, legacy, recovery) ──
+        // ── Step 5 · Install, enable & manage ──
         AppSectionHeader(
-          "My Plugins",
-          subtitle = "Installed plugins, importing new ones, legacy scripts and recovery.",
+          "Step 5 · Install, enable & manage",
+          subtitle = "Your installed plugins live here. New plugins arrive turned OFF — review permissions, then enable.",
           modifier = Modifier.padding(top = 8.dp),
         )
 
@@ -1178,6 +1078,10 @@ object PluginsScreen : ScrollableSettingsScreen {
               )
             }
 
+            // Screen-replacement / nav-tab approvals (renders nothing when
+            // no installed plugin declares either).
+            PluginUiPowerApprovalSection(bundles = bundles, paused = paused)
+
             // V2 Imported Multi-File Bundles
             val filteredBundles =
               bundles.filter {
@@ -1303,9 +1207,10 @@ object PluginsScreen : ScrollableSettingsScreen {
                   "Legacy mpv Lua / JS · Supported" to
                     "Outside the sandbox — explicit user enable required.",
                   "Theme JSON · Applies live" to
-                    "Declarative accent/surface colors with only the ui.theme " +
-                    "permission. Enabling applies them across the app; disabling, " +
-                    "denying or Safe Mode restores the stock theme.",
+                    "Declarative full-theme tokens (colors, corner radius, font, " +
+                    "icon pack) with only the ui.theme permission. Enabling applies " +
+                    "them across the app; disabling, denying or Safe Mode restores " +
+                    "the stock theme.",
                   "TypeScript / Lua-SDK / WASM / AIDL · Contract only" to
                     "Starter SDK contracts under sdk/samples/. Import/contract only, " +
                     "not executed in-app; legacy mpv Lua above is the separate " +
@@ -1647,7 +1552,9 @@ object PluginsScreen : ScrollableSettingsScreen {
             dismiss = { selectedBundle = null },
           ) {
             val executable = BundleActions.supported(b.manifest)
-            val activatable = BundleActions.activatable(b.manifest)
+            val activatable =
+              BundleActions.activatable(b.manifest) ||
+                PluginUiPowerHost.hasUiPowerDeclarations(b.manifest)
             val health = PluginHealth.entryFor(b, bundles)
             if (health.isTheme) {
               PluginGroup(
@@ -1658,11 +1565,11 @@ object PluginsScreen : ScrollableSettingsScreen {
                   modifier = Modifier.padding(16.dp),
                   verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                  PluginThemeBundle.parseTokens(b.manifest.id, b.entryPreview)
-                    .getOrNull()?.let { tokens -> PluginThemeSwatches(tokens) }
+                  PluginFullTheme.parse(b.manifest.id, b.entryPreview)
+                    .getOrNull()?.let { tokens -> PluginFullThemeSwatches(tokens) }
                   AppBulletList(
                     "When enabled" to
-                      "Its accent/surface colors apply live across Ondalira.",
+                      "Its colors, corner radius, font and icons apply live across Ondalira.",
                     "When disabled or denied" to
                       "The stock theme returns immediately; nothing else changes.",
                     "One theme at a time" to
@@ -2189,39 +2096,99 @@ private fun PluginGuideDialog(onDismiss: () -> Unit) {
     onDismissRequest = onDismiss,
     scrollableBody = true,
     title = {
-      Text(
-        "Ondalira Plugin Developer Guide",
-        style = io.github.abhimanyuraj8252.ondalira.ui.theme.OndaliraText.pageTitle,
-        color = cs.onSurface,
-      )
+      Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(
+          "STEP 1 OF 5 · UNDERSTAND",
+          style = io.github.abhimanyuraj8252.ondalira.ui.theme.OndaliraText.eyebrow,
+          color = cs.primary,
+        )
+        Text(
+          "Plugin Guide",
+          style = io.github.abhimanyuraj8252.ondalira.ui.theme.OndaliraText.pageTitle,
+          color = cs.onSurface,
+        )
+        Text(
+          "Read top to bottom. Five steps, in order — then reference details " +
+            "only if you need them.",
+          style = MaterialTheme.typography.bodyMedium,
+          color = cs.onSurfaceVariant,
+        )
+      }
     },
     text = {
       Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         GuideSectionCard(
-          title = "1. Supported Formats",
+          step = 1,
+          title = "Understand — what a plugin is",
           items =
             listOf(
-              ".vqp (API 1) — Flat manifest + action.json sandboxed player actions",
-              ".vqp / .zip (V2 Bundle) — manifest.json + entry module; js-module and recipe-json execute, theme-json applies its colors live when enabled, lua-restricted / wasm are import/validation only and do not run",
-              ".json — Standalone API 1 bookmark / timestamp / JS formatter definition",
-              ".lua / .js / .mjs — Legacy libmpv scripts copied to scripts/ (separate trust zone)",
-              "Signed Catalogs — RSA-3072 verified raw.githubusercontent.com feeds with pinned SHA-256 fingerprint",
+              "A plugin adds your own feature inside Ondalira — it is not a separate app",
+              "Example: your own button on the home screen, a card or dialog in your colors, or your own full-screen page/tool",
+              "Example: an action inside the player (bookmark, speed, panel), or code that runs by itself when playback starts or ends",
+              "You stay in control: every new plugin installs turned OFF, and runs only with the permissions you grant",
             ),
         )
         GuideSectionCard(
-          title = "2. Languages & Runtimes You Can Use",
+          step = 2,
+          title = "Choose a place",
           items =
             listOf(
-              "JavaScript (js-module) — Runs inside AndroidX JavaScriptSandbox; sync entry export function onAction(ctx, action) { ... } (helpers in the same file allowed; no async/import) returning a short string or JSON.stringify({type, text, commands})",
+              "Every place a plugin can appear has a short ID — the catalog lists them all with search and filters",
+              "Pick a place, then tap \"Create plugin here\": Studio opens with it already chosen",
+              "Or turn on the Inspector and tap any element in the app to see its ID",
+              "First plugin? A UI point (button/card on a screen) is the easiest place to start",
+            ),
+        )
+        GuideSectionCard(
+          step = 3,
+          title = "Build it — Plugin Studio",
+          items =
+            listOf(
+              "No-code: fill a simple form — name, place, element type (14 types), colors, and what it does when tapped",
+              "Low-code: same form, plus edit the generated code and manifest JSON",
+              "Code: write the entry yourself (JavaScript onAction / onPosition / onEvent, helpers allowed, no async/import), with templates",
+              "Live preview shows exactly how your element will look while you design it",
+              "Building on a computer instead? sdk/vqp validates and packs .vqp bundles (init / validate / pack)",
+            ),
+        )
+        GuideSectionCard(
+          step = 4,
+          title = "Test it safely",
+          items =
+            listOf(
+              "Validate: checks name, place, permissions and code against the app's rules",
+              "Test run (dry): runs it in a sandbox with sample data — commands and storage are only reported, never applied",
+              "Importing a file instead? Review its SHA-256, permissions and full source first — it also installs turned OFF",
+            ),
+        )
+        GuideSectionCard(
+          step = 5,
+          title = "Install & enable",
+          items =
+            listOf(
+              "Build & install in Studio (or import the .vqp file / GitHub raw URL) — it arrives turned OFF",
+              "Open My Plugins, review its permissions, then enable it: \"Allow once\" or \"While enabled\"",
+              "It now appears at the place you chose in Step 2",
+              "Manage it anytime from My Plugins: disable, update, roll back or remove",
+            ),
+        )
+        GuideSectionCard(
+          title = "Reference · Formats & languages",
+          items =
+            listOf(
+              ".vqp (API 1) — Flat manifest + action.json sandboxed player actions",
+              ".vqp / .zip (V2 Bundle) — manifest.json + entry module; js-module and recipe-json execute, theme-json applies its colors live when enabled, lua-restricted and wasm run in bounded in-app interpreters",
+              ".json — Standalone API 1 bookmark / timestamp / JS formatter definition",
+              ".lua / .js / .mjs — Legacy libmpv scripts copied to scripts/ (separate trust zone)",
+              "Signed Catalogs — RSA-3072 verified raw.githubusercontent.com feeds with pinned SHA-256 fingerprint",
               "TypeScript — Source-only reference (sdk/samples/typescript-panel/); compile externally and port the entry to the sync onAction(ctx, action) host format — the sample's async fake-host API does not execute in Ondalira",
-              "Lua — Import/contract only in V2 bundles: lua-restricted does not execute in Ondalira (static safety scan only). Full legacy mpv Lua scripts run only under Developer, a separate trust zone",
-              "JSON — Declarative manifests, bookmark presets and recipe-json actions execute; theme-json executes no code but its accent/surface colors apply live while enabled (ui.theme permission, no actions)",
-              "Rust / C / C++ → WebAssembly — Import/contract only: there is no in-app WASM runtime, so wasm bundles (sdk/samples/wasm-markers/) do not execute",
+              "Lua — lua-restricted bundles execute in the bounded in-app Lua interpreter (onAction/onPosition, ondalira.command). Full legacy mpv Lua scripts run under Developer, a separate trust zone",
+              "Rust / C / C++ → WebAssembly — wasm bundles execute in the bounded in-app WASM interpreter (onAction/onPosition/main/run, ondalira.command host import)",
               "Kotlin / Java (AIDL Companion APK) — Contract only: companion APKs are not executed or loaded by Ondalira (no DEX loading into the player)",
             ),
         )
         GuideSectionCard(
-          title = "3. What You Can Build & Connect Across the App",
+          title = "Reference · Events, network & places",
           items =
             listOf(
               "Player slots: player.more / player.panel actions in the More sheet, player.chapters actions in Chapters — timestamp loggers, scene bookmarks, intro/outro markers",
@@ -2233,18 +2200,7 @@ private fun PluginGuideDialog(onDismiss: () -> Unit) {
             ),
         )
         GuideSectionCard(
-          title = "4. How to Build & Import Step-by-Step",
-          items =
-            listOf(
-              "Step 1 (Desktop CLI): Run `python3 sdk/vqp init my-plugin --template action` or `--template js`",
-              "Step 2 (Validate & Pack): Run `python3 sdk/vqp validate` and `python3 sdk/vqp pack` to produce `.vqp`",
-              "Step 3 (Import on Phone): Tap `Import Plugin` (local file) or `From URL` (raw.githubusercontent.com)",
-              "Step 4 (Review & Test): Inspect SHA-256, permissions & full source — installs DISABLED by default",
-              "Step 5 (Activate): Choose `Allow once` or `While enabled`, then use the action in its declared player slot (More or Chapters sheet)",
-            ),
-        )
-        GuideSectionCard(
-          title = "5. Security, Sandbox & Recovery Rules",
+          title = "Reference · Security & recovery",
           items =
             listOf(
               "Sandbox budgets: 32 MiB isolate heap · 750 ms timeout · no fixed package/script size cap",
@@ -2265,16 +2221,44 @@ private fun PluginGuideDialog(onDismiss: () -> Unit) {
 private fun GuideSectionCard(
   title: String,
   items: List<String>,
+  step: Int? = null,
 ) {
   val cs = MaterialTheme.colorScheme
   Surface(
-    shape = RoundedCornerShape(16.dp),
-    color = cs.surfaceContainerHigh,
-    border = BorderStroke(0.75.dp, cs.outlineVariant.copy(alpha = 0.25f)),
+    shape = RoundedCornerShape(18.dp),
+    color =
+      io.github.abhimanyuraj8252.ondalira.ui.theme.OndaliraSurface.cardColor(elevated = true),
+    border = io.github.abhimanyuraj8252.ondalira.ui.theme.OndaliraSurface.cardBorder(),
     modifier = Modifier.fillMaxWidth(),
   ) {
     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
-      Text(title, style = io.github.abhimanyuraj8252.ondalira.ui.theme.OndaliraText.cardTitle, color = cs.onSurface)
+      Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(11.dp),
+      ) {
+        if (step != null) {
+          Surface(
+            shape = androidx.compose.foundation.shape.CircleShape,
+            color = cs.primary,
+            contentColor = cs.onPrimary,
+            modifier = Modifier.size(32.dp),
+          ) {
+            Box(contentAlignment = Alignment.Center) {
+              Text(
+                "$step",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.ExtraBold,
+              )
+            }
+          }
+        }
+        Text(
+          title,
+          style = io.github.abhimanyuraj8252.ondalira.ui.theme.OndaliraText.cardTitle,
+          color = cs.onSurface,
+          modifier = Modifier.weight(1f),
+        )
+      }
       io.github.abhimanyuraj8252.ondalira.presentation.components.AppBulletTextList(items)
     }
   }
@@ -2403,6 +2387,77 @@ private fun PluginThemeSwatches(tokens: PluginThemeTokens) {
           }
         }
       }
+    }
+  }
+}
+
+/** Full-theme token swatches: every declared color plus radius/font/icon facts. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun PluginFullThemeSwatches(tokens: PluginFullThemeTokens) {
+  val cs = MaterialTheme.colorScheme
+  Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    FlowRow(
+      modifier = Modifier.fillMaxWidth(),
+      horizontalArrangement = Arrangement.spacedBy(8.dp),
+      verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+      listOfNotNull(
+        tokens.accentHex?.let { "Accent" to it },
+        tokens.surfaceHex?.let { "Surface" to it },
+        tokens.backgroundHex?.let { "Background" to it },
+        tokens.onSurfaceHex?.let { "On surface" to it },
+        tokens.primaryHex?.let { "Primary" to it },
+        tokens.secondaryHex?.let { "Secondary" to it },
+        tokens.errorHex?.let { "Error" to it },
+      ).forEach { (label, hex) ->
+        val argb = PluginThemeStore.parseHexColor(hex)
+        Surface(
+          shape = RoundedCornerShape(14.dp),
+          color = cs.surfaceContainerHigh,
+          border = BorderStroke(0.75.dp, cs.outlineVariant.copy(alpha = 0.3f)),
+        ) {
+          Row(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+          ) {
+            Surface(
+              shape = RoundedCornerShape(8.dp),
+              color = if (argb != null) Color(argb) else cs.surfaceVariant,
+              border = BorderStroke(0.75.dp, cs.outlineVariant.copy(alpha = 0.45f)),
+              modifier = Modifier.size(26.dp),
+            ) {}
+            Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+              Text(
+                label,
+                style = io.github.abhimanyuraj8252.ondalira.ui.theme.OndaliraText.cardMeta,
+                color = cs.onSurfaceVariant,
+                maxLines = 1,
+              )
+              Text(
+                hex.uppercase(),
+                style = io.github.abhimanyuraj8252.ondalira.ui.theme.OndaliraText.codeText,
+                color = cs.onSurface,
+                maxLines = 1,
+              )
+            }
+          }
+        }
+      }
+    }
+    val facts =
+      listOfNotNull(
+        tokens.cornerRadiusDp?.let { "Corner radius ${it}dp" },
+        tokens.fontAsset?.let { "Font: $it" },
+        tokens.iconPack.takeIf { it.isNotEmpty() }
+          ?.let { "Icons: ${it.keys.sorted().joinToString()}" },
+      )
+    if (facts.isNotEmpty()) {
+      AppSecondaryText(facts.joinToString(" · "))
+    }
+    PluginFullTheme.contrastWarnings(tokens).forEach { warning ->
+      AppNotice(warning, error = true)
     }
   }
 }

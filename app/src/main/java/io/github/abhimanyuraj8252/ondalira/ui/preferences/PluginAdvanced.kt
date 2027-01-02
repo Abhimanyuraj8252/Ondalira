@@ -26,9 +26,10 @@ import kotlinx.serialization.json.contentOrNull
  *    usage, required permissions, kind), plus a permission filter.
  *
  * Honest limits stay limits: `lua-restricted` and `wasm` still do not
- * execute, a theme bundle contributes exactly two tokens (accent + optional
- * surface — the same pair the `ui.theme` command can set), and only one
- * plugin theme can be live at a time.
+ * execute, and only one plugin theme can be live at a time. The theme entry
+ * is now the full PluginFullTheme token document (colors, corner radius,
+ * font asset, icon pack); [parseTokens] remains the legacy two-token view
+ * for previews/tests.
  */
 
 // ── 1. theme-json: declarative tokens, applied live ─────────────────────────
@@ -68,6 +69,9 @@ internal object PluginThemeBundle {
     }
     if (manifest.settings.isNotEmpty()) {
       issues += "A theme bundle cannot declare settings."
+    }
+    if (manifest.screenReplacements.isNotEmpty() || manifest.navTabs.isNotEmpty()) {
+      issues += "A theme bundle cannot declare screen replacements or navigation tabs."
     }
     if (manifest.allowedDomains.isNotEmpty()) {
       issues += "A theme bundle cannot declare network domains."
@@ -242,7 +246,9 @@ internal object PluginHealth {
   fun entryFor(bundle: InstalledBundleV2, catalog: List<InstalledBundleV2>): PluginHealthEntry {
     val manifest = bundle.manifest
     val isTheme = PluginThemeBundle.isEligible(manifest)
-    val activatable = BundleActions.supported(manifest) || isTheme
+    val activatable =
+      BundleActions.supported(manifest) || isTheme ||
+        PluginUiPowerHost.hasUiPowerDeclarations(manifest)
     val quarantined = PluginWatchdog.isQuarantined(bundle)
     val issues = dependencyIssues(bundle, catalog)
     val badge =

@@ -317,7 +317,7 @@ internal object BundleActions {
     )
     return when (m.runtime) {
       "recipe-json" -> perms == required + "markers.write"
-      "js-module" -> perms.containsAll(required) && (perms - required).all { it in optional }
+      "js-module", "lua-restricted", "wasm" -> perms.containsAll(required) && (perms - required).all { it in optional }
       else -> false
     }
   }
@@ -331,7 +331,7 @@ internal object BundleActions {
     require(PluginPlatformV2.inspectBundleArchive(bytes).getOrThrow().manifest == m)
     val source = ZipInputStream(bytes.inputStream()).use { zip ->
       while (checkNotNull(zip.nextEntry).name != m.entry) zip.closeEntry()
-      zip.readBytes().decodeToString(throwOnInvalidSequence = true)
+      zip.readBytes().let { if (m.runtime == "wasm") java.util.Base64.getEncoder().encodeToString(it) else it.decodeToString(throwOnInvalidSequence = true) }
     }
     return decodeFromSource(bundle, source, actionId)
   }
@@ -358,7 +358,7 @@ internal object BundleActions {
         val entryBytes = checkNotNull(PluginPlatformV2.readEntryBytes(file, m.entry)) {
           "Manifest entry file not found in archive: ${m.entry}"
         }
-        val verifiedSource = entryBytes.decodeToString(throwOnInvalidSequence = true)
+        val verifiedSource = if (m.runtime == "wasm") java.util.Base64.getEncoder().encodeToString(entryBytes) else entryBytes.decodeToString(throwOnInvalidSequence = true)
         // Cache only if the file did not change while it was being verified.
         if (file.length() == fingerprint.sizeBytes && file.lastModified() == fingerprint.modifiedMs) {
           entryCache.put(fingerprint, verifiedSource)
@@ -374,7 +374,14 @@ internal object BundleActions {
       if (actionId == null) m.actions.first()
       else requireNotNull(m.actions.firstOrNull { it.id == actionId }) { "Action not declared in manifest" }
     val allowsWrite = "markers.write" in m.permissions
-    return if (m.runtime == "recipe-json") {
+    return if (m.runtime == "lua-restricted" || m.runtime == "wasm") {
+      DecodedBundleAction(
+        spec = spec,
+        playerAction = PlayerAction(1, "action", spec.title, spec.title, m.runtime, source),
+        jsEntryKind = JsEntryKind.ON_ACTION,
+        allowsBookmarkWrite = allowsWrite,
+      )
+    } else if (m.runtime == "recipe-json") {
       val recipe = Json.decodeFromString(SceneRecipe.serializer(), source)
       DecodedBundleAction(
         spec = spec,
@@ -843,6 +850,12 @@ internal object BundleActions {
       val result: Pair<Boolean, String> =
         when {
           !decoded.playerAction.script -> decoded.playerAction.writes to decoded.playerAction.render(position)
+          decoded.playerAction.operation == "lua-restricted" || decoded.playerAction.operation == "wasm" -> {
+            val parsed = PluginRuntimeExec.run(decoded, buildCtx())
+            check(generation == PluginBundleV2Store.generation && !QuickScene.prefs(context).getBoolean("paused", false))
+            applyParsedExtras(parsed, decoded.spec.title)
+            parsed.writesBookmark to parsed.text
+          }
           decoded.jsEntryKind == JsEntryKind.ON_ACTION -> {
             val parsed = TimeScript.runActionFull(
               context = context,

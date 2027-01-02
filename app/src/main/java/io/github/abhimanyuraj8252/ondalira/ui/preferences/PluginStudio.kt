@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -39,7 +40,6 @@ import androidx.compose.ui.unit.dp
 import io.github.abhimanyuraj8252.ondalira.presentation.components.AppCodeBlock
 import io.github.abhimanyuraj8252.ondalira.presentation.components.AppFieldLabel
 import io.github.abhimanyuraj8252.ondalira.presentation.components.AppNotice
-import io.github.abhimanyuraj8252.ondalira.presentation.components.AppSecondaryText
 import io.github.abhimanyuraj8252.ondalira.presentation.components.AppStepHeader
 import io.github.abhimanyuraj8252.ondalira.presentation.components.AppTextField as OutlinedTextField
 import io.github.abhimanyuraj8252.ondalira.ui.icons.Icon
@@ -922,21 +922,38 @@ internal data class PluginStudioScreen(val initialPoint: String = "") :
             )
           }
         }
-        Text(
-          "Plugin Studio",
-          style = io.github.abhimanyuraj8252.ondalira.ui.theme.OndaliraText.pageTitle,
-          color = MaterialTheme.colorScheme.onSurface,
-        )
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+          Text(
+            "STEPS 2–5 · CHOOSE, BUILD, TEST, INSTALL",
+            style = io.github.abhimanyuraj8252.ondalira.ui.theme.OndaliraText.eyebrow,
+            color = MaterialTheme.colorScheme.primary,
+          )
+          Text(
+            "Plugin Studio",
+            style = io.github.abhimanyuraj8252.ondalira.ui.theme.OndaliraText.pageTitle,
+            color = MaterialTheme.colorScheme.onSurface,
+          )
+        }
       }
-      AppSecondaryText(
-        "Follow the three steps below — no code needed. The plugin installs " +
-          "disabled; review and enable it under My Plugins.",
+      PluginJourneyCard(
+        currentStep = 3,
+        title = "Build your plugin here",
+        subtitle =
+          "Work down this page in order: choose the place (Step 2), design " +
+            "it (Step 3), test it safely (Step 4), then install it turned " +
+            "OFF and enable it in My Plugins (Step 5). No code needed.",
       )
       AppStepHeader(
-        step = 1,
-        total = 3,
-        title = "Name Your Plugin",
-        description = "Give it a name and ID, then pick where it appears.",
+        step = 2,
+        total = 5,
+        title = "Choose a Place & Name It",
+        description =
+          "First pick how you want to build, give your plugin a name, then " +
+            "choose where it will appear.",
+      )
+      AppFieldLabel(
+        "How do you want to build?",
+        description = "No-code is a simple form — best for your first plugin.",
       )
       Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         listOf("No-code", "Low-code", "Code").forEach { option ->
@@ -953,7 +970,17 @@ internal data class PluginStudioScreen(val initialPoint: String = "") :
               }
               mode = option
             },
-            label = { Text(option) },
+            label = {
+              Text(
+                when (option) {
+                  "No-code" -> "No-code (form)"
+                  "Low-code" -> "Low-code"
+                  else -> "Code"
+                },
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+              )
+            },
           )
         }
       }
@@ -964,7 +991,9 @@ internal data class PluginStudioScreen(val initialPoint: String = "") :
       )
       AppFieldLabel(
         "Where should it appear?",
-        description = "Pick a place by its ID — or browse all IDs first.",
+        description =
+          "Tap one place below. \"UI element\" shows a button/card on a " +
+            "screen; \"On event\" runs by itself, with no button.",
       )
       Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         FilterChip(selected = eventId.isEmpty(), onClick = { eventId = "" }, label = { Text("UI element") })
@@ -974,7 +1003,7 @@ internal data class PluginStudioScreen(val initialPoint: String = "") :
           label = { Text("On event") },
         )
         OutlinedButton(onClick = { stack.navigateTo(ExtensionCatalogScreen) }) {
-          Text("Browse all IDs")
+          Text("See all places", maxLines = 1)
         }
       }
       if (eventId.isEmpty()) {
@@ -986,15 +1015,15 @@ internal data class PluginStudioScreen(val initialPoint: String = "") :
             FilterChip(
               selected = point == p.id,
               onClick = { point = p.id },
-              label = { Text("${p.id} — ${p.location}", maxLines = 1) },
+              label = { Text("${p.title} · ${p.id}", maxLines = 1) },
             )
           }
         }
         AppStepHeader(
-          step = 2,
-          total = 3,
-          title = "Design Your Element",
-          description = "Choose the type, look and behaviour.",
+          step = 3,
+          total = 5,
+          title = "Build It — Design Your Element",
+          description = "Choose the type, look and behaviour. Preview updates as you go.",
         )
         AppFieldLabel("Element type")
         FlowRow(
@@ -1071,9 +1100,9 @@ internal data class PluginStudioScreen(val initialPoint: String = "") :
           }
         }
         AppStepHeader(
-          step = 2,
-          total = 3,
-          title = "Design What It Does",
+          step = 3,
+          total = 5,
+          title = "Build It — Design What It Does",
           description = "What happens when the event fires.",
         )
       }
@@ -1466,12 +1495,12 @@ internal data class PluginStudioScreen(val initialPoint: String = "") :
       }
 
       AppStepHeader(
-        step = 3,
-        total = 3,
-        title = "Test It, Then Install",
+        step = 4,
+        total = 5,
+        title = "Test It Safely",
         description =
-          "Validate checks the plugin. Test run tries it safely without changing " +
-          "anything. Build & install adds it disabled — enable it under My Plugins.",
+          "Validate checks the plugin. Test run tries it with sample data " +
+          "and changes nothing. Only install (Step 5) when both look good.",
       )
       // Validate + real sandbox dry-run test with fixture ctx.
       Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1485,12 +1514,23 @@ internal data class PluginStudioScreen(val initialPoint: String = "") :
         )
       }
       Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedButton(onClick = { validateNow() }, modifier = Modifier.weight(1f)) {
-          Text("Validate")
+        OutlinedButton(
+          onClick = { validateNow() },
+          modifier = Modifier.weight(1f).heightIn(min = 52.dp),
+        ) {
+          Text("1 · Validate", fontWeight = FontWeight.Bold, maxLines = 1)
         }
         OutlinedButton(
-          onClick = { testRun() }, enabled = !testing, modifier = Modifier.weight(1f),
-        ) { Text(if (testing) "Testing…" else "Test run (dry)") }
+          onClick = { testRun() },
+          enabled = !testing,
+          modifier = Modifier.weight(1f).heightIn(min = 52.dp),
+        ) {
+          Text(
+            if (testing) "Testing…" else "2 · Test run (dry)",
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+          )
+        }
       }
       Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedButton(
@@ -1530,6 +1570,14 @@ internal data class PluginStudioScreen(val initialPoint: String = "") :
           modifier = Modifier.weight(1f),
         ) { Text("Export .vqp") }
       }
+      AppStepHeader(
+        step = 5,
+        total = 5,
+        title = "Install & Enable",
+        description =
+          "Install adds your plugin turned OFF. Then open My Plugins, " +
+          "review its permissions, and turn it on.",
+      )
       if (status.isNotBlank()) {
         AppNotice(
           status,
@@ -1591,12 +1639,24 @@ internal data class PluginStudioScreen(val initialPoint: String = "") :
             }.onFailure { status = "Could not install: ${it.message}" }
           }
         },
-        modifier = Modifier.fillMaxWidth(),
-      ) { Text("Build & install plugin (disabled)", fontWeight = FontWeight.Bold, maxLines = 1) }
+        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+      ) {
+        Text(
+          "Install plugin (turned OFF)",
+          fontWeight = FontWeight.Bold,
+          maxLines = 1,
+        )
+      }
       OutlinedButton(
         onClick = { stack.navigateTo(PluginsScreen) },
-        modifier = Modifier.fillMaxWidth(),
-      ) { Text("Open My Plugins to enable it", fontWeight = FontWeight.Bold, maxLines = 1) }
+        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+      ) {
+        Text(
+          "Then open My Plugins & turn it ON",
+          fontWeight = FontWeight.Bold,
+          maxLines = 1,
+        )
+      }
     }
   }
 }

@@ -92,7 +92,8 @@ KNOWN_PERMISSIONS = {
     'player.read','player.control','markers.write','queue.write','library.read',
     'library.edit','files.pick','files.export','ui.panel','ui.action','ui.theme',
     'subtitles.read','subtitles.write','downloads.read','downloads.enqueue',
-    'network.request','tools.run','events.subscribe','storage.private','settings.own'}
+    'network.request','tools.run','events.subscribe','storage.private','settings.own',
+    'ui.screen','ui.navTab'}
 BUNDLE_SLOTS = {'player.more','player.chapters','player.panel'}
 EVENT_ACTION_IDS = {'playback_started','playback_paused','playback_resumed',
                     'playback_completed','chapter_changed','track_changed'}
@@ -104,7 +105,8 @@ IMPORT_ONLY_RUNTIMES = {'lua-restricted','wasm'}
 THEME_RUNTIME = 'theme-json'
 MANIFEST_FIELDS = {'schemaVersion','id','name','version','author','description',
                    'hostApi','runtime','entry','permissions','allowedDomains',
-                   'actions','dependencies','settings','contributions'}
+                   'actions','dependencies','settings','contributions',
+                   'screenReplacements','navTabs'}
 BLOCKED_PAYLOAD_EXTS = {'.so','.dex','.apk','.jar','.sh'}
 
 def usable_domain(raw):
@@ -240,13 +242,66 @@ def validate_bundle_manifest(m):
                     'bad contribution id')
             explicit_ids.append(c['id'])
     require(len(set(explicit_ids)) == len(explicit_ids), 'duplicate contribution id')
+    # Screen replacements / nav tabs (ui.screen / ui.navTab + ui.action):
+    # each must name a top-level page contribution; pluginId is host-forced.
+    page_ids = {c.get('id') for c in (m.get('contributions') or [])
+                if isinstance(c,dict) and c.get('type') == 'page'}
+    screens = m.get('screenReplacements') or []
+    require(isinstance(screens,list), 'screenReplacements must be a list')
+    if screens:
+        require('ui.screen' in perms and 'ui.action' in perms,
+                'screenReplacements need ui.screen and ui.action permissions')
+    seen_screens = set()
+    for r in screens:
+        require(isinstance(r,dict) and set(r) <= {'pluginId','screen','pageId','priority'},
+                'invalid screenReplacement fields')
+        require(r.get('pluginId') in (None,'',m['id']),
+                'screenReplacement pluginId must be this plugin id')
+        require(r.get('screen') in {'HOME','LIBRARY','AUDIO','LYRICS','TOOLS',
+                'SETTINGS','VIDEO_CONTROLS'}, 'bad replacement screen')
+        require(r['screen'] not in seen_screens,
+                'duplicate replacement for screen ' + r['screen'])
+        seen_screens.add(r['screen'])
+        require(r.get('pageId') in page_ids,
+                'screenReplacement pageId must name a top-level page contribution')
+        require(type(r.get('priority',0)) is int and -100 <= r.get('priority',0) <= 100,
+                'screenReplacement priority must be -100..100')
+    tabs = m.get('navTabs') or []
+    require(isinstance(tabs,list) and len(tabs) <= 3, 'at most 3 navTabs per plugin')
+    if tabs:
+        require('ui.navTab' in perms and 'ui.action' in perms,
+                'navTabs need ui.navTab and ui.action permissions')
+    seen_tabs = set()
+    for t in tabs:
+        require(isinstance(t,dict) and set(t) <= {'pluginId','id','label','iconAsset','order','pageId'},
+                'invalid navTab fields')
+        require(t.get('pluginId') in (None,'',m['id']),
+                'navTab pluginId must be this plugin id')
+        require(isinstance(t.get('id'),str)
+                and re.fullmatch(r'[a-z][a-z0-9_-]{1,63}', t['id'])
+                and t['id'] not in {'home','music','tools','network','jellyfin','profile'},
+                'bad navTab id')
+        require(t['id'] not in seen_tabs, 'duplicate navTab id ' + t['id'])
+        seen_tabs.add(t['id'])
+        require(isinstance(t.get('label'),str) and 1 <= len(t['label'].strip()) <= 24,
+                'navTab label must be 1..24 characters')
+        require(isinstance(t.get('iconAsset'),str)
+                and re.fullmatch(r'[A-Za-z0-9._/-]+\.(png|webp|svg)', t['iconAsset'])
+                and '..' not in t['iconAsset'].split('/'),
+                'navTab iconAsset must be a package-relative png/webp/svg')
+        require(type(t.get('order',0)) is int and -1000 <= t.get('order',0) <= 1000,
+                'navTab order must be -1000..1000')
+        require(t.get('pageId') in page_ids,
+                'navTab pageId must name a top-level page contribution')
     if runtime == THEME_RUNTIME:
         require(set(perms) == {'ui.theme'},
                 'theme-json permissions must be exactly [ui.theme]')
         require(not actions and not (m.get('contributions') or [])
-                and not (m.get('settings') or []) and not domains,
-                'theme-json is declarative colors only: no actions, '
-                'contributions, settings or allowedDomains')
+                and not (m.get('settings') or []) and not domains
+                and not screens and not tabs,
+                'theme-json is declarative tokens only: no actions, '
+                'contributions, settings, allowedDomains, screenReplacements '
+                'or navTabs')
         return 'theme'  # no code runs; colors apply live while enabled
     if runtime in IMPORT_ONLY_RUNTIMES:
         return False  # valid bundle, but the host will not execute it
@@ -288,16 +343,22 @@ def read_bundle(path):
     require(m['entry'] in files,'entry file missing from bundle: ' + m['entry'])
     require(files[m['entry']].strip() and b'\0' not in files[m['entry']],'invalid entry')
     if executable == 'theme':
-        validate_theme_entry(files[m['entry']])
+        validate_theme_entry(files[m['entry']], files)
+    for t in (m.get('navTabs') or []):
+        require(t['iconAsset'] in files,
+                'navTab icon missing from bundle: ' + t['iconAsset'])
     return m, files, executable
 
-def validate_theme_entry(raw):
-    # Mirrors PluginThemeBundle.parseTokens in the Android host.
+def validate_theme_entry(raw, files=None):
+    # Mirrors PluginFullTheme.parse in the Android host.
     require(len(raw) <= 64 * 1024, 'theme entry larger than 64 KiB')
     data = json.loads(raw.decode(), object_pairs_hook=unique)
-    require(isinstance(data, dict), 'theme entry must be a JSON object')
-    require(set(data) <= {'accent','accentHex','surface','surfaceHex'},
-            'unknown theme keys: only accent and surface are supported')
+    require(isinstance(data, dict) and data, 'theme entry must set at least one token')
+    require(set(data) <= {'accent','accentHex','surface','surfaceHex',
+            'background','backgroundHex','onSurface','onSurfaceHex',
+            'primary','primaryHex','secondary','secondaryHex',
+            'error','errorHex','cornerRadiusDp','fontAsset','iconPack'},
+            'unknown theme keys')
     def color(*keys):
         present = [k for k in keys if k in data]
         require(len(present) <= 1, 'use only one of ' + ' / '.join(keys))
@@ -308,9 +369,33 @@ def validate_theme_entry(raw):
                 and re.fullmatch(r'#(?:[0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})', value.strip()),
                 f"theme {present[0]} must be #RRGGBB or #AARRGGBB")
         return value
-    require(color('accent','accentHex') is not None,
-            'theme entry needs an accent color, e.g. {"accent": "#FF6B35"}')
-    color('surface','surfaceHex')
+    for name in ('accent','surface','background','onSurface','primary',
+                 'secondary','error'):
+        color(name, name + 'Hex')
+    radius = data.get('cornerRadiusDp')
+    require(radius is None or (type(radius) is int and 0 <= radius <= 48),
+            'theme cornerRadiusDp must be an integer 0..48')
+    font = data.get('fontAsset')
+    require(font is None or (isinstance(font,str)
+            and re.fullmatch(r'[A-Za-z0-9._/-]+\.(ttf|otf)', font)
+            and '..' not in font.split('/')),
+            'theme fontAsset must be a package-relative ttf/otf')
+    if font is not None and files is not None:
+        require(font in files, 'theme fontAsset missing from bundle: ' + font)
+    pack = data.get('iconPack') or {}
+    require(isinstance(pack,dict) and len(pack) <= 32,
+            'theme iconPack must be an object of at most 32 entries')
+    icon_keys = {'home','music','tools','network','profile','library','lyrics',
+                 'play','pause','next','previous','search','settings',
+                 'download','playlist','heart','more'}
+    for name, asset in pack.items():
+        require(name in icon_keys, 'unknown theme iconPack name: ' + str(name))
+        require(isinstance(asset,str)
+                and re.fullmatch(r'[A-Za-z0-9._/-]+\.(png|webp|svg)', asset)
+                and '..' not in asset.split('/'),
+                'theme iconPack asset must be a package-relative png/webp/svg')
+        if files is not None:
+            require(asset in files, 'theme icon missing from bundle: ' + asset)
 
 def pack_bundle(path):
     m, files, executable = read_bundle(path)

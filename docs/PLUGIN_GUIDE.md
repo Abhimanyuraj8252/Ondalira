@@ -369,12 +369,14 @@ cage — and disabling the plugin removes its UI cleanly, every time.
 
 ## Permissions: power the user grants
 
-There are **20 permissions**, all enforced, none decorative — from
+There are **22 permissions**, all enforced, none decorative — from
 `player.read` and `ui.action` (required to run) through `player.control`,
 `queue.write`, `library.read` / `library.edit`, `files.pick` /
 `files.export`, `ui.panel`, `ui.theme`, `subtitles.read` / `subtitles.write`,
 `downloads.read` / `downloads.enqueue`, `network.request`, `tools.run`,
-`events.subscribe`, `storage.private`, `settings.own` and `markers.write`.
+`events.subscribe`, `storage.private`, `settings.own`, `markers.write`,
+`ui.screen` (replace a stock screen with your page, after per-screen user
+approval) and `ui.navTab` (add an approved bottom-navigation tab).
 
 A capability runs only when **all** of these hold: the manifest declares the
 permission, the bundle is enabled, the user's grant scope authorizes it
@@ -423,14 +425,18 @@ say no.
 Full power means the power is real — which also means its edges are stated,
 not hidden. As of host API 1:
 
-- **Only `js-module` and `recipe-json` execute code.** `lua-restricted` and
-  `wasm` bundles are **import/validation only** — the app badges them
-  "Import only — will not run"; there is no in-app Lua or WASM runtime for
-  V2 bundles today, and **no DEX/JAR/native-code loading** into the player.
-  (Legacy mpv Lua/JS still runs in its separate trusted Developer zone —
-  only install legacy scripts you trust.) `theme-json` executes nothing; it
-  contributes exactly two color tokens while enabled. TypeScript must be
-  compiled to a single synchronous JS entry before packaging.
+- **`js-module`, `recipe-json`, `lua-restricted` and `wasm` execute code.**
+  Lua runs in a bounded in-app interpreter (`onAction(ctx, action)` /
+  `onPosition(positionMs)`, `ondalira.command(op, args)` bridge, fuel cap,
+  no `os`/`io`/`require`). WASM runs in a metered in-app interpreter
+  (`onAction`/`onPosition`/`main`/`run` exports, `ondalira.command(ptr,len)`,
+  `ondalira.position_ms()` / `duration_ms()` host imports, fuel + memory
+  caps; SIMD/GC/atomics unsupported). There is **no DEX/JAR/native-code
+  loading** into the player. (Legacy mpv Lua/JS still runs in its separate
+  trusted Developer zone — only install legacy scripts you trust.)
+  `theme-json` executes nothing; it applies full theme tokens while enabled.
+  TypeScript must be compiled to a single synchronous JS entry before
+  packaging.
 - **Synchronous, single-file JavaScript, in a sandbox.** One exported sync
   function (`onAction`, `onEvent` or legacy `onPosition`); no `async`, no
   `import`, no DOM, no ambient filesystem or network. Each run gets a fresh
@@ -442,13 +448,18 @@ not hidden. As of host API 1:
   results (network, picked file) arrive on the next invocation. Snapshots
   are bounded (library/queue ≤ 500 items, downloads ≤ 200) with
   `totalCount` / `truncated` reported honestly.
-- **Contributions, not screen replacement.** You design UI from the 14
-  component types at the 16 UI points and 3 player slots, plus full-screen
-  `page` surfaces, panel lines and theme tokens. You cannot replace
-  built-in screens or the video surface, add navigation tabs/routes, inject
-  custom fonts/icons/images or a different UI toolkit, or move built-in
-  controls. Your colors, radius, padding, spacing and alignment are yours;
-  the components are the app's native ones.
+- **Contributions, screen replacement and nav tabs.** You design UI from
+  the component types at the UI points and player slots, plus full-screen
+  `page` surfaces and panel lines. With `ui.screen` + user approval a
+  `page` can replace Home/Library/Audio/Lyrics/Tools/Settings/Video-controls
+  content (stock escape hatch always remains; Restore Stock UI reverts).
+  With `ui.navTab` + approval you can add a bottom-navigation tab with your
+  own label and package icon. Full theme tokens (accent/surface/background/
+  onSurface/primary/secondary/error, corner radius, custom font asset,
+  icon pack) apply live. You cannot replace the video surface itself,
+  protected permission/lock/recovery surfaces, or remove core controls
+  without recovery. Components are the app's native ones, rendered
+  declaratively — no plugin code runs during rendering.
 - **Network is narrow by design.** HTTPS:443 to manifest-declared domains
   only; no cookies, no private/local targets, no websockets or raw sockets,
   no background polling or scheduled runs. Plugins run on taps and

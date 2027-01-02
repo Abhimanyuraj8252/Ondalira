@@ -128,9 +128,19 @@ private data class SettingsTile(
 
 @Serializable
 object PreferencesScreen : ScrollableSettingsScreen {
-  @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
   @Composable
   override fun Content() {
+    // Approved ui.screen replacement may take over Settings; the gate keeps
+    // a host-drawn "Stock settings" escape bar above any plugin page, so
+    // Plugins / Restore Stock UI always stay reachable.
+    PluginScreenGate(PluginReplaceableScreen.SETTINGS) {
+      StockContent()
+    }
+  }
+
+  @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+  @Composable
+  private fun StockContent() {
     val backstack = LocalBackStack.current
     val colorScheme = MaterialTheme.colorScheme
     val television = isTelevision()

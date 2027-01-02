@@ -56,7 +56,7 @@ There are five kinds of ID:
 | `js-module` | **Yes** | Isolated AndroidX JavaScriptSandbox. Entry exports one sync function: `onAction(ctx, action)`, `onPosition(positionMs)` or `onEvent(ctx, event)`. Helpers/constants in the same file are fine; `async` and `import` are rejected (single-file entry). 32 MiB isolate heap, 750 ms evaluation budget, 1 MiB return budget, no ambient filesystem/network/DOM. |
 | `recipe-json` | **Yes** | Declarative chapter/bookmark recipe (1–4 actions) rendered in Chapters. Permissions must be exactly `player.read` + `ui.action` + `markers.write`. |
 | `lua-restricted` | **No — import/static-check only** | Badged **"Import only — will not run"** in the app. Host mpv Lua runs only in the separate trusted Developer zone (legacy scripts, below). |
-| `theme-json` | **No code — colors apply live** | Declarative accent/surface tokens. Executes no code, renders no UI, receives no events. An eligible bundle (below) applies its colors across the app while enabled with a granting scope; disable/deny/uninstall/Safe Mode restores the stock theme. |
+| `theme-json` | **No code — theme applies live** | Declarative full-theme tokens (colors, corner radius, font, icon pack). Executes no code, renders no UI, receives no events. An eligible bundle (below) applies its colors across the app while enabled with a granting scope; disable/deny/uninstall/Safe Mode restores the stock theme. |
 | `wasm` | **No — import/validation only** | Manifest validated only; there is **no in-app WASM execution runtime** today. |
 | `aidl-companion` | **Contract only** | External signed companion-APK contract; not accepted as a bundle `runtime`, and DEX/JAR is never loaded into the player. |
 
@@ -73,13 +73,27 @@ strict token document (≤ 64 KiB), validated for real at import — unknown
 keys and malformed hex refuse the import instead of half-applying:
 
 ```json
-{ "accent": "#FF6B35", "surface": "#1A120B" }
+{ "accent": "#FF6B35", "surface": "#1A120B", "background": "#120B06",
+  "onSurface": "#FFF3E8", "primary": "#FF8A50", "secondary": "#FFC46B",
+  "error": "#FF6B6B", "cornerRadiusDp": 20,
+  "fontAsset": "fonts/main.ttf",
+  "iconPack": { "home": "icons/home.png", "music": "icons/music.png" } }
 ```
 
-`accent` is required, `surface` optional (`accentHex`/`surfaceHex` are
-accepted aliases); both are `#RRGGBB` or `#AARRGGBB`. These are the same two
-tokens the `command.themeSet` command sets, derived contrast-safely by the
-host theme. Enable the bundle with a granting scope (**While enabled** /
+Every token is optional individually (at least one must be set); colors are
+`#RRGGBB` or `#AARRGGBB` (`accentHex`/`surfaceHex` etc. are accepted
+aliases, one spelling per token). `cornerRadiusDp` is 0–48. `fontAsset` is a
+package-relative `.ttf`/`.otf` (≤ 8 MiB, magic-validated, applied as the app
+font while the theme is live). `iconPack` maps known icon names (`home`,
+`music`, `tools`, `network`, `profile`, `library`, `lyrics`, `play`,
+`pause`, `next`, `previous`, `search`, `settings`, `download`, `playlist`,
+`heart`, `more`) to package-relative `.png`/`.webp`/`.svg` assets; stock
+navigation-tab icons and plugin-tab icons use the pack when present (SVG
+assets are validated but not rendered yet — raster icons render, SVG falls
+back to the stock icon). Font/icon assets must exist in the package and are
+magic-validated when the theme applies; a bad asset fails the whole theme
+instead of half-applying. Colors are derived contrast-safely by the host
+theme, and the manager warns when `onSurface` text would be unreadable. Enable the bundle with a granting scope (**While enabled** /
 **Always** — **Allow once** is not offered, a theme has no single run) and
 the colors apply live everywhere. Disable it, choose **Deny**, revoke `ui.theme`, uninstall
 it, roll it back, disable one of its dependencies, or turn on Safe Mode and
@@ -212,12 +226,14 @@ below is validated on import.
 | `hostApi` | `{min, max}` | no (default `1..1`) | Range must include the host API level (currently **1**), or import is refused. |
 | `runtime` | string | no (default `js-module`) | One of `js-module`, `recipe-json`, `lua-restricted`, `theme-json`, `wasm` (see runtimes table — only the first two execute code; `theme-json` applies colors live). |
 | `entry` | string | **yes** | Safe relative path of the entry file inside the bundle; must exist in the archive. |
-| `permissions` | string[] | no | Only the [20 known permissions](#permissions-20-all-enforced); unknown names refuse import. Declare only what you use. |
+| `permissions` | string[] | no | Only the [22 known permissions](#permissions-22-all-enforced); unknown names refuse import. Declare only what you use. |
 | `allowedDomains` | string[] | for network | Required (and must be usable) when `network.request` is declared; declaring domains without the permission also makes the bundle non-executable. Exact host or `*.example.com`. |
 | `actions` | object[] | for execution | `{id, slot, title}`. `slot` ∈ `player.more`, `player.chapters`, `player.panel`; `title` non-blank, ≤ 40 chars; IDs unique in the bundle. An action whose `id` is an event name is an event subscription, not a button. |
 | `dependencies` | object[] | no | `[{id, minVersion}]` — other plugins that must be installed (and enabled) first. No self-dependency, no duplicates, `minVersion` semver or blank. |
 | `settings` | object[] | no | `[{key, title, type, defaultValue}]`, `type` ∈ `boolean`/`string`/`number`, key `^[A-Za-z0-9_.-]{1,64}$`, unique keys. Requires the `settings.own` permission. The host renders these in Plugins UI and passes values as `ctx.settings`. |
 | `contributions` | object[] | no | Dynamic UI elements; see below. |
+| `screenReplacements` | object[] | no | `[{screen, pageId, priority}]` — replace a stock screen with a top-level `page` contribution. Requires `ui.screen` + `ui.action`; see below. |
+| `navTabs` | object[] | no | `[{id, label, iconAsset, order, pageId}]` — bottom-navigation tab showing a top-level `page` contribution. Requires `ui.navTab` + `ui.action`; see below. |
 
 ### `contributions[]` — your UI element at an extension point
 
@@ -315,6 +331,47 @@ A bundle with an invalid contribution (unknown point, bad color, dangling
   ]
 }
 ```
+
+### Screen replacements & navigation tabs (`ui.screen` / `ui.navTab`)
+
+A plugin may take over a whole stock screen or add a bottom-navigation tab,
+rendering one of its top-level declarative `page` contributions (the same
+component tree as everywhere else — no plugin code runs during rendering;
+interactive children run manifest actions through the broker). Declare
+`ui.screen` and/or `ui.navTab` plus `ui.action`, then:
+
+```json
+"screenReplacements": [
+  { "screen": "HOME", "pageId": "my-home", "priority": 5 }
+],
+"navTabs": [
+  { "id": "mine", "label": "Mine", "iconAsset": "icons/mine.png",
+    "order": 1, "pageId": "my-home" }
+]
+```
+
+`screen` is one of `HOME`, `LIBRARY`, `AUDIO`, `LYRICS`, `TOOLS`,
+`SETTINGS`, `VIDEO_CONTROLS`; home, audio, tools and settings are hosted
+today (library/lyrics/video-controls declarations import but the approval
+UI does not offer approval for them yet). `pageId` must name a top-level
+`page` contribution in the same manifest; `priority` is −100..100 (highest
+approved contender wins). Tab `id` must not shadow a stock tab, `label` is
+1–24 characters, `iconAsset` is a package-relative png/webp/svg that must
+exist in the package (raster renders; SVG falls back to a stock icon), and
+`order` sorts plugin tabs among themselves. `pluginId` may be omitted — the
+host forces it to the manifest id and rejects any other value.
+
+Like every executable bundle, a screen/tab plugin must declare
+`player.read` + `ui.action` and at least one action to be activatable;
+interactive page children run those actions.
+
+**Nothing changes on install or enable alone.** The user approves each
+replacement/tab individually in Plugins → Installed → Screen & Tab
+Approvals; approval is bound to the exact `pageId`, so an update that swaps
+the page needs fresh approval. Revoking approval, disabling/denying the
+plugin, quarantine, unsatisfied dependencies, Safe Mode or Restore Stock UI
+all return the stock screen/bar immediately. A host-drawn escape bar above
+every replacement (including Settings) flips back to stock for that visit.
 
 ## Entry points, `ctx` and results
 
@@ -416,13 +473,13 @@ refused. The outcome arrives as
 on the next run. The manifest `allowedDomains` plus the user's grant are
 the consent — there is no per-request prompt.
 
-## Permissions (20, all enforced)
+## Permissions (22, all enforced)
 
 Deny-by-default. A capability runs only when **all** hold: the
 manifest declares the permission, the bundle is enabled, the user's
 grant scope authorizes execution (Allow once / While enabled / Always),
 and the user has not individually revoked that permission.
-All 20 known permissions have a real host capability; there are no
+All 22 known permissions have a real host capability; there are no
 declarative-only permissions. A deny is a clear error result, never a
 crash.
 
@@ -446,7 +503,9 @@ added by an update are never auto-granted (pending consent, above).
 | `files.pick` | `filePick` command → host SAF picker; result in `ctx.pickedFile` next run. |
 | `files.export` | `fileExport` command → host SAF create-document picker; writes your text or copies a library item to the user-chosen location. No arbitrary path writes. |
 | `ui.panel` | `type: "panel"` results and `player.panel` slot actions. |
-| `ui.theme` | `themeSet` / `themeClear` accent+surface tokens (contrast-safe), applied only while enabled+granted; disabling reverts. |
+| `ui.theme` | `themeSet` / `themeClear` accent+surface tokens, plus full theme-json tokens (background/onSurface/primary/secondary/error, corner radius, font, icon pack), applied only while enabled+granted; disabling reverts. |
+| `ui.screen` | Replace a hosted stock screen (home/audio/tools/settings) with your approved `page` contribution. Per-screen user approval in Plugins; Safe Mode/revoke restores stock; Settings keeps a host-drawn stock escape bar. |
+| `ui.navTab` | Add an approved bottom-navigation tab (label + package icon) rendering your `page` contribution inline. Capped at 3 per plugin / 4 total; Safe Mode hides plugin tabs. |
 | `subtitles.read` | Subtitle tracks + active line in `ctx.subtitles`. |
 | `subtitles.write` | `subtitleAdd` (file/content URI or inline content) / `subtitleSelect` (trackId, 0 = off). |
 | `downloads.read` | Downloads snapshot in `ctx.downloads` (no URLs/headers). |

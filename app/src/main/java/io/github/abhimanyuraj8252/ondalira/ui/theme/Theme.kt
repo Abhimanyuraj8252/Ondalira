@@ -324,6 +324,43 @@ fun OndaliraTheme(
     remember(configuration) {
       localeRequiresSystemFont(configuration.locales[0])
     }
+  // ui.theme plugin contribution: legacy accent/surface + full-theme tokens,
+  // applied only while the owning plugin is enabled and granted. Reading the
+  // bundle-store generation recomposes this on any install/enable/grant
+  // change, so disabling or revoking reverts the theme immediately.
+  val pluginBundleGeneration =
+    io.github.abhimanyuraj8252.ondalira.ui.preferences.PluginBundleV2Store.generation
+  val pluginThemeTokens by
+    io.github.abhimanyuraj8252.ondalira.ui.preferences.PluginThemeStore.tokens.collectAsState()
+  val activePluginTheme =
+    remember(context, pluginThemeTokens, pluginBundleGeneration) {
+      io.github.abhimanyuraj8252.ondalira.ui.preferences.PluginThemeStore.activeTokens(context)
+    }
+  val pluginFullThemeTokens by
+    io.github.abhimanyuraj8252.ondalira.ui.preferences.PluginFullThemeStore.tokens
+      .collectAsState()
+  val activePluginFullTheme =
+    remember(context, pluginFullThemeTokens, pluginBundleGeneration) {
+      io.github.abhimanyuraj8252.ondalira.ui.preferences.PluginFullThemeStore
+        .activeTokens(context)
+    }
+  // Plugin theme font: extracted + magic-validated at apply time; here it is
+  // a cache hit only (never extract during composition). While a theme with
+  // a font is live it wins over the app font choice, and reverts with it.
+  val pluginFontFamily =
+    remember(context, activePluginFullTheme) {
+      if (activePluginFullTheme?.fontAsset == null) {
+        null
+      } else {
+        io.github.abhimanyuraj8252.ondalira.ui.preferences.PluginFullThemeStore
+          .cachedFontFile(context)
+          ?.let { file ->
+            runCatching { FontFamily(Typeface.createFromFile(file)) }
+              .onFailure { Log.w("OndaliraTheme", "Could not load plugin theme font", it) }
+              .getOrNull()
+          }
+      }
+    }
   val downloadedFontFamily =
     remember(googleFontFamily, googleFontRevision, googleFontsRepository) {
       googleFontFamily
@@ -345,6 +382,7 @@ fun OndaliraTheme(
   val bundledBlockedByLocale = appFontChoice.isBundled && localeNeedsSystemFont
   val resolvedFontFamily =
     when {
+      pluginFontFamily != null -> pluginFontFamily
       appFontChoice == AppFontChoice.Downloaded ->
         downloadedFontFamily ?: GoogleSansRounded
       bundledBlockedByLocale -> FontFamily.SansSerif
@@ -355,15 +393,21 @@ fun OndaliraTheme(
       TextStyleAdjustment(appTextWeight.weightDelta, appLetterSpacing.deltaSp)
     }
   val baseTypography =
-    remember(appFontChoice, resolvedFontFamily, bundledBlockedByLocale, textStyleAdjustment) {
+    remember(
+      appFontChoice,
+      resolvedFontFamily,
+      bundledBlockedByLocale,
+      textStyleAdjustment,
+      pluginFontFamily,
+    ) {
       val unstyled =
-        if (bundledBlockedByLocale) {
+        if (bundledBlockedByLocale && pluginFontFamily == null) {
           SystemTypography
         } else {
           typographyWithFontFamily(
             fontFamily = resolvedFontFamily,
             displayFontFamily =
-              if (appFontChoice == AppFontChoice.Downloaded) {
+              if (pluginFontFamily != null || appFontChoice == AppFontChoice.Downloaded) {
                 resolvedFontFamily
               } else {
                 appFontChoice.displayFontFamily()
@@ -453,18 +497,6 @@ fun OndaliraTheme(
       }
     }
 
-  // ui.theme plugin contribution: accent/surface tokens applied only while
-  // the owning plugin is enabled and granted. Reading the bundle-store
-  // generation recomposes this on any install/enable/grant change, so
-  // disabling or revoking reverts the theme immediately.
-  val pluginBundleGeneration =
-    io.github.abhimanyuraj8252.ondalira.ui.preferences.PluginBundleV2Store.generation
-  val pluginThemeTokens by
-    io.github.abhimanyuraj8252.ondalira.ui.preferences.PluginThemeStore.tokens.collectAsState()
-  val activePluginTheme =
-    remember(context, pluginThemeTokens, pluginBundleGeneration) {
-      io.github.abhimanyuraj8252.ondalira.ui.preferences.PluginThemeStore.activeTokens(context)
-    }
   // The user's own text color wins over palette/plugin ink, then the same
   // readability pass corrects its lightness (hue preserved) until it clears
   // 4.5:1 on the surfaces it sits on — wallpaper scrims match the page
@@ -494,7 +526,9 @@ fun OndaliraTheme(
         normalInkArgb = inkArgb,
         themeInkArgb = onSurface.toArgb(),
       )
-    return if (inkArgb == 0 && highlightedArgb == 0 && activePluginTheme == null) {
+    return if (inkArgb == 0 && highlightedArgb == 0 && activePluginTheme == null &&
+        activePluginFullTheme == null
+      ) {
       this
     } else {
       withAppTextColor(inkArgb)
@@ -506,26 +540,30 @@ fun OndaliraTheme(
     remember(
       resolvedScheme,
       activePluginTheme,
+      activePluginFullTheme,
       appTextColor,
       textGradientStops,
       highlightedTextColor,
       highlightedTextSameAsNormal,
     ) {
-      val base =
+      var base =
         activePluginTheme?.let { resolvedScheme.withPluginThemeTokens(it) } ?: resolvedScheme
+      activePluginFullTheme?.let { base = base.withPluginFullThemeTokens(it) }
       base.withUserTextInk()
     }
   val themedDark =
     remember(
       resolvedDark,
       activePluginTheme,
+      activePluginFullTheme,
       appTextColor,
       textGradientStops,
       highlightedTextColor,
       highlightedTextSameAsNormal,
     ) {
-      val base =
+      var base =
         activePluginTheme?.let { resolvedDark.withPluginThemeTokens(it) } ?: resolvedDark
+      activePluginFullTheme?.let { base = base.withPluginFullThemeTokens(it) }
       base.withUserTextInk()
     }
   // Heading brush for the mode actually on screen, corrected against that
@@ -612,7 +650,10 @@ fun OndaliraTheme(
       MaterialExpressiveTheme(
         colorScheme = themedScheme,
         typography = typography,
-        shapes = AppShapes,
+        shapes =
+          remember(activePluginFullTheme?.cornerRadiusDp) {
+            pluginThemeShapes(activePluginFullTheme?.cornerRadiusDp)
+          },
         motionScheme = MotionScheme.expressive(),
         content = {
           ProvideTvFocusRipple {
@@ -877,6 +918,108 @@ internal fun ColorScheme.withPluginThemeTokens(
     onSurfaceVariant = inkMuted,
     surfaceContainer = androidx.compose.ui.graphics.lerp(pluginSurface, accent, 0.06f),
     surfaceContainerHigh = androidx.compose.ui.graphics.lerp(pluginSurface, accent, 0.10f),
+  )
+}
+
+/**
+ * Applies full plugin-theme tokens over a resolved scheme: background /
+ * surface / onSurface, primary (or accent), secondary and error, each with
+ * accessible on/container pairings derived the same way as custom themes.
+ * Unset tokens keep the stock value; the readability pass in OndaliraTheme
+ * still floors text contrast afterwards, hue preserved.
+ */
+internal fun ColorScheme.withPluginFullThemeTokens(
+  tokens: io.github.abhimanyuraj8252.ondalira.ui.preferences.PluginFullThemeTokens,
+): ColorScheme {
+  fun color(hex: String?): Color? =
+    hex?.let {
+      io.github.abhimanyuraj8252.ondalira.ui.preferences.PluginThemeStore.parseHexColor(it)
+    }?.let { Color(it).copy(alpha = 1f) }
+  var scheme = this
+  val background = color(tokens.backgroundHex)
+  val surface = color(tokens.surfaceHex)
+  val onSurface = color(tokens.onSurfaceHex)
+  if (background != null || surface != null || onSurface != null) {
+    val bg = background ?: scheme.background
+    val surf = surface ?: background ?: scheme.surface
+    val ink =
+      onSurface
+        ?: scheme.onSurface.withMinimumContrastAgainst(listOf(bg, surf))
+    scheme =
+      scheme.copy(
+        background = bg,
+        surface = surf,
+        onBackground = ink,
+        onSurface = ink,
+        onSurfaceVariant =
+          androidx.compose.ui.graphics.lerp(ink, bg, 0.34f).copy(alpha = 1f),
+        surfaceContainer =
+          androidx.compose.ui.graphics.lerp(surf, ink, 0.05f).copy(alpha = surf.alpha),
+        surfaceContainerHigh =
+          androidx.compose.ui.graphics.lerp(surf, ink, 0.09f).copy(alpha = surf.alpha),
+      )
+  }
+  // Explicit primary wins over accent; accent alone already arrived via the
+  // legacy store, but a full theme applied without it still gets its accent.
+  val primary = color(tokens.primaryHex) ?: color(tokens.accentHex)
+  if (primary != null) {
+    val accent =
+      primary.withMinimumContrastAgainst(
+        listOf(scheme.background, scheme.surface, scheme.surfaceContainer),
+        MINIMUM_UI_CONTRAST,
+      )
+    val container = androidx.compose.ui.graphics.lerp(scheme.surface, accent, 0.18f)
+    scheme =
+      scheme.copy(
+        primary = accent,
+        onPrimary = accent.accessibleContentColor(),
+        primaryContainer = container,
+        onPrimaryContainer = container.accessibleContentColor(),
+        surfaceTint = accent,
+      )
+  }
+  color(tokens.secondaryHex)?.let { secondary ->
+    val container = androidx.compose.ui.graphics.lerp(scheme.surface, secondary, 0.18f)
+    scheme =
+      scheme.copy(
+        secondary = secondary,
+        onSecondary = secondary.accessibleContentColor(),
+        secondaryContainer = container,
+        onSecondaryContainer = container.accessibleContentColor(),
+      )
+  }
+  color(tokens.errorHex)?.let { error ->
+    val container = androidx.compose.ui.graphics.lerp(scheme.surface, error, 0.18f)
+    scheme =
+      scheme.copy(
+        error = error,
+        onError = error.accessibleContentColor(),
+        errorContainer = container,
+        onErrorContainer = container.accessibleContentColor(),
+      )
+  }
+  return scheme
+}
+
+/**
+ * Material shapes for a plugin theme corner radius: the declared radius is
+ * the large-surface radius, smaller tiers scale down from it. Null (no
+ * plugin radius) keeps the stock AppShapes exactly.
+ */
+internal fun pluginThemeShapes(cornerRadiusDp: Int?): androidx.compose.material3.Shapes {
+  if (cornerRadiusDp == null) return AppShapes
+  val r = cornerRadiusDp.coerceIn(0, 48).toFloat()
+  fun shape(dp: Float) =
+    androidx.compose.foundation.shape.RoundedCornerShape(dp.dp)
+  return androidx.compose.material3.Shapes(
+    extraSmall = shape(r * 0.3f),
+    small = shape(r * 0.6f),
+    medium = shape(r * 0.8f),
+    large = shape(r),
+    largeIncreased = shape(r * 1.2f),
+    extraLarge = shape(r * 1.4f),
+    extraLargeIncreased = shape(r * 1.4f),
+    extraExtraLarge = shape(r * 1.6f),
   )
 }
 
