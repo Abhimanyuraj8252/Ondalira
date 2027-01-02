@@ -327,6 +327,7 @@ object AboutScreen : ScrollableSettingsScreen {
             .padding(top = 16.dp, bottom = 40.dp),
       ) {
         // ── App hero ──────────────────────────────────────────────────────────
+        PluginContributionHost("about.top")
         val heroShape = AppShapeScale.extraExtraLarge
         Surface(
           modifier =

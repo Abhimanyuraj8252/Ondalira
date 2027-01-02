@@ -371,6 +371,11 @@ class PlayerViewModel(
     }
   }
   private val skippedSegments = mutableSetOf<SkipSegment>()
+  // Landing position of the last auto-skip per segment: prevents an
+  // auto-skip loop when the seek target still lies inside the segment
+  // (outro EOF guard), while a seek back into the segment re-arms it.
+  private val autoSkipLanding = mutableMapOf<SkipSegment, Double>()
+  private var lastSkipCheckPosition: Double? = null
   // Segments where the user pressed Undo after auto-skip: prevents auto-skip loops while keeping the manual button visible.
   private val autoSuppressedSegments = mutableSetOf<SkipSegment>()
   private var chapterDerivedSegments: List<SkipSegment> = emptyList()
@@ -5106,6 +5111,7 @@ class PlayerViewModel(
     _showSkipChipAuto.value = false
     clearSkipUndo()
     skippedSegments.clear()
+    autoSkipLanding.clear()
     autoSuppressedSegments.clear()
     pendingIntroLookupTitle = currentMediaTitle.takeIf { it.isNotBlank() }
     _isOpeningMedia.value = true
@@ -6726,6 +6732,7 @@ class PlayerViewModel(
       restoreSavedVideoAspect(showUpdate = false)
       clearSkipUndo()
       skippedSegments.clear()
+    autoSkipLanding.clear()
       autoSuppressedSegments.clear()
       chapterDerivedSegments = emptyList()
       introDbSegments = emptyList()
@@ -6777,9 +6784,29 @@ class PlayerViewModel(
     val activeSegment =
       skipSegmentsSnapshot.firstOrNull { segment ->
         positionSeconds >= segment.startSeconds &&
-          positionSeconds < segment.endSeconds &&
-          segment !in skippedSegments
+          positionSeconds < segment.endSeconds
       }
+
+    // Seek back into a segment re-arms auto-skip and the button, every
+    // time: a backward jump, or having left the segment, clears the
+    // one-shot suppression. Undo is the only deliberate exception (it
+    // suppresses until the segment is left, so watching it is possible).
+    val previousPosition = lastSkipCheckPosition
+    lastSkipCheckPosition = positionSeconds
+    if (activeSegment != null &&
+      previousPosition != null &&
+      positionSeconds < previousPosition - 2.0 &&
+      activeSegment !in autoSuppressedSegments
+    ) {
+      autoSkipLanding.remove(activeSegment)
+      skippedSegments.remove(activeSegment)
+    }
+    autoSuppressedSegments.retainAll { segment ->
+      positionSeconds >= segment.startSeconds && positionSeconds < segment.endSeconds
+    }
+    autoSkipLanding.keys.retainAll { segment ->
+      positionSeconds >= segment.startSeconds && positionSeconds < segment.endSeconds
+    }
 
     // Always expose the Skip button whenever playback is actually inside an intro/outro segment,
     // regardless of whether Auto-Skip is enabled or how long the segment has been playing.
@@ -6801,8 +6828,10 @@ class PlayerViewModel(
       }
 
     // A scrub passing through a segment is the user picking a position; skipping would fight the finger.
+    val landing = autoSkipLanding[activeSegment]
     if (!autoSkipEnabled ||
       activeSegment in autoSuppressedSegments ||
+      (landing != null && positionSeconds >= landing - 0.5) ||
       paused == true ||
       isScrubHoldingPosition()
     ) {
@@ -6835,7 +6864,7 @@ class PlayerViewModel(
     val seekTarget = SkipMarkerResolver.seekTarget(segment, currentDurationSeconds())
     if (!seekTarget.isFinite() || seekTarget <= before) return
     skippedSegments += segment
-    if (auto) autoSuppressedSegments += segment
+    if (auto) autoSkipLanding[segment] = seekTarget
     _currentSkippableSegment.value = null
     _showSkipChipAuto.value = false
     clearSkipUndo()

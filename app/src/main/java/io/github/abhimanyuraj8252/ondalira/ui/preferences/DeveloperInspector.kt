@@ -69,7 +69,12 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -116,6 +121,7 @@ internal object DeveloperMode {
   private const val KEY = "developer_mode"
   private const val KEY_FAB_X = "inspector_fab_x"
   private const val KEY_FAB_Y = "inspector_fab_y"
+  private const val KEY_INSPECTOR_ARMED = "inspector_armed"
 
   /** Process-wide observable so the overlay reacts without a restart. */
   var enabledState by mutableStateOf(false)
@@ -129,12 +135,22 @@ internal object DeveloperMode {
   var fabFractionState by mutableStateOf<Offset?>(null)
     private set
 
+  /**
+   * Inspect mode itself, process-wide and persisted: turn it on once and it
+   * stays on across screens AND activities (main UI <-> video/audio player)
+   * until the user turns it off. It must never reset just because the user
+   * navigated somewhere else or tapped another element.
+   */
+  var inspectorArmedState by mutableStateOf(false)
+    private set
+
   private var loaded = false
 
   private fun load(context: Context) {
     if (loaded) return
     val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
     enabledState = prefs.getBoolean(KEY, false)
+    inspectorArmedState = enabledState && prefs.getBoolean(KEY_INSPECTOR_ARMED, false)
     fabFractionState =
       if (prefs.contains(KEY_FAB_X) && prefs.contains(KEY_FAB_Y)) {
         Offset(
@@ -155,7 +171,23 @@ internal object DeveloperMode {
   fun setEnabled(context: Context, enabled: Boolean) {
     load(context)
     enabledState = enabled
-    context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY, enabled).apply()
+    if (!enabled) inspectorArmedState = false
+    context
+      .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+      .edit()
+      .putBoolean(KEY, enabled)
+      .apply { if (!enabled) putBoolean(KEY_INSPECTOR_ARMED, false) }
+      .apply()
+  }
+
+  fun setInspectorArmed(context: Context, armed: Boolean) {
+    load(context)
+    inspectorArmedState = armed && enabledState
+    context
+      .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+      .edit()
+      .putBoolean(KEY_INSPECTOR_ARMED, inspectorArmedState)
+      .apply()
   }
 
   fun fabFraction(context: Context): Offset? {
@@ -272,6 +304,106 @@ internal object ExtensionPointBounds {
   }
 }
 
+/** One element the inspector can identify: a plugin point or any UI element. */
+internal data class InspectedElement(
+  val id: String,
+  val label: String,
+  val role: String,
+  val rect: Rect,
+  /** Set when this element IS a plugin extension point. */
+  val pointId: String? = null,
+  val interactive: Boolean = false,
+)
+
+/** Stable readable ID for any element, e.g. ui.button.check-for-updates-now. */
+internal fun inspectorElementId(
+  label: String,
+  role: String,
+  testTag: String?,
+  occurrence: Int,
+): String {
+  val slug =
+    (testTag?.takeIf { it.isNotBlank() } ?: label)
+      .lowercase()
+      .replace(Regex("[^a-z0-9]+"), "-")
+      .trim('-')
+      .take(48)
+      .trim('-')
+      .ifBlank { "element" }
+  val roleSlug =
+    role.lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-').ifBlank { "element" }
+  val base = if (testTag.isNullOrBlank()) "ui.$roleSlug.$slug" else "ui.$slug"
+  return if (occurrence > 1) "$base.$occurrence" else base
+}
+
+/**
+ * Every identifiable element on the current screen, read from the Compose
+ * semantics tree: every button, switch, tab, row, heading and labelled
+ * section on every page (main UI, video player, audio player) gets an ID,
+ * not only the plugin points. The inspector's own button/banner are
+ * excluded. Plugin points keep their registry ID.
+ */
+internal fun scanInspectedElements(root: SemanticsNode, window: Rect): List<InspectedElement> {
+  val found = mutableListOf<InspectedElement>()
+  val seen = mutableMapOf<String, Int>()
+
+  fun visit(node: SemanticsNode) {
+    val config = node.config
+    val descriptions = config.getOrNull(SemanticsProperties.ContentDescription).orEmpty()
+    val pointId =
+      descriptions.firstOrNull { it.startsWith("extension-point:") }
+        ?.removePrefix("extension-point:")
+    val isInspectorChrome =
+      descriptions.any { it.startsWith("Inspector") || it.startsWith("Inspector is on") }
+    val rect = node.boundsInWindow
+    val text =
+      config.getOrNull(SemanticsProperties.Text)?.joinToString(" ") { it.text }?.trim().orEmpty()
+    val label =
+      when {
+        pointId != null -> ExtensionPointRegistry.byId(pointId)?.title ?: pointId
+        text.isNotBlank() -> text
+        else -> descriptions.firstOrNull { !it.startsWith("extension-point:") }.orEmpty()
+      }
+    val role = config.getOrNull(SemanticsProperties.Role)?.toString().orEmpty()
+    val testTag = config.getOrNull(SemanticsProperties.TestTag)
+    val interactive =
+      config.getOrNull(SemanticsActions.OnClick) != null ||
+        config.getOrNull(SemanticsProperties.ToggleableState) != null ||
+        role.isNotBlank()
+    val hasArea = rect.width > 0f && rect.height > 0f
+    val coversWindow =
+      window.width > 0f && window.height > 0f &&
+        rect.width >= window.width * 0.98f && rect.height >= window.height * 0.98f
+    if (!isInspectorChrome && hasArea && rect.overlaps(window) && !coversWindow &&
+      (pointId != null || label.isNotBlank() || interactive || !testTag.isNullOrBlank())
+    ) {
+      val baseId =
+        pointId ?: inspectorElementId(label, role.ifBlank { if (interactive) "button" else "section" }, testTag, 1)
+      val occurrence = (seen[baseId] ?: 0) + 1
+      seen[baseId] = occurrence
+      found +=
+        InspectedElement(
+          id =
+            pointId
+              ?: inspectorElementId(
+                label,
+                role.ifBlank { if (interactive) "button" else "section" },
+                testTag,
+                occurrence,
+              ),
+          label = label.ifBlank { role.ifBlank { "Element" } },
+          role = role.ifBlank { if (interactive) "Button" else "Section" },
+          rect = rect,
+          pointId = pointId,
+          interactive = interactive,
+        )
+    }
+    node.children.forEach(::visit)
+  }
+  visit(root)
+  return found
+}
+
 /**
  * Tags this element with an extension-point [id] for the inspector. Zero
  * visual effect; bounds are only tracked while the element is composed.
@@ -309,9 +441,30 @@ internal fun DeveloperInspectorHost(onCreatePluginAt: ((String) -> Unit)? = null
   val cs = MaterialTheme.colorScheme
   val glass = LocalSoftGlassActive.current
   val density = LocalDensity.current
-  var armed by remember { mutableStateOf(false) }
+  // Armed lives in DeveloperMode (process-wide + persisted), NOT in this
+  // composition: navigating to another page or into the video/audio player
+  // must never turn Inspector off and force an off/on cycle.
+  val armed = DeveloperMode.inspectorArmedState
   var missed by remember { mutableStateOf(false) }
-  var identified by remember { mutableStateOf<String?>(null) }
+  var identified by remember { mutableStateOf<InspectedElement?>(null) }
+  val hostView = LocalView.current
+  val semanticsOwner =
+    remember(hostView) {
+      var view: android.view.View? = hostView
+      var owner: androidx.compose.ui.semantics.SemanticsOwner? = null
+      while (view != null && owner == null) {
+        // AndroidComposeView is internal to Compose; its public
+        // getSemanticsOwner() is reached reflectively, guarded so any
+        // Compose change degrades to plugin-point-only inspection.
+        owner =
+          runCatching {
+            view.javaClass.getMethod("getSemanticsOwner").invoke(view)
+              as? androidx.compose.ui.semantics.SemanticsOwner
+          }.getOrNull()
+        view = view.parent as? android.view.View
+      }
+      owner
+    }
   var hostSize by remember { mutableStateOf(IntSize.Zero) }
   var hostOrigin by remember { mutableStateOf(Offset.Zero) }
   // Banner position as a 0..1 fraction of its free space. It always starts
@@ -353,40 +506,73 @@ internal fun DeveloperInspectorHost(onCreatePluginAt: ((String) -> Unit)? = null
       val minTargetW = with(density) { 150.dp.toPx() }
       val minTargetH = with(density) { 52.dp.toPx() }
       val targets = ExtensionPointBounds.targets(minTargetW, minTargetH, window)
+      // Every button/section on this screen, from the semantics tree.
+      val elements =
+        remember(semanticsOwner, window, targets) {
+          runCatching { semanticsOwner?.let { scanInspectedElements(it.rootSemanticsNode, window) } ?: emptyList() }
+            .getOrDefault(emptyList())
+        }
 
       // Full-screen tap catcher: while inspect mode is on, EVERY tap
-      // identifies (it does not activate whatever is underneath) and
-      // inspect mode stays on — only Turn off / tapping the ID button
-      // again ends it. A tap outside every highlighted box still opens
-      // the nearest element's ID instead of a "no ID here" dead end.
+      // identifies the exact element under the finger (smallest matching
+      // button/section) and inspect mode STAYS on — only Turn off / tapping
+      // the ID button again ends it. A tap on empty space says so clearly
+      // instead of opening a wrong nearest ID.
       Box(
         Modifier
           .fillMaxSize()
           .background(Color.Black.copy(alpha = 0.08f))
-          .pointerInput(targets, hostOrigin) {
+          .pointerInput(elements, targets, hostOrigin) {
             detectTapGestures { offset ->
-              val id =
-                ExtensionPointBounds.identifyOrNearest(
-                  point = offset + hostOrigin,
-                  minWidth = minTargetW,
-                  minHeight = minTargetH,
-                  window = window,
-                )
-              if (id != null) {
-                // Stay armed: closing the ID dialog returns to inspect
-                // mode, so the next tap identifies again with no need to
-                // press the ID button each time.
-                identified = id
-                missed = false
-              } else {
-                // Nothing tagged on this screen at all; stay armed so
-                // navigating elsewhere keeps identifying.
-                missed = true
+              val point = offset + hostOrigin
+              val exact =
+                elements
+                  .filter { it.rect.contains(point) }
+                  .minByOrNull { it.rect.width * it.rect.height }
+              val pointTarget =
+                targets.firstOrNull { (_, rect) -> rect.contains(point) }
+              when {
+                exact != null -> {
+                  identified = exact
+                  missed = false
+                }
+                pointTarget != null -> {
+                  identified =
+                    InspectedElement(
+                      id = pointTarget.first,
+                      label =
+                        ExtensionPointRegistry.byId(pointTarget.first)?.title
+                          ?: pointTarget.first,
+                      role = "Plugin point",
+                      rect = pointTarget.second,
+                      pointId = pointTarget.first,
+                    )
+                  missed = false
+                }
+                else -> missed = true
               }
             }
           },
       )
-      // Highlight every tagged element with its ID so it is obvious what
+      // Outline every interactive element so it is obvious everything has
+      // an ID. No pointer input; taps fall through to the catcher above.
+      elements
+        .filter { it.interactive && it.pointId == null }
+        .take(120)
+        .forEach { element ->
+          val local = element.rect.translate(-hostOrigin.x, -hostOrigin.y)
+          Box(
+            Modifier
+              .offset { IntOffset(local.left.roundToInt(), local.top.roundToInt()) }
+              .size(
+                width = with(density) { local.width.toDp() },
+                height = with(density) { local.height.toDp() },
+              )
+              .clip(RoundedCornerShape(10.dp))
+              .border(1.dp, cs.primary.copy(alpha = 0.45f), RoundedCornerShape(10.dp)),
+          )
+        }
+      // Highlight      // Highlight every tagged element with its ID so it is obvious what
       // can be tapped. These boxes take no pointer input; taps fall through
       // to the catcher above.
       targets.forEach { (id, rect) ->
@@ -560,7 +746,7 @@ internal fun DeveloperInspectorHost(onCreatePluginAt: ((String) -> Unit)? = null
             }
             Button(
               onClick = {
-                armed = false
+                DeveloperMode.setInspectorArmed(context, false)
                 missed = false
               },
               shape = CircleShape,
@@ -581,13 +767,13 @@ internal fun DeveloperInspectorHost(onCreatePluginAt: ((String) -> Unit)? = null
           }
           Text(
             if (missed) {
-              "No extension point is tagged on this screen. Press Back " +
-                "to try another screen, or tap Turn off. Drag this card " +
-                "anywhere to move it out of the way."
+              "No ID at this spot — this is empty space, not a button or " +
+                "section. Tap any highlighted button, row or heading and " +
+                "its ID will open. Inspector is still ON."
             } else {
-              "Tap anywhere — that element's ID opens right away. " +
-                "Inspector stays on until you turn it off. Drag this " +
-                "card anywhere so it never covers what you want to tap."
+              "Tap any button, row or section — its ID opens right away. " +
+                "Inspector stays ON on every page and in the player until " +
+                "you turn it off. Drag this card out of the way."
             },
             fontSize = 13.5.sp,
             lineHeight = 19.sp,
@@ -601,10 +787,10 @@ internal fun DeveloperInspectorHost(onCreatePluginAt: ((String) -> Unit)? = null
     // Draggable inspector button: drag anywhere (position remembered), tap
     // to arm/disarm inspect mode.
     val onTap by rememberUpdatedState {
-      armed = !armed
+      DeveloperMode.setInspectorArmed(context, !armed)
       missed = false
       // Every fresh turn-on starts with the banner dead centre again.
-      if (armed) bannerFraction = Offset(0.5f, 0.5f)
+      if (!armed) bannerFraction = Offset(0.5f, 0.5f)
     }
     val onDragBy by rememberUpdatedState { delta: Offset ->
       if (freeSpace.width > 0f || freeSpace.height > 0f) {
@@ -773,13 +959,14 @@ internal fun DeveloperInspectorHost(onCreatePluginAt: ((String) -> Unit)? = null
     }
   }
 
-  identified?.let { id ->
-    val point = ExtensionPointRegistry.byId(id)
+  identified?.let { element ->
+    val id = element.id
+    val point = element.pointId?.let { ExtensionPointRegistry.byId(it) }
     AlertDialog(
       onDismissRequest = { identified = null },
       title = {
         Text(
-          point?.title ?: "Extension point",
+          point?.title ?: element.label,
           fontWeight = FontWeight.ExtraBold,
           maxLines = 2,
           overflow = TextOverflow.Ellipsis,
@@ -804,6 +991,14 @@ internal fun DeveloperInspectorHost(onCreatePluginAt: ((String) -> Unit)? = null
                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
               )
             }
+          }
+          AppKeyValue("Type", element.role)
+          if (point == null) {
+            AppNotice(
+              "This is this element's own ID. To add your own UI on this " +
+                "screen, create a plugin at the screen's plugin point " +
+                "(the labelled box on this page).",
+            )
           }
           if (point != null) {
             AppKeyValue("Where", point.location)
@@ -841,7 +1036,7 @@ internal fun DeveloperInspectorHost(onCreatePluginAt: ((String) -> Unit)? = null
               }
             }
           }
-          AppNotice("Next: copy this ID, or create a plugin at this exact place.")
+          AppNotice("Inspector stays ON after Close — tap the next element right away.")
           Spacer(Modifier.height(2.dp))
           OutlinedButton(
             onClick = {
@@ -857,7 +1052,7 @@ internal fun DeveloperInspectorHost(onCreatePluginAt: ((String) -> Unit)? = null
             Spacer(Modifier.size(8.dp))
             Text("Copy ID", fontWeight = FontWeight.Bold, maxLines = 1)
           }
-          if (ExtensionPointRegistry.isUiPoint(id)) {
+          if (element.pointId != null && ExtensionPointRegistry.isUiPoint(element.pointId)) {
             if (onCreatePluginAt != null) {
               Button(
                 onClick = {
@@ -865,9 +1060,9 @@ internal fun DeveloperInspectorHost(onCreatePluginAt: ((String) -> Unit)? = null
                   // does not block the Studio; every other path (Close,
                   // Copy) keeps it on for the next tap.
                   identified = null
-                  armed = false
+                  DeveloperMode.setInspectorArmed(context, false)
                   missed = false
-                  onCreatePluginAt(id)
+                  onCreatePluginAt(element.pointId)
                 },
                 shape = CircleShape,
                 modifier = Modifier.fillMaxWidth().height(52.dp),
@@ -892,6 +1087,26 @@ internal fun DeveloperInspectorHost(onCreatePluginAt: ((String) -> Unit)? = null
       dismissButton = {
         TextButton(onClick = { identified = null }) {
           Text("Close", fontWeight = FontWeight.Bold)
+        }
+      },
+    )
+  }
+
+  if (missed && armed) {
+    AlertDialog(
+      onDismissRequest = { missed = false },
+      title = { Text("No ID at this spot", fontWeight = FontWeight.ExtraBold) },
+      text = {
+        Text(
+          "You tapped empty space, not a button or section, so there is " +
+            "no ID here. Tap any highlighted button, row or heading — " +
+            "every one of them has an ID. Inspector is still ON.",
+        )
+      },
+      confirmButton = {},
+      dismissButton = {
+        TextButton(onClick = { missed = false }) {
+          Text("Keep inspecting", fontWeight = FontWeight.Bold)
         }
       },
     )

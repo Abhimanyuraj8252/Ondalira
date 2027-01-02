@@ -1507,6 +1507,7 @@ class PlayerActivity :
               onMinimize = ::minimizeFromHandOff,
             )
             RemotePairingPrompt()
+            io.github.abhimanyuraj8252.ondalira.ui.preferences.PluginContributionHost("player.top")
             YouTubeAuthenticationRecovery(onRetry = ::retryAfterYouTubeCookieImport)
             // Developer Mode inspector in the player too (copy ID; create
             // from the catalog/Studio in the main UI).

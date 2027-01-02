@@ -83,7 +83,7 @@ import kotlin.math.sin
  * video frame. No continuous animation: a style redraws only when the
  * position or the scrubbing finger moves.
  */
-private data class VideoProgressColors(
+internal data class VideoProgressColors(
   val stops: List<Color>,
   val unplayed: Color,
   val buffered: Color,
@@ -960,6 +960,17 @@ private fun DrawScope.drawVideoProgress(
         leafIndex++
       }
     }
+    else ->
+      drawThemedProgress(
+        styleName = style.name,
+        left = 0f,
+        right = width,
+        centerY = centerY,
+        progress = progress,
+        stops = colors.stops,
+        unplayed = colors.unplayed,
+        headScale = headScale,
+      )
   }
 
   // ---- Functional overlays, identical for every style --------------------
@@ -1267,5 +1278,7 @@ private fun DrawScope.drawVideoProgress(
       )
       drawCircle(color = PremiereGold, radius = dp(3f) * headScale, center = Offset(headX, centerY))
     }
+    // Themed styles draw their own head inside drawThemedProgress.
+    else -> Unit
   }
 }

@@ -119,6 +119,41 @@ internal object ExtensionPointRegistry {
         "manifest contributions[] with point=\"network.top\"",
         listOf("ui.action"),
       ),
+      ExtensionPoint(
+        "about.top", "About top", ExtensionPointKind.UI_POINT,
+        "About screen, top section",
+        "Render your own designed UI at the top of About.",
+        "manifest contributions[] with point=\"about.top\"",
+        listOf("ui.action"),
+      ),
+      ExtensionPoint(
+        "developer.top", "Developer Mode top", ExtensionPointKind.UI_POINT,
+        "Developer Mode screen, top section",
+        "Render your own designed UI at the top of Developer Mode.",
+        "manifest contributions[] with point=\"developer.top\"",
+        listOf("ui.action"),
+      ),
+      ExtensionPoint(
+        "appearance.top", "Appearance top", ExtensionPointKind.UI_POINT,
+        "Appearance settings, top section",
+        "Render your own designed UI at the top of Appearance.",
+        "manifest contributions[] with point=\"appearance.top\"",
+        listOf("ui.action"),
+      ),
+      ExtensionPoint(
+        "player.top", "Player top", ExtensionPointKind.UI_POINT,
+        "Video/audio player, top overlay section",
+        "Render your own designed UI over the top of the player.",
+        "manifest contributions[] with point=\"player.top\"",
+        listOf("ui.action"),
+      ),
+      ExtensionPoint(
+        "search.top", "Search top", ExtensionPointKind.UI_POINT,
+        "Settings search, top section",
+        "Render your own designed UI at the top of search.",
+        "manifest contributions[] with point=\"search.top\"",
+        listOf("ui.action"),
+      ),
       // ── Player action slots ──
       ExtensionPoint(
         "player.more", "Player More sheet", ExtensionPointKind.ACTION_SLOT,

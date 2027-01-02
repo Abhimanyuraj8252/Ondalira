@@ -90,7 +90,7 @@ import kotlin.math.sin
  */
 private val ProgressInset = 12.dp
 
-private data class ProgressColors(
+internal data class ProgressColors(
   val stops: List<Color>,
   val unplayed: Color,
   val onAccent: Color,
@@ -1423,6 +1423,17 @@ private fun DrawScope.drawMusicProgress(
         )
       }
     }
+    else ->
+      drawThemedProgress(
+        styleName = style.name,
+        left = left,
+        right = right,
+        centerY = centerY,
+        progress = progress,
+        stops = colors.stops,
+        unplayed = colors.unplayed,
+        headScale = headScale,
+      )
   }
 }
 

@@ -44,6 +44,7 @@ class ExtensionPlatformTest {
         "home.top", "settings.top", "profile.top", "tools.top", "plugins.top",
         "downloads.top", "playlists.top", "recents.top",
         "music.top", "library.top", "network.top",
+        "about.top", "developer.top", "appearance.top", "player.top", "search.top",
         "player.more", "player.chapters", "player.panel",
       ),
     )

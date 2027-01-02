@@ -51,13 +51,50 @@ class UpdateManager(
     }
 
     val ci = usesCiUpdates(context)
-    val release = getLatestRelease(if (ci) CI_RELEASE_URL else STABLE_RELEASE_URL, allowMissing = true) ?: return null
-    if (ci && !release.isCiBuild) throw IOException("Unrecognized CI build tag: ${release.tagName}")
-    val asset = selectUpdateAsset(release)
-    if (asset == null) {
-      if (ci) throw IOException("No verified CI APK for this package")
-      return null
+    if (ci) {
+      // Beta channel: CI builds are prereleases tagged ci-<code>, so they
+      // never appear at /releases/latest (that endpoint only returns the
+      // newest stable release). Read the releases list and pick the newest
+      // CI prerelease. When no beta build exists yet — or the newest beta
+      // is not newer than what is installed — fall through to the stable
+      // check below instead of erroring: the user then sees the same
+      // truthful "already latest" / stable update as with Beta off.
+      for (beta in getBetaReleases()) {
+        // A beta whose APK cannot be verified is skipped, not fatal: an
+        // older usable beta (or the stable fallback) still answers.
+        if (selectUpdateAsset(beta) == null) continue
+        evaluateRelease(beta, ci = true, forceShow = forceShow)?.let { return it }
+        break
+      }
     }
+    val release = getLatestRelease(STABLE_RELEASE_URL, allowMissing = true) ?: return null
+    return evaluateRelease(release, ci = false, forceShow = forceShow)
+  }
+
+  /** Newest published CI prerelease, or null when none exists yet. */
+  private suspend fun getBetaReleases(): List<Release> =
+    withContext(Dispatchers.IO) {
+      val request =
+        Request
+          .Builder()
+          .url(CI_RELEASES_URL)
+          .header("Accept", "application/vnd.github+json")
+          .header("User-Agent", "Ondalira/${BuildConfig.VERSION_NAME} (Android)")
+          .header("Cache-Control", "no-cache")
+          .build()
+      client.newCall(request).awaitResponse().use { response ->
+        if (response.code == 404) return@withContext emptyList()
+        if (!response.isSuccessful) throw IOException("GitHub API HTTP ${response.code}")
+        betaReleaseCandidates(json.decodeFromString<List<Release>>(response.body.string()))
+      }
+    }
+
+  private fun evaluateRelease(
+    release: Release,
+    ci: Boolean,
+    forceShow: Boolean,
+  ): Release? {
+    val asset = selectUpdateAsset(release) ?: return null
     val prefs = context.getSharedPreferences("mpvrx_prefs", Context.MODE_PRIVATE)
     val ignoredVersion =
       if (ci) {
@@ -187,7 +224,8 @@ class UpdateManager(
   private fun selectBestApkAsset(assets: List<Asset>): Asset? {
     val compatibleAssets =
       assets.filter { asset ->
-        asset.name.startsWith("Ondalira-", ignoreCase = true) &&
+        (asset.name.startsWith("Ondalira-", ignoreCase = true) ||
+          asset.name.startsWith("mpvRx-", ignoreCase = true)) &&
           asset.name.endsWith(".apk", ignoreCase = true) &&
           asset.name.matchesApkVariant(BuildConfig.UPDATE_APK_VARIANT)
       }
@@ -448,7 +486,10 @@ class UpdateManager(
           .getBoolean(CI_UPDATES_KEY, BuildConfig.CI_STABLE_VERSION.isNotEmpty())
 
     const val STABLE_RELEASE_URL = "https://api.github.com/repos/Abhimanyuraj8252/Ondalira/releases/latest"
-    const val CI_RELEASE_URL = "https://api.github.com/repos/Abhimanyuraj8252/Ondalira/releases/latest"
+    // CI builds are prereleases: /releases/latest never returns them, so
+    // the beta channel reads the releases list (newest first).
+    const val CI_RELEASES_URL =
+      "https://api.github.com/repos/Abhimanyuraj8252/Ondalira/releases?per_page=30"
     const val CI_ASSET_URL = "https://github.com/Abhimanyuraj8252/Ondalira/releases/download"
     const val IGNORED_VERSION_KEY = "ignored_version_stable"
     const val IGNORED_CI_VERSION_KEY = "ignored_version_ci"

@@ -22,6 +22,8 @@ data class Release(
   @SerialName("body") val body: String,
   @SerialName("published_at") val publishedAt: String,
   @SerialName("assets") val assets: List<Asset>,
+  @SerialName("prerelease") val prerelease: Boolean = false,
+  @SerialName("draft") val draft: Boolean = false,
   // Only records saved from retired feeds carry this field.
   @SerialName("channel") val channel: String? = null,
 ) {
@@ -39,8 +41,16 @@ data class Release(
 
   internal fun ciApkVersionCode(asset: Asset): Long? {
     val baseCode = ciBaseCode ?: return null
-    val variant = asset.name.removePrefix("mpvRx-").removeSuffix("-$tagName.apk")
-    if (asset.name != "mpvRx-$variant-$tagName.apk") return null
+    // CI assets were named mpvRx-<variant>-<tag>.apk before the Ondalira
+    // rebrand and Ondalira-<variant>-<tag>.apk after it; accept both.
+    val prefix =
+      when {
+        asset.name.startsWith("Ondalira-") -> "Ondalira-"
+        asset.name.startsWith("mpvRx-") -> "mpvRx-"
+        else -> return null
+      }
+    val variant = asset.name.removePrefix(prefix).removeSuffix("-$tagName.apk")
+    if (asset.name != "$prefix$variant-$tagName.apk") return null
     val abiCode =
       when (variant) {
         APK_UNIVERSAL, APK_VARIANT_FONGMI, APK_VARIANT_NO_VULKAN -> 0
@@ -91,6 +101,24 @@ data class Asset(
     private val SHA256_HEX_REGEX = Regex("[0-9a-f]{64}")
   }
 }
+
+/**
+ * Newest published CI (beta) release from a GitHub releases list, or null
+ * when no beta build has been published yet. The list is newest-first;
+ * drafts and stable tags are skipped, never treated as an error — a repo
+ * with only stable releases simply has no beta to offer.
+ */
+internal fun pickBetaRelease(releases: List<Release>): Release? =
+  betaReleaseCandidates(releases).firstOrNull()
+
+/** Published CI releases, newest build first (list order is not trusted). */
+internal fun betaReleaseCandidates(releases: List<Release>): List<Release> =
+  releases
+    .filter { it.isCiBuild && !it.draft }
+    .sortedWith(
+      compareByDescending<Release> { it.ciBaseCode ?: 0L }
+        .thenByDescending { it.publishedAt },
+    )
 
 internal const val APK_UNIVERSAL = "universal"
 internal const val APK_VARIANT_FONGMI = "fongmi"

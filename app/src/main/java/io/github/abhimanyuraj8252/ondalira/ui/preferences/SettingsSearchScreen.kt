@@ -182,6 +182,7 @@ object SettingsSearchScreen : ScrollableSettingsScreen {
             modifier = Modifier.fillMaxSize(),
             contentPadding = settingsContentPadding(PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp)),
           ) {
+            item { PluginContributionHost("search.top") }
             if (searchHistory.isNotEmpty()) {
               item {
                 Row(

@@ -37,8 +37,8 @@ class PluginAdvancedRoundTest {
   )
 
   @Test
-  fun registryHas53IdsIncludingNewUiPoints() {
-    assertEquals(53, ExtensionPointRegistry.points.size)
+  fun registryHas58IdsIncludingNewUiPoints() {
+    assertEquals(58, ExtensionPointRegistry.points.size)
     listOf("music.top", "library.top", "network.top").forEach { id ->
       val point = ExtensionPointRegistry.byId(id)
       assertTrue(id, point != null)

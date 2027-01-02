@@ -1062,13 +1062,13 @@ fun PlayerControls(
               onSkipButton = {
                 viewModel.handleSkipButton(
                   skipUndo?.takeIf { undo ->
-                    currentSkippableSegment == null || currentSkippableSegment == undo.segment
+                    currentSkippableSegment == null
                   },
                 )
               },
               skipSegmentLabel =
                 if (skipUndo?.takeIf { undo ->
-                    currentSkippableSegment == null || currentSkippableSegment == undo.segment
+                    currentSkippableSegment == null
                   } != null
                 ) {
                   stringResource(R.string.ond_undo_skip)
@@ -1624,7 +1624,7 @@ fun PlayerControls(
 
               val activeUndo =
                 skipUndo?.takeIf { undo ->
-                  currentSkippableSegment == null || currentSkippableSegment == undo.segment
+                  currentSkippableSegment == null
                 }
               val skipChipVisible =
                 (activeUndo != null || currentSkippableSegment != null) &&
@@ -1990,7 +1990,7 @@ fun PlayerControls(
               ) {
                 val activeUndo =
                   skipUndo?.takeIf { undo ->
-                    currentSkippableSegment == null || currentSkippableSegment == undo.segment
+                    currentSkippableSegment == null
                   }
                 val segment = activeUndo?.segment ?: currentSkippableSegment ?: return@AnimatedVisibility
                 val segmentColor = segment.type.accentColor

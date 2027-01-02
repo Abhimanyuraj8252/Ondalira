@@ -420,14 +420,21 @@ added by an update are never auto-granted (pending consent, above).
 
 ## Extension-point catalog (complete)
 
-53 stable IDs, generated from `ExtensionPointRegistry` in code — the same
+58 stable IDs, generated from `ExtensionPointRegistry` in code — the same
 list as the in-app catalog (Settings → Plugins → All Extension IDs, with
 search, kind filters, Copy ID, and **Create plugin here** for UI points).
 IDs are stable semantic names: they never depend on array index,
 translated label, screen coordinate or view identity.
 
+The Inspector additionally identifies **every** button, row and section on
+every screen (main UI and the video/audio player) with a readable element
+ID such as `ui.button.check-for-updates-now`. Element IDs are for
+identification and copying; to render your own UI, target the screen's
+plugin point above. Inspector stays on across screens until turned off;
+tapping empty space says clearly that there is no ID at that spot.
 
-### UI points — your element renders here (11)
+
+### UI points — your element renders here (16)
 
 | ID | Where it applies | What it can do | How to target it | Permissions |
 | --- | --- | --- | --- | --- |
@@ -442,6 +449,11 @@ translated label, screen coordinate or view identity.
 | `music.top` | Music library, above the tabs content | **Music top.** Render your own designed UI at the top of the Music library. | `manifest contributions[] with point="music.top"` | `ui.action` |
 | `library.top` | Media library, below the mode bar | **Library top.** Render your own designed UI at the top of the media library. | `manifest contributions[] with point="library.top"` | `ui.action` |
 | `network.top` | Network streaming screen, top section | **Network top.** Render your own designed UI at the top of Network streaming. | `manifest contributions[] with point="network.top"` | `ui.action` |
+| `about.top` | About screen, top section | **About top.** Render your own designed UI at the top of About. | `manifest contributions[] with point="about.top"` | `ui.action` |
+| `developer.top` | Developer Mode screen, top section | **Developer Mode top.** Render your own designed UI at the top of Developer Mode. | `manifest contributions[] with point="developer.top"` | `ui.action` |
+| `appearance.top` | Appearance settings, top section | **Appearance top.** Render your own designed UI at the top of Appearance. | `manifest contributions[] with point="appearance.top"` | `ui.action` |
+| `player.top` | Video/audio player, top overlay section | **Player top.** Render your own designed UI over the top of the player. | `manifest contributions[] with point="player.top"` | `ui.action` |
+| `search.top` | Settings search, top section | **Search top.** Render your own designed UI at the top of search. | `manifest contributions[] with point="search.top"` | `ui.action` |
 
 ### Player action slots (3)
 

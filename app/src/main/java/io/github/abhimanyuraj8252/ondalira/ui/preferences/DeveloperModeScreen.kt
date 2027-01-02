@@ -155,6 +155,7 @@ internal object DeveloperModeScreen : ScrollableSettingsScreen {
         ),
       verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
+      PluginContributionHost("developer.top")
       HeroCard(developerMode = developerMode)
 
       DevSection(

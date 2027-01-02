@@ -186,6 +186,21 @@ enum class AudioVisualizerStyle(
   JellyfishDrift(R.string.pref_audio_visualizer_style_jellyfish_drift),
   PrismTunnel(R.string.pref_audio_visualizer_style_prism_tunnel),
   CircuitPulse(R.string.pref_audio_visualizer_style_circuit_pulse),
+  HackerCodeRain(R.string.pref_audio_visualizer_style_hacker_code_rain),
+  HackerGlitchCore(R.string.pref_audio_visualizer_style_hacker_glitch_core),
+  HackerFirewall(R.string.pref_audio_visualizer_style_hacker_firewall),
+  HackerBinaryStorm(R.string.pref_audio_visualizer_style_hacker_binary_storm),
+  HackerNeuralNet(R.string.pref_audio_visualizer_style_hacker_neural_net),
+  AnimeSpiritFlame(R.string.pref_audio_visualizer_style_anime_spirit_flame),
+  AnimeStarlightIdol(R.string.pref_audio_visualizer_style_anime_starlight_idol),
+  AnimeMechaCore(R.string.pref_audio_visualizer_style_anime_mecha_core),
+  AnimeKawaiiBubbles(R.string.pref_audio_visualizer_style_anime_kawaii_bubbles),
+  AnimeDragonAura(R.string.pref_audio_visualizer_style_anime_dragon_aura),
+  MangaInkBurst(R.string.pref_audio_visualizer_style_manga_ink_burst),
+  MangaSpeedLines(R.string.pref_audio_visualizer_style_manga_speed_lines),
+  MangaPanelPop(R.string.pref_audio_visualizer_style_manga_panel_pop),
+  MangaScreentoneWave(R.string.pref_audio_visualizer_style_manga_screentone_wave),
+  MangaActionFrame(R.string.pref_audio_visualizer_style_manga_action_frame),
 }
 
 enum class AudioOutput(

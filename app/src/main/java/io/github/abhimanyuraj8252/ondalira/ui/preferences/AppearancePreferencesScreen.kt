@@ -290,6 +290,7 @@ object AppearancePreferencesScreen : ScrollableSettingsScreen {
               .settingsScaffoldPadding(padding)
               .then(settingsHighlight),
         ) {
+          item { PluginContributionHost("appearance.top") }
           item {
             PreferenceSectionHeader(
               position = PreferenceSectionPosition.First,
