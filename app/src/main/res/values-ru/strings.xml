@@ -244,8 +244,6 @@
   <string name="pref_gesture_media_play">Воспроизведение/Пауза</string>
   <string name="pref_gesture_media_next">Следующий</string>
   <string name="pref_gesture_media_custom_info">Клавиши input.conf:\nПредыдущее: PREV\nВоспроизведение/пауза: PLAYPAUSE\nСледующее: NEXT</string>
-  <string name="pref_gesture_tap_thumbnail_to_select_title">Коснуться миниатюры для выбора</string>
-  <string name="pref_gesture_tap_thumbnail_to_select_summary">Нажатие на миниатюру выбирает, а не воспроизводит.</string>
   <string name="pref_decoder">Декодер</string>
   <string name="pref_decoder_summary">Аппаратное декодирование, формат пикселей, устранение полос</string>
   <string name="pref_decoder_profile_title">Профиль MPV</string>

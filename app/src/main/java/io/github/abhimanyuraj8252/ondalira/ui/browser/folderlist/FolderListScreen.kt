@@ -94,7 +94,6 @@ import io.github.abhimanyuraj8252.ondalira.preferences.BlacklistScope
 import io.github.abhimanyuraj8252.ondalira.preferences.BrowserPreferences
 import io.github.abhimanyuraj8252.ondalira.preferences.FolderViewMode
 import io.github.abhimanyuraj8252.ondalira.preferences.FoldersPreferences
-import io.github.abhimanyuraj8252.ondalira.preferences.GesturePreferences
 import io.github.abhimanyuraj8252.ondalira.preferences.MediaLayoutMode
 import io.github.abhimanyuraj8252.ondalira.preferences.VideoSwipeAction
 import io.github.abhimanyuraj8252.ondalira.preferences.preference.collectAsState
@@ -225,7 +224,6 @@ object FolderListScreen : Screen {
         factory = FolderListViewModel.factory(context.applicationContext as android.app.Application, audioOnly),
       )
     val browserPreferences = koinInject<BrowserPreferences>()
-    val gesturePreferences = koinInject<GesturePreferences>()
     val foldersPreferences = koinInject<FoldersPreferences>()
     val appearancePreferences = koinInject<AppearancePreferences>()
     val showPluginsShortcut by appearancePreferences.showPluginsShortcut.collectAsState()
@@ -246,7 +244,6 @@ object FolderListScreen : Screen {
     val showSubtitleIndicator by browserPreferences.showSubtitleIndicator.collectAsState()
     val folderSortType by browserPreferences.folderSortType.collectAsState()
     val folderSortOrder by browserPreferences.folderSortOrder.collectAsState()
-    val tapThumbnailToSelect by gesturePreferences.tapThumbnailToSelect.collectAsState()
     val pinnedFolderPaths by foldersPreferences.pinnedFolders.collectAsState()
     val dualPaneForTablet by browserPreferences.dualPaneForTablet.collectAsState()
 
@@ -1017,9 +1014,7 @@ object FolderListScreen : Screen {
                       },
                       navigationBarHeight = navigationBarHeight,
                       onFolderClick = { folder ->
-                        if (isSearchSelectionMode) {
-                          // Selection mode: folder taps only feed the selection, handled elsewhere.
-                        } else if (isDualPaneActive) {
+                        if (isDualPaneActive) {
                           selectedFolderBucketId = folder.bucketId
                           selectedFolderName = folder.name
                           if (!embedded) {
@@ -1055,7 +1050,6 @@ object FolderListScreen : Screen {
                   hasCompletedInitialLoad = hasCompletedInitialLoad,
                   foldersWereDeleted = foldersWereDeleted,
                   mediaLayoutMode = mediaLayoutMode,
-                  tapThumbnailToSelect = tapThumbnailToSelect,
                   navigationBarHeight = navigationBarHeight,
                   listState = listState,
                   gridState = gridState,
@@ -1673,7 +1667,6 @@ private fun FolderListContent(
   hasCompletedInitialLoad: Boolean,
   foldersWereDeleted: Boolean,
   mediaLayoutMode: MediaLayoutMode,
-  tapThumbnailToSelect: Boolean,
   navigationBarHeight: androidx.compose.ui.unit.Dp,
   listState: LazyListState,
   gridState: androidx.compose.foundation.lazy.grid.LazyGridState,
@@ -1750,7 +1743,6 @@ private fun FolderListContent(
           foldersWithNewCount = foldersWithNewCount,
           pinnedFolderPaths = pinnedFolderPaths,
           recentlyPlayedFilePath = recentlyPlayedFilePath,
-          tapThumbnailToSelect = tapThumbnailToSelect,
           navigationBarHeight = navigationBarHeight,
           gridState = gridState,
           scrollbarAlpha = scrollbarAlpha,
@@ -1769,7 +1761,6 @@ private fun FolderListContent(
           foldersWithNewCount = foldersWithNewCount,
           pinnedFolderPaths = pinnedFolderPaths,
           recentlyPlayedFilePath = recentlyPlayedFilePath,
-          tapThumbnailToSelect = tapThumbnailToSelect,
           navigationBarHeight = navigationBarHeight,
           listState = listState,
           scrollbarAlpha = scrollbarAlpha,
@@ -1792,7 +1783,6 @@ private fun GridContent(
   foldersWithNewCount: List<io.github.abhimanyuraj8252.ondalira.ui.browser.folderlist.FolderWithNewCount>,
   pinnedFolderPaths: Set<String>,
   recentlyPlayedFilePath: String?,
-  tapThumbnailToSelect: Boolean,
   navigationBarHeight: androidx.compose.ui.unit.Dp,
   gridState: androidx.compose.foundation.lazy.grid.LazyGridState,
   scrollbarAlpha: Float,
@@ -1957,7 +1947,6 @@ private fun ListContent(
   foldersWithNewCount: List<FolderWithNewCount>,
   pinnedFolderPaths: Set<String>,
   recentlyPlayedFilePath: String?,
-  tapThumbnailToSelect: Boolean,
   navigationBarHeight: androidx.compose.ui.unit.Dp,
   listState: LazyListState,
   scrollbarAlpha: Float,

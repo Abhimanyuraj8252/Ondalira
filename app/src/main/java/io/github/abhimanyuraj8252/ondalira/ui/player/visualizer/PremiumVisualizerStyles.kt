@@ -46,12 +46,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
@@ -80,6 +83,7 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.exp
+import kotlin.math.floor
 import kotlin.math.min
 import kotlin.math.sin
 import kotlin.math.sqrt
@@ -143,6 +147,12 @@ import kotlinx.coroutines.delay
  *    traces between chips; the beat fires a surge from the centre chip,
  *    the finger charges nearby traces, tap overcharges a burst.
  *
+ * v15 (owner verdict 2 Jan 2027): the fifteen hacker/anime/manga styles
+ * added after v10 are retired — flat shapes, no depth, no physics. The
+ * same stored enum names now render cinematic realistic scenes with real
+ * pool physics, depth layers and capped counts (see
+ * [drawCinematicVisualizer] for the mapping). Particles/Orbital untouched.
+ *
  * Beat reaction is real, not decorative: the analyzer delivers a graded
  * beat envelope (bass onset + low-weighted flux, dynamics preserved by a
  * fixed capture gain and a slow AGC), and every style's size, brightness
@@ -165,6 +175,38 @@ import kotlinx.coroutines.delay
 private const val BAND_COUNT = 64
 private const val WAVE_COUNT = 96
 private const val TAU = (PI * 2.0).toFloat()
+
+/**
+ * The fifteen cinematic scenes (v15). Stored enum names are the retired
+ * hacker/anime/manga keys — preference compatibility — while what is
+ * drawn is: HackerCodeRain=Monsoon Rain, HackerGlitchCore=Solar Corona,
+ * HackerFirewall=Lightning Storm, HackerBinaryStorm=Ocean Swell,
+ * HackerNeuralNet=Firefly Forest, AnimeSpiritFlame=Campfire Flames,
+ * AnimeStarlightIdol=Meteor Shower, AnimeMechaCore=Black Hole,
+ * AnimeKawaiiBubbles=Deep Bubbles, AnimeDragonAura=Tornado Vortex,
+ * MangaInkBurst=Ink in Water, MangaSpeedLines=Waterfall Mist,
+ * MangaPanelPop=City Bokeh, MangaScreentoneWave=Lava Flow,
+ * MangaActionFrame=Misty Mountains.
+ */
+private fun isCinematicStyle(style: AudioVisualizerStyle): Boolean =
+  when (style) {
+    AudioVisualizerStyle.HackerCodeRain,
+    AudioVisualizerStyle.HackerGlitchCore,
+    AudioVisualizerStyle.HackerFirewall,
+    AudioVisualizerStyle.HackerBinaryStorm,
+    AudioVisualizerStyle.HackerNeuralNet,
+    AudioVisualizerStyle.AnimeSpiritFlame,
+    AudioVisualizerStyle.AnimeStarlightIdol,
+    AudioVisualizerStyle.AnimeMechaCore,
+    AudioVisualizerStyle.AnimeKawaiiBubbles,
+    AudioVisualizerStyle.AnimeDragonAura,
+    AudioVisualizerStyle.MangaInkBurst,
+    AudioVisualizerStyle.MangaSpeedLines,
+    AudioVisualizerStyle.MangaPanelPop,
+    AudioVisualizerStyle.MangaScreentoneWave,
+    AudioVisualizerStyle.MangaActionFrame -> true
+    else -> false
+  }
 
 /** Display order in the style sheet: the favourite first, then the premium set. */
 internal val PremiumStyleOrder: List<AudioVisualizerStyle> =
@@ -394,21 +436,21 @@ internal fun PremiumCanvasVisualizer(
       AudioVisualizerStyle.JellyfishDrift -> drawJellyfishDrift(frame)
       AudioVisualizerStyle.PrismTunnel -> drawPrismTunnel(frame)
       AudioVisualizerStyle.CircuitPulse -> drawCircuitPulse(frame)
-      AudioVisualizerStyle.HackerCodeRain -> drawThemedVisualizer(style, frame)
-      AudioVisualizerStyle.HackerGlitchCore -> drawThemedVisualizer(style, frame)
-      AudioVisualizerStyle.HackerFirewall -> drawThemedVisualizer(style, frame)
-      AudioVisualizerStyle.HackerBinaryStorm -> drawThemedVisualizer(style, frame)
-      AudioVisualizerStyle.HackerNeuralNet -> drawThemedVisualizer(style, frame)
-      AudioVisualizerStyle.AnimeSpiritFlame -> drawThemedVisualizer(style, frame)
-      AudioVisualizerStyle.AnimeStarlightIdol -> drawThemedVisualizer(style, frame)
-      AudioVisualizerStyle.AnimeMechaCore -> drawThemedVisualizer(style, frame)
-      AudioVisualizerStyle.AnimeKawaiiBubbles -> drawThemedVisualizer(style, frame)
-      AudioVisualizerStyle.AnimeDragonAura -> drawThemedVisualizer(style, frame)
-      AudioVisualizerStyle.MangaInkBurst -> drawThemedVisualizer(style, frame)
-      AudioVisualizerStyle.MangaSpeedLines -> drawThemedVisualizer(style, frame)
-      AudioVisualizerStyle.MangaPanelPop -> drawThemedVisualizer(style, frame)
-      AudioVisualizerStyle.MangaScreentoneWave -> drawThemedVisualizer(style, frame)
-      AudioVisualizerStyle.MangaActionFrame -> drawThemedVisualizer(style, frame)
+      AudioVisualizerStyle.HackerCodeRain -> drawCinematicVisualizer(style, frame)
+      AudioVisualizerStyle.HackerGlitchCore -> drawCinematicVisualizer(style, frame)
+      AudioVisualizerStyle.HackerFirewall -> drawCinematicVisualizer(style, frame)
+      AudioVisualizerStyle.HackerBinaryStorm -> drawCinematicVisualizer(style, frame)
+      AudioVisualizerStyle.HackerNeuralNet -> drawCinematicVisualizer(style, frame)
+      AudioVisualizerStyle.AnimeSpiritFlame -> drawCinematicVisualizer(style, frame)
+      AudioVisualizerStyle.AnimeStarlightIdol -> drawCinematicVisualizer(style, frame)
+      AudioVisualizerStyle.AnimeMechaCore -> drawCinematicVisualizer(style, frame)
+      AudioVisualizerStyle.AnimeKawaiiBubbles -> drawCinematicVisualizer(style, frame)
+      AudioVisualizerStyle.AnimeDragonAura -> drawCinematicVisualizer(style, frame)
+      AudioVisualizerStyle.MangaInkBurst -> drawCinematicVisualizer(style, frame)
+      AudioVisualizerStyle.MangaSpeedLines -> drawCinematicVisualizer(style, frame)
+      AudioVisualizerStyle.MangaPanelPop -> drawCinematicVisualizer(style, frame)
+      AudioVisualizerStyle.MangaScreentoneWave -> drawCinematicVisualizer(style, frame)
+      AudioVisualizerStyle.MangaActionFrame -> drawCinematicVisualizer(style, frame)
       // Particle/Orbital never reach here; the viewport dispatches them elsewhere.
       AudioVisualizerStyle.Particle, AudioVisualizerStyle.Orbital -> drawAuroraCurtains(frame)
     }
@@ -502,6 +544,9 @@ private class FlowPool(val count: Int) {
   val angle = FloatArray(count)
   val spin = FloatArray(count)
 
+  /** Cinematic depth 0 (far) .. 1 (near): size, speed and brightness. */
+  val depth = FloatArray(count)
+
   var style: AudioVisualizerStyle? = null
   var wRatio = 1f
   var hRatio = 1f
@@ -512,6 +557,11 @@ private class FlowPool(val count: Int) {
 
   // Prism Tunnel: flight phase (0..1 ring spacing) rushing toward the viewer.
   var tunnelScroll = 0f
+
+  // Lightning Storm: strike position (pool units) and shape seed, rolled
+  // fresh on every beat/tap strike so no two bolts look alike.
+  var boltX = 0f
+  var boltSeed = 1f
 
   // Rain/petals: wind the finger's drag leaves behind, decaying after.
   var windX = 0f
@@ -568,6 +618,7 @@ private class FlowPool(val count: Int) {
     inkAge.fill(10f)
     for (i in 0 until count) {
       seed[i] = random.nextFloat()
+      depth[i] = random.nextFloat()
       sizeSeed[i] = 0.45f + random.nextFloat() * 1.25f
       bandPos[i] = random.nextFloat()
       angle[i] = random.nextFloat() * TAU
@@ -780,11 +831,162 @@ private class FlowPool(val count: Int) {
         maxLife[i] = 3600f // pulses wrap around the board
       }
       else -> {
-        x[i] = 0f
-        y[i] = 0f
-        vx[i] = 0f
-        vy[i] = 0f
-        maxLife[i] = 6f
+        if (isCinematicStyle(forStyle)) {
+          // Cinematic scenes: depth decides size/speed/brightness (0 far,
+          // 1 near). Each scene spawns its particles where the real thing
+          // is born — rain at the cloud, bubbles at the floor, flame at
+          // the logs, spray at the crest.
+          val d = depth[i]
+          when (forStyle) {
+            AudioVisualizerStyle.HackerCodeRain,
+            AudioVisualizerStyle.HackerFirewall -> {
+              x[i] = (random.nextFloat() - 0.5f) * 1.08f * spreadX
+              y[i] = if (initial) (random.nextFloat() - 0.5f) * hRatio else -hRatio * 0.54f
+              vx[i] = windX * 0.5f
+              vy[i] = 0.30f + 0.55f * d
+              maxLife[i] = 6f
+            }
+            AudioVisualizerStyle.MangaSpeedLines -> {
+              if (i % 4 == 0) { // mist at the plunge pool
+                x[i] = (random.nextFloat() - 0.5f) * 0.42f
+                y[i] = hRatio * (0.34f + 0.10f * random.nextFloat())
+                vx[i] = (random.nextFloat() - 0.5f) * 0.06f
+                vy[i] = -(0.02f + 0.05f * random.nextFloat())
+                maxLife[i] = 3f + random.nextFloat() * 3f
+              } else { // falling water in the central column
+                x[i] = (random.nextFloat() + random.nextFloat() - 1f) * 0.16f
+                y[i] = if (initial) (random.nextFloat() - 0.5f) * hRatio else -hRatio * 0.54f
+                vx[i] = 0f
+                vy[i] = 0.55f + 0.65f * d
+                maxLife[i] = 4f
+              }
+            }
+            AudioVisualizerStyle.HackerGlitchCore,
+            AudioVisualizerStyle.AnimeMechaCore -> {
+              // Orbiting plasma / accretion disc: homeY = orbital radius,
+              // vx = radial spring velocity (mandala-style), angle live.
+              homeY[i] = if (forStyle == AudioVisualizerStyle.AnimeMechaCore) {
+                0.16f + 0.36f * sqrt(random.nextFloat())
+              } else {
+                0.24f + 0.34f * sqrt(random.nextFloat())
+              }
+              homeX[i] = homeY[i]
+              angle[i] = random.nextFloat() * TAU
+              spin[i] = (0.5f + random.nextFloat()) *
+                (if (forStyle == AudioVisualizerStyle.AnimeMechaCore) 1f else
+                  if (i % 3 == 0) -1f else 1f)
+              x[i] = cos(angle[i]) * homeX[i]
+              y[i] = sin(angle[i]) * homeX[i] *
+                (if (forStyle == AudioVisualizerStyle.AnimeMechaCore) 0.34f else 0.92f)
+              vx[i] = 0f
+              vy[i] = 0f
+              maxLife[i] = 3600f
+            }
+            AudioVisualizerStyle.AnimeDragonAura -> {
+              // Vortex debris: homeY = funnel radius fraction, y = height.
+              homeY[i] = 0.25f + 0.75f * random.nextFloat()
+              angle[i] = random.nextFloat() * TAU
+              spin[i] = 2.2f + 2.4f * random.nextFloat()
+              y[i] = (random.nextFloat() - 0.5f) * hRatio * 0.84f
+              x[i] = cos(angle[i]) * homeY[i] * 0.2f
+              vx[i] = 0f
+              vy[i] = 0f
+              maxLife[i] = 3600f
+            }
+            AudioVisualizerStyle.AnimeKawaiiBubbles -> {
+              x[i] = (random.nextFloat() - 0.5f) * 1.02f * spreadX
+              y[i] = if (initial) (random.nextFloat() - 0.5f) * hRatio else hRatio * 0.54f
+              vx[i] = 0f
+              vy[i] = -(0.04f + 0.10f * d + 0.05f * band)
+              maxLife[i] = 7f + random.nextFloat() * 6f
+            }
+            AudioVisualizerStyle.AnimeSpiritFlame -> {
+              // Flame particle at the logs; embers/smoke live longer.
+              x[i] = (random.nextFloat() + random.nextFloat() - 1f) * 0.13f
+              y[i] = hRatio * 0.34f - random.nextFloat() * 0.03f
+              if (initial) y[i] -= random.nextFloat() * hRatio * 0.38f
+              vx[i] = (random.nextFloat() - 0.5f) * 0.03f
+              vy[i] = -(0.16f + 0.22f * random.nextFloat() + 0.12f * band)
+              maxLife[i] = when {
+                i % 7 == 0 -> 2.6f + random.nextFloat() * 2f // smoke
+                i % 5 == 0 -> 1.8f + random.nextFloat() * 1.6f // ember
+                else -> 0.85f + random.nextFloat() * 0.75f // flame tongue
+              }
+            }
+            AudioVisualizerStyle.AnimeStarlightIdol -> {
+              if (i % 9 == 0) { // meteor: enters top-left, streaks down-right
+                x[i] = -spreadX * (0.1f + 0.45f * random.nextFloat())
+                y[i] = -hRatio * (0.30f + 0.30f * random.nextFloat())
+                if (initial) {
+                  x[i] += random.nextFloat() * spreadX * 0.9f
+                  y[i] += random.nextFloat() * hRatio * 0.7f
+                }
+                vx[i] = 0.55f + 0.45f * d
+                vy[i] = 0.38f + 0.31f * d
+                maxLife[i] = 3.5f
+              } else { // star anchored to its home patch
+                homeX[i] = (random.nextFloat() - 0.5f) * 1.06f * spreadX
+                homeY[i] = (random.nextFloat() - 0.62f) * hRatio
+                x[i] = homeX[i]
+                y[i] = homeY[i]
+                vx[i] = 0f
+                vy[i] = 0f
+                maxLife[i] = 3600f
+              }
+            }
+            AudioVisualizerStyle.HackerBinaryStorm -> {
+              // Spray off the wave crest, arcing under gravity.
+              x[i] = (random.nextFloat() - 0.5f) * 1.04f * spreadX
+              y[i] = hRatio * (0.10f + 0.22f * random.nextFloat())
+              vx[i] = (random.nextFloat() - 0.5f) * 0.10f
+              vy[i] = -(0.10f + 0.30f * band + 0.16f * random.nextFloat())
+              maxLife[i] = 1.6f + random.nextFloat() * 1.6f
+            }
+            AudioVisualizerStyle.HackerNeuralNet,
+            AudioVisualizerStyle.MangaPanelPop,
+            AudioVisualizerStyle.MangaActionFrame -> {
+              // Fireflies / bokeh dust / birds: a home patch to wander.
+              homeX[i] = (random.nextFloat() - 0.5f) * 0.96f * spreadX
+              homeY[i] = (random.nextFloat() - 0.5f) * hRatio * 0.80f
+              x[i] = homeX[i]
+              y[i] = homeY[i]
+              vx[i] = 0f
+              vy[i] = 0f
+              maxLife[i] = 3600f
+            }
+            AudioVisualizerStyle.MangaInkBurst -> {
+              // Ink pigment clustered at the drop point, diffusing outward.
+              homeX[i] = (random.nextFloat() + random.nextFloat() - 1f) * 0.30f * spreadX
+              homeY[i] = (random.nextFloat() + random.nextFloat() - 1f) * 0.30f * hRatio
+              x[i] = homeX[i] * 0.4f
+              y[i] = homeY[i] * 0.4f
+              vx[i] = homeX[i] * 0.05f
+              vy[i] = homeY[i] * 0.05f
+              maxLife[i] = 9f + random.nextFloat() * 7f
+            }
+            AudioVisualizerStyle.MangaScreentoneWave -> {
+              // Ash/embers above the lava plain.
+              x[i] = (random.nextFloat() - 0.5f) * 1.04f * spreadX
+              y[i] = if (initial) (random.nextFloat() - 0.5f) * hRatio else hRatio * 0.44f
+              vx[i] = windX * 0.3f
+              vy[i] = -(0.03f + 0.09f * d + 0.06f * band)
+              maxLife[i] = 6f + random.nextFloat() * 6f
+            }
+            else -> {
+              x[i] = 0f
+              y[i] = 0f
+              vx[i] = 0f
+              vy[i] = 0f
+              maxLife[i] = 6f
+            }
+          }
+        } else {
+          x[i] = 0f
+          y[i] = 0f
+          vx[i] = 0f
+          vy[i] = 0f
+          maxLife[i] = 6f
+        }
       }
     }
     life[i] = maxLife[i]
@@ -900,6 +1102,17 @@ private class FlowPool(val count: Int) {
     }
     if (beatHit) {
       gust = (0.45f + 0.55f * beat).coerceAtMost(1f)
+      if (isCinematicStyle(style)) {
+        // Every cinematic scene answers the beat with a shock wave; the
+        // storm additionally rolls a fresh lightning strike.
+        shockAge = 0f
+        shockX = 0f
+        shockPower = 0.55f + 0.45f * beat
+        if (style == AudioVisualizerStyle.HackerFirewall) {
+          boltX = (random.nextFloat() - 0.5f) * wRatio.coerceAtMost(1.2f)
+          boltSeed += 1f + random.nextFloat() * 10f
+        }
+      }
       when (style) {
         AudioVisualizerStyle.NeonRing, AudioVisualizerStyle.Aurora,
         AudioVisualizerStyle.Sakura, AudioVisualizerStyle.InkLines,
@@ -926,6 +1139,15 @@ private class FlowPool(val count: Int) {
       }
     }
     if (burstHit) {
+      if (isCinematicStyle(style)) {
+        shockAge = 0f
+        shockX = burstX
+        shockPower = 1f
+        if (style == AudioVisualizerStyle.HackerFirewall) {
+          boltX = burstX // tap = strike exactly where the finger landed
+          boltSeed += 1f + random.nextFloat() * 10f
+        }
+      }
       when (style) {
         AudioVisualizerStyle.NeonRing, AudioVisualizerStyle.Aurora,
         AudioVisualizerStyle.InkLines, AudioVisualizerStyle.Sakura,
@@ -956,11 +1178,27 @@ private class FlowPool(val count: Int) {
         AudioVisualizerStyle.Galaxy -> 0.25f
         AudioVisualizerStyle.JellyfishDrift -> 1.35f // water drag, slow and floaty
         AudioVisualizerStyle.CircuitPulse -> 0.05f // pulses keep their speed
+        // Cinematic: rain/waterfall/meteors keep falling speed, bubbles
+        // and fireflies are heavily damped by their medium, ink diffuses.
+        AudioVisualizerStyle.HackerCodeRain,
+        AudioVisualizerStyle.HackerFirewall,
+        AudioVisualizerStyle.MangaSpeedLines,
+        AudioVisualizerStyle.AnimeStarlightIdol -> 0.18f
+        AudioVisualizerStyle.AnimeKawaiiBubbles -> 1.5f
+        AudioVisualizerStyle.HackerNeuralNet -> 1.7f
+        AudioVisualizerStyle.MangaInkBurst -> 1.9f
+        AudioVisualizerStyle.AnimeSpiritFlame -> 0.8f
+        AudioVisualizerStyle.AnimeDragonAura,
+        AudioVisualizerStyle.AnimeMechaCore,
+        AudioVisualizerStyle.HackerGlitchCore -> 0.25f
         else -> 0.7f
       }
     val dampFactor = exp(-damping * dt)
 
-    for (i in 0 until count) {
+    // Cinematic scenes simulate/draw a capped subset (315, or 180 on
+    // low-end) — depth and glow sell the scene, not raw particle count.
+    val activeCount = if (isCinematicStyle(style)) count * 3 / 4 else count
+    for (i in 0 until activeCount) {
       life[i] -= dt
       if (life[i] <= 0f) {
         respawn(i, style, bands, initial = false)
@@ -1284,7 +1522,266 @@ private class FlowPool(val count: Int) {
             vy[i] *= 1f + boost * 2.2f
           }
         }
-        else -> Unit
+        else -> {
+          // Cinematic scenes: real forces per scene. The finger is wind,
+          // current, gravity or a stir depending on the scene; the beat
+          // and tap impulses land here, not just in the drawing.
+          val dxF = x[i] - fingerX
+          val dyF = y[i] - fingerY
+          val fall = if (strength > 0.05f) {
+            exp(-(dxF * dxF + dyF * dyF) / 0.05f) * strength
+          } else {
+            0f
+          }
+          val d = depth[i]
+          when (style) {
+            AudioVisualizerStyle.HackerCodeRain,
+            AudioVisualizerStyle.HackerFirewall -> {
+              // Gravity to a depth-set terminal velocity; drag is wind.
+              val terminal = (0.42f + 0.78f * d) *
+                (0.65f + 0.55f * level + 0.45f * gust) *
+                (if (style == AudioVisualizerStyle.HackerFirewall) 0.8f else 1f)
+              ay += (terminal - vy[i]) * 3.2f
+              ax += (windX * (0.4f + 0.6f * d) + fingerVX * fall * 1.6f - vx[i]) * 2.4f
+              if (burstHit) {
+                val distB = sqrt((x[i] - burstX) * (x[i] - burstX) +
+                  (y[i] - burstY) * (y[i] - burstY)).coerceAtLeast(0.03f)
+                val push = exp(-distB * 3f) * 0.9f
+                vx[i] += (x[i] - burstX) / distB * push
+                vy[i] -= push * 0.7f
+              }
+              val floorY = if (style == AudioVisualizerStyle.HackerCodeRain) {
+                hRatio * 0.36f
+              } else {
+                hRatio * 0.44f
+              }
+              if (y[i] > floorY) {
+                if (style == AudioVisualizerStyle.HackerCodeRain &&
+                  random.nextFloat() < 0.10f
+                ) {
+                  spawnRipple(x[i], floorY, 0.5f + d)
+                }
+                respawn(i, style, bands, initial = false)
+                continue
+              }
+            }
+            AudioVisualizerStyle.MangaSpeedLines -> {
+              if (i % 4 == 0) { // mist billows up and outward, then fades
+                ay += (-(0.03f + 0.06f * level + 0.05f * gust) - vy[i]) * 1.6f
+                ax += (x[i] * 0.55f + windX * 0.4f - vx[i]) * 1.4f
+                if (y[i] < hRatio * 0.10f) {
+                  respawn(i, style, bands, initial = false)
+                  continue
+                }
+              } else {
+                val terminal = (0.85f + 0.85f * d) * (0.7f + 0.5f * level + 0.5f * gust)
+                ay += (terminal - vy[i]) * 3.6f
+                // The hand parts the falling sheet.
+                ax += dxF * fall * 7f + fingerVX * fall * 2f
+                if (burstHit) vy[i] -= exp(-abs(x[i] - burstX) * 4f) * 0.5f
+                if (y[i] > hRatio * 0.40f) {
+                  respawn(i, style, bands, initial = false)
+                  continue
+                }
+              }
+            }
+            AudioVisualizerStyle.HackerGlitchCore,
+            AudioVisualizerStyle.AnimeMechaCore -> {
+              val blackHole = style == AudioVisualizerStyle.AnimeMechaCore
+              // Kepler flavour: inner orbits run faster than outer ones.
+              val orbital = spin[i] * (0.16f / sqrt(homeY[i] + 0.06f)) *
+                (0.35f + 1.05f * level + 0.55f * band + 0.8f * gust)
+              angle[i] += orbital * dt +
+                (touch?.spinVelocity ?: 0f) * dt * 0.35f * strength
+              if (beatHit) vx[i] += 0.16f * beat * (0.4f + band)
+              if (burstHit) vx[i] += 0.42f * (0.4f + band)
+              ax += -(homeX[i] - homeY[i]) * 9f - vx[i] * 2.6f
+              homeX[i] = (homeX[i] + vx[i] * dt).coerceIn(0.08f, 0.66f)
+              val squash = if (blackHole) 0.34f else 0.92f
+              var orbitX = cos(angle[i]) * homeX[i]
+              var orbitY = sin(angle[i]) * homeX[i] * squash
+              if (fall > 0.01f) { // finger gravity bends the orbit
+                orbitX += (fingerX - orbitX) * fall * 0.35f
+                orbitY += (fingerY - orbitY) * fall * 0.35f
+              }
+              x[i] = orbitX
+              y[i] = orbitY
+              vy[i] = 0f
+            }
+            AudioVisualizerStyle.AnimeDragonAura -> {
+              // Vortex: spin faster and climb; radius widens with height.
+              angle[i] += spin[i] * dt * (0.55f + 0.85f * level + 0.9f * gust + 0.4f * band) +
+                (touch?.spinVelocity ?: 0f) * dt * 0.5f * strength
+              y[i] -= dt * (0.05f + 0.11f * d) * (0.6f + 0.8f * level + 0.9f * gust)
+              if (y[i] < -hRatio * 0.42f) y[i] = hRatio * 0.42f
+              val heightFrac = ((hRatio * 0.42f - y[i]) / (hRatio * 0.84f)).coerceIn(0f, 1f)
+              val radius = homeY[i] * (0.035f + 0.30f * heightFrac * heightFrac) *
+                (0.85f + 0.35f * level + 0.30f * gust)
+              val centreX = steerX * 0.8f + sin(time * 0.45f) * 0.04f +
+                sin(time * 1.3f + (1f - heightFrac) * 4.5f) * 0.05f * heightFrac
+              x[i] = centreX + cos(angle[i]) * radius
+              vx[i] = 0f
+              vy[i] = 0f
+              if (burstHit) angle[i] += 1.2f * (0.4f + band)
+            }
+            AudioVisualizerStyle.AnimeKawaiiBubbles -> {
+              // Buoyancy to a size-set terminal rise + wobble; drag current.
+              val terminal = -(0.05f + 0.13f * d + 0.10f * band + 0.08f * gust) *
+                (0.55f + 0.65f * drive)
+              ay += (terminal - vy[i]) * 2.4f
+              ax += (sin(time * (2.4f + seed[i] * 2f) + seed[i] * TAU + y[i] * 7f) *
+                0.05f * drive + fingerVX * fall * 2.6f - vx[i]) * 1.9f
+              ay += fingerVY * fall * 1.8f
+              if (beatHit) vy[i] -= 0.10f * beat * (0.4f + band)
+              if (burstHit) {
+                val distB = sqrt((x[i] - burstX) * (x[i] - burstX) +
+                  (y[i] - burstY) * (y[i] - burstY)).coerceAtLeast(0.03f)
+                val push = exp(-distB * 3.2f) * 1.0f
+                vx[i] += (x[i] - burstX) / distB * push
+                vy[i] += (y[i] - burstY) / distB * push - push * 0.4f
+              }
+              if (y[i] < -hRatio * 0.56f) {
+                respawn(i, style, bands, initial = false)
+                continue
+              }
+            }
+            AudioVisualizerStyle.AnimeSpiritFlame -> {
+              // Hot gas accelerates upward, turbulence curls it, wind and
+              // the hand bend the whole flame; beat stokes it taller.
+              val rise = when {
+                i % 7 == 0 -> -(0.10f + 0.10f * level)
+                i % 5 == 0 -> -(0.30f + 0.35f * band + 0.30f * gust)
+                else -> -(0.24f + 0.30f * band + 0.22f * level + 0.34f * gust)
+              }
+              ay += (rise * (0.55f + 0.55f * drive) - vy[i]) * 2.6f
+              ax += (sin(time * (3.0f + seed[i] * 2.5f) + seed[i] * TAU + y[i] * 9f) *
+                0.10f * drive + windX * (0.7f + 0.6f * d) +
+                fingerVX * fall * 3.2f - vx[i]) * 2.0f
+              if (beatHit) vy[i] -= 0.16f * beat * (0.4f + band)
+              if (burstHit) {
+                val push = exp(-abs(x[i] - burstX) * 3f) * 0.8f
+                vy[i] -= push
+                vx[i] += (x[i] - burstX) * push * 1.5f
+              }
+              if (y[i] < -hRatio * 0.52f) {
+                respawn(i, style, bands, initial = false)
+                continue
+              }
+            }
+            AudioVisualizerStyle.AnimeStarlightIdol -> {
+              if (i % 9 == 0) { // meteor at constant streak velocity
+                val speed = (0.75f + 0.65f * level + 0.85f * gust) * (0.6f + 0.5f * drive)
+                ax += ((0.55f + 0.45f * d) * speed - vx[i]) * 2.2f
+                ay += ((0.38f + 0.31f * d) * speed - vy[i]) * 2.2f
+                if (burstHit) {
+                  vx[i] += 0.35f
+                  vy[i] += 0.24f
+                }
+                if (x[i] > wRatio * 0.60f || y[i] > hRatio * 0.56f) {
+                  respawn(i, style, bands, initial = false)
+                  continue
+                }
+              } else { // star: spring home, finger gravity nudges it
+                ax += (homeX[i] - x[i]) * 2.2f + (fingerX - x[i]) * fall * 1.4f
+                ay += (homeY[i] - y[i]) * 2.2f + (fingerY - y[i]) * fall * 1.4f
+              }
+            }
+            AudioVisualizerStyle.HackerBinaryStorm -> {
+              ay += 0.85f // spray arcs back to the sea
+              ax += windX * 0.5f + fingerVX * fall * 2.4f
+              ay += fingerVY * fall * 1.6f
+              if (beatHit) vy[i] -= 0.26f * beat * (0.35f + band)
+              if (burstHit) {
+                val push = exp(-abs(x[i] - burstX) * 3.4f) * 0.9f
+                vy[i] -= push
+                vx[i] += (x[i] - burstX) * push
+              }
+              if (y[i] > hRatio * 0.48f && vy[i] > 0f) {
+                respawn(i, style, bands, initial = false)
+                continue
+              }
+            }
+            AudioVisualizerStyle.HackerNeuralNet -> {
+              // Firefly wander around home; the hand attracts the swarm.
+              val wanderX = homeX[i] + sin(time * (0.5f + seed[i]) + seed[i] * TAU) * 0.07f
+              val wanderY = homeY[i] + cos(time * (0.4f + seed[i] * 0.8f) + seed[i] * TAU * 1.7f) * 0.06f
+              ax += (wanderX - x[i]) * 1.7f + (fingerX - x[i]) * fall * 3.4f +
+                fingerVX * fall * 1.2f
+              ay += (wanderY - y[i]) * 1.7f + (fingerY - y[i]) * fall * 3.4f +
+                fingerVY * fall * 1.2f
+              if (beatHit) vy[i] -= 0.06f * beat
+              if (burstHit) {
+                val distB = sqrt((x[i] - burstX) * (x[i] - burstX) +
+                  (y[i] - burstY) * (y[i] - burstY)).coerceAtLeast(0.03f)
+                val push = exp(-distB * 2.8f) * 0.85f
+                vx[i] += (x[i] - burstX) / distB * push
+                vy[i] += (y[i] - burstY) / distB * push
+              }
+            }
+            AudioVisualizerStyle.MangaPanelPop -> {
+              // Bokeh dust drifting up through the city light.
+              ay += (-(0.012f + 0.035f * d + 0.03f * band) * drive - vy[i]) * 1.3f
+              ax += (sin(time * 0.6f + seed[i] * TAU) * 0.02f + windX * 0.3f +
+                (fingerX - x[i]) * fall * 0.8f - vx[i]) * 1.2f
+              if (y[i] < -hRatio * 0.56f) y[i] = hRatio * 0.56f
+            }
+            AudioVisualizerStyle.MangaActionFrame -> {
+              // Birds stream across, bobbing; tap scatters, beat lifts.
+              val direction = if (seed[i] < 0.5f) 1f else -1f
+              val cruise = direction * (0.05f + 0.09f * d + 0.06f * level)
+              ax += (cruise * drive + fingerVX * fall * 1.6f - vx[i]) * 1.5f
+              ay += (sin(time * (1.8f + seed[i]) + seed[i] * TAU) * 0.035f +
+                (homeY[i] - y[i]) * 0.8f - gust * 0.10f - vy[i]) * 1.6f
+              if (burstHit) {
+                val distB = sqrt((x[i] - burstX) * (x[i] - burstX) +
+                  (y[i] - burstY) * (y[i] - burstY)).coerceAtLeast(0.03f)
+                val push = exp(-distB * 2.6f) * 0.9f
+                vx[i] += (x[i] - burstX) / distB * push
+                vy[i] += (y[i] - burstY) / distB * push - push * 0.5f
+              }
+              if (x[i] > wRatio * 0.62f) x[i] = -wRatio * 0.62f
+              if (x[i] < -wRatio * 0.62f) x[i] = wRatio * 0.62f
+            }
+            AudioVisualizerStyle.MangaInkBurst -> {
+              // Slow diffusion toward home cloud + finger stir (tangential).
+              ax += (homeX[i] - x[i]) * 0.55f +
+                sin(time * 0.7f + seed[i] * TAU + y[i] * 4f) * 0.02f * drive
+              ay += (homeY[i] - y[i]) * 0.55f +
+                cos(time * 0.6f + seed[i] * TAU + x[i] * 4f) * 0.02f * drive
+              if (fall > 0.01f) {
+                ax += (-dyF * 2.6f + fingerVX * 2.2f) * fall
+                ay += (dxF * 2.6f + fingerVY * 2.2f) * fall
+              }
+              if (beatHit) {
+                val distC = sqrt(x[i] * x[i] + y[i] * y[i]).coerceAtLeast(0.04f)
+                vx[i] += x[i] / distC * 0.10f * beat
+                vy[i] += y[i] / distC * 0.10f * beat
+              }
+              if (burstHit) {
+                val distB = sqrt((x[i] - burstX) * (x[i] - burstX) +
+                  (y[i] - burstY) * (y[i] - burstY)).coerceAtLeast(0.03f)
+                val push = exp(-distB * 2.6f) * 0.95f
+                vx[i] += (x[i] - burstX) / distB * push
+                vy[i] += (y[i] - burstY) / distB * push
+              }
+            }
+            AudioVisualizerStyle.MangaScreentoneWave -> {
+              // Ash rises on thermal air; embers jump on the beat.
+              val rise = -(0.035f + 0.10f * d + 0.09f * band + 0.10f * gust) *
+                (0.55f + 0.55f * drive)
+              ay += (rise - vy[i]) * 1.7f
+              ax += (sin(time * 1.3f + seed[i] * TAU + y[i] * 5f) * 0.035f +
+                windX * 0.6f + fingerVX * fall * 2f - vx[i]) * 1.5f
+              if (beatHit && i % 4 == 0) vy[i] -= 0.22f * beat * (0.4f + band)
+              if (burstHit) vy[i] -= exp(-abs(x[i] - burstX) * 3f) * 0.55f
+              if (y[i] < -hRatio * 0.56f) {
+                respawn(i, style, bands, initial = false)
+                continue
+              }
+            }
+            else -> Unit
+          }
+        }
       }
 
       vx[i] = (vx[i] + ax * dt) * dampFactor
@@ -3533,6 +4030,34 @@ private fun DrawScope.drawStylePreview(style: AudioVisualizerStyle, colors: List
   fun tone(index: Int): Color = colors[index % colors.size]
   val center = Offset(size.width / 2f, size.height / 2f)
   val minDim = size.minDimension
+  if (isCinematicStyle(style)) {
+    // Premium mini-scene backdrop: deep gradient card, clipped corners,
+    // so each cinematic icon reads like a film still in the sheet.
+    val card = Path().apply {
+      addRoundRect(
+        RoundRect(
+          left = 0f, top = 0f, right = size.width, bottom = size.height,
+          cornerRadius = CornerRadius(minDim * 0.16f),
+        ),
+      )
+    }
+    clipPath(card) {
+      drawRect(
+        brush = Brush.verticalGradient(
+          listOf(Color(0xFF0B1220), Color(0xFF16233A), Color(0xFF070B14)),
+        ),
+      )
+      drawRect(
+        brush = Brush.radialGradient(
+          colors = listOf(tone(1).copy(alpha = 0.28f), Color.Transparent),
+          center = center,
+          radius = size.maxDimension * 0.62f,
+        ),
+      )
+    }
+    clipPath(card) { drawCinematicPreviewMotif(style, colors) }
+    return
+  }
   when (style) {
     AudioVisualizerStyle.Particle -> {
       val random = Random(7)
@@ -4121,774 +4646,1481 @@ private fun DrawScope.drawStylePreview(style: AudioVisualizerStyle, colors: List
       drawCircle(color = Color.White, radius = chip * 0.16f, center = center)
       drawCircle(color = tone(1), radius = chip * 0.10f, center = center)
     }
-    // v14: every themed style gets its OWN mini motif (the old shared
-    // sunburst made all fifteen look identical in the sheet).
-    AudioVisualizerStyle.HackerCodeRain -> {
-      val random = Random(101)
-      repeat(9) { col ->
-        val x = size.width * (0.08f + col * 0.105f)
-        val headY = size.height * (0.25f + random.nextFloat() * 0.65f)
-        repeat(5) { r ->
-          val y = headY - r * minDim * 0.13f
-          if (y > 0f) drawRoundRect(
-            if (r == 0) Color.White else tone(col % 3),
-            Offset(x - minDim * 0.035f, y), Size(minDim * 0.07f, minDim * 0.09f),
-            CornerRadius(minDim * 0.03f), alpha = 1f - r * 0.18f,
-          )
-        }
-      }
-    }
-    AudioVisualizerStyle.HackerGlitchCore -> {
-      repeat(3) { layer ->
-        drawCircle(
-          listOf(Color(0xFFFF2E63), tone(1), Color(0xFF00E5FF))[layer],
-          minDim * 0.30f,
-          Offset(center.x + (layer - 1) * minDim * 0.07f, center.y - (layer - 1) * minDim * 0.04f),
-          alpha = 0.8f, style = Stroke(minDim * 0.06f),
-        )
-      }
-      drawCircle(Color.White, minDim * 0.11f, center)
-      repeat(5) { i ->
-        val y = size.height * (0.15f + i * 0.18f)
-        val len = size.width * (0.3f + 0.12f * abs(sin(i * 2.7f)))
-        drawLine(tone(i % 3), Offset(center.x - len / 2 + (i % 2) * minDim * 0.08f, y),
-          Offset(center.x + len / 2, y), minDim * 0.045f, StrokeCap.Round, alpha = 0.85f)
-      }
-    }
-    AudioVisualizerStyle.HackerFirewall -> {
-      // Shield outline over a lit hex-ish grid.
-      repeat(4) { row -> repeat(6) { col ->
-        val x = size.width * (0.1f + col * 0.16f); val y = size.height * (0.18f + row * 0.22f)
-        drawRoundRect(tone((row + col) % 3), Offset(x, y), Size(minDim * 0.13f, minDim * 0.13f),
-          CornerRadius(minDim * 0.04f), alpha = if ((row + col) % 3 == 0) 0.95f else 0.35f,
-          style = Stroke(minDim * 0.035f))
-      } }
-      val shield = Path().apply {
-        moveTo(center.x, size.height * 0.08f)
-        quadraticTo(size.width * 0.78f, size.height * 0.18f, size.width * 0.74f, size.height * 0.52f)
-        quadraticTo(size.width * 0.70f, size.height * 0.84f, center.x, size.height * 0.96f)
-        quadraticTo(size.width * 0.30f, size.height * 0.84f, size.width * 0.26f, size.height * 0.52f)
-        quadraticTo(size.width * 0.22f, size.height * 0.18f, center.x, size.height * 0.08f)
-        close()
-      }
-      drawPath(shield, Color.White, alpha = 0.95f, style = Stroke(minDim * 0.055f, cap = StrokeCap.Round))
-      drawCircle(tone(1), minDim * 0.09f, center)
-    }
-    AudioVisualizerStyle.HackerBinaryStorm -> {
-      val random = Random(103)
-      repeat(26) { i ->
-        val x = random.nextFloat() * size.width; val y = random.nextFloat() * size.height
-        val r = minDim * (0.05f + random.nextFloat() * 0.06f)
-        if (i % 2 == 0) {
-          drawLine(tone(i % 3), Offset(x, y - r), Offset(x, y + r), r * 0.45f, StrokeCap.Round)
-          drawLine(tone(i % 3), Offset(x - r * 0.6f, y - r * 0.5f), Offset(x, y - r), r * 0.4f, StrokeCap.Round)
-        } else drawCircle(tone(i % 3), r * 0.8f, Offset(x, y), style = Stroke(r * 0.45f))
-      }
-    }
-    AudioVisualizerStyle.HackerNeuralNet -> {
-      val nodes = listOf(
-        0.18f to 0.30f, 0.38f to 0.62f, 0.50f to 0.24f, 0.62f to 0.70f,
-        0.82f to 0.34f, 0.30f to 0.85f, 0.72f to 0.88f, 0.50f to 0.50f,
-      )
-      for (a in nodes.indices) for (b in a + 1 until nodes.size) {
-        val dx = nodes[a].first - nodes[b].first; val dy = nodes[a].second - nodes[b].second
-        if (dx * dx + dy * dy < 0.16f) drawLine(tone(a % 3),
-          Offset(size.width * nodes[a].first, size.height * nodes[a].second),
-          Offset(size.width * nodes[b].first, size.height * nodes[b].second),
-          minDim * 0.03f, alpha = 0.7f)
-      }
-      nodes.forEachIndexed { i, n ->
-        drawCircle(tone(i % 3), minDim * if (i == 7) 0.11f else 0.065f,
-          Offset(size.width * n.first, size.height * n.second))
-        drawCircle(Color.White, minDim * 0.028f,
-          Offset(size.width * n.first - minDim * 0.02f, size.height * n.second - minDim * 0.02f))
-      }
-    }
-    AudioVisualizerStyle.AnimeSpiritFlame -> {
-      repeat(5) { i ->
-        val fx = 0.14f + i * 0.18f
-        val s2 = minDim * (0.16f + 0.13f * abs(sin(i * 1.9f)))
-        val cx = size.width * fx; val cy = size.height * 0.62f
-        val flame = Path().apply {
-          moveTo(cx, cy - s2 * 1.9f)
-          cubicTo(cx + s2, cy - s2 * 0.4f, cx + s2 * 0.85f, cy + s2 * 0.8f, cx, cy + s2)
-          cubicTo(cx - s2 * 0.85f, cy + s2 * 0.8f, cx - s2 * 0.8f, cy - s2 * 0.4f, cx, cy - s2 * 1.9f)
-          close()
-        }
-        drawPath(flame, tone(i % 3), alpha = 0.92f)
-        drawCircle(Color.White, s2 * 0.30f, Offset(cx, cy + s2 * 0.35f), alpha = 0.95f)
-      }
-    }
-    AudioVisualizerStyle.AnimeStarlightIdol -> {
-      for (side in listOf(0f, 1f)) {
-        val beam = Path().apply {
-          moveTo(size.width * side, 0f)
-          lineTo(center.x - minDim * 0.28f, size.height)
-          lineTo(center.x + minDim * 0.28f, size.height)
-          close()
-        }
-        drawPath(beam, tone(if (side == 0f) 0 else 2), alpha = 0.30f)
-      }
-      val random = Random(107)
-      repeat(14) { i ->
-        val cx = random.nextFloat() * size.width; val cy = random.nextFloat() * size.height
-        val r = minDim * (0.05f + random.nextFloat() * 0.07f)
-        val star = Path()
-        for (k in 0 until 10) {
-          val angle = -PI / 2 + k * PI / 5
-          val radius = if (k % 2 == 0) r else r * 0.45f
-          val x = cx + (cos(angle) * radius).toFloat(); val y = cy + (sin(angle) * radius).toFloat()
-          if (k == 0) star.moveTo(x, y) else star.lineTo(x, y)
-        }
-        star.close(); drawPath(star, if (i % 3 == 0) Color.White else tone(i % 3), alpha = 0.95f)
-      }
-    }
-    AudioVisualizerStyle.AnimeMechaCore -> {
-      repeat(3) { ring ->
-        val radius = minDim * (0.20f + ring * 0.13f)
-        repeat(10 + ring * 4) { seg ->
-          val a0 = seg.toFloat() / (10 + ring * 4) * TAU + ring * 0.5f
-          val a1 = a0 + TAU / (10 + ring * 4) * 0.62f
-          drawLine(tone((seg + ring) % 3),
-            Offset(center.x + cos(a0) * radius, center.y + sin(a0) * radius),
-            Offset(center.x + cos(a1) * radius, center.y + sin(a1) * radius),
-            minDim * 0.05f, StrokeCap.Round, alpha = 0.95f)
-        }
-      }
-      val hex = Path()
-      repeat(6) { i ->
-        val angle = i * TAU / 6
-        val x = center.x + cos(angle) * minDim * 0.17f; val y = center.y + sin(angle) * minDim * 0.17f
-        if (i == 0) hex.moveTo(x, y) else hex.lineTo(x, y)
-      }
-      hex.close(); drawPath(hex, tone(0)); drawCircle(Color.White, minDim * 0.07f, center)
-    }
-    AudioVisualizerStyle.AnimeKawaiiBubbles -> {
-      val random = Random(109)
-      repeat(12) { i ->
-        val cx = size.width * (0.1f + random.nextFloat() * 0.8f)
-        val cy = size.height * (0.15f + random.nextFloat() * 0.7f)
-        val r = minDim * (0.09f + random.nextFloat() * 0.12f)
-        drawCircle(tone(i % 3), r, Offset(cx, cy), alpha = 0.25f)
-        drawCircle(tone(i % 3), r, Offset(cx, cy), alpha = 0.9f, style = Stroke(minDim * 0.035f))
-        drawCircle(Color.White, r * 0.24f, Offset(cx - r * 0.35f, cy - r * 0.35f))
-      }
-      val heart = Path().apply {
-        val s2 = minDim * 0.16f
-        moveTo(center.x, center.y + s2 * 0.9f)
-        cubicTo(center.x - s2 * 1.6f, center.y - s2 * 0.1f, center.x - s2 * 0.8f, center.y - s2 * 1.35f, center.x, center.y - s2 * 0.5f)
-        cubicTo(center.x + s2 * 0.8f, center.y - s2 * 1.35f, center.x + s2 * 1.6f, center.y - s2 * 0.1f, center.x, center.y + s2 * 0.9f)
-        close()
-      }
-      drawPath(heart, tone(1))
-    }
-    AudioVisualizerStyle.AnimeDragonAura -> {
-      repeat(3) { ribbon ->
-        val path = Path()
-        repeat(49) { i ->
-          val t = i / 48f
-          val angle = t * TAU * 1.6f + ribbon * TAU / 3
-          val radius = minDim * (0.10f + 0.34f * t)
-          val x = center.x + cos(angle) * radius * 1.25f
-          val y = center.y + sin(angle) * radius
-          if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
-        }
-        drawPath(path, tone(ribbon), alpha = 0.35f, style = Stroke(minDim * 0.10f, cap = StrokeCap.Round))
-        drawPath(path, tone(ribbon), alpha = 0.95f, style = Stroke(minDim * 0.04f, cap = StrokeCap.Round))
-      }
-      drawCircle(Color.White, minDim * 0.08f, center)
-    }
-    AudioVisualizerStyle.MangaInkBurst -> {
-      val random = Random(113)
-      repeat(22) { i ->
-        val angle = i / 22f * TAU
-        val outer = minDim * (0.24f + 0.24f * abs(sin(i * 2.9f)))
-        drawLine(tone(i % 3),
-          Offset(center.x + cos(angle) * minDim * 0.12f, center.y + sin(angle) * minDim * 0.12f),
-          Offset(center.x + cos(angle) * outer, center.y + sin(angle) * outer),
-          minDim * 0.05f, StrokeCap.Round, alpha = 0.95f)
-        val dropR = minDim * (0.30f + random.nextFloat() * 0.18f)
-        drawCircle(tone(i % 3), minDim * (0.03f + random.nextFloat() * 0.04f),
-          Offset(center.x + cos(angle + 0.2f) * dropR, center.y + sin(angle + 0.2f) * dropR))
-      }
-      drawCircle(tone(1), minDim * 0.13f, center); drawCircle(Color.White, minDim * 0.06f, center)
-    }
-    AudioVisualizerStyle.MangaSpeedLines -> {
-      repeat(36) { i ->
-        val angle = i / 36f * TAU
-        val inner = minDim * (0.16f + 0.08f * abs(sin(i * 7.3f)))
-        drawLine(tone(i % 3),
-          Offset(center.x + cos(angle) * inner, center.y + sin(angle) * inner),
-          Offset(center.x + cos(angle) * minDim * 0.52f * 1.4f, center.y + sin(angle) * minDim * 0.52f),
-          minDim * 0.032f, StrokeCap.Round, alpha = 0.95f)
-      }
-      drawCircle(Color.White, minDim * 0.075f, center)
-    }
-    AudioVisualizerStyle.MangaPanelPop -> {
-      repeat(3) { row -> repeat(3) { col ->
-        val w = size.width * 0.30f; val h = size.height * 0.28f
-        val x = size.width * 0.035f + col * (w + size.width * 0.02f)
-        val y = size.height * 0.04f + row * (h + size.height * 0.04f)
-        drawRoundRect(Color(0xFF0B0F16), Offset(x, y), Size(w, h), CornerRadius(minDim * 0.05f), alpha = 0.9f)
-        repeat(4) { b ->
-          val barH = h * (0.25f + 0.6f * abs(sin((row * 3 + col) * 1.7f + b * 1.3f)))
-          drawRoundRect(tone((row + col + b) % 3),
-            Offset(x + w * (0.1f + b * 0.22f), y + h - barH - h * 0.1f),
-            Size(w * 0.14f, barH), CornerRadius(minDim * 0.03f))
-        }
-        drawRoundRect(Color.White, Offset(x, y), Size(w, h), CornerRadius(minDim * 0.05f),
-          alpha = 0.95f, style = Stroke(minDim * 0.04f))
-      } }
-    }
-    AudioVisualizerStyle.MangaScreentoneWave -> {
-      repeat(9) { row -> repeat(14) { col ->
-        val fx = col / 13f; val fy = row / 8f
-        val waveY = 0.5f + sin(fx * 9f) * 0.22f
-        val density = exp(-(fy - waveY) * (fy - waveY) / 0.03f)
-        val r = minDim * (0.02f + 0.075f * density)
-        drawCircle(tone(col % 3), r,
-          Offset(size.width * fx + if (row % 2 == 0) 0f else size.width / 28f, size.height * fy),
-          alpha = 0.35f + 0.65f * density)
-      } }
-    }
-    AudioVisualizerStyle.MangaActionFrame -> {
-      drawRoundRect(tone(1), Offset(minDim * 0.06f, minDim * 0.06f),
-        Size(size.width - minDim * 0.12f, size.height - minDim * 0.12f),
-        CornerRadius(minDim * 0.08f), style = Stroke(minDim * 0.06f))
-      val slash = Path()
-      repeat(25) { i ->
-        val fx = i / 24f
-        val x = size.width * (0.08f + 0.84f * fx)
-        val y = center.y + sin(fx * TAU * 1.6f) * minDim * 0.20f
-        if (i == 0) slash.moveTo(x, y) else slash.lineTo(x, y)
-      }
-      drawPath(slash, tone(0), alpha = 0.4f, style = Stroke(minDim * 0.11f, cap = StrokeCap.Round))
-      drawPath(slash, tone(1), style = Stroke(minDim * 0.05f, cap = StrokeCap.Round))
-      drawCircle(Color.White, minDim * 0.06f, center)
-    }
-    else -> {
-      drawCircle(color = tone(1), radius = minDim * 0.16f, center = center)
-      drawCircle(color = Color.White, radius = minDim * 0.07f, center = center)
-    }
+    else -> Unit // cinematic motifs: drawCinematicPreviewMotif
+
   }
 }
 
 /**
- * Hacker / anime / manga visualizer set (owner order 2 Jan 2027): five of
- * each theme, additive to the existing fifteen. Beat drives size, light
- * and speed in every motif (quiet = slow/dim, drop = surge); the finger
- * bends, charges or bursts each scene in its own way. Stateless drawing
- * from the shared frame (bands/wave/time/touch) — no extra simulation, no
- * blur, counts drop on low-end.
+ * Cinematic realistic set (v15, owner verdict 2 Jan 2027: the hacker /
+ * anime / manga motifs are retired — flat shapes, no depth, no physics).
+ * The same fifteen stored enum names now render fifteen real-world scenes:
+ * monsoon rain, solar corona, lightning storm, ocean swell, firefly
+ * forest, campfire, meteor shower, black hole, deep bubbles, tornado,
+ * ink in water, waterfall, city bokeh, lava flow and misty mountains.
+ * Stored names never change, so a saved selection simply wakes up as the
+ * new scene — nothing crashes, nothing is lost.
+ *
+ * What makes it cinematic instead of flat: every scene is built in depth
+ * layers (sky gradient -> far silhouette -> hero -> near particles ->
+ * vignette + faint film grain), particles carry a real depth value (far
+ * ones small, dim and slow; near ones large, bright and fast, drawn in
+ * three depth passes), glow is layered alpha (never blur, never a brush
+ * per particle), and the pool simulates actual forces per scene — gravity
+ * and terminal velocity for rain, buoyancy for bubbles, Kepler-style
+ * orbital speed for the black hole, vortex spin for the tornado, wander +
+ * attraction for fireflies. The finger is weather, current, wind or
+ * gravity depending on the scene; a tap bursts/splashes/scatters; the
+ * beat flares, swells, strikes or erupts. Counts are capped at three
+ * quarters of the pool (315 / 180 on low-end) and every path is reused,
+ * so the tick stays smooth on a low-end phone.
  */
-private fun DrawScope.drawThemedVisualizer(style: AudioVisualizerStyle, frame: PremiumFrame) {
+private fun DrawScope.drawCinematicVisualizer(style: AudioVisualizerStyle, frame: PremiumFrame) {
   val minDim = size.minDimension
   val center = Offset(size.width / 2f, size.height / 2f)
+  val pool = frame.pool
+  val cap = pool.count * 3 / 4
   val touch = frame.touch
   val touchX = (touch?.x ?: 0.5f) * size.width
   val touchY = (touch?.y ?: 0.5f) * size.height
   val touchStrength = touch?.strength ?: 0f
   val energy = (0.35f + frame.level + frame.beat * 0.9f).coerceIn(0.2f, 2.2f)
-  drawGradientGlow(frame, center, minDim * 0.62f, strength = 0.35f + 0.65f * frame.level + 0.7f * frame.beat)
-  fun band(fraction: Float) = frame.bandAt(fraction)
-  fun glowDot(x: Float, y: Float, r: Float, color: Color, alpha: Float = 1f) {
-    drawCircle(color.copy(alpha = alpha * 0.28f), r * 2.3f, Offset(x, y))
-    drawCircle(color.copy(alpha = alpha), r, Offset(x, y))
-    drawCircle(Color.White.copy(alpha = alpha * 0.9f), r * 0.36f, Offset(x - r * 0.25f, y - r * 0.25f))
+  val time = frame.time
+
+  /** Scene colour kept realistic, tinted a little toward the user palette. */
+  fun mix(fixed: Color, paletteIndex: Int, amount: Float = 0.26f): Color =
+    lerp(fixed, frame.color(paletteIndex), amount)
+
+  fun sky(top: Color, bottom: Color) {
+    val t = if (frame.isLight) lerp(top, Color.White, 0.40f) else top
+    val b = if (frame.isLight) lerp(bottom, Color.White, 0.34f) else bottom
+    drawRect(brush = Brush.verticalGradient(listOf(t, b)))
   }
-  fun starShape(cx: Float, cy: Float, r: Float, color: Color, alpha: Float = 1f) {
-    val path = Path()
-    for (i in 0 until 10) {
-      val angle = -PI / 2 + i * PI / 5 + frame.time * 0.15f
-      val radius = if (i % 2 == 0) r else r * 0.45f
-      val x = cx + (cos(angle) * radius).toFloat()
-      val y = cy + (sin(angle) * radius).toFloat()
-      if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+
+  /** Layered-alpha glow: three soft discs, no blur, no brush allocation. */
+  fun glow(x: Float, y: Float, radius: Float, color: Color, alpha: Float) {
+    if (radius <= 0f || alpha <= 0.003f) return
+    drawCircle(color.copy(alpha = alpha * 0.10f), radius, Offset(x, y))
+    drawCircle(color.copy(alpha = alpha * 0.16f), radius * 0.62f, Offset(x, y))
+    drawCircle(color.copy(alpha = alpha * 0.22f), radius * 0.34f, Offset(x, y))
+  }
+
+  fun hash(n: Float): Float {
+    val s = sin(n * 127.1f) * 43758.5453f
+    return s - floor(s)
+  }
+
+  fun px(i: Int): Float = center.x + pool.x[i] * minDim
+  fun py(i: Int): Float = center.y + pool.y[i] * minDim
+  fun depthOf(i: Int): Float = pool.depth[i]
+  fun bucket(i: Int): Int = (pool.depth[i] * 3f).toInt().coerceAtMost(2)
+
+  /** Rolling silhouette ridge (hills / mountains / shore) in one reused path. */
+  fun ridge(baseY: Float, amp: Float, color: Color, seed: Float, alpha: Float = 1f) {
+    val path = frame.facetPath
+    path.reset()
+    val steps = 28
+    for (s in 0..steps) {
+      val fx = s.toFloat() / steps
+      val n = sin(fx * 5.1f + seed) * 0.45f + sin(fx * 11.7f + seed * 2.3f) * 0.30f +
+        sin(fx * 23.9f + seed * 4.1f) * 0.25f
+      val x = fx * size.width
+      val y = baseY - (0.5f + 0.5f * n) * amp
+      if (s == 0) path.moveTo(x, y) else path.lineTo(x, y)
     }
+    path.lineTo(size.width, size.height)
+    path.lineTo(0f, size.height)
     path.close()
     drawPath(path, color.copy(alpha = alpha))
   }
-  fun flameShape(cx: Float, cy: Float, s: Float, color: Color, lean: Float) {
-    val path = Path().apply {
-      moveTo(cx, cy - s * 1.8f)
-      cubicTo(cx + s * (0.95f + lean), cy - s * 0.5f, cx + s * 0.85f, cy + s * 0.8f, cx, cy + s)
-      cubicTo(cx - s * 0.85f, cy + s * 0.8f, cx - s * 0.75f, cy - s * 0.4f, cx, cy - s * 1.8f)
-      close()
-    }
-    drawPath(path, color.copy(alpha = 0.88f))
-    drawCircle(Color.White.copy(alpha = 0.9f), s * 0.30f, Offset(cx, cy + s * 0.35f))
-  }
-  fun heartShape(cx: Float, cy: Float, s: Float, color: Color, alpha: Float = 1f) {
-    val path = Path().apply {
-      moveTo(cx, cy + s * 0.9f)
-      cubicTo(cx - s * 1.6f, cy - s * 0.1f, cx - s * 0.8f, cy - s * 1.35f, cx, cy - s * 0.5f)
-      cubicTo(cx + s * 0.8f, cy - s * 1.35f, cx + s * 1.6f, cy - s * 0.1f, cx, cy + s * 0.9f)
-      close()
-    }
-    drawPath(path, color.copy(alpha = alpha))
-  }
 
-  // v14 hand reaction, shared finish over every themed scene: the finger
-  // leaves a glowing comet trail whose width rides drag velocity, tap
-  // ripples expand as double rings with spark ticks, and holding charges
-  // a rotating dashed ring around the fingertip (spin follows circular
-  // dragging). Drawn last so the hand always reads on top.
-  fun drawHandAura() {
-    val t = touch ?: return
-    // Comet trail (oldest -> newest), tapering and fading.
-    var prevX = -1f; var prevY = -1f
-    for (i in 0 until VisualizerTouch.TRAIL_COUNT) {
-      val age = t.trail[i * 3 + 2]
-      if (age >= VisualizerTouch.TRAIL_LIFE) { prevX = -1f; continue }
-      val px = t.trail[i * 3] * size.width
-      val py = t.trail[i * 3 + 1] * size.height
-      val fade = 1f - age / VisualizerTouch.TRAIL_LIFE
-      val segDx = px - prevX; val segDy = py - prevY
-      if (prevX >= 0f && segDx * segDx + segDy * segDy < size.width * size.width * 0.04f) {
-        val speed = sqrt(t.velocityX * t.velocityX + t.velocityY * t.velocityY)
-        drawLine(
-          frame.colorAt(t.trail[i * 3]).copy(alpha = 0.55f * fade),
-          Offset(prevX, prevY), Offset(px, py),
-          minDim * (0.010f + 0.030f * fade) * (1f + speed * 0.35f), StrokeCap.Round,
-        )
-        drawLine(
-          Color.White.copy(alpha = 0.75f * fade),
-          Offset(prevX, prevY), Offset(px, py),
-          minDim * 0.006f * fade + 1f, StrokeCap.Round,
-        )
-      }
-      prevX = px; prevY = py
-    }
-    // Tap ripples: expanding double ring + 8 spark ticks.
-    for (i in 0 until VisualizerTouch.RIPPLE_COUNT) {
-      val age = t.ripples[i * 4 + 2]
-      if (age >= VisualizerTouch.RIPPLE_LIFE) continue
-      val progress = age / VisualizerTouch.RIPPLE_LIFE
-      val cx = t.ripples[i * 4] * size.width
-      val cy = t.ripples[i * 4 + 1] * size.height
-      val power = t.ripples[i * 4 + 3]
-      val radius = minDim * (0.04f + 0.42f * progress) * (0.6f + 0.6f * power)
-      val alpha = (1f - progress) * 0.9f
-      drawCircle(frame.color(1).copy(alpha = alpha), radius, Offset(cx, cy),
-        style = Stroke(minDim * 0.010f * (1f - progress) + 1f))
-      drawCircle(Color.White.copy(alpha = alpha * 0.8f), radius * 0.72f, Offset(cx, cy),
-        style = Stroke(minDim * 0.005f + 1f))
-      repeat(8) { k ->
-        val angle = k * TAU / 8 + t.spinAngle
-        drawLine(
-          frame.colorAt(k / 8f).copy(alpha = alpha),
-          Offset(cx + cos(angle) * radius * 1.02f, cy + sin(angle) * radius * 1.02f),
-          Offset(cx + cos(angle) * radius * (1.14f + 0.10f * power), cy + sin(angle) * radius * (1.14f + 0.10f * power)),
-          minDim * 0.008f, StrokeCap.Round,
-        )
-      }
-    }
-    if (touchStrength > 0.02f) {
-      // Fingertip core + charge ring: dashed arcs rotating with spin,
-      // swelling with beat so hand and music visibly meet.
-      val chargeR = minDim * (0.055f + 0.045f * touchStrength + 0.030f * frame.beat)
-      glowDot(touchX, touchY, minDim * 0.020f * touchStrength + minDim * 0.008f, Color.White)
-      repeat(12) { k ->
-        val a0 = t.spinAngle + frame.time * 1.8f + k * TAU / 12
-        val a1 = a0 + TAU / 12 * 0.55f
-        drawLine(
-          frame.colorAt(k / 12f).copy(alpha = 0.9f * touchStrength),
-          Offset(touchX + cos(a0) * chargeR, touchY + sin(a0) * chargeR),
-          Offset(touchX + cos(a1) * chargeR, touchY + sin(a1) * chargeR),
-          minDim * 0.009f, StrokeCap.Round,
-        )
-      }
-      drawCircle(frame.color(1).copy(alpha = 0.35f * touchStrength), chargeR * 1.7f,
-        Offset(touchX, touchY), style = Stroke(minDim * 0.005f))
-    }
+  /** Expanding shock ring from the last beat/tap, eased and fading. */
+  fun shockRing(x: Float, y: Float, maxRadius: Float, color: Color) {
+    val age = pool.shockAge
+    if (age > 0.9f) return
+    val progress = (age / 0.9f).coerceIn(0f, 1f)
+    val eased = 1f - (1f - progress) * (1f - progress)
+    drawCircle(
+      color.copy(alpha = (1f - progress) * 0.55f * pool.shockPower),
+      maxRadius * eased,
+      Offset(x, y),
+      style = Stroke(minDim * 0.006f * (1f - progress) + 1f),
+    )
   }
 
   when (style) {
-    // ── Hacker ────────────────────────────────────────────────────────
+    // ── Monsoon Rain ──────────────────────────────────────────────────
     AudioVisualizerStyle.HackerCodeRain -> {
-      val cols = if (frame.lowEnd) 18 else 28
-      for (c in 0 until cols) {
-        val fraction = c.toFloat() / (cols - 1)
-        val x = size.width * fraction
-        val speed = 0.10f + 0.30f * band(fraction) * energy
-        val head = ((frame.time * speed + abs(sin(c * 12.9898f))) % 1.25f) * size.height
-        val rows = 13
-        for (r in 0 until rows) {
-          val y = head - r * minDim * 0.038f
-          if (y < -minDim * 0.05f || y > size.height) continue
-          val fade = 1f - r.toFloat() / rows
-          val nearTouch = touchStrength * exp(-abs(x - touchX) / (minDim * 0.22f))
-          val w = minDim * (0.012f + 0.010f * fade) * (1f + nearTouch)
-          drawRoundRect(
-            if (r == 0) Color.White else frame.colorAt(fraction),
-            Offset(x - w / 2, y), Size(w, minDim * 0.030f),
-            CornerRadius(w * 0.4f), alpha = (0.15f + 0.85f * fade) * (0.45f + 0.55f * energy.coerceAtMost(1.4f) / 1.4f),
+      sky(mix(Color(0xFF16202E), 0, 0.18f), mix(Color(0xFF2C3E50), 1, 0.18f))
+      ridge(size.height * 0.78f, minDim * 0.16f, Color(0xFF101A26), seed = 1.7f, alpha = 0.85f)
+      val waterY = size.height * 0.86f
+      drawRect(
+        brush = Brush.verticalGradient(
+          listOf(mix(Color(0xFF33506B), 1, 0.30f), Color(0xFF0D1622)),
+          startY = waterY, endY = size.height,
+        ),
+        topLeft = Offset(0f, waterY),
+        size = Size(size.width, size.height - waterY),
+      )
+      // Moon glow behind cloud, brightening with the level.
+      glow(size.width * 0.78f, size.height * 0.16f, minDim * 0.34f,
+        Color(0xFFBFD6E8), 0.35f + 0.45f * frame.level)
+      drawCircle(Color(0xFFE8F1F8).copy(alpha = 0.85f), minDim * 0.045f,
+        Offset(size.width * 0.78f, size.height * 0.16f))
+      // Splash ripples where drops actually landed (pool ring buffer).
+      for (r in 0 until 4) {
+        val age = pool.ripples[r * 4 + 2]
+        if (age > 0.8f) continue
+        val progress = age / 0.8f
+        val rx = center.x + pool.ripples[r * 4] * minDim
+        val rr = minDim * (0.02f + 0.10f * progress) * pool.ripples[r * 4 + 3]
+        drawOval(
+          Color(0xFFCFE4F2).copy(alpha = (1f - progress) * 0.65f),
+          topLeft = Offset(rx - rr, waterY + minDim * 0.012f - rr * 0.22f),
+          size = Size(rr * 2f, rr * 0.44f),
+          style = Stroke(1.4f),
+        )
+      }
+      // Rain streaks in depth passes: far = short/faint, near = long/bright.
+      val slant = pool.windX * 0.35f + touchStrength * (touch?.velocityX ?: 0f) * 0.05f
+      for (pass in 0..2) {
+        for (i in 0 until cap) {
+          if (bucket(i) != pass) continue
+          val d = depthOf(i)
+          val len = minDim * (0.025f + 0.075f * d) * (0.7f + 0.5f * energy)
+          val x = px(i)
+          val y = py(i)
+          drawLine(
+            mix(Color(0xFFB9D2E6), 1, 0.35f).copy(alpha = 0.14f + 0.55f * d),
+            Offset(x - slant * len, y - len),
+            Offset(x, y),
+            strokeWidth = 0.8f + 1.8f * d,
+            cap = StrokeCap.Round,
           )
         }
       }
+      // Mist band hugging the water.
+      glow(center.x, waterY, size.width * 0.55f, Color(0xFF9FB8CC), 0.16f + 0.10f * frame.level)
     }
+
+    // ── Solar Corona ──────────────────────────────────────────────────
     AudioVisualizerStyle.HackerGlitchCore -> {
-      val coreR = minDim * (0.16f + 0.10f * frame.bass + 0.10f * frame.beat)
-      for (layer in 0..2) {
-        val offset = (layer - 1) * minDim * (0.008f + 0.030f * frame.beat + 0.02f * touchStrength)
-        val color = listOf(Color(0xFFFF2E63), frame.color(1), Color(0xFF00E5FF))[layer]
-        drawCircle(color.copy(alpha = 0.55f), coreR, Offset(center.x + offset, center.y - offset * 0.6f), style = Stroke(minDim * 0.018f))
+      sky(Color(0xFF070408), mix(Color(0xFF1D0E12), 0, 0.30f))
+      val sunR = minDim * (0.20f + 0.035f * frame.bass + 0.045f * frame.beat)
+      val corona = mix(Color(0xFFFF9A3C), 1, 0.22f)
+      glow(center.x, center.y, sunR * 3.1f, corona, 0.55f + 0.65f * frame.beat + 0.3f * frame.level)
+      // Corona streamers: length rides the spectrum, slowly rotating.
+      val rays = if (frame.lowEnd) 36 else 56
+      for (r in 0 until rays) {
+        val fraction = r.toFloat() / rays
+        val angle = fraction * TAU + time * 0.03f + (touch?.spinAngle ?: 0f) * 0.25f
+        val reach = sunR * (1.25f + 1.15f * frame.bandAt(fraction) * energy.coerceAtMost(1.6f) / 1.6f +
+          0.35f * hash(r * 3.1f))
+        drawLine(
+          corona.copy(alpha = 0.10f + 0.30f * frame.bandAt(fraction)),
+          Offset(center.x + cos(angle) * sunR * 0.98f, center.y + sin(angle) * sunR * 0.98f),
+          Offset(center.x + cos(angle) * reach, center.y + sin(angle) * reach),
+          strokeWidth = minDim * 0.010f,
+          cap = StrokeCap.Round,
+        )
       }
-      glowDot(center.x, center.y, coreR * 0.42f, frame.color(0))
-      val slices = 14
-      for (i in 0 until slices) {
-        val fraction = i.toFloat() / slices
-        val y = size.height * fraction
-        val jitter = sin(i * 12.9898f + frame.time * (2f + 6f * frame.beat)) * minDim * (0.01f + 0.05f * band(fraction) * energy)
-        val len = size.width * (0.18f + 0.55f * band(fraction))
-        drawLine(frame.colorAt(fraction).copy(alpha = 0.75f), Offset(center.x - len / 2 + jitter, y), Offset(center.x + len / 2 + jitter, y), minDim * 0.010f, StrokeCap.Round)
+      // Prominence loops arcing off the limb, swelling on the beat.
+      for (p in 0 until 5) {
+        val start = hash(p * 7.7f) * TAU + time * 0.05f * if (p % 2 == 0) 1f else -1f
+        val loopR = sunR * (1.08f + 0.30f * frame.bandAt(p / 5f) + 0.22f * frame.beat)
+        drawArc(
+          mix(Color(0xFFFF5E3A), 0, 0.25f).copy(alpha = 0.55f + 0.35f * frame.beat),
+          startAngle = start * 57.2958f,
+          sweepAngle = 52f + 40f * hash(p * 3.3f),
+          useCenter = false,
+          topLeft = Offset(center.x - loopR, center.y - loopR),
+          size = Size(loopR * 2f, loopR * 2f),
+          style = Stroke(minDim * 0.008f, cap = StrokeCap.Round),
+        )
       }
-      if (touchStrength > 0.02f) glowDot(touchX, touchY, minDim * 0.03f * touchStrength, Color.White)
+      // The disc itself: hot core to burning limb in one radial gradient.
+      drawCircle(
+        brush = Brush.radialGradient(
+          colors = listOf(
+            Color.White,
+            mix(Color(0xFFFFD98A), 1, 0.18f),
+            mix(Color(0xFFFF8A2A), 0, 0.20f),
+            mix(Color(0xFFE84E12), 0, 0.22f),
+          ),
+          center = center,
+          radius = sunR,
+        ),
+        radius = sunR,
+        center = center,
+      )
+      // Plasma motes orbiting in the corona (pool physics).
+      for (pass in 0..2) {
+        for (i in 0 until cap) {
+          if (bucket(i) != pass) continue
+          val d = depthOf(i)
+          if (i % 2 == 0) {
+            glow(px(i), py(i), minDim * (0.012f + 0.030f * d),
+              mix(Color(0xFFFFB35C), 1, 0.30f), (0.25f + 0.55f * d) * (0.6f + 0.6f * frame.level))
+          } else {
+            drawCircle(mix(Color(0xFFFFB35C), 1, 0.30f).copy(alpha = 0.25f + 0.5f * d),
+              minDim * (0.004f + 0.008f * d), Offset(px(i), py(i)))
+          }
+        }
+      }
+      // Anamorphic lens flare through the disc, ghosts toward the finger.
+      val flareAlpha = 0.20f + 0.45f * frame.beat + 0.20f * frame.level
+      drawLine(Color(0xFFFFE2B0).copy(alpha = flareAlpha * 0.5f),
+        Offset(0f, center.y), Offset(size.width, center.y), minDim * 0.006f, StrokeCap.Round)
+      drawLine(Color.White.copy(alpha = flareAlpha),
+        Offset(center.x - sunR * 2.4f, center.y), Offset(center.x + sunR * 2.4f, center.y),
+        minDim * 0.003f, StrokeCap.Round)
+      if (touchStrength > 0.02f) {
+        glow(touchX, touchY, minDim * 0.16f, corona, 0.7f * touchStrength)
+      }
+      shockRing(center.x, center.y, minDim * 0.62f, corona)
     }
+
+    // ── Lightning Storm ───────────────────────────────────────────────
     AudioVisualizerStyle.HackerFirewall -> {
-      val cols = if (frame.lowEnd) 8 else 12
-      val rows = 9
-      val cellW = size.width / cols
-      val cellH = size.height / rows
-      for (row in 0 until rows) {
-        for (col in 0 until cols) {
-          val fraction = col.toFloat() / (cols - 1)
-          val waveFront = ((frame.time * 0.16f * energy + row * 0.07f) % 1.3f)
-          val lit = fraction < waveFront && band(fraction) > 0.18f
-          val nearTouch = touchStrength * exp(-((col * cellW - touchX) * (col * cellW - touchX) + (row * cellH - touchY) * (row * cellH - touchY)) / (minDim * minDim * 0.08f))
-          val alpha = if (lit) 0.35f + 0.6f * band(fraction) else 0.10f
-          drawRoundRect(
-            frame.colorAt(fraction),
-            Offset(col * cellW + cellW * 0.08f, row * cellH + cellH * 0.14f),
-            Size(cellW * 0.84f, cellH * 0.72f),
-            CornerRadius(minDim * 0.012f),
-            alpha = (alpha + nearTouch).coerceAtMost(1f),
-            style = if (lit || nearTouch > 0.25f) Stroke(minDim * 0.006f) else Stroke(minDim * 0.003f),
-          )
-          if (lit && (row + col) % 3 == 0) {
-            glowDot(col * cellW + cellW / 2, row * cellH + cellH / 2, minDim * 0.012f * energy, frame.colorAt(fraction), 0.9f)
+      sky(Color(0xFF0A0F18), mix(Color(0xFF1B2636), 0, 0.22f))
+      // Cloud deck: soft dark masses drifting, lit from inside on a strike.
+      val flash = if (pool.shockAge < 0.5f) (1f - pool.shockAge / 0.5f) * pool.shockPower else 0f
+      val clouds = if (frame.lowEnd) 9 else 14
+      for (c in 0 until clouds) {
+        val cx = ((hash(c * 5.3f) + time * 0.008f * (0.5f + hash(c * 2.1f))) % 1.2f - 0.1f) * size.width
+        val cy = size.height * (0.04f + 0.20f * hash(c * 9.1f))
+        val cr = minDim * (0.16f + 0.20f * hash(c * 4.7f))
+        val lit = lerp(Color(0xFF232F42), Color(0xFF8FA8C8), flash * 0.75f)
+        glow(cx, cy, cr, lit, 0.85f)
+        drawOval(lit.copy(alpha = 0.55f), topLeft = Offset(cx - cr * 0.8f, cy - cr * 0.34f),
+          size = Size(cr * 1.6f, cr * 0.68f))
+      }
+      ridge(size.height * 0.88f, minDim * 0.14f, Color(0xFF0B1220), seed = 4.2f)
+      // Faint rain under the storm (pool).
+      for (i in 0 until cap) {
+        val d = depthOf(i)
+        val len = minDim * (0.02f + 0.05f * d)
+        drawLine(Color(0xFFA9C2DC).copy(alpha = 0.08f + 0.30f * d),
+          Offset(px(i) - len * 0.25f, py(i) - len), Offset(px(i), py(i)),
+          strokeWidth = 0.8f + 1.2f * d, cap = StrokeCap.Round)
+      }
+      // The bolt: jagged main channel + branches, regenerated per strike
+      // (pool.boltSeed), flickering as it decays. Beat and tap both strike.
+      if (flash > 0.02f || frame.beat > 0.55f) {
+        val boltTopX = center.x + pool.boltX * minDim
+        val boltAlpha = (flash.coerceAtLeast(frame.beat * 0.7f) *
+          (0.72f + 0.28f * sin(time * 80f))).coerceIn(0f, 1f)
+        val segments = 13
+        var prevX = boltTopX
+        var prevY = size.height * 0.14f
+        val boltColor = mix(Color(0xFFCFE6FF), 1, 0.20f)
+        for (s in 1..segments) {
+          val fy = s.toFloat() / segments
+          val nx = boltTopX + (hash(pool.boltSeed * 31f + s * 7.3f) - 0.5f) * minDim * 0.20f *
+            sin(fy * PI.toFloat())
+          val ny = size.height * (0.14f + 0.70f * fy)
+          glow(prevX, prevY, minDim * 0.10f, boltColor, boltAlpha * 0.8f)
+          drawLine(boltColor.copy(alpha = boltAlpha * 0.55f), Offset(prevX, prevY), Offset(nx, ny),
+            minDim * 0.016f, StrokeCap.Round)
+          drawLine(Color.White.copy(alpha = boltAlpha), Offset(prevX, prevY), Offset(nx, ny),
+            minDim * 0.005f, StrokeCap.Round)
+          if (s % 4 == 2) { // branch fork
+            val dir = if (hash(pool.boltSeed + s) > 0.5f) 1f else -1f
+            var bx = nx
+            var by = ny
+            for (b in 1..4) {
+              val nbx = bx + dir * minDim * (0.03f + 0.05f * hash(pool.boltSeed * 13f + s * 3f + b))
+              val nby = by + minDim * 0.045f
+              drawLine(boltColor.copy(alpha = boltAlpha * (0.75f - b * 0.16f)),
+                Offset(bx, by), Offset(nbx, nby), minDim * 0.004f, StrokeCap.Round)
+              bx = nbx
+              by = nby
+            }
+          }
+          prevX = nx
+          prevY = ny
+        }
+        glow(prevX, prevY, minDim * 0.30f, boltColor, boltAlpha)
+        // Whole-scene flash wash, strongest at the strike instant.
+        drawRect(Color(0xFFDCECFF).copy(alpha = flash * 0.16f))
+      }
+    }
+
+    // ── Ocean Swell ───────────────────────────────────────────────────
+    AudioVisualizerStyle.HackerBinaryStorm -> {
+      sky(mix(Color(0xFF1A2E4A), 0, 0.20f), mix(Color(0xFF7A5A7E), 2, 0.30f))
+      val sunX = size.width * 0.5f + pool.steerX * minDim * 0.4f
+      val sunY = size.height * 0.34f
+      glow(sunX, sunY, minDim * 0.42f, mix(Color(0xFFFFB37A), 1, 0.25f),
+        0.55f + 0.5f * frame.beat + 0.25f * frame.level)
+      drawCircle(mix(Color(0xFFFFD9A8), 1, 0.15f), minDim * (0.055f + 0.012f * frame.beat),
+        Offset(sunX, sunY))
+      // Four wave layers, far to near: darker, taller, faster in front.
+      val layers = 4
+      for (layer in 0 until layers) {
+        val depthF = layer.toFloat() / (layers - 1)
+        val baseY = size.height * (0.42f + 0.15f * layer)
+        val amp = minDim * (0.018f + 0.045f * depthF) *
+          (0.55f + 0.75f * frame.level + 0.85f * frame.beat)
+        val speed = time * (0.7f + 0.8f * depthF) * (0.6f + 0.7f * energy)
+        val path = frame.ribbonPath
+        path.reset()
+        val steps = 40
+        for (s in 0..steps) {
+          val fx = s.toFloat() / steps
+          val bandLift = frame.bandAt(fx) * minDim * 0.03f * depthF
+          val fingerLift = frame.touchColumnBoost(fx, 0.13f) * minDim * 0.07f * depthF
+          val y = baseY + sin(fx * 9f - speed + layer * 1.7f) * amp +
+            sin(fx * 23f - speed * 1.7f) * amp * 0.35f - bandLift - fingerLift
+          if (s == 0) path.moveTo(0f, y) else path.lineTo(fx * size.width, y)
+        }
+        path.lineTo(size.width, size.height)
+        path.lineTo(0f, size.height)
+        path.close()
+        val waveColor = lerp(mix(Color(0xFF2E5F7A), 1, 0.30f), Color(0xFF0A2438), depthF)
+        drawPath(path, waveColor.copy(alpha = 0.72f + 0.28f * depthF))
+        // Foam crest: bright broken line riding the same curve.
+        if (layer >= layers - 2) {
+          for (s in 0..steps) {
+            val fx = s.toFloat() / steps
+            if (hash(s * 3.7f + layer * 19f + (time * 2f).toInt()) < 0.35f) continue
+            val y = baseY + sin(fx * 9f - speed + layer * 1.7f) * amp +
+              sin(fx * 23f - speed * 1.7f) * amp * 0.35f -
+              frame.bandAt(fx) * minDim * 0.03f * depthF -
+              frame.touchColumnBoost(fx, 0.13f) * minDim * 0.07f * depthF
+            drawCircle(Color(0xFFEAF6FA).copy(alpha = 0.25f + 0.5f * depthF * frame.level + 0.3f * frame.beat),
+              minDim * (0.004f + 0.007f * hash(s * 9.1f)), Offset(fx * size.width, y))
+          }
+        }
+      }
+      // Sun glitter path on the water.
+      for (g in 0 until 26) {
+        val gy = size.height * (0.46f + 0.50f * hash(g * 6.3f))
+        val spread = minDim * (0.03f + 0.16f * (gy / size.height))
+        val gx = sunX + (hash(g * 11.7f + (time * 3f).toInt() * 0.37f) - 0.5f) * 2f * spread
+        drawLine(mix(Color(0xFFFFC98F), 1, 0.25f).copy(alpha = 0.20f + 0.45f * frame.level),
+          Offset(gx - minDim * 0.02f, gy), Offset(gx + minDim * 0.02f, gy),
+          1.6f, StrokeCap.Round)
+      }
+      // Spray thrown off the crests (pool arcs under gravity).
+      for (pass in 0..2) {
+        for (i in 0 until cap) {
+          if (bucket(i) != pass) continue
+          val d = depthOf(i)
+          drawCircle(Color(0xFFEAF6FA).copy(alpha = 0.15f + 0.55f * d),
+            minDim * (0.003f + 0.008f * d), Offset(px(i), py(i)))
+        }
+      }
+      shockRing(touchX, size.height * 0.72f, minDim * 0.5f, Color(0xFFCFEAF2))
+    }
+
+    // ── Firefly Forest ────────────────────────────────────────────────
+    AudioVisualizerStyle.HackerNeuralNet -> {
+      sky(Color(0xFF04140F), mix(Color(0xFF0B2A20), 0, 0.30f))
+      // Distant canopy + near trunks framing the clearing.
+      ridge(size.height * 0.72f, minDim * 0.30f, Color(0xFF06231A), seed = 8.4f, alpha = 0.9f)
+      for (side in 0..1) {
+        val trunkX = if (side == 0) size.width * 0.06f else size.width * 0.94f
+        drawLine(Color(0xFF03100B), Offset(trunkX, size.height),
+          Offset(trunkX + (if (side == 0) 1f else -1f) * minDim * 0.05f, size.height * 0.18f),
+          minDim * 0.055f, StrokeCap.Round)
+        for (c in 0 until 5) {
+          val cx = trunkX + (hash(side * 31f + c * 7f) - 0.5f) * minDim * 0.34f
+          val cy = size.height * (0.06f + 0.16f * hash(side * 17f + c * 3f))
+          glow(cx, cy, minDim * (0.14f + 0.10f * hash(c * 5f)), Color(0xFF0A3524), 0.9f)
+        }
+      }
+      // Grass blades swaying at the bottom.
+      val blades = if (frame.lowEnd) 36 else 60
+      for (b in 0 until blades) {
+        val fx = hash(b * 4.3f)
+        val bx = fx * size.width
+        val sway = sin(time * (1.1f + frame.level) + b * 1.3f) * minDim * 0.016f +
+          pool.windX * minDim * 0.05f
+        val bh = minDim * (0.05f + 0.09f * hash(b * 8.9f))
+        drawLine(Color(0xFF0D3B28).copy(alpha = 0.9f), Offset(bx, size.height),
+          Offset(bx + sway, size.height - bh), 2f, StrokeCap.Round)
+      }
+      // Fireflies: blink pulses that sync up and flare on the beat.
+      val firefly = mix(Color(0xFFD8F78A), 1, 0.22f)
+      for (pass in 0..2) {
+        for (i in 0 until cap) {
+          if (bucket(i) != pass) continue
+          val d = depthOf(i)
+          val blinkRaw = sin(time * (1.6f + 2.2f * frame.level) + pool.seed[i] * TAU +
+            frame.beat * 2.2f)
+          val blink = (blinkRaw.coerceAtLeast(0f)).let { it * it * it }
+          val alpha = (0.08f + 0.92f * blink) * (0.35f + 0.65f * d) *
+            (0.55f + 0.65f * energy.coerceAtMost(1.5f) / 1.5f)
+          if (blink > 0.04f) {
+            glow(px(i), py(i), minDim * (0.016f + 0.05f * d) * (0.7f + 0.7f * blink),
+              firefly, alpha)
+          }
+          drawCircle(Color(0xFFF6FFD8).copy(alpha = alpha.coerceAtMost(1f)),
+            minDim * (0.003f + 0.006f * d), Offset(px(i), py(i)))
+        }
+      }
+      if (touchStrength > 0.02f) glow(touchX, touchY, minDim * 0.20f, firefly, 0.5f * touchStrength)
+    }
+
+    // ── Campfire Flames ───────────────────────────────────────────────
+    AudioVisualizerStyle.AnimeSpiritFlame -> {
+      sky(Color(0xFF060A18), mix(Color(0xFF141126), 2, 0.30f))
+      // Faint stars.
+      for (s in 0 until 40) {
+        val tw = 0.25f + 0.55f * abs(sin(time * 1.4f + s * 2.7f))
+        drawCircle(Color.White.copy(alpha = tw * 0.6f), 1.3f,
+          Offset(hash(s * 3.9f) * size.width, hash(s * 7.1f) * size.height * 0.55f))
+      }
+      ridge(size.height * 0.86f, minDim * 0.18f, Color(0xFF0A0E1E), seed = 2.9f)
+      val baseY = size.height * 0.84f
+      val fireX = center.x + pool.windX * minDim * 0.06f
+      // Heat glow pooling on the ground, breathing with bass/beat.
+      glow(fireX, baseY, minDim * (0.52f + 0.16f * frame.beat),
+        mix(Color(0xFFFF7A26), 0, 0.20f), 0.55f + 0.45f * frame.level + 0.5f * frame.beat)
+      // Flame body: pool particles born at the logs, rising, shrinking and
+      // cooling white -> yellow -> orange -> red as they age. Embers (every
+      // 5th) fly higher; smoke (every 7th) drifts grey above.
+      for (pass in 0..2) {
+        for (i in 0 until cap) {
+          if (bucket(i) != pass) continue
+          val lifeFrac = (pool.life[i] / pool.maxLife[i]).coerceIn(0f, 1f)
+          val ageFrac = 1f - lifeFrac
+          val d = depthOf(i)
+          when {
+            i % 7 == 0 -> glow(px(i), py(i), minDim * (0.05f + 0.09f * ageFrac),
+              Color(0xFF8A8FA3), 0.16f * lifeFrac)
+            i % 5 == 0 -> {
+              glow(px(i), py(i), minDim * 0.02f, Color(0xFFFFB35C), 0.8f * lifeFrac)
+              drawCircle(Color(0xFFFFE6B0).copy(alpha = lifeFrac),
+                minDim * 0.004f * (0.5f + d), Offset(px(i), py(i)))
+            }
+            else -> {
+              val w = minDim * (0.016f + 0.045f * lifeFrac) * (0.55f + 0.65f * d) *
+                (0.8f + 0.45f * frame.bass + 0.35f * frame.beat)
+              val h = w * (2.1f + 1.3f * lifeFrac)
+              val flameColor = when {
+                ageFrac < 0.22f -> lerp(Color.White, Color(0xFFFFD94A), ageFrac / 0.22f)
+                ageFrac < 0.55f -> lerp(Color(0xFFFFD94A), Color(0xFFFF7A1E), (ageFrac - 0.22f) / 0.33f)
+                else -> lerp(Color(0xFFFF7A1E), Color(0xFFB81E08), (ageFrac - 0.55f) / 0.45f)
+              }
+              drawOval(
+                mix(flameColor, 1, 0.12f).copy(alpha = (0.16f + 0.50f * lifeFrac) * (0.5f + 0.5f * d)),
+                topLeft = Offset(px(i) - w, py(i) - h),
+                size = Size(w * 2f, h * 2f),
+              )
+            }
+          }
+        }
+      }
+      // Logs + stone ring in front of the flame base.
+      for (log in 0 until 3) {
+        val angle = -0.5f + log * 0.5f
+        val lx = fireX + sin(angle) * minDim * 0.10f
+        drawLine(Color(0xFF3A2415), Offset(lx - minDim * 0.13f, baseY + minDim * 0.015f),
+          Offset(lx + minDim * 0.13f, baseY - minDim * 0.01f - abs(angle) * minDim * 0.02f),
+          minDim * 0.030f, StrokeCap.Round)
+        drawCircle(Color(0xFF6B4A2E), minDim * 0.016f,
+          Offset(lx + minDim * 0.13f, baseY - minDim * 0.01f - abs(angle) * minDim * 0.02f))
+      }
+      for (stone in 0 until 9) {
+        val fx = stone / 8f - 0.5f
+        drawOval(Color(0xFF2A2E3A), topLeft = Offset(
+          fireX + fx * minDim * 0.62f - minDim * 0.035f,
+          baseY + minDim * (0.028f + 0.02f * abs(fx))),
+          size = Size(minDim * 0.07f, minDim * 0.045f))
+      }
+      shockRing(fireX, baseY - minDim * 0.1f, minDim * 0.55f, Color(0xFFFF9A3C))
+    }
+
+    // ── Meteor Shower ─────────────────────────────────────────────────
+    AudioVisualizerStyle.AnimeStarlightIdol -> {
+      sky(Color(0xFF030712), mix(Color(0xFF0D1830), 0, 0.28f))
+      // Milky-way band: soft dust clouds along a diagonal.
+      for (m in 0 until 16) {
+        val fx = m / 15f
+        val mx = size.width * (0.08f + 0.84f * fx)
+        val my = size.height * (0.78f - 0.62f * fx) + sin(fx * 9f) * minDim * 0.03f
+        glow(mx, my, minDim * (0.13f + 0.10f * hash(m * 4.1f)),
+          mix(Color(0xFF8FA8D8), 1, 0.35f), 0.30f + 0.20f * frame.level)
+      }
+      ridge(size.height * 0.92f, minDim * 0.20f, Color(0xFF050A16), seed = 6.1f)
+      // Stars (pool, home-anchored, parallax with the finger) + meteors
+      // (every 9th particle) streaking diagonally with fading tails.
+      val parallaxX = touchStrength * (touchX - center.x) * 0.05f
+      val parallaxY = touchStrength * (touchY - center.y) * 0.05f
+      for (pass in 0..2) {
+        for (i in 0 until cap) {
+          if (bucket(i) != pass) continue
+          val d = depthOf(i)
+          if (i % 9 == 0) {
+            val tail = minDim * (0.10f + 0.16f * d) * (0.7f + 0.6f * frame.beat)
+            val dirX = 0.82f
+            val dirY = 0.57f
+            for (seg in 0 until 4) {
+              val f0 = seg / 4f
+              val f1 = (seg + 1) / 4f
+              drawLine(
+                mix(Color(0xFFCFE4FF), 1, 0.25f).copy(alpha = (1f - f0) * (0.35f + 0.6f * d)),
+                Offset(px(i) - dirX * tail * f0, py(i) - dirY * tail * f0),
+                Offset(px(i) - dirX * tail * f1, py(i) - dirY * tail * f1),
+                strokeWidth = (1f + 2.4f * d) * (1f - f0 * 0.7f),
+                cap = StrokeCap.Round,
+              )
+            }
+            glow(px(i), py(i), minDim * 0.05f, Color(0xFFDCECFF), 0.9f)
+            drawCircle(Color.White, minDim * 0.006f * (0.6f + d), Offset(px(i), py(i)))
+          } else {
+            val tw = 0.35f + 0.65f * abs(sin(time * (1.2f + d) + pool.seed[i] * TAU))
+            val sx = px(i) + parallaxX * d
+            val sy = py(i) + parallaxY * d
+            drawCircle(Color.White.copy(alpha = tw * (0.25f + 0.75f * d)),
+              minDim * (0.002f + 0.005f * d) * (1f + 0.5f * frame.treble), Offset(sx, sy))
+            if (d > 0.82f) { // diffraction sparkle on the brightest stars
+              val sp = minDim * 0.018f * tw
+              drawLine(Color.White.copy(alpha = tw * 0.5f), Offset(sx - sp, sy), Offset(sx + sp, sy), 1.2f)
+              drawLine(Color.White.copy(alpha = tw * 0.5f), Offset(sx, sy - sp), Offset(sx, sy + sp), 1.2f)
+            }
           }
         }
       }
     }
+
+    // ── Black Hole ────────────────────────────────────────────────────
+    AudioVisualizerStyle.AnimeMechaCore -> {
+      sky(Color(0xFF020208), mix(Color(0xFF0E0A1E), 2, 0.30f))
+      for (s in 0 until 46) {
+        drawCircle(Color.White.copy(alpha = 0.18f + 0.4f * hash(s * 6.7f)), 1.2f,
+          Offset(hash(s * 2.9f) * size.width, hash(s * 8.3f) * size.height))
+      }
+      val discR = minDim * (0.17f + 0.02f * frame.bass + 0.03f * frame.beat)
+      val hot = mix(Color(0xFFFFC46B), 1, 0.20f)
+      glow(center.x, center.y, discR * 3.4f, mix(Color(0xFFFF7A26), 0, 0.22f),
+        0.45f + 0.55f * frame.beat + 0.3f * frame.level)
+      // Relativistic jets along the spin axis, flaring on the beat.
+      for (dir in listOf(-1f, 1f)) {
+        val jetLen = minDim * (0.30f + 0.22f * frame.beat + 0.12f * frame.level)
+        drawLine(mix(Color(0xFF9AD4FF), 1, 0.30f).copy(alpha = 0.10f + 0.30f * frame.beat),
+          Offset(center.x, center.y + dir * discR * 0.6f),
+          Offset(center.x, center.y + dir * (discR + jetLen)),
+          minDim * 0.020f, StrokeCap.Round)
+        drawLine(Color.White.copy(alpha = 0.15f + 0.45f * frame.beat),
+          Offset(center.x, center.y + dir * discR * 0.6f),
+          Offset(center.x, center.y + dir * (discR + jetLen * 0.8f)),
+          minDim * 0.005f, StrokeCap.Round)
+      }
+      // Accretion disc particles: back half, then shadow, then front half.
+      // Colour cools with orbital radius; streaks follow the tangent.
+      fun discParticle(i: Int) {
+        val radiusFrac = ((pool.homeY[i] - 0.16f) / 0.36f).coerceIn(0f, 1f)
+        val color = when {
+          radiusFrac < 0.3f -> lerp(Color.White, hot, radiusFrac / 0.3f)
+          radiusFrac < 0.7f -> lerp(hot, Color(0xFFFF6A1E), (radiusFrac - 0.3f) / 0.4f)
+          else -> lerp(Color(0xFFFF6A1E), Color(0xFF8A1E08), (radiusFrac - 0.7f) / 0.3f)
+        }
+        val tangentX = -sin(pool.angle[i])
+        val tangentY = cos(pool.angle[i]) * 0.34f
+        val streak = minDim * (0.014f + 0.030f * (1f - radiusFrac)) * (0.7f + 0.7f * energy)
+        drawLine(
+          mix(color, 1, 0.14f).copy(alpha = (0.35f + 0.65f * (1f - radiusFrac)) *
+            (0.55f + 0.55f * frame.level + 0.45f * frame.beat)),
+          Offset(px(i) - tangentX * streak, py(i) - tangentY * streak),
+          Offset(px(i), py(i)),
+          strokeWidth = 1f + 2.6f * (1f - radiusFrac),
+          cap = StrokeCap.Round,
+        )
+      }
+      for (i in 0 until cap) if (pool.y[i] < 0f) discParticle(i)
+      // Lensed disc arcs bending over and under the shadow.
+      for (arc in 0..1) {
+        val arcR = discR * (1.18f + arc * 0.16f)
+        drawArc(hot.copy(alpha = 0.35f + 0.3f * frame.beat),
+          startAngle = if (arc == 0) 180f else 0f, sweepAngle = 180f, useCenter = false,
+          topLeft = Offset(center.x - arcR, center.y - arcR * 1.02f),
+          size = Size(arcR * 2f, arcR * 2.04f),
+          style = Stroke(minDim * 0.007f, cap = StrokeCap.Round))
+      }
+      // Event horizon + photon ring.
+      drawCircle(Color.Black, discR, center)
+      drawCircle(Color.White.copy(alpha = 0.85f), discR * 1.015f, center,
+        style = Stroke(minDim * 0.004f))
+      drawCircle(hot.copy(alpha = 0.55f + 0.4f * frame.beat), discR * 1.07f, center,
+        style = Stroke(minDim * 0.010f))
+      for (i in 0 until cap) if (pool.y[i] >= 0f) discParticle(i)
+      shockRing(center.x, center.y, minDim * 0.66f, hot)
+    }
+
+    // ── Deep Bubbles ──────────────────────────────────────────────────
+    AudioVisualizerStyle.AnimeKawaiiBubbles -> {
+      sky(mix(Color(0xFF06283E), 0, 0.25f), mix(Color(0xFF0B4A5E), 1, 0.28f))
+      // God-ray shafts slanting through the water, swaying slowly.
+      for (ray in 0 until 5) {
+        val rx = size.width * (0.12f + ray * 0.19f) + sin(time * 0.35f + ray * 1.8f) * minDim * 0.03f
+        val path = frame.facetPath
+        path.reset()
+        path.moveTo(rx, 0f)
+        path.lineTo(rx + minDim * 0.07f, 0f)
+        path.lineTo(rx + minDim * 0.30f, size.height)
+        path.lineTo(rx + minDim * 0.10f, size.height)
+        path.close()
+        drawPath(path, Color(0xFFBFE8F2).copy(alpha = 0.05f + 0.05f * frame.level + 0.04f * frame.beat))
+      }
+      // Caustic shimmer on the floor.
+      for (c in 0 until 22) {
+        val cx = hash(c * 5.9f) * size.width
+        val cy = size.height * (0.90f + 0.08f * hash(c * 3.3f))
+        val w = minDim * (0.03f + 0.05f * hash(c * 8.1f)) * (0.8f + 0.4f * sin(time * 2f + c))
+        drawOval(Color(0xFFCFf2FA).copy(alpha = 0.10f + 0.16f * frame.level),
+          topLeft = Offset(cx - w, cy - w * 0.18f), size = Size(w * 2f, w * 0.36f),
+          style = Stroke(1.4f))
+      }
+      ridge(size.height * 0.98f, minDim * 0.10f, Color(0xFF04202E), seed = 3.3f, alpha = 0.9f)
+      // Bubbles: glassy spheres — faint fill, bright rim, specular dot and
+      // a crescent reflection; near ones large and fast, far ones tiny.
+      for (pass in 0..2) {
+        for (i in 0 until cap) {
+          if (bucket(i) != pass) continue
+          val d = depthOf(i)
+          val r = minDim * (0.008f + 0.040f * d) * pool.sizeSeed[i] *
+            (0.85f + 0.30f * frame.bandAt(pool.bandPos[i]))
+          val wobble = 1f + 0.08f * sin(time * 6f + pool.seed[i] * TAU)
+          val tint = mix(Color(0xFFBFEAF5), 1, 0.30f)
+          drawOval(tint.copy(alpha = 0.07f + 0.08f * d),
+            topLeft = Offset(px(i) - r * wobble, py(i) - r / wobble),
+            size = Size(r * 2f * wobble, r * 2f / wobble))
+          drawOval(tint.copy(alpha = 0.35f + 0.50f * d),
+            topLeft = Offset(px(i) - r * wobble, py(i) - r / wobble),
+            size = Size(r * 2f * wobble, r * 2f / wobble),
+            style = Stroke(0.8f + 1.6f * d))
+          drawCircle(Color.White.copy(alpha = 0.55f + 0.40f * d), r * 0.20f,
+            Offset(px(i) - r * 0.38f, py(i) - r * 0.42f))
+          if (d > 0.45f) {
+            drawArc(Color.White.copy(alpha = 0.30f + 0.35f * d),
+              startAngle = 35f, sweepAngle = 70f, useCenter = false,
+              topLeft = Offset(px(i) - r * 0.78f, py(i) - r * 0.78f),
+              size = Size(r * 1.56f, r * 1.56f),
+              style = Stroke(1f + 1.4f * d, cap = StrokeCap.Round))
+          }
+        }
+      }
+      if (touchStrength > 0.02f) {
+        glow(touchX, touchY, minDim * 0.18f, Color(0xFFBFEAF5), 0.45f * touchStrength)
+      }
+    }
+
+    // ── Tornado Vortex ────────────────────────────────────────────────
+    AudioVisualizerStyle.AnimeDragonAura -> {
+      sky(Color(0xFF141A16), mix(Color(0xFF2E3A30), 0, 0.25f))
+      // Storm cloud deck.
+      for (c in 0 until 12) {
+        val cx = ((hash(c * 4.9f) + time * 0.012f) % 1.2f - 0.1f) * size.width
+        val cy = size.height * (0.02f + 0.14f * hash(c * 7.7f))
+        glow(cx, cy, minDim * (0.18f + 0.16f * hash(c * 3.1f)), Color(0xFF39463C), 0.9f)
+      }
+      ridge(size.height * 0.94f, minDim * 0.10f, Color(0xFF10160F), seed = 5.5f)
+      val groundY = size.height * 0.92f
+      val funnelTopY = size.height * 0.10f
+      val swayBase = center.x + pool.steerX * minDim * 0.8f + sin(time * 0.45f) * minDim * 0.04f
+      // Funnel: stacked translucent ellipses, wide at the cloud, narrow at
+      // the ground, centreline swaying more the higher it goes.
+      val rings = if (frame.lowEnd) 16 else 24
+      for (ring in 0 until rings) {
+        val fy = ring.toFloat() / (rings - 1) // 0 top, 1 ground
+        val y = funnelTopY + (groundY - funnelTopY) * fy
+        val widthF = (1f - fy) * (1f - fy)
+        val rx = minDim * (0.035f + 0.30f * widthF) * (0.85f + 0.35f * frame.level + 0.30f * frame.beat)
+        val cx = swayBase + sin(time * 1.3f + fy * 4.5f) * minDim * 0.05f * (1f - fy) +
+          (touchStrength * (touchX - center.x) * 0.35f * (1f - fy))
+        val dust = mix(Color(0xFF9A8F7A), 2, 0.22f)
+        drawOval(dust.copy(alpha = 0.10f + 0.16f * fy + 0.10f * frame.level),
+          topLeft = Offset(cx - rx, y - rx * 0.16f), size = Size(rx * 2f, rx * 0.32f))
+        drawOval(Color(0xFFCFC4AC).copy(alpha = 0.08f + 0.14f * fy),
+          topLeft = Offset(cx - rx * 0.62f, y - rx * 0.10f), size = Size(rx * 1.24f, rx * 0.20f))
+      }
+      // Debris/dust particles spiralling up the vortex (pool); the far side
+      // of the funnel draws dimmer, which sells the rotation.
+      for (i in 0 until cap) {
+        val facing = sin(pool.angle[i]) // -1 back, +1 front
+        val d = depthOf(i)
+        val alpha = (0.18f + 0.62f * (0.5f + 0.5f * facing)) * (0.5f + 0.5f * d)
+        val streak = minDim * 0.02f * (0.6f + energy)
+        drawLine(mix(Color(0xFFC9BBA0), 2, 0.25f).copy(alpha = alpha),
+          Offset(px(i) - cos(pool.angle[i]) * streak, py(i)),
+          Offset(px(i), py(i)),
+          strokeWidth = 1f + 2f * d, cap = StrokeCap.Round)
+      }
+      // Dust ring boiling at the touchdown point.
+      for (ring in 0 until 4) {
+        val rr = minDim * (0.10f + ring * 0.07f) * (0.85f + 0.4f * frame.beat + 0.2f * frame.level)
+        drawOval(Color(0xFFB8A888).copy(alpha = 0.20f - ring * 0.04f),
+          topLeft = Offset(swayBase - rr, groundY - rr * 0.14f), size = Size(rr * 2f, rr * 0.28f))
+      }
+      shockRing(swayBase, groundY, minDim * 0.6f, Color(0xFFC9BBA0))
+    }
+
+    // ── Ink in Water ──────────────────────────────────────────────────
+    AudioVisualizerStyle.MangaInkBurst -> {
+      sky(mix(Color(0xFF0A1428), 0, 0.30f), mix(Color(0xFF12283E), 1, 0.30f))
+      glow(center.x, center.y, minDim * 0.55f, frame.color(1),
+        0.30f + 0.35f * frame.level + 0.35f * frame.beat)
+      // Diffusing ink clouds: big soft overlapping blobs (subset, capped
+      // for overdraw) plus fine pigment motes everywhere.
+      for (pass in 0..2) {
+        for (i in 0 until cap) {
+          if (bucket(i) != pass) continue
+          val d = depthOf(i)
+          if (i % 3 == 0) {
+            val r = minDim * (0.05f + 0.11f * d) * pool.sizeSeed[i] *
+              (0.8f + 0.5f * frame.bandAt(pool.bandPos[i]) + 0.3f * frame.beat)
+            glow(px(i), py(i), r, frame.colorAt(pool.bandPos[i]),
+              (0.35f + 0.45f * d) * (0.6f + 0.5f * frame.level))
+          } else {
+            drawCircle(frame.colorAt(pool.bandPos[i]).copy(alpha = 0.20f + 0.55f * d),
+              minDim * (0.003f + 0.007f * d), Offset(px(i), py(i)))
+          }
+        }
+      }
+      // Tendril filaments curling out of the cloud, stirred by the finger.
+      for (t in 0 until 7) {
+        val path = frame.ribbonPath
+        path.reset()
+        val baseAngle = t * TAU / 7f + time * 0.06f + (touch?.spinAngle ?: 0f) * 0.4f
+        val steps = 22
+        for (s in 0..steps) {
+          val fs = s.toFloat() / steps
+          val angle = baseAngle + fs * (1.6f + 0.8f * sin(time * 0.5f + t))
+          val radius = minDim * (0.05f + 0.40f * fs) *
+            (0.8f + 0.35f * frame.bandAt(fs) + 0.25f * frame.beat)
+          val x = center.x + cos(angle) * radius +
+            touchStrength * (touchX - center.x) * fs * 0.35f
+          val y = center.y + sin(angle) * radius * 0.92f +
+            touchStrength * (touchY - center.y) * fs * 0.35f
+          if (s == 0) path.moveTo(x, y) else path.lineTo(x, y)
+        }
+        drawPath(path, frame.colorAt(t / 7f).copy(alpha = 0.16f),
+          style = Stroke(minDim * 0.030f, cap = StrokeCap.Round))
+        drawPath(path, frame.colorAt(t / 7f).copy(alpha = 0.55f),
+          style = Stroke(minDim * 0.008f, cap = StrokeCap.Round))
+      }
+      shockRing(center.x + pool.shockX * minDim, center.y, minDim * 0.58f, frame.color(1))
+    }
+
+    // ── Waterfall Mist ────────────────────────────────────────────────
+    AudioVisualizerStyle.MangaSpeedLines -> {
+      sky(mix(Color(0xFF10222E), 0, 0.22f), mix(Color(0xFF1E3A44), 1, 0.25f))
+      // Cliff faces framing the fall.
+      for (side in 0..1) {
+        val path = frame.facetPath
+        path.reset()
+        val edge = if (side == 0) size.width * 0.30f else size.width * 0.70f
+        val outer = if (side == 0) 0f else size.width
+        path.moveTo(outer, 0f)
+        for (s in 0..8) {
+          val fy = s / 8f
+          val jag = (hash(side * 41f + s * 6.1f) - 0.5f) * minDim * 0.07f
+          path.lineTo(edge + jag + (if (side == 0) 1f else -1f) * fy * minDim * 0.05f,
+            fy * size.height)
+        }
+        path.lineTo(outer, size.height)
+        path.close()
+        drawPath(path, Color(0xFF14201E).copy(alpha = 0.96f))
+        // Wet rock sheen streaks.
+        for (s in 0 until 6) {
+          val sx = outer + (edge - outer) * (0.25f + 0.6f * hash(side * 13f + s * 4.7f))
+          drawLine(Color(0xFF3E5A54).copy(alpha = 0.35f),
+            Offset(sx, size.height * hash(s * 9.3f + side)),
+            Offset(sx + minDim * 0.01f, size.height * (0.4f + 0.5f * hash(s * 5.1f))),
+            2f, StrokeCap.Round)
+        }
+      }
+      // The falling sheet behind the streak particles.
+      val fallHalf = minDim * (0.13f + 0.03f * frame.level + 0.03f * frame.beat)
+      drawRect(
+        brush = Brush.horizontalGradient(
+          listOf(Color.Transparent, mix(Color(0xFF9FD4E8), 1, 0.30f).copy(alpha = 0.35f),
+            Color.White.copy(alpha = 0.42f),
+            mix(Color(0xFF9FD4E8), 1, 0.30f).copy(alpha = 0.35f), Color.Transparent),
+          startX = center.x - fallHalf * 1.6f, endX = center.x + fallHalf * 1.6f,
+        ),
+        topLeft = Offset(center.x - fallHalf * 1.6f, 0f),
+        size = Size(fallHalf * 3.2f, size.height * 0.88f),
+      )
+      // Water streaks (pool, gravity) + mist billowing at the plunge pool.
+      for (pass in 0..2) {
+        for (i in 0 until cap) {
+          if (bucket(i) != pass) continue
+          val d = depthOf(i)
+          if (i % 4 == 0) {
+            glow(px(i), py(i), minDim * (0.05f + 0.08f * d), Color(0xFFDCEEF2),
+              0.22f + 0.20f * frame.level + 0.18f * frame.beat)
+          } else {
+            val len = minDim * (0.05f + 0.11f * d) * (0.7f + 0.5f * energy)
+            drawLine(mix(Color(0xFFCFEEF8), 1, 0.25f).copy(alpha = 0.20f + 0.60f * d),
+              Offset(px(i), py(i) - len), Offset(px(i), py(i)),
+              strokeWidth = 0.9f + 2.0f * d, cap = StrokeCap.Round)
+          }
+        }
+      }
+      // Plunge pool foam + faint rainbow in the mist on loud beats.
+      val poolY = size.height * 0.90f
+      drawOval(Color(0xFFEAF6FA).copy(alpha = 0.30f + 0.30f * frame.level),
+        topLeft = Offset(center.x - fallHalf * 1.9f, poolY - minDim * 0.035f),
+        size = Size(fallHalf * 3.8f, minDim * 0.07f))
+      if (frame.beat > 0.25f || frame.level > 0.55f) {
+        val rainbow = listOf(Color(0xFFFF6A5E), Color(0xFFFFB35C), Color(0xFFFFE66B),
+          Color(0xFF7AE08A), Color(0xFF5EA8FF))
+        for (bandIndex in rainbow.indices) {
+          val rr = minDim * (0.34f + bandIndex * 0.022f)
+          drawArc(rainbow[bandIndex].copy(alpha = 0.10f + 0.22f * frame.beat),
+            startAngle = 180f, sweepAngle = 180f, useCenter = false,
+            topLeft = Offset(center.x - rr, poolY - rr),
+            size = Size(rr * 2f, rr * 2f),
+            style = Stroke(minDim * 0.016f, cap = StrokeCap.Round))
+        }
+      }
+      shockRing(center.x, poolY, minDim * 0.52f, Color(0xFFCFEEF8))
+    }
+
+    // ── City Bokeh ────────────────────────────────────────────────────
+    AudioVisualizerStyle.MangaPanelPop -> {
+      sky(Color(0xFF05070F), mix(Color(0xFF101A2E), 0, 0.30f))
+      glow(size.width * 0.82f, size.height * 0.14f, minDim * 0.30f,
+        Color(0xFFD8E4F2), 0.40f + 0.3f * frame.level)
+      drawCircle(Color(0xFFF2F6FC), minDim * 0.038f, Offset(size.width * 0.82f, size.height * 0.14f))
+      // Two skyline layers; windows light with the spectrum and flicker.
+      val streetY = size.height * 0.84f
+      for (layer in 0..1) {
+        val buildings = if (layer == 0) 9 else 7
+        val baseAlpha = if (layer == 0) 0.75f else 1f
+        for (b in 0 until buildings) {
+          val bw = size.width / buildings
+          val bh = size.height * (0.30f + 0.42f * hash(layer * 53f + b * 7.9f)) *
+            (if (layer == 0) 0.8f else 1f)
+          val bx = b * bw + bw * 0.06f
+          val by = streetY - bh
+          drawRect(
+            lerp(Color(0xFF0C1424), Color(0xFF05080F), layer.toFloat()).copy(alpha = baseAlpha),
+            topLeft = Offset(bx, by), size = Size(bw * 0.88f, bh),
+          )
+          val cols = if (frame.lowEnd) 3 else 4
+          val rows = if (frame.lowEnd) 6 else 9
+          for (col in 0 until cols) {
+            for (row in 0 until rows) {
+              val seedW = hash(layer * 97f + b * 31f + col * 7f + row * 13f)
+              val band = frame.bandAt(seedW)
+              val lit = seedW < 0.35f + 0.55f * band + 0.25f * frame.beat
+              if (!lit) continue
+              val wx = bx + bw * (0.14f + col * 0.22f)
+              val wy = by + bh * (0.08f + row * 0.10f)
+              val warm = seedW > 0.45f
+              val windowColor = if (warm) Color(0xFFFFC98A) else mix(Color(0xFFBFE0FF), 1, 0.30f)
+              drawRect(windowColor.copy(alpha = (0.35f + 0.65f * band) * baseAlpha),
+                topLeft = Offset(wx, wy), size = Size(bw * 0.11f, bh * 0.045f))
+              if (layer == 1 && row % 3 == 0) { // wet-street reflection
+                drawLine(windowColor.copy(alpha = 0.16f + 0.20f * band),
+                  Offset(wx + bw * 0.05f, streetY + minDim * 0.01f),
+                  Offset(wx + bw * 0.05f + sin(time * 3f + seedW * 20f) * minDim * 0.008f,
+                    size.height * 0.98f),
+                  bw * 0.07f, StrokeCap.Round)
+              }
+            }
+          }
+        }
+      }
+      drawRect(Color(0xFF04060C), topLeft = Offset(0f, streetY),
+        size = Size(size.width, size.height - streetY))
+      // Foreground bokeh discs (pool dust, out of focus): big, soft, and
+      // they sharpen/brighten near the finger like a focus pull.
+      for (pass in 0..2) {
+        for (i in 0 until cap) {
+          if (bucket(i) != pass) continue
+          val d = depthOf(i)
+          if (i % 3 == 0) {
+            val dxF = px(i) - touchX
+            val dyF = py(i) - touchY
+            val focus = touchStrength * exp(-(dxF * dxF + dyF * dyF) / (minDim * minDim * 0.06f))
+            val r = minDim * (0.030f + 0.075f * d) * (1f - 0.45f * focus) *
+              (0.85f + 0.35f * frame.bandAt(pool.bandPos[i]))
+            val tint = frame.colorAt(pool.bandPos[i])
+            glow(px(i), py(i), r * 1.5f, tint, 0.35f + 0.4f * focus)
+            drawCircle(tint.copy(alpha = 0.10f + 0.16f * d + 0.25f * focus), r, Offset(px(i), py(i)))
+            drawCircle(tint.copy(alpha = 0.35f + 0.45f * focus), r, Offset(px(i), py(i)),
+              style = Stroke(1.2f + 1.6f * focus))
+          } else {
+            drawCircle(Color(0xFFDCE8F5).copy(alpha = 0.10f + 0.30f * d),
+              minDim * 0.003f, Offset(px(i), py(i)))
+          }
+        }
+      }
+    }
+
+    // ── Lava Flow ─────────────────────────────────────────────────────
+    AudioVisualizerStyle.MangaScreentoneWave -> {
+      sky(Color(0xFF0D0505), mix(Color(0xFF2A0E08), 0, 0.28f))
+      // Volcano cone with a glowing crater that flares on the beat.
+      val cone = frame.facetPath
+      cone.reset()
+      cone.moveTo(size.width * 0.18f, size.height * 0.62f)
+      cone.lineTo(size.width * 0.44f, size.height * 0.20f)
+      cone.lineTo(size.width * 0.56f, size.height * 0.20f)
+      cone.lineTo(size.width * 0.84f, size.height * 0.62f)
+      cone.close()
+      drawPath(cone, Color(0xFF180B08))
+      glow(center.x, size.height * 0.20f, minDim * (0.16f + 0.14f * frame.beat),
+        Color(0xFFFF6A1E), 0.6f + 0.7f * frame.beat)
+      drawOval(mix(Color(0xFFFF8A2A), 0, 0.18f),
+        topLeft = Offset(center.x - minDim * 0.055f, size.height * 0.20f - minDim * 0.014f),
+        size = Size(minDim * 0.11f, minDim * 0.028f))
+      // Basalt plain.
+      drawRect(Color(0xFF120806), topLeft = Offset(0f, size.height * 0.62f),
+        size = Size(size.width, size.height * 0.38f))
+      // Winding lava river toward the viewer: layered glow, hot core.
+      val river = frame.ribbonPath
+      river.reset()
+      val riverSteps = 26
+      for (s in 0..riverSteps) {
+        val fs = s.toFloat() / riverSteps
+        val x = center.x + sin(fs * 5.2f + 0.6f) * minDim * 0.16f * fs +
+          touchStrength * (touchX - center.x) * fs * 0.25f
+        val y = size.height * (0.22f + 0.78f * fs * fs)
+        if (s == 0) river.moveTo(x, y) else river.lineTo(x, y)
+      }
+      drawPath(river, Color(0xFFFF4A08).copy(alpha = 0.20f + 0.20f * frame.beat),
+        style = Stroke(minDim * 0.11f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+      drawPath(river, mix(Color(0xFFFF7A1E), 0, 0.15f).copy(alpha = 0.75f),
+        style = Stroke(minDim * 0.045f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+      drawPath(river, Color(0xFFFFD94A).copy(alpha = 0.55f + 0.40f * frame.level),
+        style = Stroke(minDim * 0.016f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+      // Glowing cracks branching across the crust, pulsing with bass.
+      for (c in 0 until 14) {
+        val startX = hash(c * 6.1f) * size.width
+        val startY = size.height * (0.66f + 0.30f * hash(c * 3.7f))
+        var cx = startX
+        var cy = startY
+        val crackAlpha = 0.25f + 0.55f * frame.bandAt(hash(c * 9.9f)) + 0.35f * frame.beat
+        for (seg in 0 until 4) {
+          val nx = cx + (hash(c * 17f + seg * 5f) - 0.5f) * minDim * 0.16f
+          val ny = cy + (hash(c * 23f + seg * 7f) - 0.35f) * minDim * 0.05f
+          drawLine(Color(0xFFFF6A1E).copy(alpha = crackAlpha.coerceAtMost(1f)),
+            Offset(cx, cy), Offset(nx, ny), minDim * 0.006f, StrokeCap.Round)
+          drawLine(Color(0xFFFFD94A).copy(alpha = crackAlpha * 0.8f),
+            Offset(cx, cy), Offset(nx, ny), minDim * 0.0025f, StrokeCap.Round)
+          cx = nx
+          cy = ny
+        }
+      }
+      // Crust plates drifting slowly on the flow.
+      for (p in 0 until 10) {
+        val fs = (hash(p * 4.3f) + time * 0.012f * (0.5f + frame.level)) % 1f
+        val x = center.x + sin(fs * 5.2f + 0.6f) * minDim * 0.16f * fs
+        val y = size.height * (0.24f + 0.74f * fs * fs)
+        val w = minDim * (0.02f + 0.07f * fs)
+        drawOval(Color(0xFF1E0D08).copy(alpha = 0.92f),
+          topLeft = Offset(x - w, y - w * 0.22f), size = Size(w * 2f, w * 0.44f))
+      }
+      // Ash and embers rising (pool).
+      for (pass in 0..2) {
+        for (i in 0 until cap) {
+          if (bucket(i) != pass) continue
+          val d = depthOf(i)
+          if (i % 4 == 0) {
+            glow(px(i), py(i), minDim * 0.018f, Color(0xFFFF9A3C),
+              (0.4f + 0.6f * frame.beat) * (0.4f + 0.6f * d))
+          } else {
+            drawCircle(Color(0xFFB8AFA8).copy(alpha = 0.12f + 0.30f * d),
+              minDim * (0.003f + 0.006f * d), Offset(px(i), py(i)))
+          }
+        }
+      }
+      if (touchStrength > 0.02f) {
+        glow(touchX, touchY, minDim * 0.20f, Color(0xFFFF7A1E), 0.65f * touchStrength)
+      }
+      shockRing(center.x, size.height * 0.20f, minDim * 0.6f, Color(0xFFFF8A2A))
+    }
+
+    // ── Misty Mountains ───────────────────────────────────────────────
+    AudioVisualizerStyle.MangaActionFrame -> {
+      sky(mix(Color(0xFF2A3A5E), 0, 0.25f), mix(Color(0xFFE8A87C), 1, 0.32f))
+      val sunX = size.width * 0.68f + pool.steerX * minDim * 0.3f
+      val sunY = size.height * (0.40f - 0.05f * frame.level - 0.03f * frame.beat)
+      glow(sunX, sunY, minDim * 0.46f, mix(Color(0xFFFFC98A), 1, 0.22f),
+        0.55f + 0.45f * frame.beat + 0.25f * frame.level)
+      drawCircle(Color(0xFFFFE8C4), minDim * (0.045f + 0.010f * frame.beat), Offset(sunX, sunY))
+      // Four ridge layers with finger parallax; fog bands drift between.
+      val ridgeColors = listOf(Color(0xFF5E7396), Color(0xFF41587A), Color(0xFF2A3E5C), Color(0xFF16263E))
+      for (layer in 0 until 4) {
+        val depthF = layer / 3f
+        val baseY = size.height * (0.52f + 0.13f * layer)
+        val parallax = touchStrength * (touchX - center.x) * 0.10f * depthF
+        val path = frame.facetPath
+        path.reset()
+        val steps = 30
+        for (s in 0..steps) {
+          val fx = s.toFloat() / steps
+          val n = sin(fx * 4.3f + layer * 2.1f) * 0.5f + sin(fx * 10.9f + layer * 4.7f) * 0.32f +
+            sin(fx * 21.7f + layer) * 0.18f
+          val x = fx * size.width + parallax
+          val y = baseY - (0.5f + 0.5f * n) * minDim * (0.16f + 0.10f * depthF)
+          if (s == 0) path.moveTo(x - minDim * 0.1f, y) else path.lineTo(x, y)
+        }
+        path.lineTo(size.width + minDim * 0.1f, size.height)
+        path.lineTo(-minDim * 0.1f, size.height)
+        path.close()
+        drawPath(path, mix(ridgeColors[layer], layer % 3, 0.16f).copy(alpha = 0.82f + 0.18f * depthF))
+        if (layer < 3) {
+          for (fog in 0 until 4) {
+            val fogX = ((hash(layer * 31f + fog * 7f) + time * 0.010f * (layer + 1)) % 1.3f - 0.15f) * size.width
+            glow(fogX, baseY + minDim * 0.02f, minDim * 0.30f,
+              Color(0xFFE8EEF5), 0.28f + 0.18f * frame.level)
+          }
+        }
+      }
+      // Pine silhouettes in the near foreground.
+      for (tree in 0 until 9) {
+        val tx = hash(tree * 6.7f) * size.width
+        val th = minDim * (0.10f + 0.12f * hash(tree * 3.9f))
+        val ty = size.height
+        drawLine(Color(0xFF0A1626), Offset(tx, ty), Offset(tx, ty - th * 0.35f),
+          minDim * 0.012f, StrokeCap.Round)
+        for (tier in 0 until 3) {
+          val tierY = ty - th * (0.30f + tier * 0.24f)
+          val tierW = th * (0.42f - tier * 0.11f)
+          val path = frame.ribbonPath
+          path.reset()
+          path.moveTo(tx - tierW, tierY)
+          path.lineTo(tx, tierY - th * 0.34f)
+          path.lineTo(tx + tierW, tierY)
+          path.close()
+          drawPath(path, Color(0xFF0A1E30))
+        }
+      }
+      // Birds crossing the dawn (pool): two flapping wing strokes each.
+      for (i in 0 until cap) {
+        if (i % 6 != 0) continue
+        val d = depthOf(i)
+        val flap = sin(time * (6f + 4f * frame.level) + pool.seed[i] * TAU) * minDim * 0.012f
+        val wing = minDim * (0.014f + 0.020f * d)
+        val dir = if (pool.vx[i] >= 0f) 1f else -1f
+        val birdColor = Color(0xFF101E30).copy(alpha = 0.45f + 0.55f * d)
+        drawLine(birdColor, Offset(px(i) - wing, py(i) - flap), Offset(px(i), py(i)),
+          1.8f, StrokeCap.Round)
+        drawLine(birdColor, Offset(px(i), py(i)),
+          Offset(px(i) + wing * dir, py(i) - flap * 0.8f), 1.8f, StrokeCap.Round)
+      }
+      shockRing(sunX, sunY, minDim * 0.55f, Color(0xFFFFC98A))
+    }
+    else -> drawAuroraCurtains(frame)
+  }
+
+  // Cinematic finish over every scene: soft fingertip glow + drag comet +
+  // tap ripple (no dashed charge ring — that was the retired hacker look),
+  // then vignette and a whisper of film grain.
+  if (touch != null) {
+    var prevX = -1f
+    var prevY = -1f
+    for (i in 0 until VisualizerTouch.TRAIL_COUNT) {
+      val age = touch.trail[i * 3 + 2]
+      if (age >= VisualizerTouch.TRAIL_LIFE) {
+        prevX = -1f
+        continue
+      }
+      val trailX = touch.trail[i * 3] * size.width
+      val trailY = touch.trail[i * 3 + 1] * size.height
+      val fade = 1f - age / VisualizerTouch.TRAIL_LIFE
+      val segDx = trailX - prevX
+      val segDy = trailY - prevY
+      if (prevX >= 0f && segDx * segDx + segDy * segDy < size.width * size.width * 0.04f) {
+        drawLine(frame.colorAt(touch.trail[i * 3]).copy(alpha = 0.30f * fade),
+          Offset(prevX, prevY), Offset(trailX, trailY),
+          minDim * 0.028f * fade, StrokeCap.Round)
+        drawLine(Color.White.copy(alpha = 0.45f * fade),
+          Offset(prevX, prevY), Offset(trailX, trailY),
+          minDim * 0.006f * fade + 1f, StrokeCap.Round)
+      }
+      prevX = trailX
+      prevY = trailY
+    }
+    for (i in 0 until VisualizerTouch.RIPPLE_COUNT) {
+      val age = touch.ripples[i * 4 + 2]
+      if (age >= VisualizerTouch.RIPPLE_LIFE) continue
+      val progress = age / VisualizerTouch.RIPPLE_LIFE
+      val eased = 1f - (1f - progress) * (1f - progress)
+      drawCircle(
+        Color.White.copy(alpha = (1f - progress) * 0.50f),
+        minDim * 0.34f * eased * touch.ripples[i * 4 + 3],
+        Offset(touch.ripples[i * 4] * size.width, touch.ripples[i * 4 + 1] * size.height),
+        style = Stroke(minDim * 0.005f * (1f - progress) + 1f),
+      )
+    }
+    if (touchStrength > 0.02f) {
+      glow(touchX, touchY, minDim * 0.17f, frame.color(1), 0.55f * touchStrength)
+      drawCircle(Color.White.copy(alpha = 0.75f * touchStrength),
+        minDim * 0.008f, Offset(touchX, touchY))
+    }
+  }
+  drawVignette(frame)
+  // Film grain: capped, deterministic, moves with scene time.
+  val grainCount = if (frame.lowEnd) 22 else 40
+  val grainTick = (time * 24f).toInt()
+  for (g in 0 until grainCount) {
+    val gx = hash(g * 12.9f + grainTick * 0.731f) * size.width
+    val gy = hash(g * 78.2f + grainTick * 1.113f) * size.height
+    drawCircle(Color.White.copy(alpha = 0.045f), 1.1f, Offset(gx, gy))
+  }
+}
+
+/** Cinematic style-sheet motifs: one tiny film still per scene. */
+private fun DrawScope.drawCinematicPreviewMotif(
+  style: AudioVisualizerStyle,
+  colors: List<Color>,
+) {
+  fun tone(index: Int): Color = colors[index % colors.size]
+  val center = Offset(size.width / 2f, size.height / 2f)
+  val minDim = size.minDimension
+  when (style) {
+    // v15: cinematic mini-scenes — each icon is a tiny version of the
+    // real scene (dark backdrop drawn above), never a shared motif.
+    AudioVisualizerStyle.HackerCodeRain -> {
+      // Monsoon Rain: moon, slanted streaks, splash ripple on water.
+      drawCircle(Color(0xFFE8F1F8), minDim * 0.09f, Offset(size.width * 0.80f, size.height * 0.20f))
+      val random = Random(101)
+      repeat(22) {
+        val x = random.nextFloat() * size.width
+        val y = random.nextFloat() * size.height * 0.78f
+        val len = minDim * (0.10f + random.nextFloat() * 0.16f)
+        drawLine(Color(0xFFB9D2E6).copy(alpha = 0.45f + random.nextFloat() * 0.55f),
+          Offset(x - len * 0.22f, y - len), Offset(x, y), 1.8f, StrokeCap.Round)
+      }
+      drawLine(tone(1), Offset(0f, size.height * 0.86f), Offset(size.width, size.height * 0.86f), 2f)
+      drawOval(Color(0xFFCFE4F2), topLeft = Offset(center.x - minDim * 0.16f, size.height * 0.86f),
+        size = Size(minDim * 0.32f, minDim * 0.09f), style = Stroke(1.6f))
+    }
+    AudioVisualizerStyle.HackerGlitchCore -> {
+      // Solar Corona: hot disc, streamers, prominence loop.
+      repeat(18) { r ->
+        val angle = r / 18f * TAU
+        val reach = minDim * (0.34f + 0.16f * abs(sin(r * 2.7f)))
+        drawLine(Color(0xFFFF9A3C).copy(alpha = 0.75f),
+          Offset(center.x + cos(angle) * minDim * 0.20f, center.y + sin(angle) * minDim * 0.20f),
+          Offset(center.x + cos(angle) * reach, center.y + sin(angle) * reach),
+          2.4f, StrokeCap.Round)
+      }
+      drawArc(Color(0xFFFF5E3A), startAngle = -140f, sweepAngle = 80f, useCenter = false,
+        topLeft = Offset(center.x - minDim * 0.30f, center.y - minDim * 0.30f),
+        size = Size(minDim * 0.60f, minDim * 0.60f), style = Stroke(2.6f, cap = StrokeCap.Round))
+      drawCircle(brush = Brush.radialGradient(
+        listOf(Color.White, Color(0xFFFFD98A), Color(0xFFFF8A2A)), center, minDim * 0.21f),
+        radius = minDim * 0.21f, center = center)
+    }
+    AudioVisualizerStyle.HackerFirewall -> {
+      // Lightning Storm: cloud deck + forked bolt.
+      repeat(5) { c ->
+        drawOval(Color(0xFF39465C), topLeft = Offset(size.width * (0.04f + c * 0.19f), size.height * 0.05f),
+          size = Size(minDim * 0.34f, minDim * 0.20f))
+      }
+      val bolt = Path().apply {
+        moveTo(center.x + minDim * 0.06f, size.height * 0.20f)
+        lineTo(center.x - minDim * 0.05f, size.height * 0.46f)
+        lineTo(center.x + minDim * 0.05f, size.height * 0.48f)
+        lineTo(center.x - minDim * 0.10f, size.height * 0.92f)
+      }
+      drawPath(bolt, Color(0xFFCFE6FF).copy(alpha = 0.55f),
+        style = Stroke(minDim * 0.07f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+      drawPath(bolt, Color.White, style = Stroke(minDim * 0.028f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+      drawLine(Color(0xFFCFE6FF), Offset(center.x - minDim * 0.05f, size.height * 0.46f),
+        Offset(center.x - minDim * 0.24f, size.height * 0.66f), 2f, StrokeCap.Round)
+    }
     AudioVisualizerStyle.HackerBinaryStorm -> {
-      val count = if (frame.lowEnd) 60 else 110
-      for (i in 0 until count) {
-        val seedA = abs(sin(i * 12.9898f)); val seedB = abs(sin(i * 78.233f))
-        val fall = (seedB + frame.time * (0.05f + 0.16f * band(seedA) * energy)) % 1.15f
-        val x = size.width * seedA + sin(frame.time * 1.4f + i) * minDim * 0.02f +
-          touchStrength * (touchX - size.width * seedA) * 0.12f
-        val y = fall * size.height
-        val s = minDim * (0.020f + 0.028f * seedB) * (0.7f + 0.5f * frame.beat)
-        val color = frame.colorAt(seedA).copy(alpha = 0.35f + 0.65f * band(seedA))
-        if (i % 2 == 0) {
-          drawLine(color, Offset(x, y - s), Offset(x, y + s), s * 0.42f, StrokeCap.Round)
-          drawLine(color, Offset(x - s * 0.55f, y - s * 0.45f), Offset(x, y - s), s * 0.36f, StrokeCap.Round)
-        } else {
-          drawCircle(color, s * 0.78f, Offset(x, y), style = Stroke(s * 0.40f))
+      // Ocean Swell: low sun over layered waves with foam.
+      drawCircle(Color(0xFFFFD9A8), minDim * 0.11f, Offset(center.x, size.height * 0.34f))
+      repeat(3) { layer ->
+        val baseY = size.height * (0.48f + layer * 0.17f)
+        val path = Path()
+        for (s in 0..24) {
+          val fx = s / 24f
+          val y = baseY + sin(fx * 9f + layer * 1.7f) * minDim * 0.045f
+          if (s == 0) path.moveTo(0f, y) else path.lineTo(fx * size.width, y)
+        }
+        path.lineTo(size.width, size.height)
+        path.lineTo(0f, size.height)
+        path.close()
+        drawPath(path, lerp(Color(0xFF2E5F7A), Color(0xFF0A2438), layer / 2f).copy(alpha = 0.92f))
+        repeat(9) { f ->
+          val fx = f / 8f
+          drawCircle(Color(0xFFEAF6FA).copy(alpha = 0.8f), 1.8f,
+            Offset(fx * size.width, baseY + sin(fx * 9f + layer * 1.7f) * minDim * 0.045f))
         }
       }
     }
     AudioVisualizerStyle.HackerNeuralNet -> {
-      val nodes = if (frame.lowEnd) 22 else 34
-      val px = FloatArray(nodes); val py = FloatArray(nodes)
-      for (i in 0 until nodes) {
-        val angle = i * 2.39996f + frame.time * 0.05f * energy
-        val radius = minDim * (0.10f + 0.36f * abs(sin(i * 3.7f))) * (0.85f + 0.30f * band(i.toFloat() / nodes))
-        px[i] = center.x + cos(angle) * radius * (size.width / minDim).coerceAtMost(1.4f)
-        py[i] = center.y + sin(angle) * radius
-        if (touchStrength > 0.02f) {
-          px[i] += (touchX - px[i]) * 0.10f * touchStrength
-          py[i] += (touchY - py[i]) * 0.10f * touchStrength
-        }
+      // Firefly Forest: trunks, grass, glowing blink dots.
+      for (side in 0..1) {
+        val tx = if (side == 0) size.width * 0.10f else size.width * 0.90f
+        drawLine(Color(0xFF03100B), Offset(tx, size.height), Offset(tx, size.height * 0.16f),
+          minDim * 0.07f, StrokeCap.Round)
+        drawCircle(Color(0xFF0A3524), minDim * 0.20f, Offset(tx, size.height * 0.16f))
       }
-      for (a in 0 until nodes) {
-        for (b in a + 1 until nodes) {
-          val dx = px[a] - px[b]; val dy = py[a] - py[b]
-          val dist = sqrt(dx * dx + dy * dy)
-          if (dist < minDim * 0.30f) {
-            val pulse = 0.5f + 0.5f * sin(frame.time * (2f + 5f * frame.beat) - dist / minDim * 9f)
-            drawLine(
-              frame.colorAt(a.toFloat() / nodes).copy(alpha = (1f - dist / (minDim * 0.30f)) * (0.25f + 0.65f * pulse * energy.coerceAtMost(1.5f) / 1.5f)),
-              Offset(px[a], py[a]), Offset(px[b], py[b]), minDim * 0.004f,
-            )
-          }
-        }
+      val random = Random(103)
+      repeat(20) {
+        val x = size.width * (0.16f + random.nextFloat() * 0.68f)
+        val y = size.height * (0.22f + random.nextFloat() * 0.58f)
+        drawCircle(Color(0xFFD8F78A).copy(alpha = 0.25f), minDim * 0.07f, Offset(x, y))
+        drawCircle(Color(0xFFF6FFD8), minDim * 0.022f, Offset(x, y))
       }
-      for (i in 0 until nodes) {
-        glowDot(px[i], py[i], minDim * (0.010f + 0.016f * band(i.toFloat() / nodes)) * (1f + frame.beat * 0.6f), frame.colorAt(i.toFloat() / nodes))
+      repeat(14) { b ->
+        val bx = b / 13f * size.width
+        drawLine(Color(0xFF0D3B28), Offset(bx, size.height),
+          Offset(bx + minDim * 0.03f, size.height - minDim * (0.10f + 0.08f * abs(sin(b * 2.1f)))),
+          2f, StrokeCap.Round)
       }
-      glowDot(center.x, center.y, minDim * (0.035f + 0.03f * frame.beat), frame.color(1))
     }
-    // ── Anime ─────────────────────────────────────────────────────────
     AudioVisualizerStyle.AnimeSpiritFlame -> {
-      val count = if (frame.lowEnd) 12 else 18
-      for (i in 0 until count) {
-        val fraction = i.toFloat() / (count - 1)
-        val x = size.width * (0.06f + 0.88f * fraction)
-        val baseY = size.height * 0.82f - band(fraction) * size.height * 0.34f * energy
-        val sway = sin(frame.time * (1.6f + 2.4f * frame.beat) + i * 1.7f) * minDim * 0.03f +
-          touchStrength * (touchX - x) * 0.08f
-        flameShape(
-          x + sway, baseY,
-          minDim * (0.050f + 0.105f * band(fraction)) * (0.8f + 0.45f * frame.beat),
-          frame.colorAt(fraction), sin(frame.time * 2.2f + i) * 0.4f,
-        )
-      }
-      flameShape(center.x, center.y, minDim * (0.14f + 0.11f * frame.bass + 0.07f * frame.beat), frame.color(1), sin(frame.time * 2.6f) * 0.3f)
-    }
-    AudioVisualizerStyle.AnimeStarlightIdol -> {
-      // Stage light beams sweeping from the top corners.
-      for (side in listOf(0f, 1f)) {
-        val originX = size.width * side
-        val sweep = sin(frame.time * (0.7f + 1.3f * frame.beat) + side * 2.4f) * 0.35f
-        val targetX = size.width * (0.5f + sweep) + touchStrength * (touchX - size.width / 2f) * 0.5f
-        val beam = Path().apply {
-          moveTo(originX, 0f)
-          lineTo(targetX - minDim * 0.16f, size.height)
-          lineTo(targetX + minDim * 0.16f, size.height)
+      // Campfire: layered flame teardrops over crossed logs.
+      val flameLayers = listOf(
+        Triple(Color(0xFFB81E08), 0.30f, 0.86f),
+        Triple(Color(0xFFFF7A1E), 0.22f, 0.80f),
+        Triple(Color(0xFFFFD94A), 0.14f, 0.74f),
+        Triple(Color.White, 0.07f, 0.68f),
+      )
+      for ((color, w, topFrac) in flameLayers) {
+        val path = Path().apply {
+          moveTo(center.x, size.height * (topFrac - 0.52f))
+          cubicTo(center.x + minDim * w, size.height * (topFrac - 0.18f),
+            center.x + minDim * w * 0.8f, size.height * topFrac, center.x, size.height * topFrac)
+          cubicTo(center.x - minDim * w * 0.8f, size.height * topFrac,
+            center.x - minDim * w, size.height * (topFrac - 0.18f),
+            center.x, size.height * (topFrac - 0.52f))
           close()
         }
-        drawPath(beam, frame.color(if (side == 0f) 0 else 2).copy(alpha = 0.13f + 0.16f * frame.level + 0.14f * frame.beat))
+        drawPath(path, color.copy(alpha = 0.92f))
       }
-      val stars = if (frame.lowEnd) 26 else 44
-      for (i in 0 until stars) {
-        val seedA = abs(sin(i * 12.9898f)); val seedB = abs(sin(i * 78.233f))
-        val twinkle = 0.45f + 0.55f * abs(sin(frame.time * (2f + 4f * frame.beat) + i * 1.9f))
-        starShape(
-          size.width * seedA, size.height * seedB,
-          minDim * (0.012f + 0.030f * band(seedA)) * twinkle * (1f + frame.beat * 0.7f),
-          frame.colorAt(seedA), 0.35f + 0.65f * twinkle,
-        )
-      }
-      starShape(center.x, center.y, minDim * (0.09f + 0.07f * frame.beat), frame.color(1))
-      starShape(center.x, center.y, minDim * (0.045f + 0.035f * frame.beat), Color.White)
+      drawLine(Color(0xFF3A2415), Offset(center.x - minDim * 0.30f, size.height * 0.90f),
+        Offset(center.x + minDim * 0.30f, size.height * 0.84f), minDim * 0.07f, StrokeCap.Round)
+      drawLine(Color(0xFF54341C), Offset(center.x - minDim * 0.28f, size.height * 0.84f),
+        Offset(center.x + minDim * 0.28f, size.height * 0.91f), minDim * 0.07f, StrokeCap.Round)
     }
-    AudioVisualizerStyle.AnimeMechaCore -> {
-      val coreR = minDim * (0.15f + 0.08f * frame.bass + 0.08f * frame.beat)
-      for (ring in 0..2) {
-        val radius = coreR * (1.35f + ring * 0.55f)
-        val segments = 8 + ring * 4
-        val rotation = frame.time * (0.25f + 0.7f * frame.beat) * if (ring % 2 == 0) 1f else -1f
-        for (sIdx in 0 until segments) {
-          val fraction = sIdx.toFloat() / segments
-          val a0 = rotation + fraction * TAU
-          val a1 = a0 + TAU / segments * (0.35f + 0.55f * band(fraction))
-          drawLine(
-            frame.colorAt(fraction).copy(alpha = 0.45f + 0.55f * band(fraction)),
-            Offset(center.x + cos(a0) * radius, center.y + sin(a0) * radius),
-            Offset(center.x + cos(a1) * radius, center.y + sin(a1) * radius),
-            minDim * (0.014f - ring * 0.003f), StrokeCap.Round,
-          )
-        }
+    AudioVisualizerStyle.AnimeStarlightIdol -> {
+      // Meteor Shower: milky-way dust, stars, two streaks, ridge.
+      repeat(9) { m ->
+        val fx = m / 8f
+        drawCircle(Color(0xFF8FA8D8).copy(alpha = 0.16f), minDim * 0.14f,
+          Offset(size.width * (0.10f + 0.80f * fx), size.height * (0.72f - 0.55f * fx)))
       }
-      val core = Path().apply {
-        for (i in 0 until 6) {
-          val angle = frame.time * 0.4f + i * TAU / 6
-          val x = center.x + cos(angle) * coreR; val y = center.y + sin(angle) * coreR
-          if (i == 0) moveTo(x, y) else lineTo(x, y)
-        }
+      val random = Random(107)
+      repeat(26) {
+        drawCircle(Color.White.copy(alpha = 0.4f + random.nextFloat() * 0.6f), 1.4f,
+          Offset(random.nextFloat() * size.width, random.nextFloat() * size.height * 0.8f))
+      }
+      for ((hx, hy) in listOf(0.66f to 0.30f, 0.40f to 0.18f)) {
+        val head = Offset(size.width * hx, size.height * hy)
+        drawLine(Color(0xFFCFE4FF).copy(alpha = 0.35f),
+          Offset(head.x - minDim * 0.34f, head.y - minDim * 0.24f), head, 3.4f, StrokeCap.Round)
+        drawLine(Color.White, Offset(head.x - minDim * 0.20f, head.y - minDim * 0.14f), head,
+          1.8f, StrokeCap.Round)
+        drawCircle(Color.White, minDim * 0.025f, head)
+      }
+      val ridgePath = Path().apply {
+        moveTo(0f, size.height * 0.88f)
+        lineTo(size.width * 0.30f, size.height * 0.72f)
+        lineTo(size.width * 0.55f, size.height * 0.86f)
+        lineTo(size.width * 0.78f, size.height * 0.76f)
+        lineTo(size.width, size.height * 0.88f)
+        lineTo(size.width, size.height)
+        lineTo(0f, size.height)
         close()
       }
-      drawPath(core, frame.color(0).copy(alpha = 0.85f))
-      drawPath(core, Color.White.copy(alpha = 0.85f), style = Stroke(minDim * 0.008f))
-      glowDot(center.x, center.y, coreR * 0.38f, frame.color(1))
-      if (touchStrength > 0.02f) {
-        drawCircle(frame.color(2).copy(alpha = touchStrength * 0.8f), minDim * 0.16f * touchStrength, Offset(touchX, touchY), style = Stroke(minDim * 0.008f))
+      drawPath(ridgePath, Color(0xFF050A16))
+    }
+    AudioVisualizerStyle.AnimeMechaCore -> {
+      // Black Hole: black disc, photon ring, tilted accretion streaks.
+      repeat(26) { i ->
+        val angle = i / 26f * TAU
+        val radius = minDim * (0.30f + 0.13f * abs(sin(i * 3.3f)))
+        val x = center.x + cos(angle) * radius
+        val y = center.y + sin(angle) * radius * 0.34f
+        val color = if (radius < minDim * 0.36f) Color(0xFFFFC46B) else Color(0xFFFF6A1E)
+        drawLine(color.copy(alpha = 0.9f),
+          Offset(x + sin(angle) * minDim * 0.07f, y - cos(angle) * minDim * 0.024f),
+          Offset(x, y), 2.6f, StrokeCap.Round)
       }
+      drawArc(Color(0xFFFFC46B).copy(alpha = 0.8f), startAngle = 180f, sweepAngle = 180f,
+        useCenter = false,
+        topLeft = Offset(center.x - minDim * 0.24f, center.y - minDim * 0.25f),
+        size = Size(minDim * 0.48f, minDim * 0.50f), style = Stroke(2.6f, cap = StrokeCap.Round))
+      drawCircle(Color.Black, minDim * 0.20f, center)
+      drawCircle(Color.White, minDim * 0.205f, center, style = Stroke(1.8f))
+      drawCircle(Color(0xFFFFC46B).copy(alpha = 0.8f), minDim * 0.225f, center, style = Stroke(3f))
     }
     AudioVisualizerStyle.AnimeKawaiiBubbles -> {
-      val count = if (frame.lowEnd) 24 else 40
-      for (i in 0 until count) {
-        val seedA = abs(sin(i * 12.9898f)); val seedB = abs(sin(i * 78.233f))
-        val rise = (seedB + frame.time * (0.04f + 0.13f * band(seedA) * energy)) % 1.15f
-        val x = size.width * seedA + sin(frame.time * 1.8f + i * 2.1f) * minDim * 0.025f +
-          touchStrength * (touchX - size.width * seedA) * 0.10f
-        val y = size.height * (1.05f - rise)
-        val r = minDim * (0.028f + 0.060f * seedB) * (0.8f + 0.45f * frame.beat)
-        val color = frame.colorAt(seedA)
-        drawCircle(color.copy(alpha = 0.16f + 0.20f * band(seedA)), r, Offset(x, y))
-        drawCircle(color.copy(alpha = 0.75f), r, Offset(x, y), style = Stroke(minDim * 0.005f))
-        drawCircle(Color.White.copy(alpha = 0.9f), r * 0.22f, Offset(x - r * 0.35f, y - r * 0.35f))
-        if (i % 5 == 0) heartShape(x, y, r * 0.55f, color, 0.95f)
+      // Deep Bubbles: glassy spheres with specular dots, light shaft.
+      val shaft = Path().apply {
+        moveTo(size.width * 0.30f, 0f)
+        lineTo(size.width * 0.44f, 0f)
+        lineTo(size.width * 0.72f, size.height)
+        lineTo(size.width * 0.48f, size.height)
+        close()
       }
-      heartShape(center.x, center.y, minDim * (0.07f + 0.05f * frame.beat), frame.color(1))
+      drawPath(shaft, Color(0xFFBFE8F2).copy(alpha = 0.13f))
+      val bubbles = listOf(
+        Triple(0.30f, 0.66f, 0.16f), Triple(0.55f, 0.42f, 0.22f),
+        Triple(0.76f, 0.70f, 0.13f), Triple(0.68f, 0.22f, 0.09f),
+        Triple(0.20f, 0.30f, 0.08f),
+      )
+      for ((fx, fy, fr) in bubbles) {
+        val c = Offset(size.width * fx, size.height * fy)
+        val r = minDim * fr
+        drawCircle(Color(0xFFBFEAF5).copy(alpha = 0.12f), r, c)
+        drawCircle(Color(0xFFBFEAF5).copy(alpha = 0.85f), r, c, style = Stroke(2f))
+        drawCircle(Color.White, r * 0.20f, Offset(c.x - r * 0.38f, c.y - r * 0.42f))
+      }
     }
     AudioVisualizerStyle.AnimeDragonAura -> {
-      for (ribbon in 0..2) {
-        val path = Path()
-        val steps = 72
-        for (i in 0..steps) {
-          val t = i.toFloat() / steps
-          val angle = t * TAU * 1.6f + frame.time * (0.8f + 1.8f * frame.beat) + ribbon * TAU / 3
-          val radius = minDim * (0.12f + 0.30f * t) * (0.85f + 0.35f * band(t) + 0.20f * frame.beat)
-          val x = center.x + cos(angle) * radius * (size.width / minDim).coerceAtMost(1.35f) +
-            touchStrength * (touchX - center.x) * t * 0.25f
-          val y = center.y + sin(angle) * radius
-          if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
-        }
-        drawPath(path, frame.color(ribbon).copy(alpha = 0.30f), style = Stroke(minDim * 0.048f, cap = StrokeCap.Round))
-        drawPath(path, frame.color(ribbon).copy(alpha = 0.90f), style = Stroke(minDim * 0.016f, cap = StrokeCap.Round))
+      // Tornado: cloud deck, stacked funnel ellipses, dust ring.
+      repeat(5) { c ->
+        drawOval(Color(0xFF39463C), topLeft = Offset(size.width * (0.02f + c * 0.20f), size.height * 0.02f),
+          size = Size(minDim * 0.36f, minDim * 0.20f))
       }
-      flameShape(center.x, center.y, minDim * (0.09f + 0.08f * frame.bass + 0.05f * frame.beat), frame.color(1), sin(frame.time * 3f) * 0.35f)
-      val sparks = if (frame.lowEnd) 20 else 36
-      for (i in 0 until sparks) {
-        val seedA = abs(sin(i * 12.9898f))
-        val angle = seedA * TAU + frame.time * (0.6f + 1.6f * frame.beat)
-        val radius = minDim * (0.20f + 0.34f * abs(sin(i * 5.3f + frame.time * 0.7f)))
-        glowDot(
-          center.x + cos(angle) * radius, center.y + sin(angle) * radius,
-          minDim * 0.010f * energy, frame.colorAt(seedA), 0.85f,
-        )
+      repeat(9) { ring ->
+        val fy = ring / 8f
+        val y = size.height * (0.18f + 0.68f * fy)
+        val rx = minDim * (0.035f + 0.30f * (1f - fy) * (1f - fy))
+        val cx = center.x + sin(fy * 4.5f) * minDim * 0.04f * (1f - fy)
+        drawOval(Color(0xFFCFC4AC).copy(alpha = 0.28f + 0.45f * fy),
+          topLeft = Offset(cx - rx, y - rx * 0.16f), size = Size(rx * 2f, rx * 0.32f))
       }
+      drawOval(Color(0xFFB8A888).copy(alpha = 0.55f),
+        topLeft = Offset(center.x - minDim * 0.24f, size.height * 0.88f),
+        size = Size(minDim * 0.48f, minDim * 0.09f))
     }
-    // ── Manga / webtoon ───────────────────────────────────────────────
     AudioVisualizerStyle.MangaInkBurst -> {
-      val rays = 36
-      for (i in 0 until rays) {
-        val fraction = i.toFloat() / rays
-        val angle = fraction * TAU + sin(frame.time * 0.6f) * 0.08f
-        val inner = minDim * (0.10f + 0.05f * frame.beat)
-        val outer = minDim * (0.22f + 0.42f * band(fraction) * energy.coerceAtMost(1.6f) / 1.6f)
-        val bend = touchStrength * 0.35f
-        drawLine(
-          frame.colorAt(fraction).copy(alpha = 0.35f + 0.65f * band(fraction)),
-          Offset(center.x + cos(angle) * inner, center.y + sin(angle) * inner),
-          Offset(
-            center.x + cos(angle + bend) * outer + touchStrength * (touchX - center.x) * 0.15f,
-            center.y + sin(angle + bend) * outer,
-          ),
-          minDim * (0.009f + 0.018f * band(fraction)), StrokeCap.Round,
-        )
+      // Ink in Water: diffusing soft clouds + curling tendrils.
+      val random = Random(109)
+      repeat(16) {
+        val x = center.x + (random.nextFloat() - 0.5f) * size.width * 0.62f
+        val y = center.y + (random.nextFloat() - 0.5f) * size.height * 0.62f
+        drawCircle(tone(random.nextInt(3)).copy(alpha = 0.20f),
+          minDim * (0.10f + random.nextFloat() * 0.14f), Offset(x, y))
       }
-      drawCircle(frame.color(1), minDim * (0.075f + 0.055f * frame.beat), center)
-      drawCircle(Color.White, minDim * 0.035f, center)
-      val drops = if (frame.lowEnd) 18 else 30
-      for (i in 0 until drops) {
-        val seedA = abs(sin(i * 12.9898f)); val seedB = abs(sin(i * 78.233f))
-        val angle = seedA * TAU
-        val radius = minDim * (0.30f + 0.25f * seedB) * (0.9f + 0.25f * frame.beat)
-        drawCircle(
-          frame.colorAt(seedA).copy(alpha = 0.8f),
-          minDim * (0.006f + 0.014f * seedB),
-          Offset(center.x + cos(angle) * radius, center.y + sin(angle) * radius),
-        )
+      repeat(5) { t ->
+        val path = Path()
+        for (s in 0..18) {
+          val fs = s / 18f
+          val angle = t * TAU / 5f + fs * 1.8f
+          val radius = minDim * (0.05f + 0.38f * fs)
+          val x = center.x + cos(angle) * radius
+          val y = center.y + sin(angle) * radius * 0.9f
+          if (s == 0) path.moveTo(x, y) else path.lineTo(x, y)
+        }
+        drawPath(path, tone(t % 3).copy(alpha = 0.75f),
+          style = Stroke(2.6f, cap = StrokeCap.Round))
       }
+      drawCircle(Color.White.copy(alpha = 0.9f), minDim * 0.035f, center)
     }
     AudioVisualizerStyle.MangaSpeedLines -> {
-      val focusX = center.x + touchStrength * (touchX - center.x) * 0.55f
-      val focusY = center.y + touchStrength * (touchY - center.y) * 0.55f
-      val lines = if (frame.lowEnd) 44 else 72
-      for (i in 0 until lines) {
-        val fraction = i.toFloat() / lines
-        val angle = fraction * TAU
-        val inner = minDim * (0.14f + 0.10f * frame.beat + 0.12f * abs(sin(i * 7.3f + frame.time * (3f + 6f * frame.beat))))
-        val outer = minDim * (0.55f + 0.45f * band(fraction) * energy.coerceAtMost(1.5f) / 1.5f)
-        drawLine(
-          frame.colorAt(fraction).copy(alpha = 0.30f + 0.70f * band(fraction)),
-          Offset(focusX + cos(angle) * inner, focusY + sin(angle) * inner),
-          Offset(focusX + cos(angle) * outer * (size.width / minDim).coerceAtMost(1.5f), focusY + sin(angle) * outer),
-          minDim * (0.004f + 0.008f * band(fraction)), StrokeCap.Round,
-        )
+      // Waterfall: cliff faces, falling sheet, mist pool.
+      drawRect(Color(0xFF14201E), topLeft = Offset(0f, 0f), size = Size(size.width * 0.30f, size.height))
+      drawRect(Color(0xFF14201E), topLeft = Offset(size.width * 0.70f, 0f),
+        size = Size(size.width * 0.30f, size.height))
+      drawRect(brush = Brush.horizontalGradient(
+        listOf(Color.Transparent, Color(0xFF9FD4E8).copy(alpha = 0.55f),
+          Color.White.copy(alpha = 0.75f), Color(0xFF9FD4E8).copy(alpha = 0.55f), Color.Transparent),
+        startX = size.width * 0.30f, endX = size.width * 0.70f),
+        topLeft = Offset(size.width * 0.30f, 0f), size = Size(size.width * 0.40f, size.height * 0.86f))
+      val random = Random(113)
+      repeat(18) {
+        val x = size.width * (0.38f + random.nextFloat() * 0.24f)
+        val y = random.nextFloat() * size.height * 0.82f
+        drawLine(Color.White.copy(alpha = 0.5f + random.nextFloat() * 0.5f),
+          Offset(x, y), Offset(x, y + minDim * 0.16f), 2f, StrokeCap.Round)
       }
-      glowDot(focusX, focusY, minDim * (0.045f + 0.04f * frame.beat), frame.color(1))
+      drawOval(Color(0xFFEAF6FA).copy(alpha = 0.75f),
+        topLeft = Offset(center.x - minDim * 0.30f, size.height * 0.84f),
+        size = Size(minDim * 0.60f, minDim * 0.13f))
     }
     AudioVisualizerStyle.MangaPanelPop -> {
-      val cols = 3; val rows = 3
-      val pad = minDim * 0.035f
-      val panelW = (size.width - pad * (cols + 1)) / cols
-      val panelH = (size.height - pad * (rows + 1)) / rows
-      for (row in 0 until rows) {
-        for (col in 0 until cols) {
-          val index = row * cols + col
-          val fraction = index.toFloat() / (cols * rows - 1)
-          val pop = 1f + frame.beat * 0.05f * band(fraction) +
-            touchStrength * 0.06f * exp(-abs(col * panelW - touchX) / minDim)
-          val w = panelW * pop; val h = panelH * pop
-          val x = pad + col * (panelW + pad) + (panelW - w) / 2
-          val y = pad + row * (panelH + pad) + (panelH - h) / 2
-          drawRoundRect(Color(0xFF0B0F16).copy(alpha = 0.82f), Offset(x, y), Size(w, h), CornerRadius(minDim * 0.02f))
-          // Spectrum bars inside the panel.
-          val bars = 7
-          for (b in 0 until bars) {
-            val bf = (index * bars + b).toFloat() / (cols * rows * bars)
-            val barH = h * (0.15f + 0.70f * band(bf) * energy.coerceAtMost(1.5f) / 1.5f)
-            drawRoundRect(
-              frame.colorAt(bf).copy(alpha = 0.92f),
-              Offset(x + w * (0.08f + b * 0.125f), y + h - barH - h * 0.08f),
-              Size(w * 0.085f, barH), CornerRadius(minDim * 0.008f),
-            )
+      // City Bokeh: skyline windows, moon, foreground bokeh discs.
+      drawCircle(Color(0xFFF2F6FC), minDim * 0.08f, Offset(size.width * 0.84f, size.height * 0.16f))
+      val random = Random(127)
+      repeat(6) { b ->
+        val bw = size.width / 6f
+        val bh = size.height * (0.34f + random.nextFloat() * 0.40f)
+        drawRect(Color(0xFF05080F), topLeft = Offset(b * bw + bw * 0.05f, size.height * 0.88f - bh),
+          size = Size(bw * 0.9f, bh))
+        repeat(10) {
+          if (random.nextFloat() < 0.62f) {
+            drawRect(if (random.nextFloat() > 0.45f) Color(0xFFFFC98A) else Color(0xFFBFE0FF),
+              topLeft = Offset(b * bw + bw * (0.16f + random.nextFloat() * 0.62f),
+                size.height * 0.88f - bh + random.nextFloat() * bh * 0.85f),
+              size = Size(bw * 0.13f, minDim * 0.045f))
           }
-          drawRoundRect(Color.White.copy(alpha = 0.92f), Offset(x, y), Size(w, h), CornerRadius(minDim * 0.02f), style = Stroke(minDim * 0.007f))
         }
+      }
+      drawRect(Color(0xFF04060C), topLeft = Offset(0f, size.height * 0.88f),
+        size = Size(size.width, size.height * 0.12f))
+      val bokeh = listOf(Triple(0.20f, 0.34f, 0.15f), Triple(0.72f, 0.52f, 0.19f), Triple(0.48f, 0.20f, 0.10f))
+      for ((index, disc) in bokeh.withIndex()) {
+        val c = Offset(size.width * disc.first, size.height * disc.second)
+        val r = minDim * disc.third
+        drawCircle(tone(index).copy(alpha = 0.18f), r, c)
+        drawCircle(tone(index).copy(alpha = 0.65f), r, c, style = Stroke(2.2f))
       }
     }
     AudioVisualizerStyle.MangaScreentoneWave -> {
-      // Glowing wave ribbon under the tone dots so the scene has a hero.
-      val ribbon = Path()
-      val steps = 64
-      for (i in 0..steps) {
-        val fx = i.toFloat() / steps
-        val y = size.height * (0.5f + sin(fx * 9f - frame.time * (2f + 4f * frame.beat)) * 0.16f * energy.coerceAtMost(1.5f) / 1.5f) +
-          touchStrength * (touchY - center.y) * exp(-abs(fx - (touch?.x ?: 0.5f)) * 5f)
-        val x = size.width * fx
-        if (i == 0) ribbon.moveTo(x, y) else ribbon.lineTo(x, y)
+      // Lava Flow: volcano cone, crater glow, winding river, cracks.
+      val cone = Path().apply {
+        moveTo(size.width * 0.14f, size.height * 0.64f)
+        lineTo(size.width * 0.43f, size.height * 0.18f)
+        lineTo(size.width * 0.57f, size.height * 0.18f)
+        lineTo(size.width * 0.88f, size.height * 0.64f)
+        close()
       }
-      drawPath(ribbon, frame.color(0).copy(alpha = 0.30f), style = Stroke(minDim * 0.075f, cap = StrokeCap.Round))
-      drawPath(ribbon, frame.color(1).copy(alpha = 0.95f), style = Stroke(minDim * 0.020f, cap = StrokeCap.Round))
-      drawPath(ribbon, Color.White.copy(alpha = 0.9f), style = Stroke(minDim * 0.007f, cap = StrokeCap.Round))
-      val cols = if (frame.lowEnd) 20 else 30
-      val rows = 14
-      for (row in 0 until rows) {
-        for (col in 0 until cols) {
-          val fx = col.toFloat() / (cols - 1)
-          val fy = row.toFloat() / (rows - 1)
-          val waveY = 0.5f + sin(fx * 9f - frame.time * (2f + 4f * frame.beat)) * 0.16f * energy.coerceAtMost(1.5f) / 1.5f
-          val dist = abs(fy - waveY)
-          val density = exp(-dist * dist / 0.018f) * (0.35f + 0.65f * band(fx))
-          val nearTouch = touchStrength * exp(-((fx * size.width - touchX) * (fx * size.width - touchX) + (fy * size.height - touchY) * (fy * size.height - touchY)) / (minDim * minDim * 0.06f))
-          val r = minDim * (0.006f + 0.026f * density) * (1f + nearTouch)
-          if (r < minDim * 0.0045f && nearTouch < 0.05f) continue
-          drawCircle(
-            frame.colorAt(fx).copy(alpha = (0.18f + 0.82f * density + nearTouch).coerceAtMost(1f)),
-            r,
-            Offset(size.width * fx + if (row % 2 == 0) 0f else size.width / cols / 2, size.height * fy),
-          )
-        }
+      drawPath(cone, Color(0xFF180B08))
+      drawCircle(Color(0xFFFF6A1E).copy(alpha = 0.30f), minDim * 0.17f,
+        Offset(center.x, size.height * 0.18f))
+      drawOval(Color(0xFFFF8A2A), topLeft = Offset(center.x - minDim * 0.09f, size.height * 0.155f),
+        size = Size(minDim * 0.18f, minDim * 0.05f))
+      drawRect(Color(0xFF120806), topLeft = Offset(0f, size.height * 0.64f),
+        size = Size(size.width, size.height * 0.36f))
+      val river = Path()
+      for (s in 0..20) {
+        val fs = s / 20f
+        val x = center.x + sin(fs * 5.2f + 0.6f) * minDim * 0.16f * fs
+        val y = size.height * (0.20f + 0.80f * fs * fs)
+        if (s == 0) river.moveTo(x, y) else river.lineTo(x, y)
       }
+      drawPath(river, Color(0xFFFF4A08).copy(alpha = 0.45f),
+        style = Stroke(minDim * 0.13f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+      drawPath(river, Color(0xFFFFD94A),
+        style = Stroke(minDim * 0.035f, cap = StrokeCap.Round, join = StrokeJoin.Round))
     }
     AudioVisualizerStyle.MangaActionFrame -> {
-      // Bold action frame + corner bursts + waveform slash through centre.
-      val inset = minDim * (0.05f - 0.015f * frame.beat)
-      drawRoundRect(
-        frame.color(1).copy(alpha = 0.9f),
-        Offset(inset, inset), Size(size.width - inset * 2, size.height - inset * 2),
-        CornerRadius(minDim * 0.03f), style = Stroke(minDim * (0.010f + 0.008f * frame.beat)),
-      )
-      drawRoundRect(
-        Color.White.copy(alpha = 0.55f),
-        Offset(inset * 1.7f, inset * 1.7f), Size(size.width - inset * 3.4f, size.height - inset * 3.4f),
-        CornerRadius(minDim * 0.025f), style = Stroke(minDim * 0.004f),
-      )
-      val path = Path()
-      val steps = 72
-      for (i in 0..steps) {
-        val fraction = i.toFloat() / steps
-        val x = size.width * (0.06f + 0.88f * fraction)
-        val y = center.y + frame.waveAt(fraction) * minDim * 0.20f * energy +
-          touchStrength * (touchY - center.y) * exp(-abs(fraction - (touch?.x ?: 0.5f)) * 6f) * 0.6f
-        if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+      // Misty Mountains: dawn sun, layered ridges, fog, birds.
+      drawCircle(Color(0xFFFFC98A).copy(alpha = 0.30f), minDim * 0.24f,
+        Offset(size.width * 0.70f, size.height * 0.34f))
+      drawCircle(Color(0xFFFFE8C4), minDim * 0.09f, Offset(size.width * 0.70f, size.height * 0.34f))
+      val ridgeColors = listOf(Color(0xFF5E7396), Color(0xFF2A3E5C), Color(0xFF16263E))
+      repeat(3) { layer ->
+        val baseY = size.height * (0.54f + layer * 0.16f)
+        val path = Path()
+        for (s in 0..24) {
+          val fx = s / 24f
+          val y = baseY - (0.5f + 0.5f * sin(fx * 6f + layer * 2.2f)) * minDim * 0.16f
+          if (s == 0) path.moveTo(0f, y) else path.lineTo(fx * size.width, y)
+        }
+        path.lineTo(size.width, size.height)
+        path.lineTo(0f, size.height)
+        path.close()
+        drawPath(path, ridgeColors[layer].copy(alpha = 0.92f))
+        drawOval(Color(0xFFE8EEF5).copy(alpha = 0.30f),
+          topLeft = Offset(size.width * (0.12f + layer * 0.22f), baseY - minDim * 0.03f),
+          size = Size(minDim * 0.52f, minDim * 0.09f))
       }
-      drawPath(path, frame.color(0).copy(alpha = 0.35f), style = Stroke(minDim * 0.035f, cap = StrokeCap.Round))
-      drawPath(path, frame.color(1), style = Stroke(minDim * 0.012f, cap = StrokeCap.Round))
-      for (corner in 0 until 4) {
-        val cx = if (corner % 2 == 0) inset * 2.2f else size.width - inset * 2.2f
-        val cy = if (corner < 2) inset * 2.2f else size.height - inset * 2.2f
-        starShape(cx, cy, minDim * (0.030f + 0.025f * frame.beat), frame.color(corner % 3))
+      for ((bx, by) in listOf(0.30f to 0.24f, 0.44f to 0.16f)) {
+        val c = Offset(size.width * bx, size.height * by)
+        drawLine(Color(0xFF101E30), Offset(c.x - minDim * 0.07f, c.y - minDim * 0.03f), c, 2.2f, StrokeCap.Round)
+        drawLine(Color(0xFF101E30), c, Offset(c.x + minDim * 0.07f, c.y - minDim * 0.03f), 2.2f, StrokeCap.Round)
       }
-      glowDot(center.x, center.y, minDim * (0.035f + 0.03f * frame.beat), frame.color(2))
     }
-    else -> drawAuroraCurtains(frame)
+    else -> Unit
   }
-  drawHandAura()
 }

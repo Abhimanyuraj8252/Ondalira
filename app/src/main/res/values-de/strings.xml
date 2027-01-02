@@ -244,8 +244,6 @@
   <string name="pref_gesture_media_play">Wiedergabe/Pause</string>
   <string name="pref_gesture_media_next">Weiter</string>
   <string name="pref_gesture_media_custom_info">input.conf-Tasten:\nZurück: PREV\nWiedergabe/Pause: PLAYPAUSE\nWeiter: NEXT</string>
-  <string name="pref_gesture_tap_thumbnail_to_select_title">Vorschaubild zum Auswählen antippen</string>
-  <string name="pref_gesture_tap_thumbnail_to_select_summary">Vorschaubilder antippen zum Auswählen statt Abspielen.</string>
   <string name="pref_decoder">Decoder</string>
   <string name="pref_decoder_summary">Hardware-Decodierung, Pixelformat, Debanding</string>
   <string name="pref_decoder_profile_title">MPV-Profil</string>

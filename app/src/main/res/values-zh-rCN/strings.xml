@@ -244,8 +244,6 @@
   <string name="pref_gesture_media_play">播放/暂停</string>
   <string name="pref_gesture_media_next">下一个</string>
   <string name="pref_gesture_media_custom_info">input.conf 按键：\n上一个：PREV\n播放/暂停：PLAYPAUSE\n下一个：NEXT</string>
-  <string name="pref_gesture_tap_thumbnail_to_select_title">点击缩略图进行选择</string>
-  <string name="pref_gesture_tap_thumbnail_to_select_summary">点击缩略图以选择，而非播放。</string>
   <string name="pref_decoder">解码器</string>
   <string name="pref_decoder_summary">硬件解码、像素格式、去色带</string>
   <string name="pref_decoder_profile_title">MPV 配置文件</string>

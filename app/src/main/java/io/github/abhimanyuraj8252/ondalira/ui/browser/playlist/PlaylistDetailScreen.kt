@@ -82,7 +82,6 @@ import io.github.abhimanyuraj8252.ondalira.domain.media.model.Video
 import io.github.abhimanyuraj8252.ondalira.domain.network.ConnectionStatus
 import io.github.abhimanyuraj8252.ondalira.preferences.AppearancePreferences
 import io.github.abhimanyuraj8252.ondalira.preferences.BrowserPreferences
-import io.github.abhimanyuraj8252.ondalira.preferences.GesturePreferences
 import io.github.abhimanyuraj8252.ondalira.preferences.MediaLayoutMode
 import io.github.abhimanyuraj8252.ondalira.preferences.PlaylistSortType
 import io.github.abhimanyuraj8252.ondalira.preferences.SortOrder
@@ -1025,7 +1024,6 @@ private fun PlaylistVideoListContent(
 ) {
   val swipeActions = rememberVideoSwipeActions(onDeleted = onDeleted, onChanged = onChanged)
   val swipePlaybackInfo = rememberSwipePlaybackInfo(videoItems.map { it.video })
-  val gesturePreferences = koinInject<GesturePreferences>()
   val browserPreferences = koinInject<io.github.abhimanyuraj8252.ondalira.preferences.BrowserPreferences>()
   val appearancePreferences = koinInject<AppearancePreferences>()
   val viewPreferences = browserPreferences.playlistItemView
@@ -1039,7 +1037,6 @@ private fun PlaylistVideoListContent(
   val showLocation by viewPreferences.showLocation.collectAsState()
   val showCategory by viewPreferences.showCategory.collectAsState()
   val showStreamDetails by viewPreferences.showStreamDetails.collectAsState()
-  val tapThumbnailToSelect by gesturePreferences.tapThumbnailToSelect.collectAsState()
   val showSubtitleIndicator by viewPreferences.showSubtitleIndicator.collectAsState()
   val unlimitedNameLines by viewPreferences.unlimitedNameLines.collectAsState()
   val showVideoThumbnails by viewPreferences.showThumbnails.collectAsState()
@@ -1127,9 +1124,7 @@ private fun PlaylistVideoListContent(
         else -> stringResource(R.string.playlist_source_local)
       }
     val location = item.displayLocation().takeIf { showLocation && it.isNotBlank() }
-    val thumbnailClick = {
-      if (tapThumbnailToSelect) selectionManager.toggleFromUser(item) else onVideoItemClick(item)
-    }
+    val thumbnailClick = { onVideoItemClick(item) }
     if (isM3uPlaylist || item.isNetwork) {
       M3UVideoCard(
         title = item.video.displayName,

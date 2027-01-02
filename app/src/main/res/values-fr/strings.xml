@@ -244,8 +244,6 @@
   <string name="pref_gesture_media_play">Lecture/Pause</string>
   <string name="pref_gesture_media_next">Suivant</string>
   <string name="pref_gesture_media_custom_info">Touches input.conf :\nPrécédent : PREV\nLecture/pause : PLAYPAUSE\nSuivant : NEXT</string>
-  <string name="pref_gesture_tap_thumbnail_to_select_title">Toucher la miniature pour sélectionner</string>
-  <string name="pref_gesture_tap_thumbnail_to_select_summary">Touchez les miniatures pour sélectionner au lieu de lire.</string>
   <string name="pref_decoder">Décodeur</string>
   <string name="pref_decoder_summary">Décodage matériel, format de pixel, réduction des bandes</string>
   <string name="pref_decoder_profile_title">Profil MPV</string>

@@ -238,8 +238,6 @@
   <string name="pref_gesture_media_play">प्ले/पॉज</string>
   <string name="pref_gesture_media_next">अगला</string>
   <string name="pref_gesture_media_custom_info">input.conf कुंजियाँ:\nपिछला: PREV\nचलाएँ/रोकें: PLAYPAUSE\nअगला: NEXT</string>
-  <string name="pref_gesture_tap_thumbnail_to_select_title">चुनने के लिए थंबनेल टैप करें</string>
-  <string name="pref_gesture_tap_thumbnail_to_select_summary">चलाने के बजाय चुनने के लिए थंबनेल टैप करें।</string>
   <string name="pref_decoder">डिकोडर</string>
   <string name="pref_decoder_summary">हार्डवेयर डिकोडिंग, पिक्सल फॉर्मेट, डीबैंडिंग</string>
   <string name="pref_decoder_profile_title">MPV प्रोफाइल</string>

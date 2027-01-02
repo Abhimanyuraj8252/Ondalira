@@ -68,7 +68,6 @@ import io.github.abhimanyuraj8252.ondalira.domain.thumbnail.ThumbnailRepository
 import io.github.abhimanyuraj8252.ondalira.preferences.AdvancedPreferences
 import io.github.abhimanyuraj8252.ondalira.preferences.AppearancePreferences
 import io.github.abhimanyuraj8252.ondalira.preferences.BrowserPreferences
-import io.github.abhimanyuraj8252.ondalira.preferences.GesturePreferences
 import io.github.abhimanyuraj8252.ondalira.preferences.MediaLayoutMode
 import io.github.abhimanyuraj8252.ondalira.preferences.MediaLibraryType
 import io.github.abhimanyuraj8252.ondalira.preferences.RecentSortType
@@ -703,13 +702,11 @@ private fun RecentItemsContent(
     rememberSwipePlaybackInfo(
       recentItems.filterIsInstance<RecentlyPlayedItem.VideoItem>().map { it.video },
     )
-  val gesturePreferences = koinInject<GesturePreferences>()
   val browserPreferences = koinInject<io.github.abhimanyuraj8252.ondalira.preferences.BrowserPreferences>()
   val viewPreferences = browserPreferences.recentView
   val appearancePreferences = koinInject<AppearancePreferences>()
   val thumbnailRepository = koinInject<ThumbnailRepository>()
   val density = LocalDensity.current
-  val tapThumbnailToSelect by gesturePreferences.tapThumbnailToSelect.collectAsState()
   val showSubtitleIndicator by viewPreferences.showSubtitleIndicator.collectAsState()
   val showVideoThumbnails by viewPreferences.showThumbnails.collectAsState()
   val showNetworkThumbnails by appearancePreferences.showNetworkThumbnails.collectAsState()
@@ -944,18 +941,13 @@ private fun RecentItemsContent(
                     }
                   },
                   onLongClick = { selectionManager.handleLongClick(item) },
-                  onThumbClick =
-                    if (tapThumbnailToSelect) {
-                      { selectionManager.toggleFromUser(item) }
+                  onThumbClick = {
+                    if (selectionManager.isInSelectionMode) {
+                      selectionManager.toggleFromUser(item)
                     } else {
-                      {
-                        if (selectionManager.isInSelectionMode) {
-                          selectionManager.toggleFromUser(item)
-                        } else {
-                          onVideoClick(item.video)
-                        }
-                      }
-                    },
+                      onVideoClick(item.video)
+                    }
+                  },
                   isGridMode = true,
                   gridColumns = columns,
                   showSubtitleIndicator = showSubtitleIndicator,
@@ -990,15 +982,11 @@ private fun RecentItemsContent(
                   },
                   onLongClick = { selectionManager.handleLongClick(item) },
                   onThumbClick = {
-                    if (tapThumbnailToSelect) {
+                    if (selectionManager.isInSelectionMode) {
                       selectionManager.toggleFromUser(item)
                     } else {
-                      if (selectionManager.isInSelectionMode) {
-                        selectionManager.toggleFromUser(item)
-                      } else {
-                        coroutineScope.launch {
-                          onPlaylistClick(item)
-                        }
+                      coroutineScope.launch {
+                        onPlaylistClick(item)
                       }
                     }
                   },
@@ -1077,18 +1065,13 @@ private fun RecentItemsContent(
                     }
                   },
                   onLongClick = { selectionManager.handleLongClick(item) },
-                  onThumbClick =
-                    if (tapThumbnailToSelect) {
-                      { selectionManager.toggleFromUser(item) }
+                  onThumbClick = {
+                    if (selectionManager.isInSelectionMode) {
+                      selectionManager.toggleFromUser(item)
                     } else {
-                      {
-                        if (selectionManager.isInSelectionMode) {
-                          selectionManager.toggleFromUser(item)
-                        } else {
-                          onVideoClick(item.video)
-                        }
-                      }
-                    },
+                      onVideoClick(item.video)
+                    }
+                  },
                   isGridMode = false,
                   onSwipeAction =
                     swipeActions.video.takeUnless { selectionManager.isInSelectionMode || isInSelectionMode },
@@ -1128,15 +1111,11 @@ private fun RecentItemsContent(
                   },
                   onLongClick = { selectionManager.handleLongClick(item) },
                   onThumbClick = {
-                    if (tapThumbnailToSelect) {
+                    if (selectionManager.isInSelectionMode) {
                       selectionManager.toggleFromUser(item)
                     } else {
-                      if (selectionManager.isInSelectionMode) {
-                        selectionManager.toggleFromUser(item)
-                      } else {
-                        coroutineScope.launch {
-                          onPlaylistClick(item)
-                        }
+                      coroutineScope.launch {
+                        onPlaylistClick(item)
                       }
                     }
                   },

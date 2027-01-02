@@ -133,8 +133,6 @@ object AppearancePreferencesScreen : ScrollableSettingsScreen {
     LaunchedEffect(searchTarget) {
       if (searchTarget?.screen == AppearancePreferencesScreen) isThemeSectionExpanded = true
     }
-    var isAppFontSheetOpen by rememberSaveable { mutableStateOf(false) }
-    var isTextColorSheetOpen by rememberSaveable { mutableStateOf(false) }
     var isTextStyleSheetOpen by rememberSaveable { mutableStateOf(false) }
     val backgroundType by preferences.backgroundType.collectAsState()
     val storedThumbnailMode by browserPreferences.thumbnailMode.collectAsState()
@@ -245,20 +243,6 @@ object AppearancePreferencesScreen : ScrollableSettingsScreen {
           preferences.appUiScale.set(scale)
           (context as? Activity)?.recreate()
         },
-      )
-    }
-
-    if (isAppFontSheetOpen) {
-      GoogleFontsSheet(
-        preferences = preferences,
-        onDismiss = { isAppFontSheetOpen = false },
-      )
-    }
-
-    if (isTextColorSheetOpen) {
-      TextColorSheet(
-        preferences = preferences,
-        onDismiss = { isTextColorSheetOpen = false },
       )
     }
 
@@ -668,8 +652,7 @@ object AppearancePreferencesScreen : ScrollableSettingsScreen {
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                           )
                         },
-                        onClick = { isAppFontSheetOpen = true },
-                        action = PreferenceAction.Dialog,
+                        onClick = { backstack.navigateTo(AppFontPreferencesScreen) },
                       )
                     }
 
@@ -737,8 +720,7 @@ object AppearancePreferencesScreen : ScrollableSettingsScreen {
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                           )
                         },
-                        onClick = { isTextColorSheetOpen = true },
-                        action = PreferenceAction.Dialog,
+                        onClick = { backstack.navigateTo(TextColorPreferencesScreen) },
                       )
                     }
 
@@ -981,7 +963,7 @@ object AppearancePreferencesScreen : ScrollableSettingsScreen {
             ExpressivePreferenceGroup {
               val showFramePosition =
                 thumbnailGenerator != ThumbnailGenerator.MediaStore && thumbnailMode == ThumbnailMode.FrameAtPosition
-              val itemCount = if (showFramePosition) 6 else 5
+              val itemCount = if (showFramePosition) 5 else 4
               val showVideoThumbnails by browserPreferences.showVideoThumbnails.collectAsState()
               SwitchPreference(
                 modifier = Modifier.settingsSearchTarget(R.string.pref_appearance_show_video_thumbnails_title),
@@ -1132,30 +1114,6 @@ object AppearancePreferencesScreen : ScrollableSettingsScreen {
                   )
                 }
               }
-
-              val tapThumbnailToSelect by gesturePreferences.tapThumbnailToSelect.collectAsState()
-              SwitchPreference(
-                modifier = Modifier.settingsSearchTarget(R.string.pref_gesture_tap_thumbnail_to_select_title),
-                value = tapThumbnailToSelect,
-                onValueChange = { gesturePreferences.tapThumbnailToSelect.set(it) },
-                title = {
-                  Text(
-                    text = stringResource(id = R.string.pref_gesture_tap_thumbnail_to_select_title),
-                  )
-                },
-                summary = {
-                  Text(
-                    text =
-                      stringResource(
-                        id = R.string.pref_gesture_tap_thumbnail_to_select_summary,
-                      ),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                  )
-                },
-                enabled = showVideoThumbnails,
-                groupIndex = if (showFramePosition) 4 else 3,
-                groupSize = itemCount,
-              )
 
               val showNetworkThumbnails by preferences.showNetworkThumbnails.collectAsState()
               SwitchPreference(

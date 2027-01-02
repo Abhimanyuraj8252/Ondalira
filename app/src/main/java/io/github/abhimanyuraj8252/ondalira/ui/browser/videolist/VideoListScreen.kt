@@ -81,7 +81,6 @@ import io.github.abhimanyuraj8252.ondalira.domain.media.model.Video
 import io.github.abhimanyuraj8252.ondalira.domain.thumbnail.ThumbnailRepository
 import io.github.abhimanyuraj8252.ondalira.preferences.AppearancePreferences
 import io.github.abhimanyuraj8252.ondalira.preferences.BrowserPreferences
-import io.github.abhimanyuraj8252.ondalira.preferences.GesturePreferences
 import io.github.abhimanyuraj8252.ondalira.preferences.MediaLayoutMode
 import io.github.abhimanyuraj8252.ondalira.preferences.PlayerPreferences
 import io.github.abhimanyuraj8252.ondalira.preferences.SecureFolderPreferences
@@ -1033,7 +1032,6 @@ internal fun VideoListContent(
   val swipeScope = rememberCoroutineScope()
   val swipeActions = rememberVideoSwipeActions(audioOnly = isAudio) { swipeScope.launch { onRefresh() } }
   val thumbnailRepository = koinInject<ThumbnailRepository>()
-  val gesturePreferences = koinInject<GesturePreferences>()
   val browserPreferences = koinInject<BrowserPreferences>()
   val appearancePreferences = koinInject<AppearancePreferences>()
   val musicGridCoverArtSize by browserPreferences.musicGridCoverArtSize.collectAsState()
@@ -1046,7 +1044,6 @@ internal fun VideoListContent(
         navigationBarHeight,
         if (showFloatingBottomBar) io.github.abhimanyuraj8252.ondalira.ui.browser.NavigationBarState.selectionBarClearance else 0.dp,
       ) + 96.dp
-  val tapThumbnailToSelect by gesturePreferences.tapThumbnailToSelect.collectAsState()
   val showSubtitleIndicator by browserPreferences.showSubtitleIndicator.collectAsState()
   val showVideoThumbnails by browserPreferences.showVideoThumbnails.collectAsState()
   val unlimitedNameLines by appearancePreferences.unlimitedNameLines.collectAsState()
@@ -1386,12 +1383,7 @@ internal fun VideoListContent(
                     isPinned = videoWithInfo.video.path in pinnedVideoPaths,
                     onClick = { onVideoClick(videoWithInfo.video) },
                     onLongClick = if (archiveFolder) null else ({ onVideoLongClick(videoWithInfo.video) }),
-                    onThumbClick =
-                      if (tapThumbnailToSelect && !archiveFolder) {
-                        { selectionManager.toggleFromUser(videoWithInfo.video) }
-                      } else {
-                        { onVideoClick(videoWithInfo.video) }
-                      },
+                    onThumbClick = { onVideoClick(videoWithInfo.video) },
                     isGridMode = true,
                     gridColumns = columns,
                     thumbnailWidthPx = thumbWidthPx,
@@ -1459,12 +1451,7 @@ internal fun VideoListContent(
                     isPinned = videoWithInfo.video.path in pinnedVideoPaths,
                     onClick = { onVideoClick(videoWithInfo.video) },
                     onLongClick = if (archiveFolder) null else ({ onVideoLongClick(videoWithInfo.video) }),
-                    onThumbClick =
-                      if (tapThumbnailToSelect && !archiveFolder) {
-                        { selectionManager.toggleFromUser(videoWithInfo.video) }
-                      } else {
-                        { onVideoClick(videoWithInfo.video) }
-                      },
+                    onThumbClick = { onVideoClick(videoWithInfo.video) },
                     isGridMode = false,
                     onSwipeAction =
                       swipeActions.video.takeUnless {

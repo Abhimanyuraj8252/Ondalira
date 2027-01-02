@@ -244,8 +244,6 @@
   <string name="pref_gesture_media_play">再生/一時停止</string>
   <string name="pref_gesture_media_next">次へ</string>
   <string name="pref_gesture_media_custom_info">input.confのキー：\n前へ：PREV\n再生/一時停止：PLAYPAUSE\n次へ：NEXT</string>
-  <string name="pref_gesture_tap_thumbnail_to_select_title">サムネイルをタップして選択</string>
-  <string name="pref_gesture_tap_thumbnail_to_select_summary">サムネイルをタップすると再生ではなく選択します。</string>
   <string name="pref_decoder">デコーダー</string>
   <string name="pref_decoder_summary">ハードウェアデコード、ピクセル形式、バンディング除去</string>
   <string name="pref_decoder_profile_title">MPVプロファイル</string>

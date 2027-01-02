@@ -288,8 +288,6 @@
   <string name="pref_gesture_media_play">Відтворення/Пауза</string>
   <string name="pref_gesture_media_next">Наступний</string>
   <string name="pref_gesture_media_custom_info">Клавіші input.conf:\nПопереднє: PREV\nВідтворення/пауза: PLAYPAUSE\nНаступне: NEXT</string>
-  <string name="pref_gesture_tap_thumbnail_to_select_title">Дотик до мініатюри для вибору</string>
-  <string name="pref_gesture_tap_thumbnail_to_select_summary">Дотик до мініатюри вибирає, а не відтворює.</string>
   <string name="pref_decoder">Декодер</string>
   <string name="pref_decoder_summary">Апаратне декодування, формат пікселів, дебандинг</string>
   <string name="pref_decoder_profile_title">Профіль MPV</string>

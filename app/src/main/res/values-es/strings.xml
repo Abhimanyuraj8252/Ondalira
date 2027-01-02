@@ -244,8 +244,6 @@
   <string name="pref_gesture_media_play">Reproducir/Pausar</string>
   <string name="pref_gesture_media_next">Siguiente</string>
   <string name="pref_gesture_media_custom_info">Teclas de input.conf:\nAnterior: PREV\nReproducir/pausar: PLAYPAUSE\nSiguiente: NEXT</string>
-  <string name="pref_gesture_tap_thumbnail_to_select_title">Tocar miniatura para seleccionar</string>
-  <string name="pref_gesture_tap_thumbnail_to_select_summary">Toca las miniaturas para seleccionar en vez de reproducir.</string>
   <string name="pref_decoder">Decodificador</string>
   <string name="pref_decoder_summary">Decodificación por hardware, formato de píxel, eliminación de bandas</string>
   <string name="pref_decoder_profile_title">Perfil de MPV</string>

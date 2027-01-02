@@ -76,7 +76,6 @@ import io.github.abhimanyuraj8252.ondalira.domain.archive.ZipArchiveMedia
 import io.github.abhimanyuraj8252.ondalira.domain.browser.FileSystemItem
 import io.github.abhimanyuraj8252.ondalira.preferences.AppearancePreferences
 import io.github.abhimanyuraj8252.ondalira.preferences.BrowserPreferences
-import io.github.abhimanyuraj8252.ondalira.preferences.GesturePreferences
 import io.github.abhimanyuraj8252.ondalira.preferences.MediaLayoutMode
 import io.github.abhimanyuraj8252.ondalira.preferences.preference.collectAsState
 import io.github.abhimanyuraj8252.ondalira.presentation.components.captureLiquidGlassBackdrop
@@ -1622,14 +1621,12 @@ private fun FileSystemBrowserContent(
 ) {
   val swipeScope = rememberCoroutineScope()
   val swipeActions = rememberVideoSwipeActions { swipeScope.launch { onRefresh() } }
-  val gesturePreferences = koinInject<GesturePreferences>()
   val browserPreferences = koinInject<BrowserPreferences>()
   val appearancePreferences = koinInject<AppearancePreferences>()
   val thumbnailRepository = koinInject<io.github.abhimanyuraj8252.ondalira.domain.thumbnail.ThumbnailRepository>()
   val mediaLayoutMode by browserPreferences.mediaLayoutMode.collectAsState()
   val musicCoverArtSize by browserPreferences.musicCoverArtSize.collectAsState()
   val audioCoverArtSizePx = with(LocalDensity.current) { musicCoverArtSize.dp.roundToPx() }
-  val tapThumbnailToSelect by gesturePreferences.tapThumbnailToSelect.collectAsState()
   val showVideoThumbnails by browserPreferences.showVideoThumbnails.collectAsState()
   val unlimitedNameLines by appearancePreferences.unlimitedNameLines.collectAsState()
   val showSizeChip by browserPreferences.showSizeChip.collectAsState()
@@ -2160,12 +2157,10 @@ private fun FileSystemSearchContent(
     rememberSwipePlaybackInfo(
       searchResults.filterIsInstance<FileSystemItem.VideoFile>().map { it.video },
     )
-  val gesturePreferences = koinInject<GesturePreferences>()
   val browserPreferences = koinInject<BrowserPreferences>()
   val appearancePreferences = koinInject<AppearancePreferences>()
   val musicCoverArtSize by browserPreferences.musicCoverArtSize.collectAsState()
   val audioCoverArtSizePx = with(LocalDensity.current) { musicCoverArtSize.dp.roundToPx() }
-  val tapThumbnailToSelect by gesturePreferences.tapThumbnailToSelect.collectAsState()
   val showVideoThumbnails by browserPreferences.showVideoThumbnails.collectAsState()
   val showSizeChip by browserPreferences.showSizeChip.collectAsState()
   val showResolutionChip by browserPreferences.showResolutionChip.collectAsState()

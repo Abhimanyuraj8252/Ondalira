@@ -14,13 +14,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -28,6 +29,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -50,15 +52,11 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import io.github.abhimanyuraj8252.ondalira.R
 import io.github.abhimanyuraj8252.ondalira.preferences.AppearancePreferences
 import io.github.abhimanyuraj8252.ondalira.preferences.preference.collectAsState
-import io.github.abhimanyuraj8252.ondalira.presentation.components.AppPickerSheet
 import io.github.abhimanyuraj8252.ondalira.ui.components.ExpressiveColorPicker
 import io.github.abhimanyuraj8252.ondalira.ui.icons.AppIcon
 import io.github.abhimanyuraj8252.ondalira.ui.icons.Icon
@@ -67,19 +65,22 @@ import io.github.abhimanyuraj8252.ondalira.ui.preferences.components.SwitchPrefe
 import io.github.abhimanyuraj8252.ondalira.ui.theme.AccentGradientPresets
 import io.github.abhimanyuraj8252.ondalira.ui.theme.AlternatingHeadingText
 import io.github.abhimanyuraj8252.ondalira.ui.theme.AlternatingTextPresets
-import io.github.abhimanyuraj8252.ondalira.ui.theme.LocalAlternatingTextColors
 import io.github.abhimanyuraj8252.ondalira.ui.theme.MAX_ALTERNATING_COLORS
 import io.github.abhimanyuraj8252.ondalira.ui.theme.MAX_GRADIENT_STOPS
 import io.github.abhimanyuraj8252.ondalira.ui.theme.MIN_GRADIENT_STOPS
+import io.github.abhimanyuraj8252.ondalira.ui.theme.OndaliraControls
+import io.github.abhimanyuraj8252.ondalira.ui.theme.OndaliraSurface
 import io.github.abhimanyuraj8252.ondalira.ui.theme.OndaliraText
-import io.github.abhimanyuraj8252.ondalira.ui.theme.alternatingColorFor
 import io.github.abhimanyuraj8252.ondalira.ui.theme.parseAccentGradientColors
 import io.github.abhimanyuraj8252.ondalira.ui.theme.parseSavedGradients
 import io.github.abhimanyuraj8252.ondalira.ui.theme.savedGradientsWithRemoved
 import io.github.abhimanyuraj8252.ondalira.ui.theme.serializeAccentGradientColors
 import io.github.abhimanyuraj8252.ondalira.ui.theme.serializeSavedGradients
 import io.github.abhimanyuraj8252.ondalira.ui.theme.textGradientOrNull
-import io.github.abhimanyuraj8252.ondalira.presentation.components.AppDialogTextButton as TextButton
+import io.github.abhimanyuraj8252.ondalira.ui.utils.LocalBackStack
+import io.github.abhimanyuraj8252.ondalira.ui.utils.popSafely
+import kotlinx.serialization.Serializable
+import org.koin.compose.koinInject
 
 /** Quick-pick inks; the wheel below covers every other color. */
 private val TextColorPresets =
@@ -115,19 +116,54 @@ private enum class HighlightedTextMode { Default, SameAsNormal, Custom }
  *    lines line by line; body stays in the normal ink.
  *
  * Layout rules (the old three-across chips truncated "Theme default" /
- * "Same as normal" and gave no hint what tapping did): the live preview is
- * pinned above the scrolling options so the effect of every tap is visible,
- * every choice is a full-width row with its full name, a plain-English
+ * "Same as normal" and gave no hint what tapping did): this is a real
+ * full-screen page, not a bottom sheet — the compact live preview stays
+ * pinned under the top bar while the options scroll beneath it, so the
+ * effect of every tap is visible and the options always have room. Every
+ * choice is a full-width row with its full name, a plain-English
  * description of what happens, a color swatch and a radio check (plus an
  * "In use" pill on the active one), and the controls for a choice open
- * directly under that row. No text in this sheet is ellipsized. Picking
- * applies immediately — the preview and the app behind the sheet are the
- * live preview, and they show exactly what the app shows.
+ * directly under that row. No text on this page is ellipsized. Picking
+ * applies immediately and is saved at once — Back simply returns to
+ * Appearance with the choice already in use.
  */
+@Serializable
+object TextColorPreferencesScreen : ScrollableSettingsScreen {
+  @Composable
+  override fun Content() {
+    val preferences = koinInject<AppearancePreferences>()
+    val backstack = LocalBackStack.current
+    Scaffold(
+      containerColor = OndaliraControls.pageColor(),
+      contentWindowInsets = settingsContentWindowInsets(),
+      topBar = {
+        SettingsTopAppBar(
+          title = stringResource(R.string.pref_appearance_text_color_title),
+          onBack = { backstack.popSafely() },
+        )
+      },
+    ) { padding ->
+      Box(
+        modifier = Modifier.fillMaxSize().settingsScaffoldPadding(padding),
+        contentAlignment = Alignment.TopCenter,
+      ) {
+        TextColorPage(
+          preferences = preferences,
+          modifier =
+            Modifier
+              .widthIn(max = 640.dp)
+              .fillMaxSize()
+              .padding(horizontal = 16.dp),
+        )
+      }
+    }
+  }
+}
+
 @Composable
-internal fun TextColorSheet(
+private fun TextColorPage(
   preferences: AppearancePreferences,
-  onDismiss: () -> Unit,
+  modifier: Modifier = Modifier,
 ) {
   val storedColor by preferences.appTextColor.collectAsState()
   val gradientEnabled by preferences.appTextGradientEnabled.collectAsState()
@@ -206,404 +242,409 @@ internal fun TextColorSheet(
     )
   }
 
-  AppPickerSheet(
-    onDismissRequest = onDismiss,
-    title = stringResource(R.string.pref_appearance_text_color_title),
-    subtitle = stringResource(R.string.text_color_sheet_instruction),
-    // Full-height sheet with the preview pinned: options scroll under it, so
-    // the user always sees the result of the option they just tapped instead
-    // of the preview scrolling away (same pattern as the font picker).
-    scrollContent = false,
-    fixedHeight = true,
-    actions = {
-      TextButton(onClick = onDismiss) {
-        Text(stringResource(R.string.ui_done))
-      }
-    },
-  ) {
+  val bottomClearance = settingsContentPadding().calculateBottomPadding()
+  Column(modifier = modifier) {
+    // One short instruction line, then the compact preview pinned above the
+    // scrolling options: the user always sees the result of the option they
+    // just tapped, and the options keep the rest of the screen.
+    Text(
+      text = stringResource(R.string.text_color_sheet_instruction),
+      style = OndaliraText.secondaryText,
+      color = MaterialTheme.colorScheme.onSurfaceVariant,
+      modifier = Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 10.dp),
+    )
+    TextColorLivePreview()
+    Spacer(Modifier.height(12.dp))
+
     Column(
-      modifier = Modifier.fillMaxWidth().fillMaxHeight().padding(horizontal = 4.dp),
+      modifier =
+        Modifier
+          .fillMaxWidth()
+          .weight(1f)
+          .verticalScroll(rememberScrollState())
+          .padding(bottom = bottomClearance + 24.dp),
     ) {
-      TextColorLivePreview(
-        mode = mode,
-        alternatingEnabled = alternatingEnabled,
+      // Which step controls which part of the preview. It lives in the
+      // scroll (not inside the pinned card) so the preview stays slim.
+      Text(
+        text =
+          stringResource(
+            when {
+              alternatingEnabled -> R.string.text_color_preview_caption_alternating
+              mode == NormalTextMode.Gradient -> R.string.text_color_preview_caption_gradient
+              else -> R.string.text_color_preview_caption_normal
+            },
+          ),
+        style = OndaliraText.secondaryText,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp),
       )
-      Spacer(Modifier.height(14.dp))
+      Spacer(Modifier.height(18.dp))
+      // ---- Step 1: normal text -------------------------------------------
+      SectionHeader(
+        step = 1,
+        title = stringResource(R.string.text_color_section_normal),
+        subtitle = stringResource(R.string.text_color_normal_subtitle),
+      )
+      Spacer(Modifier.height(12.dp))
 
-      Column(
-        modifier =
-          Modifier
-            .fillMaxWidth()
-            .weight(1f)
-            .verticalScroll(rememberScrollState())
-            .padding(bottom = 16.dp),
-      ) {
-        // ---- Step 1: normal text -------------------------------------------
-        SectionHeader(
-          step = 1,
-          title = stringResource(R.string.text_color_section_normal),
-          subtitle = stringResource(R.string.text_color_normal_subtitle),
-        )
-        Spacer(Modifier.height(12.dp))
-
-        TextColorOptionRow(
-          title = stringResource(R.string.text_color_theme_default),
-          description = stringResource(R.string.text_color_default_desc),
-          selected = mode == NormalTextMode.Default,
-          swatch = { IconSwatch(Icons.RoundedFilled.Palette) },
-          onClick = {
-            preferences.appTextGradientEnabled.set(false)
-            preferences.appTextColor.set(0)
-          },
-        )
-        if (mode == NormalTextMode.Default) {
-          Spacer(Modifier.height(10.dp))
-          DetailPanel {
-            PanelNote(stringResource(R.string.text_color_default_detail))
-          }
-        }
+      TextColorOptionRow(
+        title = stringResource(R.string.text_color_theme_default),
+        description = stringResource(R.string.text_color_default_desc),
+        selected = mode == NormalTextMode.Default,
+        swatch = { IconSwatch(Icons.RoundedFilled.Palette) },
+        onClick = {
+          preferences.appTextGradientEnabled.set(false)
+          preferences.appTextColor.set(0)
+        },
+      )
+      if (mode == NormalTextMode.Default) {
         Spacer(Modifier.height(10.dp))
+        DetailPanel {
+          PanelNote(stringResource(R.string.text_color_default_detail))
+        }
+      }
+      Spacer(Modifier.height(10.dp))
 
-        TextColorOptionRow(
-          title = stringResource(R.string.text_color_mode_single),
-          description = stringResource(R.string.text_color_single_desc),
-          selected = mode == NormalTextMode.Single,
-          swatch = { SolidSwatch(Color(picked)) },
-          onClick = { applySingle(picked) },
-        )
-        if (mode == NormalTextMode.Single) {
-          Spacer(Modifier.height(10.dp))
-          DetailPanel {
-            PanelTitle(stringResource(R.string.text_color_pick_color_title))
-            PanelNote(stringResource(R.string.text_color_pick_color_note))
-            Spacer(Modifier.height(14.dp))
-            ColorPresetDots(
-              selectedArgb = storedColor,
-              onPick = { applySingle(it) },
+      TextColorOptionRow(
+        title = stringResource(R.string.text_color_mode_single),
+        description = stringResource(R.string.text_color_single_desc),
+        selected = mode == NormalTextMode.Single,
+        swatch = { SolidSwatch(Color(picked)) },
+        onClick = { applySingle(picked) },
+      )
+      if (mode == NormalTextMode.Single) {
+        Spacer(Modifier.height(10.dp))
+        DetailPanel {
+          PanelTitle(stringResource(R.string.text_color_pick_color_title))
+          PanelNote(stringResource(R.string.text_color_pick_color_note))
+          Spacer(Modifier.height(14.dp))
+          ColorPresetDots(
+            selectedArgb = storedColor,
+            onPick = { applySingle(it) },
+          )
+          Spacer(Modifier.height(12.dp))
+          ExpressiveColorPicker(
+            color = picked,
+            onColorChange = { argb -> applySingle(argb or 0xFF000000.toInt()) },
+            showAlpha = false,
+            modifier = Modifier.fillMaxWidth(),
+          )
+        }
+      }
+      Spacer(Modifier.height(10.dp))
+
+      TextColorOptionRow(
+        title = stringResource(R.string.text_color_mode_gradient),
+        description = stringResource(R.string.text_color_gradient_desc),
+        selected = mode == NormalTextMode.Gradient,
+        swatch = { GradientSwatch(gradientStops) },
+        onClick = { applyGradient(gradientStops) },
+      )
+      if (mode == NormalTextMode.Gradient) {
+        Spacer(Modifier.height(10.dp))
+        DetailPanel {
+          PanelTitle(stringResource(R.string.text_color_gradient_presets_title))
+          PanelNote(stringResource(R.string.text_color_gradient_presets_note))
+          Spacer(Modifier.height(12.dp))
+
+          val surfaces =
+            listOf(
+              MaterialTheme.colorScheme.background,
+              MaterialTheme.colorScheme.surface,
+              MaterialTheme.colorScheme.surfaceContainer,
+              MaterialTheme.colorScheme.surfaceContainerHigh,
             )
-            Spacer(Modifier.height(12.dp))
-            ExpressiveColorPicker(
-              color = picked,
-              onColorChange = { argb -> applySingle(argb or 0xFF000000.toInt()) },
-              showAlpha = false,
-              modifier = Modifier.fillMaxWidth(),
+          PresetCardGrid(
+            presets = AccentGradientPresets,
+            selectedValue = gradientColorsValue,
+            onPick = { applyGradient(it) },
+          ) { presetStops ->
+            val preview =
+              remember(presetStops, surfaces) {
+                textGradientOrNull(presetStops, surfaces)
+              }
+            Box(
+              modifier =
+                Modifier
+                  .fillMaxWidth()
+                  .height(38.dp)
+                  .clip(RoundedCornerShape(12.dp))
+                  .background(preview?.brush() ?: Brush.horizontalGradient(presetStops))
+                  .border(
+                    1.dp,
+                    MaterialTheme.colorScheme.outlineVariant,
+                    RoundedCornerShape(12.dp),
+                  ),
             )
           }
-        }
-        Spacer(Modifier.height(10.dp))
+          Spacer(Modifier.height(18.dp))
 
-        TextColorOptionRow(
-          title = stringResource(R.string.text_color_mode_gradient),
-          description = stringResource(R.string.text_color_gradient_desc),
-          selected = mode == NormalTextMode.Gradient,
-          swatch = { GradientSwatch(gradientStops) },
-          onClick = { applyGradient(gradientStops) },
-        )
-        if (mode == NormalTextMode.Gradient) {
+          PanelTitle(stringResource(R.string.text_color_your_gradient_title))
+          PanelNote(stringResource(R.string.text_color_your_gradient_note))
+          Spacer(Modifier.height(12.dp))
+          StopDotsRow(
+            stops = gradientStops,
+            editingIndex = editingStop,
+            maxStops = MAX_GRADIENT_STOPS,
+            onEdit = { editingStop = it },
+            onAdd = {
+              val next = gradientStops + gradientStops.last()
+              editingStop = next.lastIndex
+              applyGradient(next)
+            },
+            onRemoveLast = {
+              val next = gradientStops.dropLast(1)
+              editingStop = editingStop.coerceAtMost(next.lastIndex)
+              applyGradient(next)
+            },
+          )
           Spacer(Modifier.height(10.dp))
-          DetailPanel {
-            PanelTitle(stringResource(R.string.text_color_gradient_presets_title))
-            PanelNote(stringResource(R.string.text_color_gradient_presets_note))
-            Spacer(Modifier.height(12.dp))
 
-            val surfaces =
-              listOf(
-                MaterialTheme.colorScheme.background,
-                MaterialTheme.colorScheme.surface,
-                MaterialTheme.colorScheme.surfaceContainer,
-                MaterialTheme.colorScheme.surfaceContainerHigh,
-              )
-            PresetCardGrid(
-              presets = AccentGradientPresets,
-              selectedValue = gradientColorsValue,
-              onPick = { applyGradient(it) },
-            ) { presetStops ->
-              val preview =
-                remember(presetStops, surfaces) {
-                  textGradientOrNull(presetStops, surfaces)
+          val editingIndex = editingStop.coerceIn(0, gradientStops.lastIndex)
+          EditingColorLabel(index = editingIndex, total = gradientStops.size)
+          Spacer(Modifier.height(8.dp))
+          ExpressiveColorPicker(
+            color = gradientStops[editingIndex].toArgb(),
+            onColorChange = { argb ->
+              val next =
+                gradientStops.toMutableList().also {
+                  it[editingIndex] = Color(argb or 0xFF000000.toInt())
                 }
-              Box(
-                modifier =
-                  Modifier
-                    .fillMaxWidth()
-                    .height(38.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(preview?.brush() ?: Brush.horizontalGradient(presetStops))
-                    .border(
-                      1.dp,
-                      MaterialTheme.colorScheme.outlineVariant,
-                      RoundedCornerShape(12.dp),
-                    ),
-              )
-            }
-            Spacer(Modifier.height(18.dp))
-
-            PanelTitle(stringResource(R.string.text_color_your_gradient_title))
-            PanelNote(stringResource(R.string.text_color_your_gradient_note))
-            Spacer(Modifier.height(12.dp))
-            StopDotsRow(
-              stops = gradientStops,
-              editingIndex = editingStop,
-              maxStops = MAX_GRADIENT_STOPS,
-              onEdit = { editingStop = it },
-              onAdd = {
-                val next = gradientStops + gradientStops.last()
-                editingStop = next.lastIndex
-                applyGradient(next)
-              },
-              onRemoveLast = {
-                val next = gradientStops.dropLast(1)
-                editingStop = editingStop.coerceAtMost(next.lastIndex)
-                applyGradient(next)
-              },
-            )
-            Spacer(Modifier.height(10.dp))
-
-            val editingIndex = editingStop.coerceIn(0, gradientStops.lastIndex)
-            EditingColorLabel(index = editingIndex, total = gradientStops.size)
-            Spacer(Modifier.height(8.dp))
-            ExpressiveColorPicker(
-              color = gradientStops[editingIndex].toArgb(),
-              onColorChange = { argb ->
-                val next =
-                  gradientStops.toMutableList().also {
-                    it[editingIndex] = Color(argb or 0xFF000000.toInt())
-                  }
-                applyGradient(next)
-              },
-              showAlpha = false,
-              modifier = Modifier.fillMaxWidth(),
-            )
-            Spacer(Modifier.height(14.dp))
-            GradientBuilderRow(onClick = { isBuilderOpen = true })
-            Spacer(Modifier.height(14.dp))
-            SavedGradientsSection(
-              preferences = preferences,
-              selectedStopsValue = gradientColorsValue,
-              onSelect = { savedStops -> applyGradient(savedStops) },
-            )
-          }
+              applyGradient(next)
+            },
+            showAlpha = false,
+            modifier = Modifier.fillMaxWidth(),
+          )
+          Spacer(Modifier.height(14.dp))
+          GradientBuilderRow(onClick = { isBuilderOpen = true })
+          Spacer(Modifier.height(14.dp))
+          SavedGradientsSection(
+            preferences = preferences,
+            selectedStopsValue = gradientColorsValue,
+            onSelect = { savedStops -> applyGradient(savedStops) },
+          )
         }
+      }
 
-        Spacer(Modifier.height(24.dp))
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        Spacer(Modifier.height(20.dp))
+      Spacer(Modifier.height(24.dp))
+      HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+      Spacer(Modifier.height(20.dp))
 
-        // ---- Step 2: highlighted text --------------------------------------
-        SectionHeader(
-          step = 2,
-          title = stringResource(R.string.text_color_section_highlighted),
-          subtitle = stringResource(R.string.text_color_highlighted_subtitle),
-        )
-        Spacer(Modifier.height(12.dp))
+      // ---- Step 2: highlighted text --------------------------------------
+      SectionHeader(
+        step = 2,
+        title = stringResource(R.string.text_color_section_highlighted),
+        subtitle = stringResource(R.string.text_color_highlighted_subtitle),
+      )
+      Spacer(Modifier.height(12.dp))
 
-        TextColorOptionRow(
-          title = stringResource(R.string.text_color_theme_default),
-          description = stringResource(R.string.text_color_highlighted_default_desc),
-          selected = highlightedMode == HighlightedTextMode.Default,
-          swatch = { IconSwatch(Icons.RoundedFilled.AutoAwesome) },
-          onClick = {
-            preferences.highlightedTextColor.set(0)
-            preferences.highlightedTextSameAsNormal.set(false)
-          },
-        )
-        if (highlightedMode == HighlightedTextMode.Default) {
-          Spacer(Modifier.height(10.dp))
-          DetailPanel {
-            PanelNote(stringResource(R.string.text_color_highlighted_default_detail))
-          }
-        }
+      TextColorOptionRow(
+        title = stringResource(R.string.text_color_theme_default),
+        description = stringResource(R.string.text_color_highlighted_default_desc),
+        selected = highlightedMode == HighlightedTextMode.Default,
+        swatch = { IconSwatch(Icons.RoundedFilled.AutoAwesome) },
+        onClick = {
+          preferences.highlightedTextColor.set(0)
+          preferences.highlightedTextSameAsNormal.set(false)
+        },
+      )
+      if (highlightedMode == HighlightedTextMode.Default) {
         Spacer(Modifier.height(10.dp))
-
-        TextColorOptionRow(
-          title = stringResource(R.string.text_color_highlighted_same_as_normal),
-          description = stringResource(R.string.text_color_highlighted_same_desc),
-          selected = highlightedMode == HighlightedTextMode.SameAsNormal,
-          swatch = {
-            if (mode == NormalTextMode.Gradient) {
-              GradientSwatch(gradientStops)
-            } else {
-              SolidSwatch(MaterialTheme.colorScheme.onSurface)
-            }
-          },
-          onClick = {
-            preferences.highlightedTextColor.set(0)
-            preferences.highlightedTextSameAsNormal.set(true)
-          },
-        )
-        if (highlightedMode == HighlightedTextMode.SameAsNormal) {
-          Spacer(Modifier.height(10.dp))
-          DetailPanel {
-            PanelNote(stringResource(R.string.text_color_highlighted_same_detail))
-          }
+        DetailPanel {
+          PanelNote(stringResource(R.string.text_color_highlighted_default_detail))
         }
+      }
+      Spacer(Modifier.height(10.dp))
+
+      TextColorOptionRow(
+        title = stringResource(R.string.text_color_highlighted_same_as_normal),
+        description = stringResource(R.string.text_color_highlighted_same_desc),
+        selected = highlightedMode == HighlightedTextMode.SameAsNormal,
+        swatch = {
+          if (mode == NormalTextMode.Gradient) {
+            GradientSwatch(gradientStops)
+          } else {
+            SolidSwatch(MaterialTheme.colorScheme.onSurface)
+          }
+        },
+        onClick = {
+          preferences.highlightedTextColor.set(0)
+          preferences.highlightedTextSameAsNormal.set(true)
+        },
+      )
+      if (highlightedMode == HighlightedTextMode.SameAsNormal) {
         Spacer(Modifier.height(10.dp))
-
-        TextColorOptionRow(
-          title = stringResource(R.string.text_color_highlighted_custom_title),
-          description = stringResource(R.string.text_color_highlighted_custom_desc),
-          selected = highlightedMode == HighlightedTextMode.Custom,
-          swatch = { SolidSwatch(Color(highlightedPicked)) },
-          onClick = { applyHighlighted(highlightedPicked) },
-        )
-        if (highlightedMode == HighlightedTextMode.Custom) {
-          Spacer(Modifier.height(10.dp))
-          DetailPanel {
-            PanelTitle(stringResource(R.string.text_color_pick_color_title))
-            PanelNote(stringResource(R.string.text_color_pick_color_note))
-            Spacer(Modifier.height(14.dp))
-            ColorPresetDots(
-              selectedArgb = highlightedColor,
-              onPick = { applyHighlighted(it) },
-            )
-            Spacer(Modifier.height(12.dp))
-            ExpressiveColorPicker(
-              color = highlightedPicked,
-              onColorChange = { argb -> applyHighlighted(argb or 0xFF000000.toInt()) },
-              showAlpha = false,
-              modifier = Modifier.fillMaxWidth(),
-            )
-          }
+        DetailPanel {
+          PanelNote(stringResource(R.string.text_color_highlighted_same_detail))
         }
+      }
+      Spacer(Modifier.height(10.dp))
 
-        Spacer(Modifier.height(24.dp))
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        Spacer(Modifier.height(20.dp))
+      TextColorOptionRow(
+        title = stringResource(R.string.text_color_highlighted_custom_title),
+        description = stringResource(R.string.text_color_highlighted_custom_desc),
+        selected = highlightedMode == HighlightedTextMode.Custom,
+        swatch = { SolidSwatch(Color(highlightedPicked)) },
+        onClick = { applyHighlighted(highlightedPicked) },
+      )
+      if (highlightedMode == HighlightedTextMode.Custom) {
+        Spacer(Modifier.height(10.dp))
+        DetailPanel {
+          PanelTitle(stringResource(R.string.text_color_pick_color_title))
+          PanelNote(stringResource(R.string.text_color_pick_color_note))
+          Spacer(Modifier.height(14.dp))
+          ColorPresetDots(
+            selectedArgb = highlightedColor,
+            onPick = { applyHighlighted(it) },
+          )
+          Spacer(Modifier.height(12.dp))
+          ExpressiveColorPicker(
+            color = highlightedPicked,
+            onColorChange = { argb -> applyHighlighted(argb or 0xFF000000.toInt()) },
+            showAlpha = false,
+            modifier = Modifier.fillMaxWidth(),
+          )
+        }
+      }
 
-        // ---- Step 3: alternating colors ------------------------------------
-        SectionHeader(
-          step = 3,
-          title = stringResource(R.string.text_color_section_alternating),
-          subtitle = stringResource(R.string.text_color_alternating_subtitle),
-        )
-        Spacer(Modifier.height(12.dp))
-        SwitchPreference(
-          value = alternatingEnabled,
-          onValueChange = { preferences.alternatingTextEnabled.set(it) },
-          title = { Text(stringResource(R.string.text_color_alternating_title)) },
-          summary = {
-            Text(
-              stringResource(
-                if (alternatingEnabled) {
-                  R.string.text_color_alternating_on_summary
-                } else {
-                  R.string.text_color_alternating_off_summary
-                },
-              ),
-            )
-          },
-        )
-        if (alternatingEnabled) {
-          Spacer(Modifier.height(10.dp))
-          DetailPanel {
-            PanelTitle(stringResource(R.string.text_color_alternating_presets_title))
-            PanelNote(stringResource(R.string.text_color_alternating_presets_note))
-            Spacer(Modifier.height(12.dp))
-            PresetCardGrid(
-              presets = AlternatingTextPresets,
-              selectedValue = alternatingColorsValue,
-              onPick = { applyAlternating(it) },
-            ) { presetStops ->
-              // Word sample, not a gradient bar: alternating colors cycle
-              // word by word, and the card must not promise a gradient.
-              Box(
-                modifier =
-                  Modifier
-                    .fillMaxWidth()
-                    .height(38.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                    .border(
-                      1.dp,
-                      MaterialTheme.colorScheme.outlineVariant,
-                      RoundedCornerShape(12.dp),
-                    ),
-                contentAlignment = Alignment.Center,
-              ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                  listOf("Aa", "Bb", "Cc").forEachIndexed { index, sample ->
-                    Text(
-                      text = sample,
-                      style = MaterialTheme.typography.bodyLarge,
-                      fontWeight = FontWeight.ExtraBold,
-                      color = presetStops[index % presetStops.size],
-                    )
-                  }
+      Spacer(Modifier.height(24.dp))
+      HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+      Spacer(Modifier.height(20.dp))
+
+      // ---- Step 3: alternating colors ------------------------------------
+      SectionHeader(
+        step = 3,
+        title = stringResource(R.string.text_color_section_alternating),
+        subtitle = stringResource(R.string.text_color_alternating_subtitle),
+      )
+      Spacer(Modifier.height(12.dp))
+      SwitchPreference(
+        value = alternatingEnabled,
+        onValueChange = { preferences.alternatingTextEnabled.set(it) },
+        title = { Text(stringResource(R.string.text_color_alternating_title)) },
+        summary = {
+          Text(
+            stringResource(
+              if (alternatingEnabled) {
+                R.string.text_color_alternating_on_summary
+              } else {
+                R.string.text_color_alternating_off_summary
+              },
+            ),
+          )
+        },
+      )
+      if (alternatingEnabled) {
+        Spacer(Modifier.height(10.dp))
+        DetailPanel {
+          PanelTitle(stringResource(R.string.text_color_alternating_presets_title))
+          PanelNote(stringResource(R.string.text_color_alternating_presets_note))
+          Spacer(Modifier.height(12.dp))
+          PresetCardGrid(
+            presets = AlternatingTextPresets,
+            selectedValue = alternatingColorsValue,
+            onPick = { applyAlternating(it) },
+          ) { presetStops ->
+            // Word sample, not a gradient bar: alternating colors cycle
+            // word by word, and the card must not promise a gradient.
+            Box(
+              modifier =
+                Modifier
+                  .fillMaxWidth()
+                  .height(38.dp)
+                  .clip(RoundedCornerShape(12.dp))
+                  .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                  .border(
+                    1.dp,
+                    MaterialTheme.colorScheme.outlineVariant,
+                    RoundedCornerShape(12.dp),
+                  ),
+              contentAlignment = Alignment.Center,
+            ) {
+              Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("Aa", "Bb", "Cc").forEachIndexed { index, sample ->
+                  Text(
+                    text = sample,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = presetStops[index % presetStops.size],
+                  )
                 }
               }
             }
-            Spacer(Modifier.height(18.dp))
-            PanelTitle(stringResource(R.string.text_color_alternating_custom))
-            PanelNote(stringResource(R.string.text_color_alternating_your_note))
-            Spacer(Modifier.height(12.dp))
-            StopDotsRow(
-              stops = alternatingStops,
-              editingIndex = editingAlternating,
-              maxStops = MAX_ALTERNATING_COLORS,
-              onEdit = { editingAlternating = it },
-              onAdd = {
-                val next = alternatingStops + alternatingStops.last()
-                editingAlternating = next.lastIndex
-                applyAlternating(next)
-              },
-              onRemoveLast = {
-                val next = alternatingStops.dropLast(1)
-                editingAlternating = editingAlternating.coerceAtMost(next.lastIndex)
-                applyAlternating(next)
-              },
-            )
-            Spacer(Modifier.height(10.dp))
-            val altEditingIndex = editingAlternating.coerceIn(0, alternatingStops.lastIndex)
-            EditingColorLabel(index = altEditingIndex, total = alternatingStops.size)
-            Spacer(Modifier.height(8.dp))
-            ExpressiveColorPicker(
-              color = alternatingStops[altEditingIndex].toArgb(),
-              onColorChange = { argb ->
-                val next =
-                  alternatingStops.toMutableList().also {
-                    it[altEditingIndex] = Color(argb or 0xFF000000.toInt())
-                  }
-                applyAlternating(next)
-              },
-              showAlpha = false,
-              modifier = Modifier.fillMaxWidth(),
-            )
           }
+          Spacer(Modifier.height(18.dp))
+          PanelTitle(stringResource(R.string.text_color_alternating_custom))
+          PanelNote(stringResource(R.string.text_color_alternating_your_note))
+          Spacer(Modifier.height(12.dp))
+          StopDotsRow(
+            stops = alternatingStops,
+            editingIndex = editingAlternating,
+            maxStops = MAX_ALTERNATING_COLORS,
+            onEdit = { editingAlternating = it },
+            onAdd = {
+              val next = alternatingStops + alternatingStops.last()
+              editingAlternating = next.lastIndex
+              applyAlternating(next)
+            },
+            onRemoveLast = {
+              val next = alternatingStops.dropLast(1)
+              editingAlternating = editingAlternating.coerceAtMost(next.lastIndex)
+              applyAlternating(next)
+            },
+          )
+          Spacer(Modifier.height(10.dp))
+          val altEditingIndex = editingAlternating.coerceIn(0, alternatingStops.lastIndex)
+          EditingColorLabel(index = altEditingIndex, total = alternatingStops.size)
+          Spacer(Modifier.height(8.dp))
+          ExpressiveColorPicker(
+            color = alternatingStops[altEditingIndex].toArgb(),
+            onColorChange = { argb ->
+              val next =
+                alternatingStops.toMutableList().also {
+                  it[altEditingIndex] = Color(argb or 0xFF000000.toInt())
+                }
+              applyAlternating(next)
+            },
+            showAlpha = false,
+            modifier = Modifier.fillMaxWidth(),
+          )
         }
+      }
 
-        Spacer(Modifier.height(24.dp))
-        Surface(
-          shape = RoundedCornerShape(20.dp),
-          color = MaterialTheme.colorScheme.surfaceContainerLow,
-          border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-          modifier = Modifier.fillMaxWidth(),
+      Spacer(Modifier.height(24.dp))
+      Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = OndaliraSurface.insetColor(),
+        border = OndaliraSurface.cardBorder(),
+        modifier = Modifier.fillMaxWidth(),
+      ) {
+        Row(
+          modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+          horizontalArrangement = Arrangement.spacedBy(12.dp),
+          verticalAlignment = Alignment.Top,
         ) {
-          Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.Top,
+          Icon(
+            imageVector = Icons.RoundedFilled.Info,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(22.dp),
+          )
+          Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(3.dp),
           ) {
-            Icon(
-              imageVector = Icons.RoundedFilled.Info,
-              contentDescription = null,
-              tint = MaterialTheme.colorScheme.primary,
-              modifier = Modifier.size(22.dp),
+            Text(
+              text = stringResource(R.string.text_color_readable_title),
+              style = OndaliraText.rowTitle,
+              color = MaterialTheme.colorScheme.onSurface,
             )
-            Column(
-              modifier = Modifier.weight(1f),
-              verticalArrangement = Arrangement.spacedBy(3.dp),
-            ) {
-              Text(
-                text = stringResource(R.string.text_color_readable_title),
-                style = OndaliraText.rowTitle,
-                color = MaterialTheme.colorScheme.onSurface,
-              )
-              Text(
-                text = stringResource(R.string.text_color_readable_note),
-                style = OndaliraText.secondaryText,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-              )
-            }
+            Text(
+              text = stringResource(R.string.text_color_readable_note),
+              style = OndaliraText.secondaryText,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
           }
         }
       }
@@ -674,22 +715,13 @@ private fun TextColorOptionRow(
   Surface(
     onClick = onClick,
     shape = RoundedCornerShape(20.dp),
-    color =
-      if (selected) {
-        MaterialTheme.colorScheme.primaryContainer
-      } else {
-        MaterialTheme.colorScheme.surfaceContainerLow
-      },
+    color = OndaliraSurface.cardColor(selected = selected),
     border =
-      BorderStroke(
-        width = if (selected) 2.dp else 1.dp,
-        color =
-          if (selected) {
-            MaterialTheme.colorScheme.primary
-          } else {
-            MaterialTheme.colorScheme.outlineVariant
-          },
-      ),
+      if (selected) {
+        BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
+      } else {
+        OndaliraSurface.cardBorder()
+      },
     modifier =
       Modifier
         .fillMaxWidth()
@@ -790,7 +822,7 @@ private fun IconSwatch(icon: AppIcon) {
       Modifier
         .size(54.dp)
         .clip(RoundedCornerShape(18.dp))
-        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+        .background(OndaliraSurface.wellColor())
         .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(18.dp)),
     contentAlignment = Alignment.Center,
   ) {
@@ -844,8 +876,8 @@ private fun contrastContentColor(color: Color): Color =
 private fun DetailPanel(content: @Composable () -> Unit) {
   Surface(
     shape = RoundedCornerShape(20.dp),
-    color = MaterialTheme.colorScheme.surfaceContainerLow,
-    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    color = OndaliraSurface.insetColor(),
+    border = OndaliraSurface.cardBorder(),
     modifier = Modifier.fillMaxWidth(),
   ) {
     Column(
@@ -897,22 +929,13 @@ private fun PresetCardGrid(
           Surface(
             onClick = { onPick(presetStops) },
             shape = RoundedCornerShape(18.dp),
-            color =
-              if (isSelected) {
-                MaterialTheme.colorScheme.primaryContainer
-              } else {
-                MaterialTheme.colorScheme.surfaceContainer
-              },
+            color = OndaliraSurface.cardColor(selected = isSelected),
             border =
-              BorderStroke(
-                width = if (isSelected) 2.dp else 1.dp,
-                color =
-                  if (isSelected) {
-                    MaterialTheme.colorScheme.primary
-                  } else {
-                    MaterialTheme.colorScheme.outlineVariant
-                  },
-              ),
+              if (isSelected) {
+                BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
+              } else {
+                OndaliraSurface.cardBorder()
+              },
             modifier =
               Modifier
                 .weight(1f)
@@ -998,22 +1021,13 @@ private fun SavedGradientsSection(
       Surface(
         onClick = { onSelect(gradient.stops) },
         shape = RoundedCornerShape(18.dp),
-        color =
-          if (isSelected) {
-            MaterialTheme.colorScheme.primaryContainer
-          } else {
-            MaterialTheme.colorScheme.surfaceContainer
-          },
+        color = OndaliraSurface.cardColor(selected = isSelected),
         border =
-          BorderStroke(
-            width = if (isSelected) 2.dp else 1.dp,
-            color =
-              if (isSelected) {
-                MaterialTheme.colorScheme.primary
-              } else {
-                MaterialTheme.colorScheme.outlineVariant
-              },
-          ),
+          if (isSelected) {
+            BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
+          } else {
+            OndaliraSurface.cardBorder()
+          },
         modifier =
           Modifier
             .fillMaxWidth()
@@ -1099,8 +1113,8 @@ private fun GradientBuilderRow(onClick: () -> Unit) {
   Surface(
     onClick = onClick,
     shape = RoundedCornerShape(20.dp),
-    color = MaterialTheme.colorScheme.surfaceContainer,
-    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    color = OndaliraSurface.cardColor(),
+    border = OndaliraSurface.cardBorder(),
     modifier = Modifier.fillMaxWidth().heightIn(min = 76.dp),
   ) {
     Row(
@@ -1330,30 +1344,27 @@ private fun StopDotsRow(
 }
 
 /**
- * Pinned live preview in the exact applied inks: headings carry the gradient
- * brush or alternating word colors, body/meta the solid/midpoint tone, the
- * selected tab the highlighted color, and list lines cycle like real lists.
- * The caption names which step controls which part, so the user can connect
- * the preview to the options below. Nothing here is truncated.
+ * Pinned compact live preview in the exact applied inks: headings carry the
+ * gradient brush or alternating word colors, body/meta the solid/midpoint
+ * tone, the selected tab the highlighted color. Slim on purpose — the
+ * options below keep the screen. Nothing here is truncated.
  */
 @Composable
-private fun TextColorLivePreview(
-  mode: NormalTextMode,
-  alternatingEnabled: Boolean,
-) {
+private fun TextColorLivePreview() {
   // Compact premium preview (owner 2 Jan: the old pinned preview was so
   // big the options below could not be seen/used). One slim card: label +
   // live badge, sample title/meta and the selected chip — options stay
-  // visible and reachable right under it.
+  // visible and reachable right under it. The step caption scrolls with
+  // the options instead of inflating this pinned card.
   Surface(
     shape = RoundedCornerShape(20.dp),
-    color = MaterialTheme.colorScheme.surfaceContainer,
-    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    color = OndaliraSurface.cardColor(elevated = true),
+    border = OndaliraSurface.cardBorder(),
     modifier = Modifier.fillMaxWidth(),
   ) {
     Column(
-      modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-      verticalArrangement = Arrangement.spacedBy(6.dp),
+      modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+      verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
       Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -1433,19 +1444,6 @@ private fun TextColorLivePreview(
           }
         }
       }
-      Text(
-        text =
-          stringResource(
-            when {
-              alternatingEnabled -> R.string.text_color_preview_caption_alternating
-              mode == NormalTextMode.Gradient -> R.string.text_color_preview_caption_gradient
-              else -> R.string.text_color_preview_caption_normal
-            },
-          ),
-        style = OndaliraText.secondaryText,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        maxLines = 2,
-      )
     }
   }
 }

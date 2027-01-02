@@ -244,8 +244,6 @@
   <string name="pref_gesture_media_play">تشغيل/إيقاف مؤقت</string>
   <string name="pref_gesture_media_next">التالي</string>
   <string name="pref_gesture_media_custom_info">مفاتيح input.conf:\nالسابق: PREV\nتشغيل/إيقاف مؤقت: PLAYPAUSE\nالتالي: NEXT</string>
-  <string name="pref_gesture_tap_thumbnail_to_select_title">انقر على الصورة المصغّرة للتحديد</string>
-  <string name="pref_gesture_tap_thumbnail_to_select_summary">انقر الصور المصغرة للتحديد بدل التشغيل.</string>
   <string name="pref_decoder">وحدة فك الترميز</string>
   <string name="pref_decoder_summary">فك ترميز عتادي، تنسيق البكسل، إزالة التدرجات</string>
   <string name="pref_decoder_profile_title">ملف MPV الشخصي</string>

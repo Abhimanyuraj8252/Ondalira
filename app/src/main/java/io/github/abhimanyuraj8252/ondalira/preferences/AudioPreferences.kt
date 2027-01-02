@@ -186,6 +186,13 @@ enum class AudioVisualizerStyle(
   JellyfishDrift(R.string.pref_audio_visualizer_style_jellyfish_drift),
   PrismTunnel(R.string.pref_audio_visualizer_style_prism_tunnel),
   CircuitPulse(R.string.pref_audio_visualizer_style_circuit_pulse),
+
+  // v15 cinematic realistic scenes (Monsoon Rain, Solar Corona, Lightning
+  // Storm, Ocean Swell, Firefly Forest, Campfire Flames, Meteor Shower,
+  // Black Hole, Deep Bubbles, Tornado Vortex, Ink in Water, Waterfall
+  // Mist, City Bokeh, Lava Flow, Misty Mountains). The stored names below
+  // are the retired hacker/anime/manga keys and must never change, so a
+  // saved selection wakes up as the new scene instead of being lost.
   HackerCodeRain(R.string.pref_audio_visualizer_style_hacker_code_rain),
   HackerGlitchCore(R.string.pref_audio_visualizer_style_hacker_glitch_core),
   HackerFirewall(R.string.pref_audio_visualizer_style_hacker_firewall),
