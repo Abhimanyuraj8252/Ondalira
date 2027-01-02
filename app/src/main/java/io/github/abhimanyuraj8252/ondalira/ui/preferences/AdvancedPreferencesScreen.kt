@@ -329,7 +329,7 @@ object AdvancedPreferencesScreen : ScrollableSettingsScreen {
           Toast
             .makeText(
               context,
-              resources.getString(R.string.onboarding_configuration_restore_failed, unknownError),
+              resources.getString(R.string.onboarding_configuration_setup_failed),
               Toast.LENGTH_LONG,
             ).show()
         }

@@ -25,8 +25,29 @@ internal object BackupPolicy {
   }
 
   fun schema(raw: String?, latest: Int): Int {
-    val version = if (raw == null) 1 else requireNotNull(raw.trim().toIntOrNull())
+    val version =
+      if (raw == null) 1 else requireNotNull(raw.trim().toIntOrNull()) { "Unsupported backup version" }
     require(version in 1..latest) { "Unsupported backup version" }
     return version
   }
+
+  /**
+   * Root element of backups written before the app was renamed to Ondalira. Those files are
+   * still genuine settings backups, so restore must accept them (any casing) instead of
+   * rejecting them for not carrying the current root name.
+   */
+  fun isLegacyRoot(name: String?): Boolean = name.equals("mpvRxSettings", ignoreCase = true)
+
+  /** Root elements a settings backup may start with: current name or the pre-rename one. */
+  fun isAcceptedRoot(name: String?): Boolean =
+    isLegacyRoot(name) || name.equals("OndaliraSettings", ignoreCase = true)
+
+  /**
+   * Format 3 manual exports carry a checksum footer (see BackupIntegrity) and must present it.
+   * Pre-rename backups also declare format 3 but were written before that footer existed, so
+   * requiring it would reject every genuine old backup; they restore without it and are
+   * reported as unverified instead.
+   */
+  fun checksumSatisfied(rootName: String?, formatVersion: Int, verified: Boolean): Boolean =
+    formatVersion < 3 || verified || isLegacyRoot(rootName)
 }

@@ -500,10 +500,23 @@ class SettingsManager(
     parser.setFeature(XmlPullParser.FEATURE_PROCESS_DOCDECL, false)
     // Detects the encoding (and a byte-order mark) from the file itself.
     parser.setInput(inputStream, null)
-    parser.nextTag()
-    parser.require(XmlPullParser.START_TAG, null, TAG_ROOT)
-    val version = BackupPolicy.schema(parser.getAttributeValue(null, ATTR_FORMAT_VERSION), 3)
-    require(version < 3 || verified) { "Missing backup checksum" }
+    // Never let a parser exception reach the UI: its message dumps the raw XML position and
+    // tag text. Every failure here becomes a short, human-readable reason instead.
+    try {
+      parser.nextTag()
+      val rootName = parser.name
+      require(BackupPolicy.isAcceptedRoot(rootName)) {
+        "This file is not an Ondalira settings backup"
+      }
+      val version = BackupPolicy.schema(parser.getAttributeValue(null, ATTR_FORMAT_VERSION), 3)
+      require(BackupPolicy.checksumSatisfied(rootName, version, verified)) {
+        "This backup is missing its integrity check, so it was not restored"
+      }
+    } catch (friendly: IllegalArgumentException) {
+      throw friendly
+    } catch (unreadable: Exception) {
+      throw IllegalArgumentException("This settings backup could not be read", unreadable)
+    }
 
     val stats = ImportStats()
     val imported = LinkedHashMap<String, Any>()
@@ -522,9 +535,12 @@ class SettingsManager(
         when (eventType) {
           XmlPullParser.START_TAG -> {
             parents.addLast(parser.name)
-            when (parser.name) {
-              TAG_ROOT -> stats.version = parser.getAttributeValue(null, ATTR_VERSION) ?: "unknown"
-              TAG_PREFERENCE -> {
+            when {
+              // Current and pre-rename (legacy) roots alike; depth 1 so a nested element
+              // that happens to share the name can never pose as the backup root.
+              parents.size == 1 && BackupPolicy.isAcceptedRoot(parser.name) ->
+                stats.version = parser.getAttributeValue(null, ATTR_VERSION) ?: "unknown"
+              parser.name == TAG_PREFERENCE -> {
                 val key = parser.getAttributeValue(null, ATTR_KEY)
                 if (parents.size == 3 &&
                   parents[1] == TAG_PREFERENCES &&
@@ -544,7 +560,7 @@ class SettingsManager(
                   }
                 }
               }
-              TAG_NETWORK_CONNECTION -> {
+              parser.name == TAG_NETWORK_CONNECTION -> {
                 if (parents.size == 4 && parents[1] == TAG_DATABASE && parents[2] == TAG_NETWORK_CONNECTIONS) {
                   try {
                     networkConnections.add(readNetworkConnection(parser))
@@ -562,7 +578,7 @@ class SettingsManager(
     } catch (cancelled: CancellationException) {
       throw cancelled
     } catch (e: Exception) {
-      throw IllegalArgumentException("Incomplete settings XML", e)
+      throw IllegalArgumentException("This settings backup is damaged or incomplete", e)
     }
 
     currentCoroutineContext().ensureActive()

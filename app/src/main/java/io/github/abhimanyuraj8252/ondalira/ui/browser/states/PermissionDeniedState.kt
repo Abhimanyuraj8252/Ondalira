@@ -46,6 +46,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -85,6 +86,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.documentfile.provider.DocumentFile
@@ -109,6 +111,7 @@ import io.github.abhimanyuraj8252.ondalira.ui.theme.AppMotion
 import io.github.abhimanyuraj8252.ondalira.ui.theme.AppShapeScale
 import io.github.abhimanyuraj8252.ondalira.ui.theme.OndaliraSurface
 import io.github.abhimanyuraj8252.ondalira.ui.theme.expressiveDisplayFontForText
+import io.github.abhimanyuraj8252.ondalira.ui.theme.ondaliraGlassSheen
 import io.github.abhimanyuraj8252.ondalira.utils.device.DeviceFormFactor
 import io.github.abhimanyuraj8252.ondalira.utils.media.findChildIgnoreCase
 import io.github.abhimanyuraj8252.ondalira.utils.permission.PermissionRecovery
@@ -315,21 +318,21 @@ fun PermissionDeniedState(
                   }
                 }
               },
-              onFailure = { error ->
+              // Never surface the raw exception: parser/storage errors dump technical
+              // detail (XML positions, paths) that overflows the card and means nothing
+              // to the user. The folder itself is ready either way; only restore failed.
+              onFailure = {
                 resources.getString(
                   R.string.onboarding_configuration_restore_failed,
-                  error.message ?: resources.getString(R.string.generic_unknown_error),
+                  resources.getString(R.string.onboarding_configuration_restore_failed_detail),
                 )
               },
             )
         } catch (cancelled: CancellationException) {
           throw cancelled
-        } catch (error: Exception) {
+        } catch (_: Exception) {
           configurationMessage =
-            resources.getString(
-              R.string.onboarding_configuration_restore_failed,
-              error.message ?: resources.getString(R.string.generic_unknown_error),
-            )
+            resources.getString(R.string.onboarding_configuration_setup_failed)
         } finally {
           configuringFolder = false
         }
@@ -449,8 +452,8 @@ fun PermissionDeniedState(
               ),
           horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-          // Persistent brand hero on every step. Solid fills only: onboarding must look
-          // premium without Liquid Glass, so cards never depend on glass tokens here.
+          // Persistent brand hero on every step. Surfaces use the shared OndaliraSurface
+          // tokens, so setup is premium solid by default and glass only when enabled.
           Row(
             modifier =
               Modifier
@@ -465,20 +468,25 @@ fun PermissionDeniedState(
               size = 56.dp,
               contentDescription = stringResource(R.string.app_name),
             )
-            Column(modifier = Modifier.weight(1f)) {
+            Column(
+              modifier = Modifier.weight(1f),
+              verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
               Text(
                 text = stringResource(R.string.app_name),
                 style =
-                  MaterialTheme.typography.titleLarge.copy(
+                  MaterialTheme.typography.headlineSmall.copy(
                     fontFamily = expressiveDisplayFontForText(stringResource(R.string.app_name)),
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.ExtraBold,
                   ),
                 color = MaterialTheme.colorScheme.onSurface,
+                softWrap = true,
               )
               Text(
                 text = stringResource(R.string.onboarding_welcome_line),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                softWrap = true,
               )
             }
           }
@@ -498,17 +506,17 @@ fun PermissionDeniedState(
                 onClick = { stepIndex-- },
                 modifier =
                   Modifier
-                    .size(36.dp)
+                    .size(40.dp)
                     .tvFocusHighlight(AppShapeScale.full, focusedScale = 1.04f),
                 shape = AppShapeScale.full,
-                color = OndaliraSurface.cardColor(glass = false),
-                border = OndaliraSurface.cardBorder(glass = false),
+                color = OndaliraSurface.cardColor(),
+                border = OndaliraSurface.cardBorder(),
               ) {
                 Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
                   Icon(
                     imageVector = Icons.RoundedFilled.ArrowBack,
                     contentDescription = stringResource(R.string.back),
-                    modifier = Modifier.size(18.dp),
+                    modifier = Modifier.size(20.dp),
                     tint = MaterialTheme.colorScheme.onSurface,
                   )
                 }
@@ -516,11 +524,13 @@ fun PermissionDeniedState(
             }
             Text(
               text = stringResource(R.string.onboarding_step_of, stepIndex + 1, steps.size),
-              style = MaterialTheme.typography.labelLarge,
-              fontWeight = FontWeight.SemiBold,
+              modifier = Modifier.weight(1f),
+              style = MaterialTheme.typography.titleSmall,
+              fontWeight = FontWeight.Bold,
               color = MaterialTheme.colorScheme.onSurfaceVariant,
+              maxLines = 1,
+              overflow = TextOverflow.Ellipsis,
             )
-            Spacer(modifier = Modifier.weight(1f))
             Row(
               horizontalArrangement = Arrangement.spacedBy(6.dp),
               verticalAlignment = Alignment.CenterVertically,
@@ -661,25 +671,29 @@ fun PermissionDeniedState(
                   horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                   Surface(
-                    modifier = Modifier.size(44.dp),
-                    shape = AppShapeScale.medium,
-                    color = MaterialTheme.colorScheme.primaryContainer,
+                    modifier = Modifier.size(52.dp),
+                    shape = AppShapeScale.large,
+                    color = OndaliraSurface.softAccentPillColor(MaterialTheme.colorScheme.primary),
+                    border = OndaliraSurface.cardBorder(),
                   ) {
-                    Icon(
-                      imageVector = stepIcon,
-                      contentDescription = null,
-                      modifier = Modifier.padding(10.dp),
-                      tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                    )
+                    Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+                      Icon(
+                        imageVector = stepIcon,
+                        contentDescription = null,
+                        modifier = Modifier.size(26.dp),
+                        tint = MaterialTheme.colorScheme.primary,
+                      )
+                    }
                   }
                   Text(
                     text = pageTitle,
                     modifier = Modifier.weight(1f),
-                    style = MaterialTheme.typography.titleLarge.copy(
+                    style = MaterialTheme.typography.headlineSmall.copy(
                       fontFamily = expressiveDisplayFontForText(pageTitle),
-                      fontWeight = FontWeight.Bold,
+                      fontWeight = FontWeight.ExtraBold,
                     ),
                     color = MaterialTheme.colorScheme.onSurface,
+                    softWrap = true,
                   )
                 }
 
@@ -694,9 +708,11 @@ fun PermissionDeniedState(
                       OnboardingStep.AUDIO -> stringResource(R.string.onboarding_audio_subtitle)
                       OnboardingStep.FINISH -> stringResource(R.string.onboarding_all_set_desc)
                     },
+                  modifier = Modifier.fillMaxWidth(),
                   style = MaterialTheme.typography.bodyLarge,
                   textAlign = if (isTelevision) TextAlign.Center else TextAlign.Start,
                   color = MaterialTheme.colorScheme.onSurfaceVariant,
+                  softWrap = true,
                 )
 
                 Spacer(modifier = Modifier.height(14.dp))
@@ -935,36 +951,45 @@ fun PermissionDeniedState(
                     ) {
                       Surface(
                         shape = AppShapeScale.largeIncreased,
-                        color = OndaliraSurface.cardColor(glass = false),
-                        border = OndaliraSurface.cardBorder(glass = false),
-                        modifier = Modifier.fillMaxWidth(),
+                        color = OndaliraSurface.cardColor(),
+                        border = OndaliraSurface.cardBorder(),
+                        modifier =
+                          Modifier
+                            .fillMaxWidth()
+                            .ondaliraGlassSheen(AppShapeScale.largeIncreased),
                       ) {
                         Column(
-                          modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
-                          verticalArrangement = Arrangement.spacedBy(10.dp),
+                          modifier = Modifier.padding(horizontal = 18.dp, vertical = 16.dp),
+                          verticalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
                           Text(
                             text = stringResource(R.string.pref_appearance_category_theme),
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.fillMaxWidth(),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface,
+                            softWrap = true,
                           )
                           Row(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier =
+                              Modifier
+                                .fillMaxWidth()
+                                .height(IntrinsicSize.Max),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                           ) {
                             io.github.abhimanyuraj8252.ondalira.ui.theme.DarkMode.entries.forEach { mode ->
                               val selected = currentDarkMode == mode
                               Surface(
                                 onClick = { appearancePreferences.darkMode.set(mode) },
-                                modifier = Modifier.weight(1f),
+                                modifier =
+                                  Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight()
+                                    .heightIn(min = 52.dp)
+                                    .tvFocusHighlight(AppShapeScale.large, focusedScale = 1.04f),
                                 shape = AppShapeScale.large,
-                                color =
-                                  if (selected) {
-                                    MaterialTheme.colorScheme.primary
-                                  } else {
-                                    MaterialTheme.colorScheme.surfaceContainerHigh
-                                  },
+                                color = OndaliraSurface.pillColor(selected = selected),
+                                border = if (selected) null else OndaliraSurface.cardBorder(),
                                 contentColor =
                                   if (selected) {
                                     MaterialTheme.colorScheme.onPrimary
@@ -973,14 +998,20 @@ fun PermissionDeniedState(
                                   },
                               ) {
                                 Box(
-                                  modifier = Modifier.padding(vertical = 10.dp),
+                                  modifier =
+                                    Modifier
+                                      .fillMaxWidth()
+                                      .padding(horizontal = 6.dp, vertical = 10.dp),
                                   contentAlignment = Alignment.Center,
                                 ) {
                                   Text(
                                     text = stringResource(mode.titleRes),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                    maxLines = 1,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+                                    textAlign = TextAlign.Center,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                    softWrap = true,
                                   )
                                 }
                               }
@@ -996,34 +1027,40 @@ fun PermissionDeniedState(
                       ) {
                         Row(
                           verticalAlignment = Alignment.Top,
-                          modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                          modifier = Modifier.padding(horizontal = 18.dp, vertical = 16.dp),
                         ) {
                           Icon(
                             imageVector = Icons.RoundedFilled.Warning,
                             contentDescription = null,
-                            modifier = Modifier.size(20.dp),
+                            modifier = Modifier.size(22.dp),
                             tint = MaterialTheme.colorScheme.onTertiaryContainer,
                           )
                           Spacer(modifier = Modifier.width(12.dp))
-                          Column {
+                          Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                          ) {
                             Text(
                               text = stringResource(R.string.onboarding_missing_permissions_title),
-                              style = MaterialTheme.typography.titleSmall,
-                              fontWeight = FontWeight.SemiBold,
+                              style = MaterialTheme.typography.titleMedium,
+                              fontWeight = FontWeight.Bold,
                               color = MaterialTheme.colorScheme.onTertiaryContainer,
+                              softWrap = true,
                             )
                             missingPermissions.forEach { permission ->
                               Text(
-                                text = "\u2022 $permission",
-                                style = MaterialTheme.typography.bodySmall,
+                                text = "\u2022  $permission",
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.SemiBold,
                                 color = MaterialTheme.colorScheme.onTertiaryContainer,
+                                softWrap = true,
                               )
                             }
-                            Spacer(modifier = Modifier.height(4.dp))
                             Text(
                               text = stringResource(R.string.onboarding_missing_permissions_desc),
-                              style = MaterialTheme.typography.bodySmall,
+                              style = MaterialTheme.typography.bodyMedium,
                               color = MaterialTheme.colorScheme.onTertiaryContainer,
+                              softWrap = true,
                             )
                           }
                         }
@@ -1047,7 +1084,10 @@ fun PermissionDeniedState(
           ) {
             val nextEnabled = currentStepGranted
             Row(
-              modifier = Modifier.fillMaxWidth(),
+              modifier =
+                Modifier
+                  .fillMaxWidth()
+                  .height(IntrinsicSize.Max),
               horizontalArrangement = Arrangement.spacedBy(12.dp),
               verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -1057,14 +1097,19 @@ fun PermissionDeniedState(
                   modifier =
                     Modifier
                       .weight(0.35f)
+                      .fillMaxHeight()
                       .tvFocusHighlight(AppShapeScale.large, focusedScale = 1.04f)
-                      .height(54.dp),
+                      .heightIn(min = 56.dp),
                   shape = AppShapeScale.large,
                 ) {
                   Text(
                     text = stringResource(R.string.onboarding_skip),
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Medium,
+                    fontWeight = FontWeight.SemiBold,
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    softWrap = true,
                   )
                 }
               }
@@ -1078,6 +1123,7 @@ fun PermissionDeniedState(
                 modifier =
                   Modifier
                     .weight(1f)
+                    .fillMaxHeight()
                     .then(
                       if (nextEnabled) {
                         Modifier.tvInitialFocus(stepFocusRequester)
@@ -1085,7 +1131,7 @@ fun PermissionDeniedState(
                         Modifier
                       },
                     ).tvFocusHighlight(AppShapeScale.large, enabled = nextEnabled, focusedScale = 1.04f)
-                    .height(54.dp),
+                    .heightIn(min = 56.dp),
                 shape = AppShapeScale.large,
                 border =
                   if (nextEnabled) {
@@ -1112,8 +1158,13 @@ fun PermissionDeniedState(
                       } else {
                         stringResource(R.string.ui_next)
                       },
+                    modifier = Modifier.weight(1f, fill = false),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    softWrap = true,
                   )
                   Spacer(modifier = Modifier.width(8.dp))
                   Icon(
@@ -1129,13 +1180,20 @@ fun PermissionDeniedState(
               Spacer(modifier = Modifier.height(4.dp))
               TextButton(
                 onClick = finishSetup,
-                modifier = Modifier.tvFocusHighlight(AppShapeScale.medium, focusedScale = 1.04f),
+                modifier =
+                  Modifier
+                    .heightIn(min = 48.dp)
+                    .tvFocusHighlight(AppShapeScale.medium, focusedScale = 1.04f),
               ) {
                 Text(
                   text = stringResource(R.string.onboarding_finish_now),
-                  style = MaterialTheme.typography.bodyMedium,
-                  fontWeight = FontWeight.Medium,
+                  style = MaterialTheme.typography.bodyLarge,
+                  fontWeight = FontWeight.SemiBold,
                   color = MaterialTheme.colorScheme.onSurfaceVariant,
+                  textAlign = TextAlign.Center,
+                  maxLines = 2,
+                  overflow = TextOverflow.Ellipsis,
+                  softWrap = true,
                 )
               }
             }
@@ -1146,7 +1204,10 @@ fun PermissionDeniedState(
               // "Why do I see this?" link
               TextButton(
                 onClick = { showExplanationDialog = true },
-                modifier = Modifier.tvFocusHighlight(AppShapeScale.medium, focusedScale = 1.04f),
+                modifier =
+                  Modifier
+                    .heightIn(min = 48.dp)
+                    .tvFocusHighlight(AppShapeScale.medium, focusedScale = 1.04f),
               ) {
                 Icon(
                   imageVector = Icons.RoundedFilled.Info,
@@ -1156,8 +1217,12 @@ fun PermissionDeniedState(
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
                   text = stringResource(R.string.ui_why_do_i_see_this),
-                  style = MaterialTheme.typography.bodyMedium,
-                  fontWeight = FontWeight.Medium,
+                  style = MaterialTheme.typography.bodyLarge,
+                  fontWeight = FontWeight.SemiBold,
+                  textAlign = TextAlign.Center,
+                  maxLines = 2,
+                  overflow = TextOverflow.Ellipsis,
+                  softWrap = true,
                 )
               }
             }
@@ -1216,9 +1281,10 @@ fun PermissionDeniedState(
             )
             Text(
               text = stringResource(R.string.ui_the_permission_is_used_exclusively_for),
-              style = MaterialTheme.typography.bodyMedium,
-              color = MaterialTheme.colorScheme.onSurfaceVariant,
-              fontWeight = FontWeight.Medium,
+              style = MaterialTheme.typography.titleSmall,
+              color = MaterialTheme.colorScheme.onSurface,
+              fontWeight = FontWeight.Bold,
+              softWrap = true,
             )
             Text(
               text = stringResource(R.string.ui_discovering_and_displaying_your_video_files_n_playing_media_cont),
@@ -1263,14 +1329,16 @@ fun PermissionDeniedState(
                     textDecoration = TextDecoration.Underline,
                   ),
               ) {
-                append(githubUrl)
+                // Zero-width breaks after slashes: the long URL wraps inside the
+                // dialog instead of running past its edge.
+                append(githubUrl.replace("/", "/\u200B"))
               }
               pop()
             }
 
           ClickableText(
             text = annotatedString,
-            style = MaterialTheme.typography.bodyMedium,
+            style = MaterialTheme.typography.labelLarge,
             onClick = { offset ->
               annotatedString
                 .getStringAnnotations(tag = "URL", start = offset, end = offset)
@@ -1282,8 +1350,9 @@ fun PermissionDeniedState(
           Text(
             text = stringResource(R.string.ui_be_rest_assured_your_privacy_is_our_utmost_priority_and_we_neith),
             style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            fontWeight = FontWeight.Medium,
+            color = MaterialTheme.colorScheme.onSurface,
+            fontWeight = FontWeight.SemiBold,
+            softWrap = true,
           )
         }
       },
@@ -1296,7 +1365,14 @@ fun PermissionDeniedState(
               .tvInitialFocus(explanationFocusRequester)
               .tvFocusHighlight(AppShapeScale.medium, focusedScale = 1.04f),
         ) {
-          Text(stringResource(R.string.got_it))
+          Text(
+            text = stringResource(R.string.got_it),
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Bold,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            softWrap = true,
+          )
         }
       },
       shape = AppShapeScale.extraLarge,
@@ -1325,9 +1401,10 @@ private fun PermissionSectionCard(
   primaryActionTonal: Boolean = false,
 ) {
   val isTelevision = DeviceFormFactor.isTelevision(LocalContext.current)
-  // Solid fill always: onboarding never depends on Liquid Glass being on.
+  // Shared surface tokens: premium solid by default, Liquid Glass only when the
+  // user has turned it on — setup never looks plainer than the rest of the app.
   val cardBgColor by animateColorAsState(
-    targetValue = OndaliraSurface.cardColor(selected = isGranted, glass = false),
+    targetValue = OndaliraSurface.cardColor(selected = isGranted),
     animationSpec = if (AppMotion.shouldReduceMotion()) snap() else AppMotion.Effect.Color,
     label = "card_bg",
   )
@@ -1341,8 +1418,9 @@ private fun PermissionSectionCard(
           enabled = clickable,
           focusedScale = 1.025f,
         ).clip(AppShapeScale.largeIncreased)
+        .ondaliraGlassSheen(AppShapeScale.largeIncreased)
         .clickable(enabled = clickable, onClick = onClick),
-    border = OndaliraSurface.cardBorder(selected = isGranted, glass = false),
+    border = OndaliraSurface.cardBorder(selected = isGranted),
     colors = CardDefaults.cardColors(containerColor = cardBgColor),
     shape = AppShapeScale.largeIncreased,
   ) {
@@ -1350,19 +1428,23 @@ private fun PermissionSectionCard(
       modifier =
         Modifier
           .fillMaxWidth()
-          .padding(horizontal = 16.dp, vertical = 14.dp),
+          .padding(
+            horizontal = if (isTelevision) 22.dp else 18.dp,
+            vertical = if (isTelevision) 18.dp else 16.dp,
+          ),
     ) {
       Row(verticalAlignment = Alignment.CenterVertically) {
         // Left Icon Container
         Surface(
-          modifier = Modifier.size(44.dp),
-          shape = MaterialTheme.shapes.medium,
+          modifier = Modifier.size(48.dp),
+          shape = AppShapeScale.large,
           color =
             if (isGranted) {
-              MaterialTheme.colorScheme.surfaceContainerHighest
+              OndaliraSurface.wellColor()
             } else {
-              MaterialTheme.colorScheme.primaryContainer
+              OndaliraSurface.softAccentPillColor(MaterialTheme.colorScheme.primary)
             },
+          border = OndaliraSurface.cardBorder(),
         ) {
           Box(
             contentAlignment = Alignment.Center,
@@ -1371,12 +1453,12 @@ private fun PermissionSectionCard(
             Icon(
               imageVector = icon,
               contentDescription = null,
-              modifier = Modifier.size(22.dp),
+              modifier = Modifier.size(24.dp),
               tint =
                 if (isGranted) {
                   MaterialTheme.colorScheme.onSurfaceVariant
                 } else {
-                  MaterialTheme.colorScheme.onPrimaryContainer
+                  MaterialTheme.colorScheme.primary
                 },
             )
           }
@@ -1384,43 +1466,28 @@ private fun PermissionSectionCard(
 
         Spacer(modifier = Modifier.width(14.dp))
 
-        // Middle Title & Description
-        Column(modifier = Modifier.weight(1f)) {
-          Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-              text = title,
-              modifier = Modifier.weight(1f, fill = false),
-              style =
-                if (isTelevision) {
-                  MaterialTheme.typography.titleLargeEmphasized
-                } else {
-                  MaterialTheme.typography.titleMediumEmphasized
-                },
-              color = MaterialTheme.colorScheme.onSurface,
-            )
-
-            if (status != null) {
-              Spacer(modifier = Modifier.width(8.dp))
-              PillBadge(status = status)
-            }
-          }
-
-          Spacer(modifier = Modifier.height(4.dp))
-
+        // Title gets the full remaining width; the status pill sits under it.
+        // Side-by-side, a long title plus "Not granted" squeezed both into
+        // cramped wrapped columns on narrow phones and at large font sizes.
+        Column(
+          modifier = Modifier.weight(1f),
+          verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
           Text(
-            text = description,
-            style = if (isTelevision) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            text = title,
+            modifier = Modifier.fillMaxWidth(),
+            style =
+              if (isTelevision) {
+                MaterialTheme.typography.titleLargeEmphasized
+              } else {
+                MaterialTheme.typography.titleLarge
+              },
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface,
+            softWrap = true,
           )
-
-          if (hint != null) {
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-              text = hint,
-              style = MaterialTheme.typography.labelSmall,
-              fontWeight = FontWeight.SemiBold,
-              color = MaterialTheme.colorScheme.primary,
-            )
+          if (status != null) {
+            PillBadge(status = status)
           }
         }
 
@@ -1431,38 +1498,78 @@ private fun PermissionSectionCard(
           Icon(
             imageVector = Icons.RoundedFilled.CheckCircle,
             contentDescription = null,
-            modifier = Modifier.size(24.dp),
+            modifier = Modifier.size(26.dp),
             tint = MaterialTheme.colorScheme.primary,
           )
         } else {
           Icon(
             imageVector = Icons.RoundedFilled.ChevronRight,
             contentDescription = null,
-            modifier = Modifier.size(24.dp),
+            modifier = Modifier.size(26.dp),
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
           )
         }
       }
 
+      Spacer(modifier = Modifier.height(12.dp))
+
+      // Description spans the whole card: a long status message grows the card
+      // downwards, never runs past its edge.
+      Text(
+        text = description,
+        modifier = Modifier.fillMaxWidth(),
+        style = MaterialTheme.typography.bodyLarge,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        softWrap = true,
+      )
+
+      if (hint != null) {
+        Spacer(modifier = Modifier.height(6.dp))
+        Text(
+          text = hint,
+          modifier = Modifier.fillMaxWidth(),
+          style = MaterialTheme.typography.labelLarge,
+          fontWeight = FontWeight.Bold,
+          color = MaterialTheme.colorScheme.primary,
+          softWrap = true,
+        )
+      }
+
       if (benefits.isNotEmpty()) {
-        Spacer(modifier = Modifier.height(12.dp))
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Spacer(modifier = Modifier.height(14.dp))
+        Box(
+          modifier =
+            Modifier
+              .fillMaxWidth()
+              .height(1.dp)
+              .background(OndaliraSurface.dividerColor()),
+        )
+        Spacer(modifier = Modifier.height(14.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
           benefits.forEach { benefit ->
             Row(verticalAlignment = Alignment.Top) {
-              Icon(
-                imageVector = Icons.RoundedFilled.Check,
-                contentDescription = null,
-                modifier =
-                  Modifier
-                    .padding(top = 1.dp)
-                    .size(16.dp),
-                tint = MaterialTheme.colorScheme.primary,
-              )
-              Spacer(modifier = Modifier.width(8.dp))
+              Surface(
+                modifier = Modifier.size(22.dp),
+                shape = AppShapeScale.full,
+                color = OndaliraSurface.softAccentPillColor(MaterialTheme.colorScheme.primary),
+              ) {
+                Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+                  Icon(
+                    imageVector = Icons.RoundedFilled.Check,
+                    contentDescription = null,
+                    modifier = Modifier.size(13.dp),
+                    tint = MaterialTheme.colorScheme.primary,
+                  )
+                }
+              }
+              Spacer(modifier = Modifier.width(10.dp))
               Text(
                 text = benefit,
-                style = if (isTelevision) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+                softWrap = true,
               )
             }
           }
@@ -1470,7 +1577,7 @@ private fun PermissionSectionCard(
       }
 
       if (deniedMessage != null) {
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(14.dp))
         Surface(
           shape = AppShapeScale.large,
           color = MaterialTheme.colorScheme.errorContainer,
@@ -1478,48 +1585,52 @@ private fun PermissionSectionCard(
         ) {
           Row(
             verticalAlignment = Alignment.Top,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
           ) {
             Icon(
               imageVector = Icons.RoundedFilled.Warning,
               contentDescription = null,
-              modifier = Modifier.size(18.dp),
+              modifier = Modifier.size(20.dp),
               tint = MaterialTheme.colorScheme.onErrorContainer,
             )
             Spacer(modifier = Modifier.width(10.dp))
             Text(
               text = deniedMessage,
-              style = MaterialTheme.typography.bodySmall,
+              modifier = Modifier.weight(1f),
+              style = MaterialTheme.typography.bodyMedium,
+              fontWeight = FontWeight.SemiBold,
               color = MaterialTheme.colorScheme.onErrorContainer,
+              softWrap = true,
             )
           }
         }
       }
 
       if (primaryActionLabel != null && onPrimaryAction != null) {
-        Spacer(modifier = Modifier.height(14.dp))
+        Spacer(modifier = Modifier.height(16.dp))
         Row(
-          modifier = Modifier.fillMaxWidth(),
+          modifier =
+            Modifier
+              .fillMaxWidth()
+              .height(IntrinsicSize.Max),
           horizontalArrangement = Arrangement.spacedBy(10.dp),
           verticalAlignment = Alignment.CenterVertically,
         ) {
+          // Min-height, not fixed: labels wrap to two lines at large font sizes
+          // or in long translations instead of clipping inside the button.
           val primaryModifier =
             Modifier
               .weight(1f)
+              .fillMaxHeight()
               .tvFocusHighlight(AppShapeScale.large, focusedScale = 1.04f)
-              .height(48.dp)
+              .heightIn(min = 52.dp)
           if (primaryActionTonal) {
             FilledTonalButton(
               onClick = onPrimaryAction,
               modifier = primaryModifier,
               shape = AppShapeScale.large,
             ) {
-              Text(
-                text = primaryActionLabel,
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-              )
+              OnboardingActionLabel(primaryActionLabel)
             }
           } else {
             Button(
@@ -1532,12 +1643,7 @@ private fun PermissionSectionCard(
                   contentColor = MaterialTheme.colorScheme.onPrimary,
                 ),
             ) {
-              Text(
-                text = primaryActionLabel,
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-              )
+              OnboardingActionLabel(primaryActionLabel)
             }
           }
           if (secondaryActionLabel != null && onSecondaryAction != null) {
@@ -1546,22 +1652,31 @@ private fun PermissionSectionCard(
               modifier =
                 Modifier
                   .weight(1f)
+                  .fillMaxHeight()
                   .tvFocusHighlight(AppShapeScale.large, focusedScale = 1.04f)
-                  .height(48.dp),
+                  .heightIn(min = 52.dp),
               shape = AppShapeScale.large,
             ) {
-              Text(
-                text = secondaryActionLabel,
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-              )
+              OnboardingActionLabel(secondaryActionLabel)
             }
           }
         }
       }
     }
   }
+}
+
+@Composable
+private fun OnboardingActionLabel(label: String) {
+  Text(
+    text = label,
+    style = MaterialTheme.typography.titleSmall,
+    fontWeight = FontWeight.Bold,
+    textAlign = TextAlign.Center,
+    maxLines = 2,
+    overflow = TextOverflow.Ellipsis,
+    softWrap = true,
+  )
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -1579,7 +1694,7 @@ private fun PillBadge(status: OnboardingStatus) {
     when (status) {
       OnboardingStatus.GRANTED -> MaterialTheme.colorScheme.primaryContainer
       OnboardingStatus.REQUIRED -> MaterialTheme.colorScheme.tertiaryContainer
-      OnboardingStatus.OPTIONAL -> MaterialTheme.colorScheme.surfaceContainerHighest
+      OnboardingStatus.OPTIONAL -> OndaliraSurface.wellColor()
       OnboardingStatus.NOT_GRANTED, OnboardingStatus.NOT_SET_UP ->
         MaterialTheme.colorScheme.errorContainer
     }
@@ -1595,13 +1710,15 @@ private fun PillBadge(status: OnboardingStatus) {
     modifier =
       Modifier
         .background(color = containerColor, shape = AppShapeScale.full)
-        .padding(horizontal = 8.dp, vertical = 2.dp),
+        .padding(horizontal = 10.dp, vertical = 4.dp),
   ) {
     Text(
       text = label,
-      style = MaterialTheme.typography.labelSmallEmphasized,
+      style = MaterialTheme.typography.labelMediumEmphasized,
       color = contentColor,
       maxLines = 1,
+      overflow = TextOverflow.Ellipsis,
+      softWrap = false,
     )
   }
 }
@@ -1634,67 +1751,99 @@ fun StoragePermissionPrompt(
   }
 
   Box(
-    modifier = modifier.fillMaxSize(),
+    modifier =
+      modifier
+        .fillMaxSize()
+        .verticalScroll(rememberScrollState())
+        .padding(vertical = 16.dp),
     contentAlignment = Alignment.Center,
   ) {
-    Column(
-      horizontalAlignment = Alignment.CenterHorizontally,
+    // Same premium card language as the setup pages: shared surface tokens,
+    // bold headline, readable secondary copy, full-width wrapping action.
+    Surface(
+      shape = AppShapeScale.largeIncreased,
+      color = OndaliraSurface.cardColor(),
+      border = OndaliraSurface.cardBorder(),
       modifier =
         Modifier
-          .widthIn(max = if (isTelevision) 560.dp else 420.dp)
-          .padding(horizontal = if (isTelevision) 48.dp else 24.dp),
+          .widthIn(max = if (isTelevision) 560.dp else 440.dp)
+          .fillMaxWidth()
+          .padding(horizontal = if (isTelevision) 48.dp else 20.dp)
+          .ondaliraGlassSheen(AppShapeScale.largeIncreased),
     ) {
-      Surface(
-        modifier = Modifier.size(64.dp),
-        shape = AppShapeScale.extraLarge,
-        color = MaterialTheme.colorScheme.primaryContainer,
-      ) {
-        Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
-          Icon(
-            imageVector = Icons.RoundedFilled.FolderOff,
-            contentDescription = null,
-            modifier = Modifier.size(30.dp),
-            tint = MaterialTheme.colorScheme.onPrimaryContainer,
-          )
-        }
-      }
-      Spacer(modifier = Modifier.height(14.dp))
-      Text(
-        text = stringResource(R.string.storage_permission_needed_title),
-        style = MaterialTheme.typography.titleLarge,
-        fontWeight = FontWeight.Bold,
-        textAlign = TextAlign.Center,
-        color = MaterialTheme.colorScheme.onSurface,
-      )
-      Spacer(modifier = Modifier.height(6.dp))
-      Text(
-        text = stringResource(R.string.storage_permission_needed_desc),
-        style = MaterialTheme.typography.bodyMedium,
-        textAlign = TextAlign.Center,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-      )
-      Spacer(modifier = Modifier.height(18.dp))
-      Button(
-        onClick = {
-          if (isFileGranted) return@Button
-          if (!isPlayStoreBuild && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            if (!openStoragePermissionSettings(context)) onRequestPermission()
-          } else {
-            onRequestPermission()
-          }
-        },
-        shape = AppShapeScale.large,
+      Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
         modifier =
           Modifier
-            .tvInitialFocus(grantFocusRequester)
-            .tvFocusHighlight(AppShapeScale.large, enabled = !isFileGranted, focusedScale = 1.04f)
-            .height(48.dp),
+            .fillMaxWidth()
+            .padding(horizontal = 22.dp, vertical = 24.dp),
       ) {
+        Surface(
+          modifier = Modifier.size(72.dp),
+          shape = AppShapeScale.extraLarge,
+          color = OndaliraSurface.softAccentPillColor(MaterialTheme.colorScheme.primary),
+          border = OndaliraSurface.cardBorder(),
+        ) {
+          Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+            Icon(
+              imageVector = Icons.RoundedFilled.FolderOff,
+              contentDescription = null,
+              modifier = Modifier.size(34.dp),
+              tint = MaterialTheme.colorScheme.primary,
+            )
+          }
+        }
+        Spacer(modifier = Modifier.height(16.dp))
+        val promptTitle = stringResource(R.string.storage_permission_needed_title)
         Text(
-          text = stringResource(R.string.storage_permission_grant),
-          style = MaterialTheme.typography.titleSmall,
-          fontWeight = FontWeight.Bold,
+          text = promptTitle,
+          modifier = Modifier.fillMaxWidth(),
+          style =
+            MaterialTheme.typography.headlineSmall.copy(
+              fontFamily = expressiveDisplayFontForText(promptTitle),
+              fontWeight = FontWeight.ExtraBold,
+            ),
+          textAlign = TextAlign.Center,
+          color = MaterialTheme.colorScheme.onSurface,
+          softWrap = true,
         )
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+          text = stringResource(R.string.storage_permission_needed_desc),
+          modifier = Modifier.fillMaxWidth(),
+          style = MaterialTheme.typography.bodyLarge,
+          textAlign = TextAlign.Center,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+          softWrap = true,
+        )
+        Spacer(modifier = Modifier.height(20.dp))
+        Button(
+          onClick = {
+            if (isFileGranted) return@Button
+            if (!isPlayStoreBuild && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+              if (!openStoragePermissionSettings(context)) onRequestPermission()
+            } else {
+              onRequestPermission()
+            }
+          },
+          shape = AppShapeScale.large,
+          modifier =
+            Modifier
+              .fillMaxWidth()
+              .tvInitialFocus(grantFocusRequester)
+              .tvFocusHighlight(AppShapeScale.large, enabled = !isFileGranted, focusedScale = 1.04f)
+              .heightIn(min = 56.dp),
+        ) {
+          Text(
+            text = stringResource(R.string.storage_permission_grant),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            softWrap = true,
+          )
+        }
       }
     }
   }

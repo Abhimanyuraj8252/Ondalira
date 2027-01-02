@@ -3602,7 +3602,9 @@
     <item quantity="one">Skipped %1$d invalid setting</item>
     <item quantity="other">Skipped %1$d invalid settings</item>
   </plurals>
-  <string name="onboarding_configuration_restore_failed">Folder setup could not be completed: %1$s</string>
+  <string name="onboarding_configuration_restore_failed">Folder is ready, but your saved settings couldn\'t be restored. %1$s</string>
+  <string name="onboarding_configuration_restore_failed_detail">Nothing was changed — choose the folder again to retry, or continue with fresh settings.</string>
+  <string name="onboarding_configuration_setup_failed">We couldn\'t finish setting up this folder. Your files are untouched — please try again, or choose a different folder.</string>
   <string name="navbar_glow_title">Glass Glow</string>
   <string name="navbar_glow_summary">Show navbar rim lighting and touch glow</string>
   <string name="legacy_navigation_bar_title">Legacy navigation bar</string>

@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -22,6 +23,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import io.github.abhimanyuraj8252.ondalira.R
@@ -60,7 +64,20 @@ internal fun PlayStoreWelcomeDialog(onDismiss: () -> Unit) {
     icon = {
       Icon(Icons.RoundedFilled.AutoAwesome, contentDescription = null, modifier = Modifier.size(24.dp))
     },
-    title = { Text(stringResource(R.string.play_store_welcome_title)) },
+    title = {
+      val welcomeTitle = stringResource(R.string.play_store_welcome_title)
+      Text(
+        text = welcomeTitle,
+        style =
+          MaterialTheme.typography.headlineSmall.copy(
+            fontFamily =
+              io.github.abhimanyuraj8252.ondalira.ui.theme.expressiveDisplayFontForText(welcomeTitle),
+            fontWeight = FontWeight.ExtraBold,
+          ),
+        color = MaterialTheme.colorScheme.onSurface,
+        softWrap = true,
+      )
+    },
     text = {
       Column(
         modifier = Modifier.verticalScroll(rememberScrollState()),
@@ -68,7 +85,10 @@ internal fun PlayStoreWelcomeDialog(onDismiss: () -> Unit) {
       ) {
         Text(
           text = stringResource(R.string.play_store_welcome_intro),
-          style = MaterialTheme.typography.bodyMedium,
+          modifier = Modifier.fillMaxWidth(),
+          style = MaterialTheme.typography.bodyLarge,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+          softWrap = true,
         )
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
           WelcomeLink(
@@ -97,9 +117,21 @@ internal fun PlayStoreWelcomeDialog(onDismiss: () -> Unit) {
     confirmButton = {
       AppDialogTextButton(
         onClick = onDismiss,
-        modifier = Modifier.fillMaxWidth().tvInitialFocus(continueFocus),
+        modifier =
+          Modifier
+            .fillMaxWidth()
+            .heightIn(min = 52.dp)
+            .tvInitialFocus(continueFocus),
       ) {
-        Text(stringResource(R.string.play_store_welcome_continue))
+        Text(
+          text = stringResource(R.string.play_store_welcome_continue),
+          style = MaterialTheme.typography.titleMedium,
+          fontWeight = FontWeight.Bold,
+          textAlign = TextAlign.Center,
+          maxLines = 2,
+          overflow = TextOverflow.Ellipsis,
+          softWrap = true,
+        )
       }
     },
   )
@@ -119,15 +151,21 @@ private fun WelcomeLink(
   val glass = io.github.abhimanyuraj8252.ondalira.ui.theme.LocalSoftGlassActive.current
   Surface(
     onClick = onClick,
-    modifier = Modifier.fillMaxWidth().tvFocusHighlight(shape, clipToShape = false),
+    modifier =
+      Modifier
+        .fillMaxWidth()
+        .tvFocusHighlight(shape, clipToShape = false)
+        .then(
+          io.github.abhimanyuraj8252.ondalira.ui.theme.ondaliraGlassSheenModifier(shape, glass),
+        ),
     shape = shape,
     color = io.github.abhimanyuraj8252.ondalira.ui.theme.OndaliraSurface.cardColor(glass = glass),
     contentColor = contentColor,
     border = io.github.abhimanyuraj8252.ondalira.ui.theme.OndaliraSurface.cardBorder(selected = false, glass = glass),
   ) {
     Row(
-      modifier = Modifier.padding(14.dp),
-      horizontalArrangement = Arrangement.spacedBy(12.dp),
+      modifier = Modifier.padding(horizontal = 16.dp, vertical = 16.dp),
+      horizontalArrangement = Arrangement.spacedBy(14.dp),
       verticalAlignment = Alignment.CenterVertically,
     ) {
       Surface(
@@ -135,15 +173,28 @@ private fun WelcomeLink(
         color = io.github.abhimanyuraj8252.ondalira.ui.theme.OndaliraSurface.softAccentPillColor(accentColor, glass),
         contentColor = accentColor,
       ) {
-        Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
-          Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp))
+        Box(Modifier.size(46.dp), contentAlignment = Alignment.Center) {
+          Icon(icon, contentDescription = null, modifier = Modifier.size(22.dp))
         }
       }
-      Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(title, style = MaterialTheme.typography.titleMediumEmphasized)
-        Text(description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+      Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Text(
+          text = title,
+          modifier = Modifier.fillMaxWidth(),
+          style = MaterialTheme.typography.titleMediumEmphasized,
+          fontWeight = FontWeight.Bold,
+          color = MaterialTheme.colorScheme.onSurface,
+          softWrap = true,
+        )
+        Text(
+          text = description,
+          modifier = Modifier.fillMaxWidth(),
+          style = MaterialTheme.typography.bodyMedium,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+          softWrap = true,
+        )
       }
-      Icon(Icons.RoundedFilled.Link, contentDescription = null, modifier = Modifier.size(18.dp), tint = accentColor)
+      Icon(Icons.RoundedFilled.Link, contentDescription = null, modifier = Modifier.size(20.dp), tint = accentColor)
     }
   }
 }
