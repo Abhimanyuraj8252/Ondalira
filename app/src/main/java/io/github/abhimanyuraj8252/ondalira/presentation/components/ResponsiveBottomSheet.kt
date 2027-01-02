@@ -60,6 +60,7 @@ import io.github.abhimanyuraj8252.ondalira.ui.components.rememberPopupBlur
 import io.github.abhimanyuraj8252.ondalira.ui.icons.AppIcon
 import io.github.abhimanyuraj8252.ondalira.ui.theme.AppMotion
 import io.github.abhimanyuraj8252.ondalira.ui.tv.TvSafeArea
+import io.github.abhimanyuraj8252.ondalira.ui.preferences.DeveloperInspectorHost
 import io.github.abhimanyuraj8252.ondalira.ui.tv.isTelevision
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -332,26 +333,34 @@ internal fun ResponsiveBottomSheet(
               !sheetState.isAnimationRunning,
         )
       }
-      if (overlayDragHandle && title == null) {
-        Box(modifier = Modifier.fillMaxWidth().weight(1f, fill = false)) {
-          Column(modifier = Modifier.fillMaxWidth()) {
+      // Inspector host INSIDE the sheet window (owner order): sheets are a
+      // separate window, so the activity-level host cannot see/tap sheet
+      // elements (Sort A-Z etc.). Overlay matches the sheet content size.
+      Box(modifier = Modifier.fillMaxWidth().weight(1f, fill = false)) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+          if (overlayDragHandle && title == null) {
+            Box(modifier = Modifier.fillMaxWidth()) {
+              Column(modifier = Modifier.fillMaxWidth()) {
+                content()
+              }
+              Box(modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                handle()
+              }
+            }
+          } else {
+            handle()
+            if (title != null) {
+              PlayerSheetHeader(
+                title = title,
+                leadingContent = leadingContent ?: { SheetHeaderIcon(leadingIcon) },
+                subtitle = subtitle,
+                actions = actions,
+              )
+            }
             content()
           }
-          Box(modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth(), contentAlignment = Alignment.Center) {
-            handle()
-          }
         }
-      } else {
-        handle()
-        if (title != null) {
-          PlayerSheetHeader(
-            title = title,
-            leadingContent = leadingContent ?: { SheetHeaderIcon(leadingIcon) },
-            subtitle = subtitle,
-            actions = actions,
-          )
-        }
-        content()
+        DeveloperInspectorHost(modifier = Modifier.matchParentSize())
       }
     }
   }

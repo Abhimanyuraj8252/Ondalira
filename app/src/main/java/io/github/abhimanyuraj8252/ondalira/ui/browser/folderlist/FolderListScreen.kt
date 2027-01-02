@@ -1903,7 +1903,7 @@ private fun GridContent(
           onClick = { onFolderClick(folder) },
           onLongClick = if (archiveFolder) null else ({ onFolderLongClick(folder) }),
           onThumbClick =
-            if (tapThumbnailToSelect && !archiveFolder) {
+            if (selectionManager.isInSelectionMode && !archiveFolder) {
               { selectionManager.toggleFromUser(folder) }
             } else {
               { onFolderClick(folder) }
@@ -2053,7 +2053,7 @@ private fun ListContent(
           onClick = { onFolderClick(folder) },
           onLongClick = if (archiveFolder) null else ({ onFolderLongClick(folder) }),
           onThumbClick =
-            if (tapThumbnailToSelect && !archiveFolder) {
+            if (selectionManager.isInSelectionMode && !archiveFolder) {
               { selectionManager.toggleFromUser(folder) }
             } else {
               { onFolderClick(folder) }

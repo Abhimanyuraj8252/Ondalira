@@ -174,7 +174,7 @@ fun FolderCard(
   isRecentlyPlayed: Boolean = false,
   onLongClick: (() -> Unit)? = null,
   isSelected: Boolean = false,
-  onThumbClick: () -> Unit = {},
+  onThumbClick: () -> Unit = onClick,
   showDateModified: Boolean = false,
   customIcon: AppIcon? = null,
   newVideoCount: Int = 0,

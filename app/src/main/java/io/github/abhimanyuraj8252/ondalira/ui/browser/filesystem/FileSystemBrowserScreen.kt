@@ -1893,7 +1893,7 @@ private fun FileSystemBrowserContent(
                     onLongClick = if (archiveFolder) null else ({ onFolderLongClick(folder) }),
                     uiConfig = folderCardUiConfig,
                     onThumbClick =
-                      if (tapThumbnailToSelect && !archiveFolder) {
+                      if (selectionManager.isInSelectionMode && !archiveFolder) {
                         { selectionManager.toggleFromUser(folder) }
                       } else {
                         { onFolderClick(folder) }
@@ -1941,7 +1941,7 @@ private fun FileSystemBrowserContent(
                     onClick = { onVideoClick(videoFile) },
                     onLongClick = if (archiveEntry) null else ({ onVideoLongClick(videoFile) }),
                     onThumbClick =
-                      if (tapThumbnailToSelect && !archiveEntry) {
+                      if (selectionManager.isInSelectionMode && !archiveEntry) {
                         { selectionManager.toggleFromUser(videoFile) }
                       } else {
                         { onVideoClick(videoFile) }
@@ -2038,7 +2038,7 @@ private fun FileSystemBrowserContent(
                   onLongClick = if (archiveFolder) null else ({ onFolderLongClick(folder) }),
                   uiConfig = folderCardUiConfig,
                   onThumbClick =
-                    if (tapThumbnailToSelect && !archiveFolder) {
+                    if (selectionManager.isInSelectionMode && !archiveFolder) {
                       { selectionManager.toggleFromUser(folder) }
                     } else {
                       { onFolderClick(folder) }
@@ -2076,7 +2076,7 @@ private fun FileSystemBrowserContent(
                   onClick = { onVideoClick(videoFile) },
                   onLongClick = if (archiveEntry) null else ({ onVideoLongClick(videoFile) }),
                   onThumbClick =
-                    if (tapThumbnailToSelect && !archiveEntry) {
+                    if (selectionManager.isInSelectionMode && !archiveEntry) {
                       { selectionManager.toggleFromUser(videoFile) }
                     } else {
                       { onVideoClick(videoFile) }
@@ -2384,7 +2384,7 @@ private fun FileSystemSearchContent(
                     onClick = { onFolderClick(folder) },
                     onLongClick = if (archiveFolder) null else ({ onFolderLongClick(folder) }),
                     onThumbClick =
-                      if (tapThumbnailToSelect && !archiveFolder) {
+                      if (selectionManager.isInSelectionMode && !archiveFolder) {
                         { selectionManager.toggleFromUser(folder) }
                       } else {
                         { onFolderClick(folder) }
@@ -2421,7 +2421,7 @@ private fun FileSystemSearchContent(
                     onClick = { onVideoClick(videoFile) },
                     onLongClick = if (ZipArchiveMedia.isPlaybackUri(videoFile.video.uri.toString())) null else ({ onVideoLongClick(videoFile) }),
                     onThumbClick =
-                      if (tapThumbnailToSelect && !ZipArchiveMedia.isPlaybackUri(videoFile.video.uri.toString())) {
+                      if (selectionManager.isInSelectionMode && !ZipArchiveMedia.isPlaybackUri(videoFile.video.uri.toString())) {
                         { selectionManager.toggleFromUser(videoFile) }
                       } else {
                         { onVideoClick(videoFile) }
@@ -2491,7 +2491,7 @@ private fun FileSystemSearchContent(
                   onClick = { onFolderClick(folder) },
                   onLongClick = if (archiveFolder) null else ({ onFolderLongClick(folder) }),
                   onThumbClick =
-                    if (tapThumbnailToSelect && !archiveFolder) {
+                    if (selectionManager.isInSelectionMode && !archiveFolder) {
                       { selectionManager.toggleFromUser(folder) }
                     } else {
                       { onFolderClick(folder) }
@@ -2521,7 +2521,7 @@ private fun FileSystemSearchContent(
                   onClick = { onVideoClick(videoFile) },
                   onLongClick = if (ZipArchiveMedia.isPlaybackUri(videoFile.video.uri.toString())) null else ({ onVideoLongClick(videoFile) }),
                   onThumbClick =
-                    if (tapThumbnailToSelect && !ZipArchiveMedia.isPlaybackUri(videoFile.video.uri.toString())) {
+                    if (selectionManager.isInSelectionMode && !ZipArchiveMedia.isPlaybackUri(videoFile.video.uri.toString())) {
                       { selectionManager.toggleFromUser(videoFile) }
                     } else {
                       { onVideoClick(videoFile) }

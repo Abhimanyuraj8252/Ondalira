@@ -5,6 +5,7 @@
 package io.github.abhimanyuraj8252.ondalira.ui.preferences
 
 import android.graphics.Typeface
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -399,8 +400,9 @@ private fun FontLivePreview() {
   // meta, chip — the app's real hierarchy) in ~96dp so the list below keeps
   // most of the sheet and many fonts stay visible at once.
   Surface(
-    shape = RoundedCornerShape(20.dp),
+    shape = RoundedCornerShape(22.dp),
     color = MaterialTheme.colorScheme.surfaceContainer,
+    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     modifier = Modifier.fillMaxWidth(),
   ) {
     Row(
@@ -470,7 +472,7 @@ private fun AppFontRow(
   Surface(
     onClick = onClick,
     enabled = enabled,
-    shape = RoundedCornerShape(8.dp),
+    shape = RoundedCornerShape(18.dp),
     color =
       if (selected) {
         MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f)
@@ -479,10 +481,15 @@ private fun AppFontRow(
       },
     // Dense but readable: ~54dp rows so 6-8 fonts share the screen, with the
     // font name itself large and clear in its own candidate face.
-    modifier = modifier.fillMaxWidth().heightIn(min = 54.dp),
+    border =
+      BorderStroke(
+        1.dp,
+        if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+      ),
+    modifier = modifier.fillMaxWidth().heightIn(min = 62.dp),
   ) {
     Row(
-      modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 5.dp),
+      modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
       verticalAlignment = Alignment.CenterVertically,
     ) {
       if (downloading) {

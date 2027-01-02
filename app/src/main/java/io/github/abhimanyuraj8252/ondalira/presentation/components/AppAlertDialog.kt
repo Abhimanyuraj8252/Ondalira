@@ -37,6 +37,7 @@ import androidx.compose.ui.window.DialogProperties
 import io.github.abhimanyuraj8252.ondalira.ui.components.rememberPopupBlur
 import io.github.abhimanyuraj8252.ondalira.ui.theme.LocalSoftGlassActive
 import io.github.abhimanyuraj8252.ondalira.ui.theme.OndaliraSurface
+import io.github.abhimanyuraj8252.ondalira.ui.preferences.DeveloperInspectorHost
 import io.github.abhimanyuraj8252.ondalira.ui.theme.appDialogEnter
 
 internal enum class DialogActionEmphasis { None, Primary, Secondary }
@@ -86,6 +87,7 @@ fun AppAlertDialog(
       border = OndaliraSurface.cardBorder(selected = false, glass = glass),
       tonalElevation = if (glass) 0.dp else tonalElevation,
     ) {
+      Box {
       Column(
         modifier =
           Modifier
@@ -179,6 +181,9 @@ fun AppAlertDialog(
             }
           }
         }
+      }
+      // Inspector inside the dialog window too (separate window).
+      DeveloperInspectorHost(modifier = Modifier.matchParentSize())
       }
     }
   }

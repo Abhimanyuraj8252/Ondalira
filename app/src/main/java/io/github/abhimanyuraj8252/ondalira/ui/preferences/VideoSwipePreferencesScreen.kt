@@ -253,24 +253,43 @@ object VideoSwipePreferencesScreen : ScrollableSettingsScreen {
       ) {
         Column(Modifier.selectableGroup()) {
           VideoSwipeAction.entries.filter { !editingAudio || it.isAudioCompatible }.forEach { action ->
+            val selectedRow = action == selectedAction
             Row(
               modifier =
                 Modifier
                   .fillMaxWidth()
-                  .selectable(selected = action == selectedAction, role = Role.RadioButton) {
+                  .padding(vertical = 4.dp)
+                  .clip(RoundedCornerShape(18.dp))
+                  .background(
+                    if (selectedRow) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
+                    else OndaliraSurface.insetColor(),
+                  )
+                  .selectable(selected = selectedRow, role = Role.RadioButton) {
                     if (action != selectedAction) {
                       if (isRight) rightPreference.set(action) else leftPreference.set(action)
                       haptics.selection(true)
                     }
                     editingRight = null
-                  }.heightIn(min = 56.dp)
-                  .padding(vertical = 8.dp),
+                  }.heightIn(min = 60.dp)
+                  .padding(horizontal = 12.dp, vertical = 8.dp),
               verticalAlignment = Alignment.CenterVertically,
               horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-              RadioButton(selected = action == selectedAction, onClick = null)
-              Icon(action.icon(), null, modifier = Modifier.size(24.dp))
-              Text(stringResource(action.labelRes(null)), modifier = Modifier.weight(1f))
+              Box(
+                Modifier
+                  .size(44.dp)
+                  .background(action.containerColor(), RoundedCornerShape(14.dp)),
+                contentAlignment = Alignment.Center,
+              ) {
+                Icon(action.icon(), null, tint = action.contentColor(), modifier = Modifier.size(24.dp))
+              }
+              Text(
+                stringResource(action.labelRes(null)),
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = if (selectedRow) androidx.compose.ui.text.font.FontWeight.Bold else androidx.compose.ui.text.font.FontWeight.Medium,
+                modifier = Modifier.weight(1f),
+              )
+              RadioButton(selected = selectedRow, onClick = null)
             }
           }
         }
@@ -388,8 +407,12 @@ private fun SwipeActionPreview(
   isAudio: Boolean,
 ) {
   val density = LocalDensity.current
+  // Offset follows the zone width but is capped so the row (and its title)
+  // never slides off the card and gets cut (owner screenshot 2 Jan).
   val offset by animateFloatAsState(
-    targetValue = if (action == VideoSwipeAction.None) 0f else with(density) { 76.dp.toPx() } * if (right) 1f else -1f,
+    targetValue =
+      if (action == VideoSwipeAction.None) 0f
+      else with(density) { (28 + zonePercent).coerceAtMost(72).dp.toPx() } * if (right) 1f else -1f,
     animationSpec = AppMotion.spatial(AppMotion.Spatial.ExpressiveFast, snap()),
     label = "swipePreviewOffset",
   )
@@ -398,74 +421,101 @@ private fun SwipeActionPreview(
     animationSpec = AppMotion.spatial(AppMotion.Effect.Color, snap()),
     label = "swipePreviewColor",
   )
-  val zoneColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.20f)
-  // One compact, real-looking row preview. The old skeleton bars plus a
-  // repeated "Swipe zone: 25%" strip duplicated the slider label below.
+  val zoneColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)
   Box(
     Modifier
       .fillMaxWidth()
-      .height(68.dp)
-      .clip(RoundedCornerShape(16.dp))
+      .height(88.dp)
+      .clip(RoundedCornerShape(20.dp))
       .background(background)
       .clearAndSetSemantics { },
   ) {
+    // Revealed action: icon + label, centred in the exposed strip.
     Crossfade(
       targetState = action,
       animationSpec = AppMotion.spatial(AppMotion.Effect.Alpha, snap()),
       modifier =
         Modifier
           .align(if (right) AbsoluteAlignment.CenterLeft else AbsoluteAlignment.CenterRight)
-          .width(64.dp),
+          .width(76.dp),
       label = "swipePreviewAction",
     ) { previewAction ->
-      Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        Icon(previewAction.icon(), null, tint = previewAction.contentColor(), modifier = Modifier.size(26.dp))
+      Column(
+        Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(3.dp),
+      ) {
+        Icon(previewAction.icon(), null, tint = previewAction.contentColor(), modifier = Modifier.size(28.dp))
+        Text(
+          stringResource(previewAction.labelRes(null)),
+          style = MaterialTheme.typography.labelSmall,
+          fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+          color = previewAction.contentColor(),
+          maxLines = 2,
+          textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+        )
       }
     }
+    // The media row itself: inset card so nothing touches the edge.
     Row(
       modifier =
         Modifier
           .fillMaxSize()
+          .padding(6.dp)
           .graphicsLayer { translationX = offset }
+          .clip(RoundedCornerShape(16.dp))
           .background(OndaliraSurface.insetColor())
           .padding(horizontal = 14.dp, vertical = 10.dp),
       verticalAlignment = Alignment.CenterVertically,
       horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
       Box(
-        Modifier.size(44.dp).background(OndaliraSurface.wellColor(), RoundedCornerShape(12.dp)),
+        Modifier.size(48.dp).background(OndaliraSurface.wellColor(), RoundedCornerShape(14.dp)),
         contentAlignment = Alignment.Center,
       ) {
         Icon(
           if (isAudio) Icons.RoundedFilled.Audiotrack else Icons.RoundedFilled.PlayArrow,
           null,
           tint = MaterialTheme.colorScheme.primary,
+          modifier = Modifier.size(26.dp),
         )
       }
-      Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+      Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
         Text(
           if (isAudio) "Song title" else "Video title",
-          style = MaterialTheme.typography.titleSmall,
+          style = MaterialTheme.typography.titleMedium,
           fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
           color = MaterialTheme.colorScheme.onSurface,
-          maxLines = 1,
+          maxLines = 2,
         )
         Text(
           stringResource(action.labelRes(null)),
           style = MaterialTheme.typography.bodySmall,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
+          maxLines = 2,
+        )
+      }
+      Surface(
+        shape = RoundedCornerShape(50),
+        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+      ) {
+        Text(
+          if (isAudio) "3:45" else "12:30",
+          style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+          fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+          color = MaterialTheme.colorScheme.primary,
           maxLines = 1,
-          overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+          modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
         )
       }
     }
-    // Zone shading on the preview itself (no separate label strip).
+    // Zone edge: a clear line + soft shade at the swipe-zone boundary.
     if (zonePercent > 0) {
       Box(
         Modifier
           .align(if (right) AbsoluteAlignment.CenterLeft else AbsoluteAlignment.CenterRight)
           .fillMaxWidth(zonePercent / 100f)
-          .height(68.dp)
+          .height(88.dp)
           .background(zoneColor),
       )
     }

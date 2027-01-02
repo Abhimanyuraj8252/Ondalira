@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -28,19 +29,18 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
-import io.github.abhimanyuraj8252.ondalira.presentation.components.AppAlertDialog as AlertDialog
 import io.github.abhimanyuraj8252.ondalira.presentation.components.AppBulletList
 import io.github.abhimanyuraj8252.ondalira.presentation.components.AppKeyValue
 import io.github.abhimanyuraj8252.ondalira.presentation.components.AppNotice
 import io.github.abhimanyuraj8252.ondalira.presentation.components.AppSecondaryText
 import io.github.abhimanyuraj8252.ondalira.presentation.components.AppTagFlow
 import androidx.compose.material3.Button
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -83,6 +83,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
 import io.github.abhimanyuraj8252.ondalira.ui.icons.Icon
 import io.github.abhimanyuraj8252.ondalira.ui.icons.Icons
 import io.github.abhimanyuraj8252.ondalira.ui.theme.LocalSoftGlassActive
@@ -358,17 +359,23 @@ internal fun scanInspectedElements(root: SemanticsNode, window: Rect): List<Insp
     val rect = node.boundsInWindow
     val text =
       config.getOrNull(SemanticsProperties.Text)?.joinToString(" ") { it.text }?.trim().orEmpty()
+    val stateLabel =
+      config.getOrNull(SemanticsProperties.StateDescription).orEmpty()
     val label =
       when {
         pointId != null -> ExtensionPointRegistry.byId(pointId)?.title ?: pointId
         text.isNotBlank() -> text
-        else -> descriptions.firstOrNull { !it.startsWith("extension-point:") }.orEmpty()
+        descriptions.any { !it.startsWith("extension-point:") } ->
+          descriptions.first { !it.startsWith("extension-point:") }
+        else -> stateLabel
       }
     val role = config.getOrNull(SemanticsProperties.Role)?.toString().orEmpty()
     val testTag = config.getOrNull(SemanticsProperties.TestTag)
     val interactive =
       config.getOrNull(SemanticsActions.OnClick) != null ||
         config.getOrNull(SemanticsProperties.ToggleableState) != null ||
+        config.getOrNull(SemanticsProperties.Selected) != null ||
+        config.getOrNull(SemanticsActions.OnLongClick) != null ||
         role.isNotBlank()
     val hasArea = rect.width > 0f && rect.height > 0f
     val coversWindow =
@@ -435,7 +442,10 @@ private val InspectorBannerShape = RoundedCornerShape(28.dp)
  * available (the ID can still be copied).
  */
 @Composable
-internal fun DeveloperInspectorHost(onCreatePluginAt: ((String) -> Unit)? = null) {
+internal fun DeveloperInspectorHost(
+  modifier: Modifier = Modifier.fillMaxSize(),
+  onCreatePluginAt: ((String) -> Unit)? = null,
+) {
   val context = LocalContext.current
   if (!DeveloperMode.isEnabled(context)) return
   val cs = MaterialTheme.colorScheme
@@ -492,8 +502,7 @@ internal fun DeveloperInspectorHost(onCreatePluginAt: ((String) -> Unit)? = null
     )
 
   Box(
-    Modifier
-      .fillMaxSize()
+    modifier
       .onSizeChanged { hostSize = it }
       .onGloballyPositioned { hostOrigin = it.positionInWindow() },
   ) {
@@ -509,7 +518,7 @@ internal fun DeveloperInspectorHost(onCreatePluginAt: ((String) -> Unit)? = null
       // Every button/section on this screen, from the semantics tree.
       val elements =
         remember(semanticsOwner, window, targets) {
-          runCatching { semanticsOwner?.let { scanInspectedElements(it.rootSemanticsNode, window) } ?: emptyList() }
+          runCatching { semanticsOwner?.let { scanInspectedElements(it.unmergedRootSemanticsNode, window) } ?: emptyList() }
             .getOrDefault(emptyList())
         }
 
@@ -558,31 +567,51 @@ internal fun DeveloperInspectorHost(onCreatePluginAt: ((String) -> Unit)? = null
       // an ID. No pointer input; taps fall through to the catcher above.
       elements
         .filter { it.interactive && it.pointId == null }
-        .take(120)
+        .take(260)
         .forEach { element ->
-          val local = element.rect.translate(-hostOrigin.x, -hostOrigin.y)
+          // Clamp to the host so partially off-screen rows never overflow
+          // the window or draw at negative offsets (responsive on any size).
+          val raw = element.rect.translate(-hostOrigin.x, -hostOrigin.y)
+          val left = raw.left.coerceIn(0f, hostSize.width.toFloat())
+          val top = raw.top.coerceIn(0f, hostSize.height.toFloat())
+          val right = raw.right.coerceIn(left, hostSize.width.toFloat())
+          val bottom = raw.bottom.coerceIn(top, hostSize.height.toFloat())
+          if (right - left < 8f || bottom - top < 8f) return@forEach
+          val selectedBox = identified?.rect == element.rect
+          val radius = min(12f, min(right - left, bottom - top) / 4f).dp
           Box(
             Modifier
-              .offset { IntOffset(local.left.roundToInt(), local.top.roundToInt()) }
+              .offset { IntOffset(left.roundToInt(), top.roundToInt()) }
               .size(
-                width = with(density) { local.width.toDp() },
-                height = with(density) { local.height.toDp() },
+                width = with(density) { (right - left).toDp() },
+                height = with(density) { (bottom - top).toDp() },
               )
-              .clip(RoundedCornerShape(10.dp))
-              .border(1.dp, cs.primary.copy(alpha = 0.45f), RoundedCornerShape(10.dp)),
+              .clip(RoundedCornerShape(radius))
+              .background(if (selectedBox) cs.primary.copy(alpha = 0.16f) else Color.Transparent)
+              .border(
+                if (selectedBox) 2.dp else 1.dp,
+                cs.primary.copy(alpha = if (selectedBox) 0.95f else 0.45f),
+                RoundedCornerShape(radius),
+              ),
           )
         }
       // Highlight      // Highlight every tagged element with its ID so it is obvious what
       // can be tapped. These boxes take no pointer input; taps fall through
       // to the catcher above.
       targets.forEach { (id, rect) ->
-        val local = rect.translate(-hostOrigin.x, -hostOrigin.y)
+        val raw = rect.translate(-hostOrigin.x, -hostOrigin.y)
+        val left = raw.left.coerceIn(0f, hostSize.width.toFloat())
+        val top = raw.top.coerceIn(0f, hostSize.height.toFloat())
+        val right = raw.right.coerceIn(left, hostSize.width.toFloat())
+        val bottom = raw.bottom.coerceIn(top, hostSize.height.toFloat())
+        if (right - left < 24f || bottom - top < 24f) return@forEach
+        val boxWidthDp = with(density) { (right - left).toDp() }
         Box(
           Modifier
-            .offset { IntOffset(local.left.roundToInt(), local.top.roundToInt()) }
+            .offset { IntOffset(left.roundToInt(), top.roundToInt()) }
             .size(
-              width = with(density) { local.width.toDp() },
-              height = with(density) { local.height.toDp() },
+              width = boxWidthDp,
+              height = with(density) { (bottom - top).toDp() },
             )
             .clip(RoundedCornerShape(14.dp))
             .background(cs.primary.copy(alpha = 0.10f))
@@ -593,7 +622,8 @@ internal fun DeveloperInspectorHost(onCreatePluginAt: ((String) -> Unit)? = null
             shape = RoundedCornerShape(9.dp),
             color = cs.primary,
             shadowElevation = 4.dp,
-            modifier = Modifier.widthIn(max = with(density) { local.width.toDp() }),
+            // Chip stays inside its box on narrow screens; long IDs ellipsize.
+            modifier = Modifier.widthIn(max = (boxWidthDp - 12.dp).coerceAtLeast(48.dp)),
           ) {
             Text(
               id,
@@ -651,12 +681,22 @@ internal fun DeveloperInspectorHost(onCreatePluginAt: ((String) -> Unit)? = null
                 (bannerMarginPx + bannerFraction.y * bannerFreeSpace.height).roundToInt(),
               )
             }
-            .widthIn(min = 300.dp, max = 440.dp)
+            .widthIn(max = 440.dp)
             .fillMaxWidth(0.92f)
             // Hidden for the one frame before it is measured, so it never
             // flashes at a corner before settling dead centre.
             .alpha(if (bannerSize == IntSize.Zero) 0f else 1f)
             .onSizeChanged { bannerSize = it }
+            .pointerInput(Unit) {
+              // Consume every press on the banner (incl. Turn off) so the
+              // identify catcher underneath never also fires a dialog.
+              awaitPointerEventScope {
+                while (true) {
+                  val event = awaitPointerEvent()
+                  event.changes.forEach { it.consume() }
+                }
+              }
+            }
             .pointerInput(Unit) {
               detectDragGestures { change, dragAmount ->
                 change.consume()
@@ -880,6 +920,7 @@ internal fun DeveloperInspectorHost(onCreatePluginAt: ((String) -> Unit)? = null
           awaitPointerEventScope {
             while (true) {
               val down = awaitFirstDown(requireUnconsumed = false)
+              down.consume()
               var last = down.position
               var dragged = false
               var finished = false
@@ -887,6 +928,7 @@ internal fun DeveloperInspectorHost(onCreatePluginAt: ((String) -> Unit)? = null
                 val event = awaitPointerEvent()
                 val change = event.changes.firstOrNull { it.id == down.id }
                 if (change == null || !change.pressed) {
+                  change?.consume()
                   finished = true
                   if (dragged) onDragEnd() else onTap()
                 } else {
@@ -930,13 +972,14 @@ internal fun DeveloperInspectorHost(onCreatePluginAt: ((String) -> Unit)? = null
         horizontalArrangement = Arrangement.spacedBy(7.dp),
       ) {
         Icon(
-          Icons.RoundedFilled.Code,
+          // Armed: the button IS the off switch, so it shows X.
+          if (armed) Icons.RoundedFilled.Close else Icons.RoundedFilled.Code,
           contentDescription = null,
           tint = buttonContent,
           modifier = Modifier.size(22.dp),
         )
         Text(
-          "ID",
+          if (armed) "OFF" else "ID",
           fontSize = 13.sp,
           lineHeight = 16.sp,
           letterSpacing = 1.6.sp,
@@ -959,24 +1002,82 @@ internal fun DeveloperInspectorHost(onCreatePluginAt: ((String) -> Unit)? = null
     }
   }
 
+  var dialogOffset by remember(identified?.id) { mutableStateOf(Offset.Zero) }
   identified?.let { element ->
     val id = element.id
     val point = element.pointId?.let { ExtensionPointRegistry.byId(it) }
-    AlertDialog(
-      onDismissRequest = { identified = null },
-      title = {
-        Text(
-          point?.title ?: element.label,
-          fontWeight = FontWeight.ExtraBold,
-          maxLines = 2,
-          overflow = TextOverflow.Ellipsis,
-        )
-      },
-      text = {
-        Column(
-          Modifier.verticalScroll(rememberScrollState()),
-          verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
+    // Premium ID dialog (owner order): stylish card, X top-right, Copy ID,
+    // Turn off + Close in the footer, responsive width/height on any phone.
+    Dialog(onDismissRequest = { identified = null }) {
+      Surface(
+        shape = RoundedCornerShape(28.dp),
+        color = OndaliraSurface.cardColor(elevated = true, glass = glass),
+        border = OndaliraSurface.cardBorder(selected = true, glass = glass),
+        shadowElevation = 18.dp,
+        modifier =
+          Modifier
+            .fillMaxWidth()
+            .widthIn(max = 560.dp)
+            .offset { IntOffset(dialogOffset.x.roundToInt(), dialogOffset.y.roundToInt()) }
+            .pointerInput(element.id) {
+              // Drag the whole card anywhere by hand (buttons still click:
+              // drag only wins past touch slop).
+              detectDragGestures { change, dragAmount ->
+                change.consume()
+                dialogOffset =
+                  Offset(
+                    (dialogOffset.x + dragAmount.x).coerceIn(-600f, 600f),
+                    (dialogOffset.y + dragAmount.y).coerceIn(-900f, 900f),
+                  )
+              }
+            },
+      ) {
+        Column(Modifier.padding(horizontal = 20.dp, vertical = 16.dp)) {
+          Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+          ) {
+            Box(
+              Modifier
+                .size(44.dp)
+                .clip(RoundedCornerShape(15.dp))
+                .background(OndaliraSurface.softAccentPillColor(glass = glass))
+                .border(1.dp, cs.primary.copy(alpha = 0.35f), RoundedCornerShape(15.dp)),
+              contentAlignment = Alignment.Center,
+            ) {
+              Icon(Icons.RoundedFilled.Code, contentDescription = null, tint = cs.primary, modifier = Modifier.size(23.dp))
+            }
+            Column(Modifier.weight(1f)) {
+              Text(
+                "INSPECTOR ID · DRAG TO MOVE",
+                fontSize = 10.sp, lineHeight = 13.sp, letterSpacing = 1.6.sp,
+                fontWeight = FontWeight.ExtraBold, color = cs.primary, maxLines = 1,
+              )
+              Text(
+                point?.title ?: element.label,
+                fontSize = 18.sp, lineHeight = 22.sp,
+                fontWeight = FontWeight.ExtraBold, color = cs.onSurface,
+                maxLines = 2, overflow = TextOverflow.Ellipsis,
+              )
+            }
+            IconButton(
+              onClick = { identified = null },
+              modifier = Modifier
+                .size(40.dp)
+                .clip(CircleShape)
+                .background(cs.surfaceContainerHigh)
+                .border(1.dp, cs.primary.copy(alpha = 0.25f), CircleShape),
+            ) {
+              Icon(Icons.RoundedFilled.Close, contentDescription = "Close", tint = cs.onSurface, modifier = Modifier.size(20.dp))
+            }
+          }
+          Spacer(Modifier.height(14.dp))
+          Column(
+            Modifier
+              .heightIn(max = 420.dp)
+              .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+          ) {
           Surface(
             shape = RoundedCornerShape(14.dp),
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -1081,34 +1182,36 @@ internal fun DeveloperInspectorHost(onCreatePluginAt: ((String) -> Unit)? = null
               )
             }
           }
+          }
+          Spacer(Modifier.height(14.dp))
+          Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+          ) {
+            OutlinedButton(
+              onClick = {
+                identified = null
+                missed = false
+                DeveloperMode.setInspectorArmed(context, false)
+              },
+              shape = CircleShape,
+              modifier = Modifier.weight(1f).height(50.dp),
+            ) {
+              Icon(Icons.RoundedFilled.Close, contentDescription = null, Modifier.size(17.dp))
+              Spacer(Modifier.size(6.dp))
+              Text("Turn off", fontWeight = FontWeight.Bold, maxLines = 1)
+            }
+            Button(
+              onClick = { identified = null },
+              shape = CircleShape,
+              modifier = Modifier.weight(1f).height(50.dp),
+            ) {
+              Text("Close", fontWeight = FontWeight.Bold, maxLines = 1)
+            }
+          }
         }
-      },
-      confirmButton = {},
-      dismissButton = {
-        TextButton(onClick = { identified = null }) {
-          Text("Close", fontWeight = FontWeight.Bold)
-        }
-      },
-    )
-  }
-
-  if (missed && armed) {
-    AlertDialog(
-      onDismissRequest = { missed = false },
-      title = { Text("No ID at this spot", fontWeight = FontWeight.ExtraBold) },
-      text = {
-        Text(
-          "You tapped empty space, not a button or section, so there is " +
-            "no ID here. Tap any highlighted button, row or heading — " +
-            "every one of them has an ID. Inspector is still ON.",
-        )
-      },
-      confirmButton = {},
-      dismissButton = {
-        TextButton(onClick = { missed = false }) {
-          Text("Keep inspecting", fontWeight = FontWeight.Bold)
-        }
-      },
-    )
+      }
+    }
   }
 }

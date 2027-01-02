@@ -258,7 +258,7 @@ fun VideoCard(
   isOldAndUnplayed: Boolean = false,
   isWatched: Boolean = false,
   isPinned: Boolean = false,
-  onThumbClick: () -> Unit = {},
+  onThumbClick: () -> Unit = onClick,
   isGridMode: Boolean = false,
   gridColumns: Int = 1,
   thumbnailWidthPx: Int? = null,

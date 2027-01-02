@@ -1341,16 +1341,19 @@ private fun TextColorLivePreview(
   mode: NormalTextMode,
   alternatingEnabled: Boolean,
 ) {
-  val alternatingColors = LocalAlternatingTextColors.current
+  // Compact premium preview (owner 2 Jan: the old pinned preview was so
+  // big the options below could not be seen/used). One slim card: label +
+  // live badge, sample title/meta and the selected chip — options stay
+  // visible and reachable right under it.
   Surface(
-    shape = RoundedCornerShape(24.dp),
+    shape = RoundedCornerShape(20.dp),
     color = MaterialTheme.colorScheme.surfaceContainer,
     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     modifier = Modifier.fillMaxWidth(),
   ) {
     Column(
-      modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
-      verticalArrangement = Arrangement.spacedBy(7.dp),
+      modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+      verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
       Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -1360,33 +1363,33 @@ private fun TextColorLivePreview(
           imageVector = Icons.RoundedFilled.Visibility,
           contentDescription = null,
           tint = MaterialTheme.colorScheme.primary,
-          modifier = Modifier.size(19.dp),
+          modifier = Modifier.size(18.dp),
         )
         Text(
           text = stringResource(R.string.text_color_preview_label).uppercase(),
           style = OndaliraText.eyebrow,
           color = MaterialTheme.colorScheme.primary,
-          modifier = Modifier.weight(1f, fill = false),
+          modifier = Modifier.weight(1f),
+          maxLines = 1,
         )
         Surface(
           shape = RoundedCornerShape(50),
-          color = MaterialTheme.colorScheme.surfaceContainerHigh,
-          border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+          color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
         ) {
           Text(
             text = stringResource(R.string.text_color_preview_live_badge),
             style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+            color = MaterialTheme.colorScheme.primary,
+            maxLines = 1,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
           )
         }
       }
-
       Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-        verticalAlignment = Alignment.Top,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
       ) {
         Column(
           modifier = Modifier.weight(1f),
@@ -1394,11 +1397,6 @@ private fun TextColorLivePreview(
         ) {
           AlternatingHeadingText(
             text = stringResource(R.string.text_color_preview_title),
-            style = OndaliraText.pageTitle,
-            color = MaterialTheme.colorScheme.onSurface,
-          )
-          AlternatingHeadingText(
-            text = stringResource(R.string.text_color_preview_card),
             style = OndaliraText.cardTitle,
             color = MaterialTheme.colorScheme.onSurface,
           )
@@ -1406,81 +1404,35 @@ private fun TextColorLivePreview(
             text = stringResource(R.string.text_color_preview_meta),
             style = OndaliraText.cardMeta,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 2,
           )
         }
-        Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-          Surface(
-            shape = RoundedCornerShape(50),
-            color = MaterialTheme.colorScheme.primaryContainer,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        Surface(
+          shape = RoundedCornerShape(50),
+          color = MaterialTheme.colorScheme.primaryContainer,
+          border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        ) {
+          Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
           ) {
-            Row(
-              modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-              horizontalArrangement = Arrangement.spacedBy(6.dp),
-              verticalAlignment = Alignment.CenterVertically,
-            ) {
-              Icon(
-                imageVector = Icons.RoundedFilled.Check,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                modifier = Modifier.size(16.dp),
-              )
-              Text(
-                text = stringResource(R.string.text_color_preview_selected_tab),
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.ExtraBold,
-                color = MaterialTheme.colorScheme.onPrimaryContainer,
-              )
-            }
-          }
-          Surface(
-            shape = RoundedCornerShape(50),
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-          ) {
+            Icon(
+              imageVector = Icons.RoundedFilled.Check,
+              contentDescription = null,
+              tint = MaterialTheme.colorScheme.onPrimaryContainer,
+              modifier = Modifier.size(16.dp),
+            )
             Text(
-              text = stringResource(R.string.text_color_preview_normal_tab),
+              text = stringResource(R.string.text_color_preview_selected_tab),
               style = MaterialTheme.typography.labelLarge,
-              fontWeight = FontWeight.SemiBold,
-              color = MaterialTheme.colorScheme.onSurfaceVariant,
-              modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+              fontWeight = FontWeight.ExtraBold,
+              color = MaterialTheme.colorScheme.onPrimaryContainer,
+              maxLines = 1,
             )
           }
         }
       }
-
-      val bulletLabels =
-        listOf(
-          stringResource(R.string.text_color_preview_bullet_one),
-          stringResource(R.string.text_color_preview_bullet_two),
-          stringResource(R.string.text_color_preview_bullet_three),
-        )
-      val bulletText =
-        buildAnnotatedString {
-          bulletLabels.forEachIndexed { index, label ->
-            if (index > 0) {
-              withStyle(SpanStyle(color = MaterialTheme.colorScheme.onSurfaceVariant)) {
-                append("  •  ")
-              }
-            }
-            withStyle(
-              SpanStyle(
-                color =
-                  alternatingColors?.let { alternatingColorFor(index, it) }
-                    ?: MaterialTheme.colorScheme.onSurface,
-                fontWeight = FontWeight.Bold,
-              ),
-            ) {
-              append(label)
-            }
-          }
-        }
-      Text(
-        text = bulletText,
-        style = OndaliraText.secondaryText,
-      )
-
-      HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
       Text(
         text =
           stringResource(
@@ -1492,6 +1444,7 @@ private fun TextColorLivePreview(
           ),
         style = OndaliraText.secondaryText,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 2,
       )
     }
   }
