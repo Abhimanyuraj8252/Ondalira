@@ -335,6 +335,13 @@ fun SortDialog(
               onToggle = { isMediaTypesExpanded = !isMediaTypesExpanded },
             ) {
               ToggleChipRow(mediaTypeToggles)
+              // Plugin UI inside this section, below the chips; collapses to
+              // nothing when no enabled plugin contributes here.
+              io.github.abhimanyuraj8252.ondalira.ui.preferences.PluginContributionHost(
+                "library.sort.mediaTypes",
+                Modifier.padding(top = 12.dp),
+                collapseWhenEmpty = true,
+              )
             }
           }
 
@@ -355,8 +362,23 @@ fun SortDialog(
               onToggle = { isFieldsExpanded = !isFieldsExpanded },
             ) {
               FieldToggleChipRow(visibilityToggles)
+              // Plugin UI inside the Fields section, below the field chips;
+              // collapses to nothing when no enabled plugin contributes here.
+              io.github.abhimanyuraj8252.ondalira.ui.preferences.PluginContributionHost(
+                "library.sort.fields",
+                Modifier.padding(top = 12.dp),
+                collapseWhenEmpty = true,
+              )
             }
           }
+
+          // Plugin UI inside the sheet itself, below every option section;
+          // collapses to nothing when no enabled plugin contributes here.
+          io.github.abhimanyuraj8252.ondalira.ui.preferences.PluginContributionHost(
+            "library.sort",
+            Modifier.padding(top = 16.dp),
+            collapseWhenEmpty = true,
+          )
 
           // Board footer: one big filled Done button.
           Spacer(modifier = Modifier.height(20.dp))
@@ -1078,6 +1100,13 @@ internal fun LibraryFilters() {
       style = MaterialTheme.typography.bodySmall,
       color = colors.onSurfaceVariant,
       modifier = Modifier.padding(top = 4.dp),
+    )
+    // Plugin UI inside the Library filters section, below the switches;
+    // collapses to nothing when no enabled plugin contributes here.
+    io.github.abhimanyuraj8252.ondalira.ui.preferences.PluginContributionHost(
+      "library.sort.filters",
+      Modifier.padding(top = 12.dp),
+      collapseWhenEmpty = true,
     )
   }
 }

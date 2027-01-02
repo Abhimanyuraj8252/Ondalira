@@ -97,7 +97,11 @@ BUNDLE_SLOTS = {'player.more','player.chapters','player.panel'}
 EVENT_ACTION_IDS = {'playback_started','playback_paused','playback_resumed',
                     'playback_completed','chapter_changed','track_changed'}
 EXECUTABLE_RUNTIMES = {'js-module','recipe-json'}
-IMPORT_ONLY_RUNTIMES = {'lua-restricted','theme-json','wasm'}
+IMPORT_ONLY_RUNTIMES = {'lua-restricted','wasm'}
+# theme-json executes no code, but an eligible bundle (ui.theme only, no
+# actions/contributions/settings/domains) applies its accent/surface
+# colors live in the host while enabled.
+THEME_RUNTIME = 'theme-json'
 MANIFEST_FIELDS = {'schemaVersion','id','name','version','author','description',
                    'hostApi','runtime','entry','permissions','allowedDomains',
                    'actions','dependencies','settings','contributions'}
@@ -130,9 +134,9 @@ def validate_bundle_manifest(m):
     require(isinstance(m.get('name'),str) and 0 < len(m['name'].strip()) <= 120,'bad name')
     require(isinstance(m.get('version','1.0.0'),str) and re.fullmatch(r'\d+\.\d+\.\d+',m.get('version','1.0.0')),'bad version')
     runtime = m.get('runtime','js-module')
-    require(runtime in EXECUTABLE_RUNTIMES | IMPORT_ONLY_RUNTIMES,
+    require(runtime in EXECUTABLE_RUNTIMES | IMPORT_ONLY_RUNTIMES | {THEME_RUNTIME},
             f'unsupported runtime {runtime!r} (executable: js-module, recipe-json; '
-            'import-only: lua-restricted, theme-json, wasm)')
+            'theme-json applies colors live; import-only: lua-restricted, wasm)')
     entry = m.get('entry')
     require(isinstance(entry,str) and entry and not entry.startswith(('/','\\'))
             and '..' not in entry.split('/') and '\\' not in entry,'bad entry path')
@@ -236,6 +240,14 @@ def validate_bundle_manifest(m):
                     'bad contribution id')
             explicit_ids.append(c['id'])
     require(len(set(explicit_ids)) == len(explicit_ids), 'duplicate contribution id')
+    if runtime == THEME_RUNTIME:
+        require(set(perms) == {'ui.theme'},
+                'theme-json permissions must be exactly [ui.theme]')
+        require(not actions and not (m.get('contributions') or [])
+                and not (m.get('settings') or []) and not domains,
+                'theme-json is declarative colors only: no actions, '
+                'contributions, settings or allowedDomains')
+        return 'theme'  # no code runs; colors apply live while enabled
     if runtime in IMPORT_ONLY_RUNTIMES:
         return False  # valid bundle, but the host will not execute it
     required = {'player.read','ui.action'}
@@ -275,7 +287,30 @@ def read_bundle(path):
     executable = validate_bundle_manifest(m)
     require(m['entry'] in files,'entry file missing from bundle: ' + m['entry'])
     require(files[m['entry']].strip() and b'\0' not in files[m['entry']],'invalid entry')
+    if executable == 'theme':
+        validate_theme_entry(files[m['entry']])
     return m, files, executable
+
+def validate_theme_entry(raw):
+    # Mirrors PluginThemeBundle.parseTokens in the Android host.
+    require(len(raw) <= 64 * 1024, 'theme entry larger than 64 KiB')
+    data = json.loads(raw.decode(), object_pairs_hook=unique)
+    require(isinstance(data, dict), 'theme entry must be a JSON object')
+    require(set(data) <= {'accent','accentHex','surface','surfaceHex'},
+            'unknown theme keys: only accent and surface are supported')
+    def color(*keys):
+        present = [k for k in keys if k in data]
+        require(len(present) <= 1, 'use only one of ' + ' / '.join(keys))
+        if not present:
+            return None
+        value = data[present[0]]
+        require(isinstance(value, str)
+                and re.fullmatch(r'#(?:[0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})', value.strip()),
+                f"theme {present[0]} must be #RRGGBB or #AARRGGBB")
+        return value
+    require(color('accent','accentHex') is not None,
+            'theme entry needs an accent color, e.g. {"accent": "#FF6B35"}')
+    color('surface','surfaceHex')
 
 def pack_bundle(path):
     m, files, executable = read_bundle(path)
@@ -400,6 +435,9 @@ def main():
     if bundle_executable is False:
         print('NOTE import-only runtime: the Android host will badge this bundle '
               '"Import only - will not run"')
+    elif bundle_executable == 'theme':
+        print('NOTE theme-json: no code runs; enabling this bundle in Ondalira '
+              'applies its accent/surface colors live, disabling restores stock')
     print('OK',m['id'])
 if __name__=='__main__':
     try: main()

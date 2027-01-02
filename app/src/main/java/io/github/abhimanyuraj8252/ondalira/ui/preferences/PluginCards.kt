@@ -140,7 +140,7 @@ internal fun PluginBanner(count: Int, enabled: Int, paused: Boolean, toggle: (Bo
 
 /**
  * Honest non-executable marker: shown when [BundleActions.supported] is false
- * (e.g. lua/wasm/theme-json runtime, or network.request without usable allowedDomains), so an
+ * (e.g. lua/wasm runtime, an ineligible theme-json bundle, or network.request without usable allowedDomains), so an
  * import-only bundle is never presented as something that will run.
  */
 @Composable
@@ -160,6 +160,44 @@ internal fun PluginImportOnlyBadge() {
   }
 }
 
+/** Declarative theme bundle: no code runs, its colors apply live when enabled. */
+@Composable
+internal fun PluginThemeBadge() {
+  val colors = MaterialTheme.colorScheme
+  Surface(
+    shape = RoundedCornerShape(8.dp),
+    color = colors.tertiaryContainer.copy(alpha = 0.75f),
+  ) {
+    Text(
+      text = "Theme · applies live",
+      style = OndaliraText.chipLabel,
+      color = colors.onTertiaryContainer,
+      modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
+      maxLines = 1,
+    )
+  }
+}
+
+/** Attention badge (blocked / failures / quarantined); wraps, never overflows. */
+@Composable
+internal fun PluginHealthBadge(label: String) {
+  val colors = MaterialTheme.colorScheme
+  Surface(
+    shape = RoundedCornerShape(8.dp),
+    color = colors.errorContainer.copy(alpha = 0.55f),
+  ) {
+    Text(
+      text = label,
+      style = OndaliraText.chipLabel,
+      color = colors.onErrorContainer,
+      modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
+      maxLines = 1,
+      overflow = TextOverflow.Ellipsis,
+    )
+  }
+}
+
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 internal fun PluginCard(
   title: String,
@@ -167,6 +205,8 @@ internal fun PluginCard(
   status: String,
   active: Boolean,
   importOnly: Boolean = false,
+  isTheme: Boolean = false,
+  healthLabel: String? = null,
   open: () -> Unit,
 ) {
   val colors = MaterialTheme.colorScheme
@@ -229,10 +269,10 @@ internal fun PluginCard(
         }
         Icon(Icons.RoundedFilled.ChevronRight, null, Modifier.size(18.dp), tint = colors.onSurfaceVariant)
       }
-      Row(
+      FlowRow(
         modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
       ) {
         Surface(
           shape = RoundedCornerShape(8.dp),
@@ -244,9 +284,12 @@ internal fun PluginCard(
             color = statusFg,
             modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
             maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
           )
         }
+        if (isTheme) PluginThemeBadge()
         if (importOnly) PluginImportOnlyBadge()
+        if (!healthLabel.isNullOrBlank()) PluginHealthBadge(healthLabel)
       }
     }
   }

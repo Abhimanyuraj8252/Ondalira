@@ -211,6 +211,16 @@ internal object BundleActions {
   fun actionsForSlot(m: PluginManifestV2, slot: String): List<PluginActionSpec> =
     m.actions.filter { it.slot == slot && it.id !in EVENT_ACTION_IDS }
 
+  /**
+   * Whether the user may activate this bundle at all: executable
+   * ([supported]) or a declarative theme-json bundle whose tokens apply
+   * live ([PluginThemeBundle]). Activation is not execution — a theme
+   * bundle still never runs code, renders contributions or receives events;
+   * every execution path keeps gating on [supported].
+   */
+  fun activatable(m: PluginManifestV2): Boolean =
+    supported(m) || PluginThemeBundle.isEligible(m)
+
   fun supported(m: PluginManifestV2): Boolean {
     if (m.actions.isEmpty()) return false
     if (m.actions.map { it.id }.distinct().size != m.actions.size) return false

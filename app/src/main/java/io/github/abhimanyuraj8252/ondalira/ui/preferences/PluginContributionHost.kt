@@ -61,7 +61,17 @@ import kotlinx.coroutines.launch
  * ctx.storage. Renders nothing when no enabled bundle contributes here.
  */
 @Composable
-internal fun PluginContributionHost(pointId: String, modifier: Modifier = Modifier) {
+internal fun PluginContributionHost(
+  pointId: String,
+  modifier: Modifier = Modifier,
+  /**
+   * Inside-options hosts (sort-sheet sections, Settings categories) pass
+   * true so an empty point takes no space at all — the caller's padding in
+   * [modifier] applies only when a contribution actually renders, leaving
+   * the host section pixel-identical when no plugin contributes there.
+   */
+  collapseWhenEmpty: Boolean = false,
+) {
   val context = LocalContext.current
   val bundles =
     remember(context, PluginBundleV2Store.generation) { BundleActions.available(context) }
@@ -84,7 +94,10 @@ internal fun PluginContributionHost(pointId: String, modifier: Modifier = Modifi
   if (contributions.isEmpty()) {
     // Still tag the point so Developer Mode tap-to-identify finds it here
     // even before any plugin contributes to it.
-    androidx.compose.foundation.layout.Box(modifier.extensionPoint(pointId))
+    androidx.compose.foundation.layout.Box(
+      if (collapseWhenEmpty) Modifier.extensionPoint(pointId)
+      else modifier.extensionPoint(pointId),
+    )
     return
   }
   Column(

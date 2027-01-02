@@ -43,7 +43,7 @@ There are five kinds of ID:
 
 | Kind | Count | How you use it |
 | --- | --- | --- |
-| `UI_POINT` | 11 | Manifest `contributions[]` renders your designed UI (14 component types, layouts, full-screen page/tool) at that screen location, in your colors. |
+| `UI_POINT` | 29 | Manifest `contributions[]` renders your designed UI (14 component types, layouts, full-screen page/tool) at that screen location, in your colors. |
 | `ACTION_SLOT` | 3 | Manifest `actions[]` renders a button in a player sheet; also accepts `contributions[]`. |
 | `EVENT` | 6 | Manifest action whose `id` is the event name + `events.subscribe`; the host calls your `onEvent(ctx, event)` automatically. Event actions never render as buttons. |
 | `COMMAND` | 21 | Returned in your JS result `commands[]` array; the host validates, broker-checks and applies each one. |
@@ -56,13 +56,42 @@ There are five kinds of ID:
 | `js-module` | **Yes** | Isolated AndroidX JavaScriptSandbox. Entry exports one sync function: `onAction(ctx, action)`, `onPosition(positionMs)` or `onEvent(ctx, event)`. Helpers/constants in the same file are fine; `async` and `import` are rejected (single-file entry). 32 MiB isolate heap, 750 ms evaluation budget, 1 MiB return budget, no ambient filesystem/network/DOM. |
 | `recipe-json` | **Yes** | Declarative chapter/bookmark recipe (1–4 actions) rendered in Chapters. Permissions must be exactly `player.read` + `ui.action` + `markers.write`. |
 | `lua-restricted` | **No — import/static-check only** | Badged **"Import only — will not run"** in the app. Host mpv Lua runs only in the separate trusted Developer zone (legacy scripts, below). |
-| `theme-json` | **No — import/validation only** | Schema-validated theme tokens; executes no code. For live theme colors from a running plugin, use the `command.themeSet` command with `ui.theme`. |
+| `theme-json` | **No code — colors apply live** | Declarative accent/surface tokens. Executes no code, renders no UI, receives no events. An eligible bundle (below) applies its colors across the app while enabled with a granting scope; disable/deny/uninstall/Safe Mode restores the stock theme. |
 | `wasm` | **No — import/validation only** | Manifest validated only; there is **no in-app WASM execution runtime** today. |
 | `aidl-companion` | **Contract only** | External signed companion-APK contract; not accepted as a bundle `runtime`, and DEX/JAR is never loaded into the player. |
 
 Executable bundles (`js-module`, `recipe-json`) must declare at least one
 action, and `player.read` + `ui.action` are required to run. A bundle that
 fails these rules imports but is not offered/executed.
+
+### Theme bundles (`theme-json`) — colors that apply live
+
+A theme bundle is declarative only. To be activatable it must declare
+**exactly** the `ui.theme` permission and no actions, contributions,
+settings or `allowedDomains` (dependencies are allowed). Its entry is a
+strict token document (≤ 64 KiB), validated for real at import — unknown
+keys and malformed hex refuse the import instead of half-applying:
+
+```json
+{ "accent": "#FF6B35", "surface": "#1A120B" }
+```
+
+`accent` is required, `surface` optional (`accentHex`/`surfaceHex` are
+accepted aliases); both are `#RRGGBB` or `#AARRGGBB`. These are the same two
+tokens the `command.themeSet` command sets, derived contrast-safely by the
+host theme. Enable the bundle with a granting scope (**While enabled** /
+**Always** — **Allow once** is not offered, a theme has no single run) and
+the colors apply live everywhere. Disable it, choose **Deny**, revoke `ui.theme`, uninstall
+it, roll it back, disable one of its dependencies, or turn on Safe Mode and
+the stock theme returns immediately. Only **one** plugin theme can be live
+at a time: enabling another theme (or a js-module `themeSet`) replaces the
+current one, and disabling the live theme restores stock colors — a
+previous plugin theme is not brought back automatically. The manager flags
+multiple enabled themes as a conflict and names the one actually applied.
+A working sample lives in `sdk/samples/theme-sunset/`; `sdk/vqp validate`
+enforces the same rules. A theme bundle that breaks the eligibility rules
+still imports (if its entry parses) but is badged import-only with the exact
+reason shown in its details.
 
 Legacy formats keep working in their own lanes: API 1 JSON actions, Quick
 Scene bundles, bookmark presets, and legacy mpv `.lua`/`.js`/`.mjs` scripts
@@ -147,11 +176,21 @@ Settings → Plugins (Installed / Discover / Developer / Recovery tabs):
 - A plugin whose dependency is missing, disabled or below its declared
   `minVersion` is not offered or run. Enabling is refused when the catalog
   is inconsistent (duplicate IDs, bad versions, dependency cycles, …).
+  The manager surfaces this instead of leaving you to guess: installed cards
+  badge blocked/failing/quarantined plugins, each plugin's details list its
+  dependencies with ready/missing/disabled/too-old state plus the plugins
+  that depend on it, and Recovery shows a health summary (active / blocked
+  / quarantined / import-only), every dependency problem with failure counts
+  before quarantine, the safe enable order, and any dependency cycle.
 - **Disable** removes its UI contributions and stops its events/commands;
   a theme it applied reverts immediately. **Uninstall** removes the
   package, optionally with its private data.
-- **Safe Mode** (Recovery tab) disables all V2 bundles at once,
-  independent of any plugin UI.
+- **Safe Mode** (Recovery tab) pauses all V2 bundles at once, independent
+  of any plugin UI; exiting resumes the exact previous enabled/grant state.
+  **Restore Stock UI** (same tab, confirmation required) goes further: every
+  bundle is disabled, grants reset to Deny, live plugin theme colors are
+  deleted and Safe Mode engages. Packages, settings and private data are
+  kept; each plugin must be re-allowed explicitly afterwards.
 - A plugin that throws repeatedly is quarantined: after 3 failures it is
   disabled and its grant reset to Deny, with the last error shown on its
   card. Permission denies are clear error results, never crashes, and do
@@ -171,7 +210,7 @@ below is validated on import.
 | `author` | string | no | Free text. |
 | `description` | string | no | Free text. |
 | `hostApi` | `{min, max}` | no (default `1..1`) | Range must include the host API level (currently **1**), or import is refused. |
-| `runtime` | string | no (default `js-module`) | One of `js-module`, `recipe-json`, `lua-restricted`, `theme-json`, `wasm` (see runtimes table — only the first two execute). |
+| `runtime` | string | no (default `js-module`) | One of `js-module`, `recipe-json`, `lua-restricted`, `theme-json`, `wasm` (see runtimes table — only the first two execute code; `theme-json` applies colors live). |
 | `entry` | string | **yes** | Safe relative path of the entry file inside the bundle; must exist in the archive. |
 | `permissions` | string[] | no | Only the [20 known permissions](#permissions-20-all-enforced); unknown names refuse import. Declare only what you use. |
 | `allowedDomains` | string[] | for network | Required (and must be usable) when `network.request` is declared; declaring domains without the permission also makes the bundle non-executable. Exact host or `*.example.com`. |
@@ -420,9 +459,11 @@ added by an update are never auto-granted (pending consent, above).
 
 ## Extension-point catalog (complete)
 
-58 stable IDs, generated from `ExtensionPointRegistry` in code — the same
+71 stable IDs, generated from `ExtensionPointRegistry` in code — the same
 list as the in-app catalog (Settings → Plugins → All Extension IDs, with
-search, kind filters, Copy ID, and **Create plugin here** for UI points).
+search across ID/title/location/capability/usage/permissions, kind and
+required-permission filters with a clear-filters action, Copy ID, and
+**Create plugin here** for UI points).
 IDs are stable semantic names: they never depend on array index,
 translated label, screen coordinate or view identity.
 
@@ -434,7 +475,9 @@ plugin point above. Inspector stays on across screens until turned off;
 tapping empty space says clearly that there is no ID at that spot.
 
 
-### UI points — your element renders here (16)
+### UI points — your element renders here (29)
+
+Beyond screen tops, plugins can render **inside existing options**: the sort sheet itself (`library.sort`) and its Fields / Media types / Library filters sections, and below each Settings root category card (`settings.section.*`). The same full component set applies there — your UI is designed by you, in your colors. Sort-section points render only while that section is present in the sheet and expanded; Settings section points render on the Settings root list under that category (not inside the category's own screen). When no enabled plugin contributes to an inside-options point, it takes no space at all.
 
 | ID | Where it applies | What it can do | How to target it | Permissions |
 | --- | --- | --- | --- | --- |
@@ -454,6 +497,19 @@ tapping empty space says clearly that there is no ID at that spot.
 | `appearance.top` | Appearance settings, top section | **Appearance top.** Render your own designed UI at the top of Appearance. | `manifest contributions[] with point="appearance.top"` | `ui.action` |
 | `player.top` | Video/audio player, top overlay section | **Player top.** Render your own designed UI over the top of the player. | `manifest contributions[] with point="player.top"` | `ui.action` |
 | `search.top` | Settings search, top section | **Search top.** Render your own designed UI at the top of search. | `manifest contributions[] with point="search.top"` | `ui.action` |
+| `library.sort` | Sort sheet (A-Z sheet), below the sort/view/layout options, above Done | **Sort sheet.** Render your own designed UI (all component types incl. row/column/grid layouts and full-screen page/tool) inside every sort sheet. | `manifest contributions[] with point="library.sort"` | `ui.action` |
+| `library.sort.fields` | Sort sheet → Fields section, below the field chips (when Fields is present and expanded) | **Sort sheet Fields.** Render your own designed UI (all component types incl. row/column/grid layouts and full-screen page/tool) inside the Fields section of the sort sheet. | `manifest contributions[] with point="library.sort.fields"` | `ui.action` |
+| `library.sort.mediaTypes` | Sort sheet → Media types section, below the media-type chips (when present and expanded) | **Sort sheet Media types.** Render your own designed UI (all component types incl. row/column/grid layouts and full-screen page/tool) inside the Media types section of the sort sheet. | `manifest contributions[] with point="library.sort.mediaTypes"` | `ui.action` |
+| `library.sort.filters` | Sort sheet → Library filters section, below the filter switches (when present and expanded) | **Sort sheet Library filters.** Render your own designed UI (all component types incl. row/column/grid layouts and full-screen page/tool) inside the Library filters section of the sort sheet. | `manifest contributions[] with point="library.sort.filters"` | `ui.action` |
+| `settings.section.plugins` | Settings root → Plugins & Developer category, below its card | **Settings Plugins & Developer section.** Render your own designed UI (all component types incl. row/column/grid layouts and full-screen page/tool) inside the Plugins & Developer category of Settings. | `manifest contributions[] with point="settings.section.plugins"` | `ui.action` |
+| `settings.section.appearance` | Settings root → Appearance category, below its card | **Settings Appearance section.** Render your own designed UI (all component types incl. row/column/grid layouts and full-screen page/tool) inside the Appearance category of Settings. | `manifest contributions[] with point="settings.section.appearance"` | `ui.action` |
+| `settings.section.playback` | Settings root → Playback category, below its card | **Settings Playback section.** Render your own designed UI (all component types incl. row/column/grid layouts and full-screen page/tool) inside the Playback category of Settings. | `manifest contributions[] with point="settings.section.playback"` | `ui.action` |
+| `settings.section.controls` | Settings root → Gestures & controls (Display & controls on TV) category, below its card | **Settings Controls section.** Render your own designed UI (all component types incl. row/column/grid layouts and full-screen page/tool) inside the controls category of Settings. | `manifest contributions[] with point="settings.section.controls"` | `ui.action` |
+| `settings.section.storage` | Settings root → Storage category, below its card | **Settings Storage section.** Render your own designed UI (all component types incl. row/column/grid layouts and full-screen page/tool) inside the Storage category of Settings. | `manifest contributions[] with point="settings.section.storage"` | `ui.action` |
+| `settings.section.network` | Settings root → Network category, below its card | **Settings Network section.** Render your own designed UI (all component types incl. row/column/grid layouts and full-screen page/tool) inside the Network category of Settings. | `manifest contributions[] with point="settings.section.network"` | `ui.action` |
+| `settings.section.ai` | Settings root → AI category, below its card (category absent in Play Store builds) | **Settings AI section.** Render your own designed UI (all component types incl. row/column/grid layouts and full-screen page/tool) inside the AI category of Settings. | `manifest contributions[] with point="settings.section.ai"` | `ui.action` |
+| `settings.section.advanced` | Settings root → Advanced category, below its card | **Settings Advanced section.** Render your own designed UI (all component types incl. row/column/grid layouts and full-screen page/tool) inside the Advanced category of Settings. | `manifest contributions[] with point="settings.section.advanced"` | `ui.action` |
+| `settings.section.about` | Settings root → About category, below its card | **Settings About section.** Render your own designed UI (all component types incl. row/column/grid layouts and full-screen page/tool) inside the About category of Settings. | `manifest contributions[] with point="settings.section.about"` | `ui.action` |
 
 ### Player action slots (3)
 
@@ -585,9 +641,11 @@ locations and capability text may be reworded between releases.
   snapshot; every write is a mediated, broker-checked command. Static
   scan on import rejects host-escape patterns (`eval`, `new Function`,
   Node `require` of `fs`/`net`/…, `process.env`, Java reflection, …).
-- **Import-only formats** (`lua-restricted`, `theme-json`, `wasm`):
-  validated/static-checked and badged "Import only — will not run". They
-  never execute.
+- **Import-only formats** (`lua-restricted`, `wasm`, and theme-json bundles
+  that break the eligibility rules): validated/static-checked and badged
+  "Import only — will not run". They never execute. An eligible theme-json
+  bundle runs no code either; it only contributes accent/surface tokens
+  while enabled.
 - **Legacy trusted zone**: mpv `.lua`/`.js` scripts and `mpv.conf` /
   `input.conf` run with mpv's own scripting scope, separate from V2
   permissions. Only install legacy scripts you trust.
@@ -608,10 +666,11 @@ locations and capability text may be reworded between releases.
 
 Honest boundaries of the current platform (host API 1):
 
-- **Only `js-module` and `recipe-json` execute.** `lua-restricted`,
-  `theme-json` and `wasm` are import/validation only — there is no
-  in-app Lua or WASM runtime for V2 bundles, and no DEX/JAR/native-code
-  loading. TypeScript must be compiled to a single sync JS entry before
+- **Only `js-module` and `recipe-json` execute code.** `lua-restricted`
+  and `wasm` are import/validation only — there is no in-app Lua or WASM
+  runtime for V2 bundles, and no DEX/JAR/native-code loading. `theme-json`
+  executes nothing; it contributes exactly two color tokens (accent +
+  optional surface) while enabled, one live plugin theme at a time. TypeScript must be compiled to a single sync JS entry before
   packaging (`sdk/samples/typescript-panel/` is a source-only reference;
   its async fake-host API does not run as-is).
 - **Synchronous, single-file JS.** No `async`/`await`, no `import`, no
@@ -672,7 +731,7 @@ Honest boundaries of the current platform (host API 1):
 
 | Symptom | Likely cause |
 | --- | --- |
-| Bundle imports but never appears/runs | Runtime is import-only (`lua-restricted`/`theme-json`/`wasm`), or `supported()` rules failed: no actions, missing `player.read`/`ui.action`, bad contribution, `network.request` without usable `allowedDomains`, panel slot without `ui.panel`, settings without `settings.own`. |
+| Bundle imports but never appears/runs | Runtime is import-only (`lua-restricted`/`wasm`), a theme-json bundle breaks eligibility (details show why), or `supported()` rules failed: no actions, missing `player.read`/`ui.action`, bad contribution, `network.request` without usable `allowedDomains`, panel slot without `ui.panel`, settings without `settings.own`. |
 | "Permission denied: … did not declare …" | Add the permission to the manifest; declaration alone is not enough — the user must also enable + grant. |
 | Plugin disabled itself | Quarantine after 3 failures; check the error on its card, fix, re-enable. |
 | Event never fires | Action `id` must be the exact event name, `events.subscribe` declared+granted, entry must export `onEvent`, plugin enabled with a granting scope, dependency satisfied. |

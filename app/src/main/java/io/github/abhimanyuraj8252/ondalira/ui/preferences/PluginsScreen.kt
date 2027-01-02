@@ -15,6 +15,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -149,6 +150,7 @@ object PluginsScreen : ScrollableSettingsScreen {
     var urlDialogOpen by remember { mutableStateOf(false) }
     var urlInput by remember { mutableStateOf("") }
     var guideOpen by rememberSaveable { mutableStateOf(false) }
+    var restoreStockConfirm by remember { mutableStateOf(false) }
     var logsVersion by remember { mutableIntStateOf(0) }
     val logs = remember(logsVersion) { PluginActivityLog.read(context) }
 
@@ -526,14 +528,46 @@ object PluginsScreen : ScrollableSettingsScreen {
                 color = cs.primary,
               )
             }
-            if (!BundleActions.supported(m)) {
+            if (PluginThemeBundle.isEligible(m)) {
+              PluginThemeBadge()
+              AppNotice(
+                "Theme bundle: no code runs. Enable it with a granting scope and " +
+                  "its accent/surface colors apply live across Ondalira; disable " +
+                  "it, deny it or turn on Safe Mode and the stock theme returns. " +
+                  "Only one plugin theme can be live at a time.",
+              )
+              PluginThemeBundle.parseTokens(m.id, candidate.bundle.entryPreview)
+                .getOrNull()?.let { tokens -> PluginThemeSwatches(tokens) }
+            } else if (!BundleActions.supported(m)) {
               PluginImportOnlyBadge()
               AppNotice(
-                "This bundle can be imported and inspected, but Ondalira will not " +
-                  "execute it: its runtime or requested permissions have no in-app " +
-                  "execution support.",
+                if (m.runtime == "theme-json") {
+                  "This theme bundle cannot apply live yet: " +
+                    PluginThemeBundle.eligibilityIssues(m).joinToString(" ")
+                } else {
+                  "This bundle can be imported and inspected, but Ondalira will not " +
+                    "execute it: its runtime or requested permissions have no in-app " +
+                    "execution support."
+                },
                 error = true,
               )
+            }
+            if (m.dependencies.isNotEmpty()) {
+              Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                Text(
+                  "DEPENDENCIES (${m.dependencies.size})",
+                  style = io.github.abhimanyuraj8252.ondalira.ui.theme.OndaliraText.eyebrow,
+                  color = cs.onSurfaceVariant,
+                )
+                AppTagFlow(
+                  m.dependencies.map { dep ->
+                    if (dep.minVersion.isBlank()) dep.id else "${dep.id} ≥ v${dep.minVersion}"
+                  },
+                )
+                AppSecondaryText(
+                  "Every dependency must be installed and enabled before this plugin can run.",
+                )
+              }
             }
             AppKeyValue("Source", candidate.bundle.sourceLabel)
             AppKeyValue("Size", "${candidate.bundle.sizeBytes} bytes")
@@ -1130,6 +1164,20 @@ object PluginsScreen : ScrollableSettingsScreen {
               builtinOpen = { builtinDetails = true },
             )
 
+            // Plugin health at a glance: active / blocked / quarantined /
+            // import-only, plus theme conflicts. Derived from the same
+            // state the host enforces — no separate bookkeeping to drift.
+            if (bundles.isNotEmpty()) {
+              PluginHealthCard(
+                summary = PluginHealth.summarize(
+                  catalog = bundles,
+                  themeOwnerId = PluginThemeStore.ownerId(context),
+                  safeModeActive = paused,
+                ),
+                paused = paused,
+              )
+            }
+
             // V2 Imported Multi-File Bundles
             val filteredBundles =
               bundles.filter {
@@ -1142,11 +1190,13 @@ object PluginsScreen : ScrollableSettingsScreen {
             if (filteredBundles.isNotEmpty()) {
               PreferenceSectionHeader(title = "Imported V2 Plugin Bundles (${filteredBundles.size})", topPadding = 6.dp)
               filteredBundles.forEach { b ->
+                val health = PluginHealth.entryFor(b, bundles)
                 val statusLabel =
                   when {
                     b.lastError != null && PluginWatchdog.isQuarantined(b) -> "Quarantined"
                     b.pendingConsent.isNotEmpty() -> "Consent needed"
                     paused -> "Paused"
+                    b.enabled && health.dependencyIssues.isNotEmpty() -> "Blocked"
                     b.enabled -> "Active · ${b.grantScope}"
                     else -> "Disabled"
                   }
@@ -1155,7 +1205,9 @@ object PluginsScreen : ScrollableSettingsScreen {
                   "${b.manifest.runtime} · v${b.manifest.version}",
                   statusLabel,
                   b.enabled && !paused,
-                  importOnly = !BundleActions.supported(b.manifest),
+                  importOnly = !health.activatable,
+                  isTheme = health.isTheme,
+                  healthLabel = health.badge,
                 ) {
                   selectedBundle = b
                 }
@@ -1250,6 +1302,10 @@ object PluginsScreen : ScrollableSettingsScreen {
                     "bombs, collisions and binary payloads.",
                   "Legacy mpv Lua / JS · Supported" to
                     "Outside the sandbox — explicit user enable required.",
+                  "Theme JSON · Applies live" to
+                    "Declarative accent/surface colors with only the ui.theme " +
+                    "permission. Enabling applies them across the app; disabling, " +
+                    "denying or Safe Mode restores the stock theme.",
                   "TypeScript / Lua-SDK / WASM / AIDL · Contract only" to
                     "Starter SDK contracts under sdk/samples/. Import/contract only, " +
                     "not executed in-app; legacy mpv Lua above is the separate " +
@@ -1324,6 +1380,129 @@ object PluginsScreen : ScrollableSettingsScreen {
                   shape = RoundedCornerShape(50),
                   modifier = Modifier.fillMaxWidth(),
                 ) { Text("Copy Redacted Diagnostics") }
+                OutlinedButton(
+                  onClick = { restoreStockConfirm = true },
+                  shape = RoundedCornerShape(50),
+                  modifier = Modifier.fillMaxWidth(),
+                ) {
+                  Text("Restore Stock UI (disable & deny all)", color = cs.error)
+                }
+                AppSecondaryText(
+                  "Safe Mode pauses and resumes exactly as before. Restore Stock UI " +
+                    "goes further: every plugin is disabled, grants reset to Deny and " +
+                    "plugin theme colors deleted. Packages and settings are kept.",
+                )
+              }
+            }
+
+            if (restoreStockConfirm) {
+              AlertDialog(
+                onDismissRequest = { restoreStockConfirm = false },
+                title = { Text("Restore stock UI?") },
+                text = {
+                  Text(
+                    "Every V2 plugin will be disabled, its grant reset to Deny, " +
+                      "plugin theme colors deleted and Safe Mode turned on. " +
+                      "Packages, settings and private data stay on this device; " +
+                      "re-allow each plugin explicitly when you want it back.",
+                  )
+                },
+                confirmButton = {
+                  TextButton(onClick = {
+                    restoreStockConfirm = false
+                    bundles = PluginBundleV2Store.restoreStockUi(context)
+                    paused = true
+                    selectedBundle = null
+                    failed = false
+                    statusMessage =
+                      "Stock UI restored: all plugins disabled and denied, " +
+                        "plugin theme cleared, Safe Mode on."
+                    logsVersion++
+                  }) { Text("Restore Stock UI", color = cs.error) }
+                },
+                dismissButton = {
+                  TextButton(onClick = { restoreStockConfirm = false }) { Text("Cancel") }
+                },
+              )
+            }
+
+            // Health + dependency problems: every blocked plugin, why, and
+            // a tap through to its details. Failure counts are visible here
+            // before quarantine, not only after it.
+            if (bundles.isNotEmpty()) {
+              val health = PluginHealth.summarize(
+                catalog = bundles,
+                themeOwnerId = PluginThemeStore.ownerId(context),
+                safeModeActive = paused,
+              )
+              PluginHealthCard(summary = health, paused = paused)
+              val problemEntries = health.entries.filter {
+                it.dependencyIssues.isNotEmpty() || it.failureCount > 0 || it.pendingConsent.isNotEmpty()
+              }
+              PluginGroup(
+                "Dependency & Health Problems (${problemEntries.size})",
+                subtitle = "Blocked plugins and saved failures, before they quarantine.",
+              ) {
+                Column(
+                  modifier = Modifier.padding(16.dp),
+                  verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                  if (problemEntries.isEmpty()) {
+                    AppSecondaryText(
+                      "No dependency problems and no saved failures. " +
+                        "Enable order is healthy.",
+                    )
+                  } else {
+                    problemEntries.forEach { entry ->
+                      val bundle = bundles.firstOrNull { it.manifest.id == entry.pluginId }
+                      Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(
+                          bundle?.manifest?.name ?: entry.pluginId,
+                          style = io.github.abhimanyuraj8252.ondalira.ui.theme.OndaliraText.rowTitle,
+                          color = cs.onSurface,
+                          maxLines = 1,
+                          overflow = TextOverflow.Ellipsis,
+                        )
+                        entry.dependencyIssues.forEach { issue ->
+                          AppSecondaryText("• ${issue.message}")
+                        }
+                        if (entry.pendingConsent.isNotEmpty()) {
+                          AppSecondaryText(
+                            "• Waiting for your consent: ${entry.pendingConsent.joinToString()}",
+                          )
+                        }
+                        if (entry.failureCount > 0) {
+                          Text(
+                            "• ${entry.failureCount} of ${PluginWatchdog.QUARANTINE_THRESHOLD} " +
+                              "failures before quarantine" +
+                              (entry.lastError?.let { " — $it" } ?: ""),
+                            style = io.github.abhimanyuraj8252.ondalira.ui.theme.OndaliraText.rowSummary,
+                            color = cs.error,
+                            maxLines = 3,
+                            overflow = TextOverflow.Ellipsis,
+                          )
+                        }
+                        if (bundle != null) {
+                          TextButton(onClick = { selectedBundle = bundle }) {
+                            Text("Open plugin")
+                          }
+                        }
+                      }
+                    }
+                  }
+                  val order = PluginHealth.enableOrder(bundles)
+                  if (order.cyclic.isNotEmpty()) {
+                    AppNotice(
+                      "Dependency cycle: ${order.cyclic.joinToString()} can never be " +
+                        "enabled until one of them is updated or removed.",
+                      error = true,
+                    )
+                  } else if (order.ordered.size > 1) {
+                    AppSecondaryText(
+                      "Safe enable order: ${order.ordered.joinToString(" → ")}",
+                    )
+                  }
+                }
               }
             }
 
@@ -1468,6 +1647,113 @@ object PluginsScreen : ScrollableSettingsScreen {
             dismiss = { selectedBundle = null },
           ) {
             val executable = BundleActions.supported(b.manifest)
+            val activatable = BundleActions.activatable(b.manifest)
+            val health = PluginHealth.entryFor(b, bundles)
+            if (health.isTheme) {
+              PluginGroup(
+                "Live Theme",
+                subtitle = "Declarative colors only — this plugin runs no code.",
+              ) {
+                Column(
+                  modifier = Modifier.padding(16.dp),
+                  verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                  PluginThemeBundle.parseTokens(b.manifest.id, b.entryPreview)
+                    .getOrNull()?.let { tokens -> PluginThemeSwatches(tokens) }
+                  AppBulletList(
+                    "When enabled" to
+                      "Its accent/surface colors apply live across Ondalira.",
+                    "When disabled or denied" to
+                      "The stock theme returns immediately; nothing else changes.",
+                    "One theme at a time" to
+                      "Enabling another plugin theme replaces this one. " +
+                        "Disabling this one restores stock colors — a previous " +
+                        "plugin theme is not brought back automatically.",
+                    "Safe Mode" to "Plugin colors are paused with everything else.",
+                  )
+                  if (PluginThemeStore.ownerId(context) == b.manifest.id && b.enabled) {
+                    AppNotice("This plugin's colors are the live plugin theme right now.")
+                  }
+                }
+              }
+            } else if (b.manifest.runtime == "theme-json") {
+              AppNotice(
+                "This theme bundle cannot apply live yet: " +
+                  PluginThemeBundle.eligibilityIssues(b.manifest).joinToString(" "),
+                error = true,
+              )
+            }
+            if (b.manifest.dependencies.isNotEmpty() || health.dependents.isNotEmpty()) {
+              PluginGroup(
+                "Dependencies",
+                subtitle = "What this plugin needs, and what needs it.",
+              ) {
+                Column(
+                  modifier = Modifier.padding(16.dp),
+                  verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                  b.manifest.dependencies.forEach { dep ->
+                    val target = bundles.firstOrNull { it.manifest.id == dep.id }
+                    val issue = health.dependencyIssues.firstOrNull { it.dependencyId == dep.id }
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                      Text(
+                        (target?.manifest?.name ?: dep.id) +
+                          if (dep.minVersion.isBlank()) "" else "  ·  needs v${dep.minVersion}+",
+                        style = io.github.abhimanyuraj8252.ondalira.ui.theme.OndaliraText.rowTitle,
+                        color = cs.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                      )
+                      Text(
+                        issue?.message
+                          ?: "Ready · v${target?.manifest?.version} installed and enabled.",
+                        style = io.github.abhimanyuraj8252.ondalira.ui.theme.OndaliraText.rowSummary,
+                        color = if (issue == null) cs.onSurfaceVariant else cs.error,
+                      )
+                    }
+                  }
+                  if (health.dependents.isNotEmpty()) {
+                    AppNotice(
+                      "Needed by: ${health.dependents.joinToString()}. " +
+                        "Disabling this plugin blocks them until it is enabled again.",
+                    )
+                  }
+                }
+              }
+            }
+            PluginGroup(
+              "Health",
+              subtitle = "Failures, quarantine and activation state.",
+            ) {
+              Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+              ) {
+                AppKeyValue(
+                  "Failures",
+                  "${b.failureCount} of ${PluginWatchdog.QUARANTINE_THRESHOLD} before quarantine",
+                )
+                AppKeyValue(
+                  "State",
+                  when {
+                    PluginWatchdog.isQuarantined(b) -> "Quarantined"
+                    paused -> "Paused by Safe Mode"
+                    b.enabled && health.dependencyIssues.isNotEmpty() -> "Enabled but blocked"
+                    b.enabled -> "Enabled · ${b.grantScope}"
+                    else -> "Disabled"
+                  },
+                )
+                if (b.lastError != null) {
+                  Text(
+                    "Last error: ${b.lastError}",
+                    style = io.github.abhimanyuraj8252.ondalira.ui.theme.OndaliraText.rowSummary,
+                    color = cs.error,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis,
+                  )
+                }
+              }
+            }
             if (executable) {
               Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
@@ -1477,7 +1763,7 @@ object PluginsScreen : ScrollableSettingsScreen {
                 )
                 AppTagFlow(b.manifest.actions.map { it.title }, monospace = false)
               }
-            } else {
+            } else if (!health.isTheme) {
               AppNotice(
                 "Inspection only — this runtime or permission set cannot run in Chapters.",
                 error = true,
@@ -1577,7 +1863,11 @@ object PluginsScreen : ScrollableSettingsScreen {
                   FilterChip(
                     colors = pluginChipColors(),
                     shape = AppShapeScale.medium,
-                    enabled = scopeOpt == "Deny" || (executable && !PluginWatchdog.isQuarantined(b)),
+                    enabled = scopeOpt == "Deny" ||
+                      (activatable && !PluginWatchdog.isQuarantined(b) &&
+                        // A theme has no single run to consume an
+                        // "Allow once" grant; While enabled / Always only.
+                        !(health.isTheme && scopeOpt == "Allow once")),
                     selected = b.grantScope == scopeOpt,
                     onClick = {
                       // Grant scope is saved first, then enable/disable goes
@@ -1912,7 +2202,7 @@ private fun PluginGuideDialog(onDismiss: () -> Unit) {
           items =
             listOf(
               ".vqp (API 1) — Flat manifest + action.json sandboxed player actions",
-              ".vqp / .zip (V2 Bundle) — manifest.json + entry module; only js-module and recipe-json execute, lua-restricted / theme-json / wasm are import/validation only and do not run",
+              ".vqp / .zip (V2 Bundle) — manifest.json + entry module; js-module and recipe-json execute, theme-json applies its colors live when enabled, lua-restricted / wasm are import/validation only and do not run",
               ".json — Standalone API 1 bookmark / timestamp / JS formatter definition",
               ".lua / .js / .mjs — Legacy libmpv scripts copied to scripts/ (separate trust zone)",
               "Signed Catalogs — RSA-3072 verified raw.githubusercontent.com feeds with pinned SHA-256 fingerprint",
@@ -1925,7 +2215,7 @@ private fun PluginGuideDialog(onDismiss: () -> Unit) {
               "JavaScript (js-module) — Runs inside AndroidX JavaScriptSandbox; sync entry export function onAction(ctx, action) { ... } (helpers in the same file allowed; no async/import) returning a short string or JSON.stringify({type, text, commands})",
               "TypeScript — Source-only reference (sdk/samples/typescript-panel/); compile externally and port the entry to the sync onAction(ctx, action) host format — the sample's async fake-host API does not execute in Ondalira",
               "Lua — Import/contract only in V2 bundles: lua-restricted does not execute in Ondalira (static safety scan only). Full legacy mpv Lua scripts run only under Developer, a separate trust zone",
-              "JSON — Declarative manifests, bookmark presets and recipe-json actions execute; theme-json is schema validation only and executes no code",
+              "JSON — Declarative manifests, bookmark presets and recipe-json actions execute; theme-json executes no code but its accent/surface colors apply live while enabled (ui.theme permission, no actions)",
               "Rust / C / C++ → WebAssembly — Import/contract only: there is no in-app WASM runtime, so wasm bundles (sdk/samples/wasm-markers/) do not execute",
               "Kotlin / Java (AIDL Companion APK) — Contract only: companion APKs are not executed or loaded by Ondalira (no DEX loading into the player)",
             ),
@@ -1937,7 +2227,7 @@ private fun PluginGuideDialog(onDismiss: () -> Unit) {
               "Player slots: player.more / player.panel actions in the More sheet, player.chapters actions in Chapters — timestamp loggers, scene bookmarks, intro/outro markers",
               "Events & Network: events.subscribe + onEvent(ctx, event) for playback_started/paused/resumed/completed, chapter_changed, track_changed; network.request runs host-side only to manifest allowedDomains (https), result arrives as ctx.networkResult next run",
               "Playback & Automation: Speed/track helpers, subtitle formatters, chapter navigation tools",
-              "UI & Discovery: Smart collections, pinned player actions, player panels (ui.panel) and theme tokens via the js-module ui.theme command — theme-json bundles themselves are validation-only",
+              "UI & Discovery: Smart collections, pinned player actions, player panels (ui.panel), theme tokens via the js-module ui.theme command, and theme-json bundles that apply accent/surface colors live while enabled",
               "Trusted Scripts: Full mpv.conf, input.conf & libmpv Lua/JS hooks under Developer tab",
               "External Sharing: Package your plugin with sdk/vqp and share via GitHub raw URL or local .vqp file",
             ),
@@ -1986,6 +2276,133 @@ private fun GuideSectionCard(
     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
       Text(title, style = io.github.abhimanyuraj8252.ondalira.ui.theme.OndaliraText.cardTitle, color = cs.onSurface)
       io.github.abhimanyuraj8252.ondalira.presentation.components.AppBulletTextList(items)
+    }
+  }
+}
+
+/**
+ * Health summary card for Installed/Recovery: counts that wrap into chips on
+ * narrow screens (never overflow), theme-conflict and Safe Mode state in
+ * plain words. All values come from [PluginHealth.summarize].
+ */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun PluginHealthCard(summary: PluginHealthSummary, paused: Boolean) {
+  val cs = MaterialTheme.colorScheme
+  PluginGroup(
+    "Plugin Health",
+    subtitle =
+      if (paused) {
+        "Safe Mode is on — everything is paused, stock UI restored."
+      } else {
+        "Live state of every installed V2 plugin."
+      },
+  ) {
+    Column(
+      modifier = Modifier.padding(16.dp),
+      verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+      FlowRow(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+      ) {
+        PluginHealthCountChip("${summary.active} active", healthy = summary.active > 0)
+        PluginHealthCountChip("${summary.disabled} disabled", healthy = true)
+        if (summary.blocked > 0) {
+          PluginHealthCountChip("${summary.blocked} blocked", healthy = false)
+        }
+        if (summary.quarantined > 0) {
+          PluginHealthCountChip("${summary.quarantined} quarantined", healthy = false)
+        }
+        if (summary.importOnly > 0) {
+          PluginHealthCountChip("${summary.importOnly} import-only", healthy = true)
+        }
+        PluginHealthCountChip("${summary.total} installed", healthy = true)
+      }
+      when {
+        summary.themeConflict ->
+          AppNotice(
+            "Theme conflict: ${summary.enabledThemes.joinToString()} are all enabled, " +
+              "but only one plugin theme can be live" +
+              (summary.themeOwnerId?.let { " — '$it' is applied now." } ?: ".") +
+              " Disable the others to keep colors predictable.",
+            error = true,
+          )
+        summary.themeOwnerId != null && !paused ->
+          AppSecondaryText("Live plugin theme: ${summary.themeOwnerId}")
+        else ->
+          AppSecondaryText("Stock theme is showing; no plugin colors are live.")
+      }
+    }
+  }
+}
+
+@Composable
+private fun PluginHealthCountChip(label: String, healthy: Boolean) {
+  val cs = MaterialTheme.colorScheme
+  Surface(
+    shape = RoundedCornerShape(50),
+    color = if (healthy) cs.primaryContainer.copy(alpha = 0.55f) else cs.errorContainer.copy(alpha = 0.6f),
+  ) {
+    Text(
+      text = label,
+      style = io.github.abhimanyuraj8252.ondalira.ui.theme.OndaliraText.chipLabel,
+      color = if (healthy) cs.onPrimaryContainer else cs.onErrorContainer,
+      modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp),
+      maxLines = 1,
+      softWrap = false,
+    )
+  }
+}
+
+/** Accent/surface swatches for a theme bundle; hex stays readable and copyable via entry preview. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun PluginThemeSwatches(tokens: PluginThemeTokens) {
+  val cs = MaterialTheme.colorScheme
+  FlowRow(
+    modifier = Modifier.fillMaxWidth(),
+    horizontalArrangement = Arrangement.spacedBy(8.dp),
+    verticalArrangement = Arrangement.spacedBy(8.dp),
+  ) {
+    listOfNotNull(
+      "Accent" to tokens.accentHex,
+      tokens.surfaceHex?.let { "Surface" to it },
+    ).forEach { (label, hex) ->
+      val argb = PluginThemeStore.parseHexColor(hex)
+      Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = cs.surfaceContainerHigh,
+        border = BorderStroke(0.75.dp, cs.outlineVariant.copy(alpha = 0.3f)),
+      ) {
+        Row(
+          modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+          Surface(
+            shape = RoundedCornerShape(8.dp),
+            color = if (argb != null) Color(argb) else cs.surfaceVariant,
+            border = BorderStroke(0.75.dp, cs.outlineVariant.copy(alpha = 0.45f)),
+            modifier = Modifier.size(26.dp),
+          ) {}
+          Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+            Text(
+              label,
+              style = io.github.abhimanyuraj8252.ondalira.ui.theme.OndaliraText.cardMeta,
+              color = cs.onSurfaceVariant,
+              maxLines = 1,
+            )
+            Text(
+              hex.uppercase(),
+              style = io.github.abhimanyuraj8252.ondalira.ui.theme.OndaliraText.codeText,
+              color = cs.onSurface,
+              maxLines = 1,
+            )
+          }
+        }
+      }
     }
   }
 }

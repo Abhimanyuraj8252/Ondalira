@@ -37,14 +37,33 @@ class PluginAdvancedRoundTest {
   )
 
   @Test
-  fun registryHas58IdsIncludingNewUiPoints() {
-    assertEquals(58, ExtensionPointRegistry.points.size)
-    listOf("music.top", "library.top", "network.top").forEach { id ->
-      val point = ExtensionPointRegistry.byId(id)
-      assertTrue(id, point != null)
-      assertEquals(ExtensionPointKind.UI_POINT, point!!.kind)
-      assertTrue(ExtensionPointRegistry.isUiPoint(id))
-    }
+  fun registryHas71IdsIncludingNewUiPoints() {
+    assertEquals(71, ExtensionPointRegistry.points.size)
+    listOf(
+        "music.top",
+        "library.top",
+        "network.top",
+        // Inside-options points: sort sheet + its sections, Settings categories.
+        "library.sort",
+        "library.sort.fields",
+        "library.sort.mediaTypes",
+        "library.sort.filters",
+        "settings.section.plugins",
+        "settings.section.appearance",
+        "settings.section.playback",
+        "settings.section.controls",
+        "settings.section.storage",
+        "settings.section.network",
+        "settings.section.ai",
+        "settings.section.advanced",
+        "settings.section.about",
+      )
+      .forEach { id ->
+        val point = ExtensionPointRegistry.byId(id)
+        assertTrue(id, point != null)
+        assertEquals(ExtensionPointKind.UI_POINT, point!!.kind)
+        assertTrue(ExtensionPointRegistry.isUiPoint(id))
+      }
   }
 
   @Test

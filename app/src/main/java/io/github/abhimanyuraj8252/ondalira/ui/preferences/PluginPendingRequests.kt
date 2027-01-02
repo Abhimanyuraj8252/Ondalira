@@ -219,19 +219,52 @@ internal object PluginThemeStore {
     }
 
   /**
+   * Host-side clear for user actions (disable, deny, uninstall, rollback,
+   * Restore Stock UI). Unlike [clear] this is not broker-gated: the user
+   * revoking a plugin must always be able to take its colors away, even
+   * after the bundle is already disabled. Only clears when [pluginId] owns
+   * the stored tokens, so disabling one plugin never removes another's.
+   */
+  fun clearOwnedByHost(context: Context, pluginId: String) {
+    ensureLoaded(context)
+    if (_tokens.value?.pluginId == pluginId) {
+      fileFor(context.filesDir).delete()
+      _tokens.value = null
+    }
+  }
+
+  /** Host-side clear of whoever owns the tokens (Restore Stock UI). */
+  fun clearAllByHost(context: Context) {
+    ensureLoaded(context)
+    if (_tokens.value != null) {
+      fileFor(context.filesDir).delete()
+      _tokens.value = null
+    }
+  }
+
+  /** Plugin that owns the stored tokens, whether or not they are live now. */
+  fun ownerId(context: Context): String? {
+    ensureLoaded(context)
+    return _tokens.value?.pluginId
+  }
+
+  /**
    * Tokens that may actually be applied right now: the owning bundle must
    * still be installed, declare ui.theme, be enabled and hold a granting
-   * scope, and Safe Mode must be off. This is what makes
-   * disable/revoke/uninstall/Safe Mode revert to the stock theme.
+   * scope, its dependencies must be satisfied, and Safe Mode must be off.
+   * This is what makes disable/revoke/uninstall/Safe Mode — and disabling a
+   * dependency — revert to the stock theme.
    */
   fun activeTokens(context: Context): PluginThemeTokens? {
     if (PluginSafeMode.isActive(context)) return null
     ensureLoaded(context)
     val tokens = _tokens.value ?: return null
-    val bundle =
-      PluginBundleV2Store.all(context).firstOrNull { it.manifest.id == tokens.pluginId }
-        ?: return null
-    return tokens.takeIf { PluginPermissionBroker.isAllowed(bundle, "ui.theme") }
+    val catalog = PluginBundleV2Store.all(context)
+    val bundle = catalog.firstOrNull { it.manifest.id == tokens.pluginId } ?: return null
+    return tokens.takeIf {
+      PluginPermissionBroker.isAllowed(bundle, "ui.theme") &&
+        PluginRegistry.dependenciesSatisfied(bundle, catalog)
+    }
   }
 }
 

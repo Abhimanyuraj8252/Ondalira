@@ -154,6 +154,116 @@ internal object ExtensionPointRegistry {
         "manifest contributions[] with point=\"search.top\"",
         listOf("ui.action"),
       ),
+      // ── Inside-options points: within the sort sheet's own sections ──
+      // The shared SortDialog renders these, so they appear in every sort
+      // sheet (folder/library/music/playlist/recents/network/filesystem/
+      // Jellyfin/audiobook). Section points render only while that section
+      // is present in the sheet and expanded by the user.
+      ExtensionPoint(
+        "library.sort", "Sort sheet", ExtensionPointKind.UI_POINT,
+        "Sort sheet (A-Z sheet), below the sort/view/layout options, above Done",
+        "Render your own designed UI (all component types incl. row/column/grid layouts and full-screen page/tool) inside every sort sheet.",
+        "manifest contributions[] with point=\"library.sort\"",
+        listOf("ui.action"),
+      ),
+      ExtensionPoint(
+        "library.sort.fields", "Sort sheet Fields", ExtensionPointKind.UI_POINT,
+        "Sort sheet → Fields section, below the field chips (when Fields is present and expanded)",
+        "Render your own designed UI (all component types incl. row/column/grid layouts and full-screen page/tool) inside the Fields section of the sort sheet.",
+        "manifest contributions[] with point=\"library.sort.fields\"",
+        listOf("ui.action"),
+      ),
+      ExtensionPoint(
+        "library.sort.mediaTypes", "Sort sheet Media types", ExtensionPointKind.UI_POINT,
+        "Sort sheet → Media types section, below the media-type chips (when present and expanded)",
+        "Render your own designed UI (all component types incl. row/column/grid layouts and full-screen page/tool) inside the Media types section of the sort sheet.",
+        "manifest contributions[] with point=\"library.sort.mediaTypes\"",
+        listOf("ui.action"),
+      ),
+      ExtensionPoint(
+        "library.sort.filters", "Sort sheet Library filters", ExtensionPointKind.UI_POINT,
+        "Sort sheet → Library filters section, below the filter switches (when present and expanded)",
+        "Render your own designed UI (all component types incl. row/column/grid layouts and full-screen page/tool) inside the Library filters section of the sort sheet.",
+        "manifest contributions[] with point=\"library.sort.filters\"",
+        listOf("ui.action"),
+      ),
+      // ── Inside-options points: within each Settings root category ──
+      // Rendered below that category's grouped card on the Settings root
+      // list (not inside the category's own screen; appearance.top etc.
+      // cover screen tops). IDs are stable semantic names, never derived
+      // from the translated section title.
+      ExtensionPoint(
+        "settings.section.plugins", "Settings Plugins & Developer section",
+        ExtensionPointKind.UI_POINT,
+        "Settings root → Plugins & Developer category, below its card",
+        "Render your own designed UI (all component types incl. row/column/grid layouts and full-screen page/tool) inside the Plugins & Developer category of Settings.",
+        "manifest contributions[] with point=\"settings.section.plugins\"",
+        listOf("ui.action"),
+      ),
+      ExtensionPoint(
+        "settings.section.appearance", "Settings Appearance section",
+        ExtensionPointKind.UI_POINT,
+        "Settings root → Appearance category, below its card",
+        "Render your own designed UI (all component types incl. row/column/grid layouts and full-screen page/tool) inside the Appearance category of Settings.",
+        "manifest contributions[] with point=\"settings.section.appearance\"",
+        listOf("ui.action"),
+      ),
+      ExtensionPoint(
+        "settings.section.playback", "Settings Playback section",
+        ExtensionPointKind.UI_POINT,
+        "Settings root → Playback category, below its card",
+        "Render your own designed UI (all component types incl. row/column/grid layouts and full-screen page/tool) inside the Playback category of Settings.",
+        "manifest contributions[] with point=\"settings.section.playback\"",
+        listOf("ui.action"),
+      ),
+      ExtensionPoint(
+        "settings.section.controls", "Settings Controls section",
+        ExtensionPointKind.UI_POINT,
+        "Settings root → Gestures & controls (Display & controls on TV) category, below its card",
+        "Render your own designed UI (all component types incl. row/column/grid layouts and full-screen page/tool) inside the controls category of Settings.",
+        "manifest contributions[] with point=\"settings.section.controls\"",
+        listOf("ui.action"),
+      ),
+      ExtensionPoint(
+        "settings.section.storage", "Settings Storage section",
+        ExtensionPointKind.UI_POINT,
+        "Settings root → Storage category, below its card",
+        "Render your own designed UI (all component types incl. row/column/grid layouts and full-screen page/tool) inside the Storage category of Settings.",
+        "manifest contributions[] with point=\"settings.section.storage\"",
+        listOf("ui.action"),
+      ),
+      ExtensionPoint(
+        "settings.section.network", "Settings Network section",
+        ExtensionPointKind.UI_POINT,
+        "Settings root → Network category, below its card",
+        "Render your own designed UI (all component types incl. row/column/grid layouts and full-screen page/tool) inside the Network category of Settings.",
+        "manifest contributions[] with point=\"settings.section.network\"",
+        listOf("ui.action"),
+      ),
+      ExtensionPoint(
+        "settings.section.ai", "Settings AI section",
+        ExtensionPointKind.UI_POINT,
+        "Settings root → AI category, below its card (category absent in Play Store builds)",
+        "Render your own designed UI (all component types incl. row/column/grid layouts and full-screen page/tool) inside the AI category of Settings.",
+        "manifest contributions[] with point=\"settings.section.ai\"",
+        listOf("ui.action"),
+      ),
+      ExtensionPoint(
+        "settings.section.advanced", "Settings Advanced section",
+        ExtensionPointKind.UI_POINT,
+        "Settings root → Advanced category, below its card",
+        "Render your own designed UI (all component types incl. row/column/grid layouts and full-screen page/tool) inside the Advanced category of Settings.",
+        "manifest contributions[] with point=\"settings.section.advanced\"",
+        listOf("ui.action"),
+      ),
+      ExtensionPoint(
+        "settings.section.about", "Settings About section",
+        ExtensionPointKind.UI_POINT,
+        "Settings root → About category, below its card",
+        "Render your own designed UI (all component types incl. row/column/grid layouts and full-screen page/tool) inside the About category of Settings.",
+        "manifest contributions[] with point=\"settings.section.about\"",
+        listOf("ui.action"),
+      ),
       // ── Player action slots ──
       ExtensionPoint(
         "player.more", "Player More sheet", ExtensionPointKind.ACTION_SLOT,

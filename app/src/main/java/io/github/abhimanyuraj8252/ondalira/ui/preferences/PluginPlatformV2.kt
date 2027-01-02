@@ -331,6 +331,17 @@ object PluginPlatformV2 {
       val entryPreview =
         if (manifest.runtime == "wasm") {
           "WebAssembly binary · ${entryBytes.size} bytes · SHA-256 ${sha256Hex(entryBytes).take(16)}…"
+        } else if (manifest.runtime == "theme-json") {
+          // A theme bundle's entry is a strict token document; validate it
+          // for real at import so enabling can apply it live without ever
+          // half-applying malformed colors. Eligibility (ui.theme only, no
+          // actions/contributions) is surfaced in the manager, not hidden.
+          require(entryBytes.size <= PluginThemeBundle.MAX_ENTRY_BYTES) {
+            "Theme entry is larger than ${PluginThemeBundle.MAX_ENTRY_BYTES / 1024} KiB; a theme is two colors."
+          }
+          val text = entryBytes.decodeToString(throwOnInvalidSequence = true)
+          PluginThemeBundle.parseTokens(manifest.id, text).getOrThrow()
+          text.take(2000)
         } else {
           val text = entryBytes.decodeToString(throwOnInvalidSequence = false)
           val scan = PluginRuntimeSandbox.scanSource(manifest.runtime, text)
@@ -434,6 +445,9 @@ object PluginPlatformV2 {
         if (it.pendingConsent.isNotEmpty()) {
           appendLine("  pendingConsent: ${it.pendingConsent.joinToString()}")
         }
+        PluginHealth.dependencyIssues(it, bundles).forEach { issue ->
+          appendLine("  dependency: ${issue.message}")
+        }
       }
       appendLine()
       appendLine("Recent Activity (${logs.take(25).size}):")
@@ -468,6 +482,58 @@ object PluginBundleV2Store {
   private fun bundleDir(context: Context, pluginId: String): File {
     val safeFolder = pluginId.replace(Regex("""[^a-zA-Z0-9._-]"""), "_")
     return File(File(context.filesDir, "ondalira_plugins_v2"), safeFolder)
+  }
+
+  /**
+   * Keeps live theme tokens in step with a theme-json bundle's state after
+   * any store mutation. Enabled + granting + dependencies satisfied applies
+   * the tokens from the installed package (hash re-verified, entry parsed
+   * strictly, broker-checked by [PluginThemeStore.apply]); anything else
+   * clears tokens this bundle owns so the stock theme returns immediately.
+   * Failures never break the store mutation itself — the bundle record is
+   * already saved and [PluginThemeStore.activeTokens] gates display anyway.
+   */
+  private fun reconcileTheme(context: Context, record: InstalledBundleV2) {
+    if (!PluginThemeBundle.isEligible(record.manifest)) return
+    val catalog = all(context)
+    val shouldApply =
+      record.enabled &&
+        record.grantScope in PluginPermissionBroker.grantingScopes &&
+        PluginRegistry.dependenciesSatisfied(record, catalog)
+    if (!shouldApply) {
+      PluginThemeStore.clearOwnedByHost(context, record.manifest.id)
+      return
+    }
+    runCatching {
+      val packageFile = File(bundleDir(context, record.manifest.id), "package.vqp")
+      require(packageFile.isFile && PluginPlatformV2.sha256Hex(packageFile) == record.sha256) {
+        "Installed theme package failed its integrity check."
+      }
+      val entryBytes =
+        checkNotNull(PluginPlatformV2.readEntryBytes(packageFile, record.manifest.entry)) {
+          "Theme entry missing from installed package."
+        }
+      require(entryBytes.size <= PluginThemeBundle.MAX_ENTRY_BYTES) { "Theme entry too large." }
+      val tokens =
+        PluginThemeBundle
+          .parseTokens(record.manifest.id, entryBytes.decodeToString(throwOnInvalidSequence = true))
+          .getOrThrow()
+      PluginThemeStore.apply(context, record, tokens).getOrThrow()
+      PluginActivityLog.record(
+        context,
+        record.manifest.id,
+        "theme_applied",
+        "Accent ${tokens.accentHex}" + (tokens.surfaceHex?.let { " · surface $it" } ?: ""),
+      )
+    }.onFailure { err ->
+      PluginThemeStore.clearOwnedByHost(context, record.manifest.id)
+      PluginActivityLog.record(
+        context,
+        record.manifest.id,
+        "theme_apply_failed",
+        err.message ?: "Theme could not be applied",
+      )
+    }
   }
 
   /**
@@ -605,6 +671,9 @@ object PluginBundleV2Store {
           }
       }
     PluginActivityLog.record(context, bundle.manifest.id, action, detail)
+    // An update that keeps consent re-applies its (new) theme tokens; an
+    // update needing consent / a fresh install clears any tokens it owned.
+    reconcileTheme(context, record)
     return next
   }
 
@@ -649,6 +718,7 @@ object PluginBundleV2Store {
       val restored = previous.toBundle(previous = current.snapshot())
       val next = catalog.map { if (it.manifest.id == pluginId) restored else it }
       saveAll(context, next)
+      reconcileTheme(context, restored)
       PluginInvocationBroker.clearQuarantine(pluginId)
       PluginActivityLog.record(
         context,
@@ -682,6 +752,7 @@ object PluginBundleV2Store {
     }
     val next = all(context).filterNot { it.manifest.id == pluginId }
     saveAll(context, next)
+    PluginThemeStore.clearOwnedByHost(context, pluginId)
     PluginInvocationBroker.clearQuarantine(pluginId)
     PluginActivityLog.record(context, pluginId, "uninstalled", if (deleteData) "Removed package & private data" else "Removed package (kept data)")
     return next
@@ -697,6 +768,7 @@ object PluginBundleV2Store {
     PluginRegistry.withEnabled(all(context), pluginId, enabled).onSuccess { next ->
       saveAll(context, next)
       PluginActivityLog.record(context, pluginId, if (enabled) "enabled" else "disabled", "Registry state change")
+      next.firstOrNull { it.manifest.id == pluginId }?.let { reconcileTheme(context, it) }
     }
 
   /**
@@ -707,8 +779,34 @@ object PluginBundleV2Store {
   fun pauseAll(context: Context): List<InstalledBundleV2> {
     val next = all(context).map { it.copy(enabled = false) }
     saveAll(context, next)
+    PluginThemeStore.clearAllByHost(context)
     PluginActivityLog.record(context, "host", "safe_mode", "Disabled all V2 plugin bundles")
     return next
+  }
+
+  /**
+   * Hard Restore Stock UI: every V2 bundle disabled with grant scope reset
+   * to Deny, live plugin theme tokens deleted, pending confirmation
+   * requests and any published panel dropped, and Safe Mode engaged.
+   * Packages, settings and private data are kept — each plugin must be
+   * explicitly re-allowed afterwards. Unlike exiting Safe Mode, this does
+   * not resume the previous enabled/grant state, because that state is
+   * exactly what the user asked to discard.
+   */
+  fun restoreStockUi(context: Context): List<InstalledBundleV2> {
+    val next = all(context).map { it.copy(enabled = false, grantScope = "Deny") }
+    saveAll(context, next)
+    PluginThemeStore.clearAllByHost(context)
+    PluginPendingRequests.clear()
+    PluginPanelState.clear()
+    PluginSafeMode.set(context, true)
+    PluginActivityLog.record(
+      context,
+      "host",
+      "restore_stock_ui",
+      "All plugins disabled and denied; stock UI restored",
+    )
+    return all(context)
   }
 }
 

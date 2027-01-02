@@ -78,14 +78,18 @@ internal object ExtensionCatalogScreen : ScrollableSettingsScreen {
     val stack = LocalBackStack.current
     var query by rememberSaveable { mutableStateOf("") }
     var kindFilter by rememberSaveable { mutableStateOf("All") }
+    // null = any permission, "" = needs no permission, else exact permission.
+    var permissionFilter by rememberSaveable { mutableStateOf<String?>(null) }
     val kinds = listOf("All") + ExtensionPointKind.entries.map { it.name }
+    val permissions = PluginCatalogFilter.permissions(ExtensionPointRegistry.points)
     val points =
-      ExtensionPointRegistry.points.filter { point ->
-        (kindFilter == "All" || point.kind.name == kindFilter) &&
-          (query.isBlank() ||
-            listOf(point.id, point.title, point.location, point.capability)
-              .any { it.contains(query.trim(), ignoreCase = true) })
-      }
+      PluginCatalogFilter.filter(
+        points = ExtensionPointRegistry.points,
+        query = query,
+        kind = ExtensionPointKind.entries.firstOrNull { it.name == kindFilter },
+        permission = permissionFilter,
+      )
+    val filtersActive = query.isNotBlank() || kindFilter != "All" || permissionFilter != null
     val bottomClearance = LocalNavigationBarHeight.current
     LazyColumn(
       modifier = Modifier.fillMaxSize().statusBarsPadding(),
@@ -164,7 +168,7 @@ internal object ExtensionCatalogScreen : ScrollableSettingsScreen {
       item(key = "search") {
         OutlinedTextField(
           query, { query = it },
-          label = { Text("Search IDs…", fontWeight = FontWeight.SemiBold) },
+          label = { Text("Search ID, place, permission…", fontWeight = FontWeight.SemiBold) },
           modifier = Modifier.fillMaxWidth(),
           singleLine = true,
         )
@@ -192,13 +196,81 @@ internal object ExtensionCatalogScreen : ScrollableSettingsScreen {
           }
         }
       }
+      item(key = "permission-filter") {
+        // Permission filter derived from the registry itself, so it can
+        // never offer a permission no ID requires (or miss one that exists).
+        Row(
+          modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+          horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+          FilterChip(
+            selected = permissionFilter == null,
+            onClick = { permissionFilter = null },
+            label = {
+              Text(
+                "Any permission",
+                fontWeight = if (permissionFilter == null) FontWeight.Bold else FontWeight.SemiBold,
+                maxLines = 1,
+                softWrap = false,
+              )
+            },
+          )
+          FilterChip(
+            selected = permissionFilter == "",
+            onClick = { permissionFilter = "" },
+            label = {
+              Text(
+                "No permission",
+                fontWeight = if (permissionFilter == "") FontWeight.Bold else FontWeight.SemiBold,
+                maxLines = 1,
+                softWrap = false,
+              )
+            },
+          )
+          permissions.forEach { permission ->
+            FilterChip(
+              selected = permissionFilter == permission,
+              onClick = { permissionFilter = permission },
+              label = {
+                Text(
+                  permission,
+                  fontWeight = if (permissionFilter == permission) FontWeight.Bold else FontWeight.SemiBold,
+                  maxLines = 1,
+                  softWrap = false,
+                )
+              },
+            )
+          }
+        }
+      }
       item(key = "result-count") {
-        Text(
-          "Showing ${points.size} of ${ExtensionPointRegistry.points.size} IDs",
-          style = MaterialTheme.typography.labelLarge,
-          fontWeight = FontWeight.Bold,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+          Text(
+            "Showing ${points.size} of ${ExtensionPointRegistry.points.size} IDs",
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+          )
+          if (filtersActive) {
+            OutlinedButton(
+              onClick = {
+                query = ""
+                kindFilter = "All"
+                permissionFilter = null
+              },
+              modifier = Modifier.heightIn(min = 40.dp),
+            ) {
+              Text("Clear filters", fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+            }
+          }
+        }
       }
       ExtensionPointKind.entries.forEach { kind ->
         val group = points.filter { it.kind == kind }
@@ -320,7 +392,10 @@ internal object ExtensionCatalogScreen : ScrollableSettingsScreen {
       }
       if (points.isEmpty()) {
         item(key = "empty") {
-          AppNotice("No extension points match \"$query\". Try a different search or filter.")
+          AppNotice(
+            "No extension points match the current search and filters. " +
+              "Try fewer words, or clear the filters above.",
+          )
         }
       }
     }
@@ -478,7 +553,10 @@ internal object ExtensionInfoScreen : ScrollableSettingsScreen {
             "Sandboxed JavaScript: onAction / onPosition / onEvent, helpers allowed, " +
             "no async/import.",
           "recipe-json · Executes" to "Declarative bookmark recipes.",
-          "lua-restricted, theme-json, wasm · Import only" to
+          "theme-json · Applies live" to
+            "Declarative accent/surface colors (ui.theme only). No code runs; " +
+            "enabling applies the colors, disabling restores the stock theme.",
+          "lua-restricted, wasm · Import only" to
             "Validation only, badged \"Import only — will not run\".",
           "Legacy mpv Lua/JS" to "Runs only in the separate Developer trust zone.",
         )

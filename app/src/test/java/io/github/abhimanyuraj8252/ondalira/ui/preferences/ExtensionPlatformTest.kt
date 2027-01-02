@@ -46,6 +46,13 @@ class ExtensionPlatformTest {
         "music.top", "library.top", "network.top",
         "about.top", "developer.top", "appearance.top", "player.top", "search.top",
         "player.more", "player.chapters", "player.panel",
+        "library.sort", "library.sort.fields", "library.sort.mediaTypes",
+        "library.sort.filters",
+        "settings.section.plugins", "settings.section.appearance",
+        "settings.section.playback", "settings.section.controls",
+        "settings.section.storage", "settings.section.network",
+        "settings.section.ai", "settings.section.advanced",
+        "settings.section.about",
       ),
     )
   }

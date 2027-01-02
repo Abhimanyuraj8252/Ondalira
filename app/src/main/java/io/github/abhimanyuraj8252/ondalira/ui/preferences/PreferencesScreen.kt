@@ -107,6 +107,12 @@ private data class SettingsDestination(
 
 private data class SettingsSection(
   val title: String,
+  /**
+   * Stable plugin extension-point ID rendered below this category's card
+   * (ExtensionPointRegistry settings.section.*). Never derived from the
+   * translated [title].
+   */
+  val pointId: String,
   val items: List<SettingsDestination>,
 )
 
@@ -326,6 +332,17 @@ object PreferencesScreen : ScrollableSettingsScreen {
               selectedScreen = selectedScreen,
               onTileClick = { onScreenSelected(it.screen) },
             )
+            // Plugin UI inside this category, below its card; collapses to
+            // nothing when no enabled plugin contributes here.
+            io.github.abhimanyuraj8252.ondalira.ui.preferences.PluginContributionHost(
+              "settings.section.plugins",
+              Modifier.padding(
+                start = SettingsLayout.horizontalMargin,
+                end = SettingsLayout.horizontalMargin,
+                top = 6.dp,
+              ),
+              collapseWhenEmpty = true,
+            )
           }
         }
         itemsIndexed(sections, key = { _, section -> section.title }) { _, section ->
@@ -350,6 +367,17 @@ object PreferencesScreen : ScrollableSettingsScreen {
               selectedScreen = selectedScreen,
               onTileClick = { onScreenSelected(it.screen) },
             )
+            // Plugin UI inside this category, below its card; collapses to
+            // nothing when no enabled plugin contributes here.
+            io.github.abhimanyuraj8252.ondalira.ui.preferences.PluginContributionHost(
+              section.pointId,
+              Modifier.padding(
+                start = SettingsLayout.horizontalMargin,
+                end = SettingsLayout.horizontalMargin,
+                top = 6.dp,
+              ),
+              collapseWhenEmpty = true,
+            )
           }
         }
       }
@@ -364,6 +392,7 @@ object PreferencesScreen : ScrollableSettingsScreen {
     return listOfNotNull(
       SettingsSection(
         title = stringResource(R.string.pref_section_appearance),
+        pointId = "settings.section.appearance",
         items =
           listOf(
             SettingsDestination(
@@ -388,6 +417,7 @@ object PreferencesScreen : ScrollableSettingsScreen {
       ),
       SettingsSection(
         title = stringResource(R.string.pref_section_playback),
+        pointId = "settings.section.playback",
         items =
           listOf(
             SettingsDestination(
@@ -427,6 +457,7 @@ object PreferencesScreen : ScrollableSettingsScreen {
           stringResource(
             if (television) R.string.pref_section_display_controls else R.string.pref_section_gestures_controls,
           ),
+        pointId = "settings.section.controls",
         items =
           listOf(
             SettingsDestination(
@@ -451,6 +482,7 @@ object PreferencesScreen : ScrollableSettingsScreen {
       ),
       SettingsSection(
         title = stringResource(R.string.pref_section_storage),
+        pointId = "settings.section.storage",
         items =
           listOfNotNull(
             SettingsDestination(
@@ -473,6 +505,7 @@ object PreferencesScreen : ScrollableSettingsScreen {
       ),
       SettingsSection(
         title = stringResource(R.string.ui_network),
+        pointId = "settings.section.network",
         items =
           listOfNotNull(
             if (io.github.abhimanyuraj8252.ondalira.BuildConfig.ENABLE_YTDLP || !io.github.abhimanyuraj8252.ondalira.BuildConfig.IS_PLAY_STORE_BUILD) {
@@ -513,6 +546,7 @@ object PreferencesScreen : ScrollableSettingsScreen {
       ),
       SettingsSection(
         title = stringResource(R.string.pref_section_ai),
+        pointId = "settings.section.ai",
         items =
           listOf(
             SettingsDestination(
@@ -525,6 +559,7 @@ object PreferencesScreen : ScrollableSettingsScreen {
       ).takeUnless { io.github.abhimanyuraj8252.ondalira.BuildConfig.IS_PLAY_STORE_BUILD },
       SettingsSection(
         title = stringResource(R.string.pref_section_advanced),
+        pointId = "settings.section.advanced",
         items =
           listOf(
             SettingsDestination(
@@ -548,6 +583,7 @@ object PreferencesScreen : ScrollableSettingsScreen {
       ),
       SettingsSection(
         title = stringResource(R.string.pref_section_about),
+        pointId = "settings.section.about",
         items =
           listOf(
             SettingsDestination(
