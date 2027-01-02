@@ -2225,8 +2225,8 @@
     <item quantity="other">Remove %1$d videos from playlist?</item>
   </plurals>
   <plurals name="playlist_remove_dialog_message">
-    <item quantity="one">The selected video will be removed from this playlist. The original file will not be deleted.</item>
-    <item quantity="other">The selected videos will be removed from this playlist. The original files will not be deleted.</item>
+    <item quantity="one">%1$d selected video will be removed from this playlist. The original file will not be deleted.</item>
+    <item quantity="other">%1$d selected videos will be removed from this playlist. The original files will not be deleted.</item>
   </plurals>
   <string name="playlist_add_songs_success">Added %1$d songs to playlist</string>
   <string name="playlist_source_local">Local media</string>

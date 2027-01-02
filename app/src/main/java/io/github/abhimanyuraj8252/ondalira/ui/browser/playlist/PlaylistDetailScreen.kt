@@ -1565,7 +1565,7 @@ private fun RemoveFromPlaylistDialog(
           shape = MaterialTheme.shapes.extraLarge,
         ) {
           Text(
-            text = pluralStringResource(R.plurals.playlist_remove_dialog_message, itemCount),
+            text = pluralStringResource(R.plurals.playlist_remove_dialog_message, itemCount, itemCount),
             style = MaterialTheme.typography.bodyLarge,
             fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
             color = MaterialTheme.colorScheme.onSecondaryContainer,

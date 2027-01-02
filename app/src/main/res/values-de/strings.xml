@@ -2256,8 +2256,8 @@ Bitte starten Sie die App neu, damit alle Änderungen wirksam werden.</string>
     <item quantity="other">%1$d Videos aus der Wiedergabeliste entfernen?</item>
   </plurals>
   <plurals name="playlist_remove_dialog_message">
-    <item quantity="one">Das ausgewählte Video wird aus dieser Wiedergabeliste entfernt. Die Originaldatei wird nicht gelöscht.</item>
-    <item quantity="other">Die ausgewählten Videos werden aus dieser Wiedergabeliste entfernt. Die Originaldateien werden nicht gelöscht.</item>
+    <item quantity="one">%1$d ausgewähltes Video wird aus dieser Wiedergabeliste entfernt. Die Originaldatei wird nicht gelöscht.</item>
+    <item quantity="other">%1$d ausgewählte Videos werden aus dieser Wiedergabeliste entfernt. Die Originaldateien werden nicht gelöscht.</item>
   </plurals>
   <string name="playlist_connect_source_title">Keine verbundenen Quellen</string>
   <string name="playlist_connect_source_message">Verbinde zuerst eine Quelle im Tab „Netzwerk“ – hier erscheinen nur verbundene Quellen.</string>

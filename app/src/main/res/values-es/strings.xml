@@ -2256,8 +2256,8 @@ Reinicia la aplicación para que se apliquen todos los cambios.</string>
     <item quantity="other">¿Quitar %1$d vídeos de la lista de reproducción?</item>
   </plurals>
   <plurals name="playlist_remove_dialog_message">
-    <item quantity="one">El vídeo seleccionado se quitará de esta lista de reproducción. El archivo original no se eliminará.</item>
-    <item quantity="other">Los vídeos seleccionados se quitarán de esta lista de reproducción. Los archivos originales no se eliminarán.</item>
+    <item quantity="one">Se quitará %1$d vídeo seleccionado de esta lista de reproducción. El archivo original no se eliminará.</item>
+    <item quantity="other">Se quitarán %1$d vídeos seleccionados de esta lista de reproducción. Los archivos originales no se eliminarán.</item>
   </plurals>
   <string name="playlist_connect_source_title">Sin fuentes conectadas</string>
   <string name="playlist_connect_source_message">Conecta primero una fuente en la pestaña Red: aquí solo aparecen las fuentes conectadas.</string>

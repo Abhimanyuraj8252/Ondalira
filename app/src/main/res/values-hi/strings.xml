@@ -2179,8 +2179,8 @@
     <item quantity="other">प्लेलिस्ट से %1$d वीडियो हटाएँ?</item>
   </plurals>
   <plurals name="playlist_remove_dialog_message">
-    <item quantity="one">चुना गया वीडियो इस प्लेलिस्ट से हटा दिया जाएगा। मूल फ़ाइल नहीं हटाई जाएगी।</item>
-    <item quantity="other">चुने गए वीडियो इस प्लेलिस्ट से हटा दिए जाएंगे। मूल फ़ाइलें नहीं हटाई जाएंगी।</item>
+    <item quantity="one">%1$d चुना गया वीडियो इस प्लेलिस्ट से हटा दिया जाएगा। मूल फ़ाइल नहीं हटाई जाएगी।</item>
+    <item quantity="other">%1$d चुने गए वीडियो इस प्लेलिस्ट से हटा दिए जाएंगे। मूल फ़ाइलें नहीं हटाई जाएंगी।</item>
   </plurals>
   <string name="playlist_connect_source_title">कोई जुड़ा हुआ स्रोत नहीं</string>
   <string name="playlist_connect_source_message">पहले नेटवर्क टैब में कोई स्रोत कनेक्ट करें — यहाँ केवल जुड़े हुए स्रोत दिखाई देते हैं।</string>
