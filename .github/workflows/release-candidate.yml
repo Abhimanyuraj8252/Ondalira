@@ -128,4 +128,4 @@ jobs:
             actual=$(awk '/certificate SHA-256 digest:/{print $NF}' "$cert" | sort -u)
             [[ "$actual" == "$PINNED" ]] || { echo "Key mismatch in $cert!" >&2; exit 1; }
           done
-          gh release create "$GITHUB_REF_NAME" --title "Ondalira $GITHUB_REF_NAME" --generate-notes --draft *.apk source.tar.gz SHA256SUMS runtime.cdx.json apk-inventory.json LICENSE TRADEMARK.md
+          gh release create --repo ${{ github.repository }}  "$GITHUB_REF_NAME" --title "Ondalira $GITHUB_REF_NAME" --generate-notes --draft *.apk source.tar.gz SHA256SUMS runtime.cdx.json apk-inventory.json LICENSE TRADEMARK.md
