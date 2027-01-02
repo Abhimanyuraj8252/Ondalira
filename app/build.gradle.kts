@@ -300,6 +300,11 @@ android {
         "MissingTranslation",
         "LocalContextConfigurationRead",
         "NonConstantResourceId",
+        // False positive: every repository is declared only in settings.gradle.kts
+        // under FAIL_ON_PROJECT_REPOS, which makes project repositories a build
+        // error. Lint still attributes the settings Google/MavenRepo entries to
+        // build.gradle.kts, so this check cannot pass as written.
+        "GradleRepositories",
       )
   }
 }
