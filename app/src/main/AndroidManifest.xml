@@ -49,7 +49,7 @@
         android:required="false" />
 
     <!-- Lets pickers check for a system document picker first; many TVs (Fire TV) ship none. -->
-    <queries>
+    <queries tools:targetApi="30">
         <intent>
             <action android:name="android.intent.action.OPEN_DOCUMENT" />
             <data android:mimeType="*/*" />

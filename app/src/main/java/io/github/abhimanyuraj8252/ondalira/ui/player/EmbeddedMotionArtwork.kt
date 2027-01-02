@@ -10,7 +10,8 @@
 package io.github.abhimanyuraj8252.ondalira.ui.player
 
 import android.graphics.ImageDecoder
-import android.graphics.drawable.AnimatedImageDrawable
+import android.graphics.drawable.Animatable
+import android.graphics.drawable.Drawable
 import android.os.Build
 import android.widget.ImageView
 import androidx.compose.runtime.Composable
@@ -59,8 +60,8 @@ internal object EmbeddedMotionArtwork {
 
 /** Only active covers decode animated frames, off the UI thread. */
 @Composable
-internal fun rememberMotionArtworkDrawable(bytes: ByteArray?): AnimatedImageDrawable? {
-  val image by produceState<AnimatedImageDrawable?>(initialValue = null, key1 = bytes) {
+internal fun rememberMotionArtworkDrawable(bytes: ByteArray?): Drawable? {
+  val image by produceState<Drawable?>(initialValue = null, key1 = bytes) {
     value =
       if (bytes == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
         null
@@ -70,7 +71,7 @@ internal fun rememberMotionArtworkDrawable(bytes: ByteArray?): AnimatedImageDraw
             ImageDecoder.decodeDrawable(ImageDecoder.createSource(ByteBuffer.wrap(bytes))) { decoder, info, _ ->
               val largest = maxOf(info.size.width, info.size.height)
               if (largest > 1024) decoder.setTargetSampleSize((largest + 1023) / 1024)
-            } as? AnimatedImageDrawable
+            } as? Animatable as? Drawable
           }.getOrNull()
         }
       }
@@ -79,10 +80,9 @@ internal fun rememberMotionArtworkDrawable(bytes: ByteArray?): AnimatedImageDraw
 }
 
 /** Animation follows audio playback and the visible lifecycle. */
-@androidx.annotation.RequiresApi(android.os.Build.VERSION_CODES.P)
 @Composable
 internal fun MotionArtworkImage(
-  drawable: AnimatedImageDrawable,
+  drawable: Drawable,
   isPlaying: Boolean,
   modifier: Modifier = Modifier,
   fit: Boolean = false,
@@ -107,9 +107,9 @@ internal fun MotionArtworkImage(
 
     fun syncAnimation() {
       if (isPlaying && lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
-        drawable.start()
+        (drawable as? Animatable)?.start()
       } else {
-        drawable.stop()
+        (drawable as? Animatable)?.stop()
       }
     }
     val observer = LifecycleEventObserver { _, _ -> syncAnimation() }
@@ -117,7 +117,7 @@ internal fun MotionArtworkImage(
     syncAnimation()
     onDispose {
       lifecycle.removeObserver(observer)
-      drawable.stop()
+      (drawable as? Animatable)?.stop()
     }
   }
 }

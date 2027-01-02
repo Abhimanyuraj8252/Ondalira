@@ -152,7 +152,7 @@ object CopyPasteOps {
         if (!space.fits) return@withContext notEnoughSpace(context, space)
 
         val copiedFilePaths =
-          if (canUseDirectFileOperations()) {
+          if (canUseDirectFileOperations() || Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
             resetOperation()
 
             // Validate and prepare destination
@@ -227,7 +227,7 @@ object CopyPasteOps {
         if (!space.fits) return@withContext notEnoughSpace(context, space)
 
         val movedFilePaths =
-          if (canUseDirectFileOperations()) {
+          if (canUseDirectFileOperations() || Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
             resetOperation()
 
             // Validate and prepare destination
@@ -687,6 +687,7 @@ object CopyPasteOps {
     return copiedFilePaths
   }
 
+  @androidx.annotation.RequiresApi(android.os.Build.VERSION_CODES.Q)
   private suspend fun performScopedMoveOperation(
     context: Context,
     videos: List<Video>,
