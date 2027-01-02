@@ -69,7 +69,7 @@ private fun queryMediaStore(
         uri.authority == MediaStore.AUTHORITY -> context.contentResolver.query(uri, projection, null, null, null)
         localPath != null ->
           context.contentResolver.query(
-            MediaStore.Files.getContentUri("external"),
+            (if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) MediaStore.Files.getContentUri("external") else android.net.Uri.parse("content://media/external/file")),
             projection,
             "${MediaStore.MediaColumns.DATA}=?",
             arrayOf(localPath),

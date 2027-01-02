@@ -183,8 +183,13 @@ private fun rememberTilt(enabled: Boolean): TiltSample {
           // 9.81 m/s^2 along an axis means the device is fully on its side; ~5 is a hearty tilt
           // Sensors use the device's natural orientation, whereas the canvas uses display axes.
           val rotation =
-            view.display?.rotation
-              ?: android.view.Surface.ROTATION_0
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+              view.display?.rotation ?: android.view.Surface.ROTATION_0
+            } else {
+              @Suppress("DEPRECATION")
+              (context.getSystemService(Context.WINDOW_SERVICE) as? android.view.WindowManager)
+                ?.defaultDisplay?.rotation ?: android.view.Surface.ROTATION_0
+            }
           val (gx, gy) =
             when (rotation) {
               android.view.Surface.ROTATION_90 -> -event.values[1] to event.values[0]

@@ -67,7 +67,7 @@ internal object LocalPlaylistScanner {
         }
       val observingFiles =
         runCatching {
-          context.contentResolver.registerContentObserver(MediaStore.Files.getContentUri("external"), true, observer)
+          context.contentResolver.registerContentObserver((if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) MediaStore.Files.getContentUri("external") else android.net.Uri.parse("content://media/external/file")), true, observer)
         }.isSuccess
       val observingMounts =
         runCatching {
@@ -151,7 +151,7 @@ internal object LocalPlaylistScanner {
     context: Context,
     onFile: suspend (LocalPlaylistFile) -> Unit,
   ) {
-    val collection = MediaStore.Files.getContentUri("external")
+    val collection = (if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) MediaStore.Files.getContentUri("external") else android.net.Uri.parse("content://media/external/file"))
     val cursor =
       runCatching {
         context.contentResolver.query(

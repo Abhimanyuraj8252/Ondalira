@@ -9982,7 +9982,7 @@ class PlayerActivity :
       runCatching {
         contentResolver
           .query(
-            MediaStore.Files.getContentUri("external"),
+            (if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) MediaStore.Files.getContentUri("external") else android.net.Uri.parse("content://media/external/file")),
             arrayOf(MediaStore.MediaColumns._ID),
             "${MediaStore.MediaColumns.DATA} = ?",
             arrayOf(path),
@@ -10004,7 +10004,7 @@ class PlayerActivity :
     return runCatching {
       contentResolver
         .query(
-          MediaStore.Files.getContentUri("external"),
+          (if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) MediaStore.Files.getContentUri("external") else android.net.Uri.parse("content://media/external/file")),
           arrayOf(MediaStore.MediaColumns._ID),
           "${MediaStore.MediaColumns.RELATIVE_PATH} = ? AND " +
             "${MediaStore.MediaColumns.DISPLAY_NAME} = ?",
